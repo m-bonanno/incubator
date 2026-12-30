@@ -1,0 +1,48 @@
+# Roadmap
+
+Key: ⬜ to do · 🟡 begun · ✅ done and seen working.
+
+The owner chose one delivery with everything in it ([decision 19](./decisions.md)). These are the steps of the work, not releases promised.
+
+## 0. What is uncertain, tried first
+
+| State | What                                                                                                     |
+| ----- | -------------------------------------------------------------------------------------------------------- |
+| ✅    | Read the state and the steps of the sessions from a program: three sessions in 0.1 s                     |
+| ✅    | Read a repository's issues and pull requests through `gh`: 0.8 s                                         |
+| 🟡    | Start Claude Code from a program. It starts and loads the skills; it was not signed in, so no answer yet |
+| ⬜    | Get a session's question in the program, send the answer back, stop the session, resume it               |
+| ⬜    | See the page from the phone, away from home, at no cost                                                  |
+
+## 1. The engine
+
+- ⬜ Add a repository, and check that it has what the flow needs
+- ⬜ Start, stop and resume a session in a worktree of its own
+- ⬜ A queue that takes the next marked issue
+- ⬜ Questions and answers
+- ⬜ Merge what the owner approved, one or several
+- ⬜ An issue for what breaks after a merge
+
+## 2. The page
+
+- 🟡 The bar: steps and checks (`packages/core`, `progressOf`)
+- ⬜ The factory, still when nothing runs
+- ⬜ One session up close
+- ⬜ What waits for the owner
+- ⬜ The first opening: Claude Code, then GitHub
+
+## 3. One flow for every repository
+
+- ⬜ The rules every repository shares, kept in one place and brought to each
+
+## 4. For others
+
+- ⬜ An installer, and a first opening that a person who does not know the project gets through alone
+- ⬜ The page's words in English too: they are Italian for the owner
+- ⬜ A page that presents it, once there is something to show
+
+## Open for the owner
+
+- **How many sessions at once.** The owner named three repositories together. On their computer, more than two sessions that run test suites together made the suites fail from the load. Leaning on each repository's CI for the heavy suites may lift that: to be measured.
+- **How the phone reaches the page**: a private network app, free for one person, is the likely way. Not tried.
+- **How a repository receives the shared rules**: copied in by a pull request, or read from here.

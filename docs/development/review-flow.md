@@ -1,0 +1,28 @@
+# Review flow
+
+## Before the code
+
+An issue whose change is more than small gets a plan phase, on the skills of [agent-toolkit](../../.claude/skills/README.md):
+
+```text
+issue → requirements, hardened → plan, hardened → tasks, grouped by PR → one task per session → review → PR
+```
+
+1. `/refine-ticket <N>` writes what is wanted. 2. `/harden-artifact` has a fresh reader check it. 3. `/create-implementation-plan` writes how, test first. 4. `/split-plan-tasks` groups the work by PR. 5. `/execute-plan-tasks` builds, one task per session.
+
+The skills that only a person can start are asked of the owner by their command, never imitated. Their files live in `.claude/plans/<N>-<slug>/`, which git ignores: they can hold a private link.
+
+## Before the pull request
+
+- `npm run gates`: format, lint, types, tests with coverage, stopping at the first that fails.
+- `/code-review` on the branch. A bug, a security hole, a broken rule or a claim that is not true is fixed before the PR is opened.
+
+## Merging
+
+| Merge                        | When                            | How              |
+| ---------------------------- | ------------------------------- | ---------------- |
+| A work branch into `develop` | CI green and the owner approves | **squash**       |
+| `develop` into `main`        | CI green, on the owner's word   | **merge commit** |
+| `main` back into `develop`   | after it                        | **merge commit** |
+
+A session never approves a PR. From a fork, nothing runs on the owner's computer: CI runs it, once the owner lets it.
