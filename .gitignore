@@ -1,0 +1,24 @@
+node_modules/
+dist/
+release/
+coverage/
+*.tsbuildinfo
+
+.env
+.env.*
+!.env.example
+*.log
+
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Claude Code's local state
+.claude/settings.local.json
+.claude/worktrees/
+
+# Requirements, plans and reviews of an issue: they can hold private links (docs/development/review-flow.md)
+.claude/plans/
+.claude/pr-bodies/*
+!.claude/pr-bodies/README.md

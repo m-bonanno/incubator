@@ -1,0 +1,45 @@
+name: Release
+
+# develop → vX.Y.Z-beta.N, main → vX.Y.Z, once the gates are green on the merged commit
+# (docs/development/release-flow.md).
+on:
+  push:
+    branches: [main, develop]
+
+permissions: {}
+
+jobs:
+  gates:
+    name: Gates
+    permissions:
+      contents: read
+    uses: ./.github/workflows/gates.yml
+
+  release:
+    name: Semantic release
+    needs: gates
+    # One at a time, and never stopped: it pushes the tag, then makes the release.
+    concurrency:
+      group: release-${{ github.ref_name }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install semantic-release
+        env:
+          HUSKY: '0'
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
