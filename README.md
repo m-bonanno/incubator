@@ -21,6 +21,7 @@ It runs on your computer, with the Claude Code and the GitHub sign-in you alread
 |                                                          |                                        |
 | -------------------------------------------------------- | -------------------------------------- |
 | [Vision](./docs/product/vision.md)                       | What it is, and what it is not         |
+| [Flow](./docs/product/flow.md)                           | How an issue travels, proposed         |
 | [Decisions](./docs/product/decisions.md)                 | What the owner decided, in their words |
 | [Roadmap](./docs/product/roadmap.md)                     | The steps, and what is still open      |
 | [ADR 0001](./docs/adr/0001-a-program-on-the-computer.md) | Why a program on the computer          |
