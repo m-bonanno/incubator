@@ -31,7 +31,8 @@
       {
         "releaseRules": [
           { "breaking": true, "release": "major" },
-          { "type": "hotfix", "release": "patch" }
+          { "type": "hotfix", "release": "patch" },
+          { "type": "revert", "release": "patch" }
         ]
       }
     ],
