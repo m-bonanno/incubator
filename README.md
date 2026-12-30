@@ -10,7 +10,7 @@ One page on your own computer to see and lead the Claude Code sessions that work
 - **Let you lead it from one place**: mark what comes next, answer a question, approve one change or all that are ready.
 - **Serve several repositories with one flow**: the same steps, rules and skills for each.
 
-It runs on your computer, with the Claude Code and the GitHub sign-in you already have. Nobody else sees your page.
+It runs on your computer, with the Claude Code and the GitHub sign-in you already have. Nobody else sees your page. It is free, for anyone; [donations](./.github/FUNDING.yml) are welcome.
 
 ## Documents
 

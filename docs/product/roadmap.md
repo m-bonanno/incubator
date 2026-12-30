@@ -2,7 +2,7 @@
 
 Key: ⬜ to do · 🟡 begun · ✅ done and seen working.
 
-The owner chose one delivery with everything in it ([decision 18](./decisions.md)). These are the steps of the work, not releases promised.
+The owner chose one delivery with everything in it ([decision 19](./decisions.md)). These are the steps of the work, not releases promised.
 
 ## 0. What is uncertain, tried first
 
@@ -34,6 +34,12 @@ The owner chose one delivery with everything in it ([decision 18](./decisions.md
 ## 3. One flow for every repository
 
 - ⬜ The rules every repository shares, kept in one place and brought to each
+
+## 4. For others
+
+- ⬜ An installer, and a first opening that a person who does not know the project gets through alone
+- ⬜ The page's words in English too: they are Italian for the owner
+- ⬜ A page that presents it, once there is something to show
 
 ## Open for the owner
 

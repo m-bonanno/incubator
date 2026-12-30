@@ -35,7 +35,8 @@ Settled in an interview on 30 December 2026, one question at a time. The owner's
 
 14. **A public repository of its own**, with nothing personal in it. "facciamola pubblica così ci gira la CI gratuitamente di GitHub, dove ovviamente se non ci sono dati sensibili miei".
 15. **Free and open source.** "Ovviamente tutto free deve essere e open source."
-16. **A program on the computer.** "Se è più facile possiamo fare anche il locale sul computer con Tauri, ad esempio, così creiamo proprio un eseguibile [...] la cosa più solida scegli." The choice is [ADR 0001](../adr/0001-a-program-on-the-computer.md).
-17. **Sign in, then work.** "appena apri questo incubator, tu fai l'accesso con Claude, fai l'accesso con GitHub e fai l'accesso con quello che serve e cominci a lavorare."
-18. **One delivery with everything in it.** "Tutto insieme". A trial of what is uncertain comes before it.
-19. **The standards of the other projects.** "semantic release, analisi statica, tutto quanto, tutti gli standard possibili che ti vengono in mente anche sulla CI/CD e sul workflow".
+16. **For others too, with donations.** "questa cosa deve essere open source e possiamo anche pubblicizzarla per essere usata da altri e ottenere donations." Each person runs it on their own computer, with their own Claude Code and GitHub. Nothing of it is paid for.
+17. **A program on the computer.** "Se è più facile possiamo fare anche il locale sul computer con Tauri, ad esempio, così creiamo proprio un eseguibile [...] la cosa più solida scegli." The choice is [ADR 0001](../adr/0001-a-program-on-the-computer.md).
+18. **Sign in, then work.** "appena apri questo incubator, tu fai l'accesso con Claude, fai l'accesso con GitHub e fai l'accesso con quello che serve e cominci a lavorare."
+19. **One delivery with everything in it.** "Tutto insieme". A trial of what is uncertain comes before it.
+20. **The standards of the other projects.** "semantic release, analisi statica, tutto quanto, tutti gli standard possibili che ti vengono in mente anche sulla CI/CD e sul workflow".
