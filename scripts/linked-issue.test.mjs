@@ -3,8 +3,8 @@ import { checkLinkedIssue, closingIssueNumbers, isExempt } from './linked-issue.
 
 const fromTheRepository = {
   author: 'someone',
-  headRepo: 'm-bonanno/incubator',
-  baseRepo: 'm-bonanno/incubator',
+  headRepo: 'm-bonanno/monster-oven',
+  baseRepo: 'm-bonanno/monster-oven',
 };
 
 describe('closingIssueNumbers', () => {
@@ -67,7 +67,7 @@ describe('isExempt', () => {
     expect(
       isExempt({
         ...fromTheRepository,
-        headRepo: 'a-contributor/incubator',
+        headRepo: 'a-contributor/monster-oven',
         headRef: 'main',
         baseRef: 'develop',
       }),

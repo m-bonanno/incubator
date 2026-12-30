@@ -1,5 +1,5 @@
 {
-  "name": "incubator",
+  "name": "monster-oven",
   "private": true,
   "type": "module",
   "description": "A software factory on your own computer: one page to see and lead the Claude Code sessions that work on your repositories",

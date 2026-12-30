@@ -1,6 +1,6 @@
-# Incubator — Claude Code guidelines
+# Monster Oven — Claude Code guidelines
 
-**Incubator** is a program on the owner's computer that shows and leads the Claude Code sessions at work on several repositories. What it is: [`docs/product/vision.md`](./docs/product/vision.md). What the owner decided: [`docs/product/decisions.md`](./docs/product/decisions.md).
+**Monster Oven** is a program on the owner's computer that shows and leads the Claude Code sessions at work on several repositories. What it is: [`docs/product/vision.md`](./docs/product/vision.md). What the owner decided: [`docs/product/decisions.md`](./docs/product/decisions.md).
 
 | Piece  | Path            | Stack                                                                                |
 | ------ | --------------- | ------------------------------------------------------------------------------------ |
@@ -13,7 +13,7 @@ The shell, the engine and the page do not exist yet ([ADR 0001](./docs/adr/0001-
 - **Only true numbers.** What cannot be known is said to be unknown, or left out. No made-up progress, no animation of work that is not happening.
 - **Nothing personal in the repository**, which is public: no session title, path, name, token or transcript, in code, tests, docs, issues and PRs. Test data is made up.
 - **The transcripts are private.** The program reads names of tools, times, states and counts. It never copies, logs or sends what was said.
-- **Claude Code is used as Anthropic publishes it.** The person signs in with Claude Code's own command. Incubator never offers a Claude sign-in of its own, and never reads, keeps or passes on a Claude credential ([ADR 0001](./docs/adr/0001-a-program-on-the-computer.md)).
+- **Claude Code is used as Anthropic publishes it.** The person signs in with Claude Code's own command. Monster Oven never offers a Claude sign-in of its own, and never reads, keeps or passes on a Claude credential ([ADR 0001](./docs/adr/0001-a-program-on-the-computer.md)).
 - **A command is one of a fixed list.** Text from a page, an issue or a session is never run as a command.
 - **The owner approves every merge.** One press may approve several.
 - **The interface is ViraUI's, used as it proposes** ([viraui.dev](https://viraui.dev)): its parts, its props, its theme, its look never overridden. Made here, with the colours of its theme: the diamond of the gate, the lines between the boxes, and the movement of the cards.

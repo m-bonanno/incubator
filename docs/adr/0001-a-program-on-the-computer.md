@@ -21,7 +21,7 @@ The page has to show what the sessions do, and lead them: start one, answer its 
 
 **Claude Code is the one installed on the computer, unmodified, and the person signs in with its own command.** Anthropic's [legal page](https://code.claude.com/docs/en/legal-and-compliance), read on 30 December 2026, does not let other developers offer a Claude.ai sign-in in their applications or handle its credentials, and does not prevent a person from signing in to the unmodified Claude Code with their own subscription. So:
 
-- Incubator has no "Sign in with Claude" of its own. It says that Claude Code is not signed in, and opens Claude Code's own sign-in.
+- Monster Oven has no "Sign in with Claude" of its own. It says that Claude Code is not signed in, and opens Claude Code's own sign-in.
 - It never reads, keeps or passes on a Claude credential.
 - It removes `ANTHROPIC_API_KEY` from what it starts, so that a key left on the computer never brings a bill.
 
@@ -33,7 +33,7 @@ The Agent SDK 0.3.358, from a program, in a folder of a repository: Claude Code 
 
 ## Consequences
 
-- The sessions Incubator starts are its own. Whether the Claude app lists them too is not documented.
+- The sessions Monster Oven starts are its own. Whether the Claude app lists them too is not documented.
 - With the computer off nothing runs. The page can only show the last state.
 - **To settle by the trial**: the SDK's own copy of Claude Code, or the one the person installed. The second is the reading of the legal page above.
 - **To settle by the trial**: where a session runs. An issue written by a stranger can tell it to do harm, and Claude Code's [sandbox](https://code.claude.com/docs/en/sandboxing) does not run on native Windows and covers only its Bash commands. On Windows that points to WSL2 or a container, with Claude Code installed and signed in there.

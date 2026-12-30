@@ -1,4 +1,8 @@
-# Incubator
+<img src="./docs/brand/logo.svg" alt="" width="112">
+
+# Monster Oven
+
+**An issue goes in. A monster comes out.**
 
 One page on your own computer to see and lead the Claude Code sessions that work on your repositories, drawn as a software factory: a queue of issues, sessions at work, a gate where you decide, what was shipped, and the lessons learned.
 
@@ -34,4 +38,4 @@ npm run gates
 
 ## License
 
-[MIT](./LICENSE). Incubator is not a product of Anthropic or GitHub.
+[MIT](./LICENSE). Monster Oven is not a product of Anthropic or GitHub.
