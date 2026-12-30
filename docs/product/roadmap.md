@@ -12,21 +12,26 @@ The owner chose one delivery with everything in it ([decision 19](./decisions.md
 | ✅    | Read a repository's issues and pull requests through `gh`: 0.8 s                                         |
 | 🟡    | Start Claude Code from a program. It starts and loads the skills; it was not signed in, so no answer yet |
 | ⬜    | Get a session's question in the program, send the answer back, stop the session, resume it               |
+| ⬜    | Send a skill's command from the program, for those that only a person can start                          |
+| ⬜    | Keep a session in a closed environment on Windows, signed in, with one repository and no credential      |
 | ⬜    | See the page from the phone, away from home, at no cost                                                  |
 
 ## 1. The engine
+
+The rules it follows: [the flow](./flow.md).
 
 - ⬜ Add a repository, and check that it has what the flow needs
 - ⬜ Start, stop and resume a session in a worktree of its own
 - ⬜ A queue that takes the next marked issue
 - ⬜ Questions and answers
+- ⬜ A journal, so that nothing is lost when the program or the computer stops
 - ⬜ Merge what the owner approved, one or several
 - ⬜ An issue for what breaks after a merge
 
 ## 2. The page
 
 - 🟡 The bar: steps and checks (`packages/core`, `progressOf`)
-- ⬜ The factory, still when nothing runs
+- ⬜ The factory, still when nothing runs, with the cards that can be moved
 - ⬜ One session up close
 - ⬜ What waits for the owner
 - ⬜ The first opening: Claude Code, then GitHub
@@ -43,6 +48,8 @@ The owner chose one delivery with everything in it ([decision 19](./decisions.md
 
 ## Open for the owner
 
+- **The flow itself**: [proposed](./flow.md), not approved yet.
+- **Which review comes before a PR**: agent-toolkit's `self-review`, or `/code-review` as [the review flow](../development/review-flow.md) asks today. Not both.
 - **How many sessions at once.** The owner named three repositories together. On their computer, more than two sessions that run test suites together made the suites fail from the load. Leaning on each repository's CI for the heavy suites may lift that: to be measured.
 - **How the phone reaches the page**: a private network app, free for one person, is the likely way. Not tried.
 - **How a repository receives the shared rules**: copied in by a pull request, or read from here.

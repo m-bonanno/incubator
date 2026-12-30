@@ -36,5 +36,6 @@ The Agent SDK 0.3.358, from a program, in a folder of a repository: Claude Code 
 - The sessions Incubator starts are its own. Whether the Claude app lists them too is not documented.
 - With the computer off nothing runs. The page can only show the last state.
 - **To settle by the trial**: the SDK's own copy of Claude Code, or the one the person installed. The second is the reading of the legal page above.
+- **To settle by the trial**: where a session runs. An issue written by a stranger can tell it to do harm, and Claude Code's [sandbox](https://code.claude.com/docs/en/sandboxing) does not run on native Windows and covers only its Bash commands. On Windows that points to WSL2 or a container, with Claude Code installed and signed in there.
 - The page listens on `127.0.0.1` only. How the phone reaches it is a decision of its own, with its ADR.
 - ViraUI is free of charge and not open source, by its [terms](https://viraui.dev/terms-conditions). It is a dependency installed from npm: none of its code is copied here.
