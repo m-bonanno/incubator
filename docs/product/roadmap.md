@@ -48,7 +48,6 @@ The rules it follows: [the flow](./flow.md).
 
 ## Open for the owner
 
-- **The flow itself**: [proposed](./flow.md), not approved yet.
 - **Which review comes before a PR**: agent-toolkit's `self-review`, or `/code-review` as [the review flow](../development/review-flow.md) asks today. Not both.
 - **How many sessions at once.** The owner named three repositories together. On their computer, more than two sessions that run test suites together made the suites fail from the load. Leaning on each repository's CI for the heavy suites may lift that: to be measured.
 - **How the phone reaches the page**: a private network app, free for one person, is the likely way. Not tried.
