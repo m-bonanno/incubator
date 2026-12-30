@@ -29,7 +29,7 @@ The owner sets the size when marking the issue. An issue written by someone else
 | **Your OK**             | Nothing. It waits                                                                                                                              | The owner approves, or sends it back                                                       |
 | **Merged and released** | The program merges. The repository's own release follows                                                                                       | A tag holds the commit, or the change is of a type that releases nothing (`docs`, `chore`) |
 
-The steps of Preparation and Work are the skills of [agent-toolkit](../../.claude/skills/README.md), each in a new session, as their author proposes them.
+The steps of Preparation and Work are the skills of [agent-toolkit](../../.claude/skills/README.md), each in a new session. **One departure, for the owner to accept**: `execute-plan-tasks` stops after each task so that a person reviews it. Here the yes to the plan lets the tasks follow one another, each with its own proof; the review comes at the end, with fresh eyes, and the owner's at the merge.
 
 **One issue can give several PRs.** Each group of tasks becomes a sub-issue with a PR of its own, so a merged PR closes its part and never the whole issue. A group starts when the groups it depends on are merged, from the updated base. Independent groups can go side by side.
 
@@ -93,7 +93,7 @@ An issue can be written by anyone, and a session reads it. So:
 1. A session runs in a closed environment, where it reaches its own copy of one repository and nothing else of the computer. Without it, no session starts.
 2. A session has no GitHub credential. It never pushes, approves or merges: the program does.
 3. The program never runs a repository's own scripts outside that environment, its git hooks included.
-4. Marking an issue fixes the text that was read. If the text changes, the issue goes back to triage.
+4. Marking an issue fixes the text that was read. If the text changes while the issue waits in the queue, it goes back to triage. Once the work has begun, the session goes on with the text that was read, and the owner is told that it changed.
 5. A change to the rules of the work (`.github`, `.claude`, `CLAUDE.md`, hooks, package scripts, lockfiles) stops before it takes effect, and is shown to the owner alone.
 6. The page answers only to this computer and to the devices the owner paired, never by address alone.
 7. What a session writes for the public is searched for private data before it leaves the computer.
