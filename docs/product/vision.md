@@ -6,7 +6,7 @@ Open one page, sign in once, and lead the work of Claude Code on all your reposi
 
 ## The picture
 
-The idea comes from "Software Factory 101", a video of an animated page that explains a software factory. That page is an illustration with invented numbers. Incubator keeps its picture and puts real work in it:
+The idea comes from "Software Factory 101", a video of an animated page that explains a software factory. That page is an illustration with invented numbers. Monster Oven keeps its picture and puts real work in it:
 
 | In the picture | Here                                                                                       |
 | -------------- | ------------------------------------------------------------------------------------------ |
