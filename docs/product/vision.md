@@ -18,6 +18,8 @@ The idea comes from "Software Factory 101", a video of an animated page that exp
 | Company brain  | The lessons: one for each piece of work, and the few that become a rule                    |
 | Self-healing   | What breaks after a merge comes back as an issue, to be triaged by the owner               |
 
+How an issue travels through it, and what can be moved by hand: [the flow](./flow.md).
+
 At the top, before the drawing: what waits for the owner, and for how long.
 
 ## What it is not

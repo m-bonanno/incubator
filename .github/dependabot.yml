@@ -14,6 +14,9 @@ updates:
     ignore:
       - dependency-name: conventional-changelog-conventionalcommits
         update-types: ['version-update:semver-major']
+      # The types follow the Node the project runs on.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     target-branch: develop
