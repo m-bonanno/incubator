@@ -101,6 +101,6 @@ An issue can be written by anyone, and a session reads it. So:
 
 ## Where it comes from
 
-A first draft was read by five reviewers, each on one subject: CI/CD, agent-toolkit, architecture, interaction, security. Their claims that changed the flow were checked at the source. The largest corrections: merging one at a time, the sub-issues, the closed environment, the journal, and a line of stations in place of a circle.
+A first draft was read by five reviewers, each on one subject: CI/CD, agent-toolkit, architecture, interaction, security. The claims that weigh most were checked at the source; the rest is for the trial to prove. The largest corrections: merging one at a time, the sub-issues, the closed environment, the journal, and a line of stations in place of a circle.
 
 A page to touch, with invented data, was built with ViraUI and tried with the mouse, the keyboard and a phone's width. It is not in the repository.
