@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { startApp } from '../../src/app.ts';
 
 const REAL = join(import.meta.dirname, '../../src/engine-entry.ts');
@@ -9,6 +9,6 @@ const { TEST_ENGINE = '', TEST_ENGINE_WHILE } = process.env;
 startApp({
   get engineEntry() {
     if (TEST_ENGINE_WHILE !== undefined && !existsSync(TEST_ENGINE_WHILE)) return REAL;
-    return join(import.meta.dirname, TEST_ENGINE);
+    return resolve(import.meta.dirname, TEST_ENGINE);
   },
 });

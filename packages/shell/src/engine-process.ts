@@ -22,7 +22,8 @@ const LIMITS = {
   // The first start after an install is slow: never tuned on a warm one.
   readyMs: 30_000,
   stopMs: 5_000,
-  exitMs: 5_000,
+  // After a kill, Electron on Windows was seen to tell the end up to 5.5 s later.
+  exitMs: 10_000,
 };
 
 /** To be called as the process starts, before any of its events can be lost. */

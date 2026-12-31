@@ -1,8 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { _electron, type ElectronApplication, type Page } from 'playwright-core';
 import { endThem, processTree } from './processes.ts';
@@ -19,17 +18,14 @@ type Tree = Awaited<ReturnType<typeof processTree>>;
 
 const cleanUps: (() => Promise<void>)[] = [];
 
-/** Ends what a test left, by process id, and removes its folders. */
+/** Ends what a test left, by process id. */
 export async function cleanUp(): Promise<void> {
   for (const clean of cleanUps.splice(0).reverse()) await clean();
 }
 
-export async function newFolder(): Promise<string> {
-  const folder = await mkdtemp(join(tmpdir(), 'monster-oven-app-'));
-  cleanUps.push(() =>
-    rm(folder, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }),
-  );
-  return folder;
+/** In the folder of the whole run, which global-setup.ts makes and removes. */
+export function newFolder(): Promise<string> {
+  return mkdtemp(join(process.env.APP_TESTS_FOLDER ?? '', 'test-'));
 }
 
 function collect(child: ChildProcess): () => string {
