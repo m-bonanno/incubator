@@ -6,16 +6,16 @@ The owner chose one delivery with everything in it ([decision 19](./decisions.md
 
 ## 0. What is uncertain, tried first
 
-| State | What                                                                                                                                                                         |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ✅    | Read the state and the steps of the sessions from a program: three sessions in 0.1 s                                                                                         |
-| ✅    | Read a repository's issues and pull requests through `gh`: 0.8 s                                                                                                             |
-| ✅    | Start the installed Claude Code from a program, signed in by the person, with the model of each step                                                                         |
-| ✅    | Get a session's question in the program, send the answer back, stop the session, resume it                                                                                   |
-| ✅    | Send a skill's command from the program, for those that only a person can start: four begun, none run to its end                                                             |
-| 🟡    | Tell success, an error, a sign-out and the plan's usage limit apart. The limit was not seen, only its types                                                                  |
-| ✅    | Keep a session in a closed environment on Windows: a `wslc` container, signed in, one repository, no credential ([ADR 0002](../adr/0002-a-closed-environment-on-windows.md)) |
-| ⬜    | See the page from the phone, away from home, at no cost                                                                                                                      |
+| State | What                                                                                                                                                                                |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ✅    | Read the state and the steps of the sessions from a program: three sessions in 0.1 s                                                                                                |
+| ✅    | Read a repository's issues and pull requests through `gh`: 0.8 s                                                                                                                    |
+| ✅    | Start the installed Claude Code from a program, signed in by the person, with the model of each step                                                                                |
+| ✅    | Get a session's question in the program, send the answer back, stop the session, resume it                                                                                          |
+| ✅    | Send a skill's command from the program, for those that only a person can start: four begun, none run to its end                                                                    |
+| 🟡    | Tell success, an error, a sign-out and the plan's usage limit apart. The limit was not seen, only its types                                                                         |
+| ✅    | Keep a session in a closed environment on Windows: a `wslc` container, signed in, one repository, no GitHub credential ([ADR 0002](../adr/0002-a-closed-environment-on-windows.md)) |
+| ⬜    | See the page from the phone, away from home, at no cost                                                                                                                             |
 
 ## 1. The engine
 
@@ -54,3 +54,4 @@ The rules it follows: [the flow](./flow.md).
 - **How the phone reaches the page**: a private network app, free for one person, is the likely way. Not tried.
 - **Whether it can be given to others as it is**, each with their own Claude plan: Anthropic's page can be read both ways ([ADR 0001](../adr/0001-a-program-on-the-computer.md#consequences)). To be asked of Anthropic before section 4.
 - **How a repository receives the shared rules**: copied in by a pull request, or read from here.
+- **How a session keeps its own Claude Code state in the closed environment**, so sessions do not share one `/root/.claude` (settings, hooks, skills, transcripts) — a config directory per session, with at most the sign-in in common — and whether a session gets its own clone or a bind-mounted worktree. Left by [ADR 0002](../adr/0002-a-closed-environment-on-windows.md), to try before sessions start.
