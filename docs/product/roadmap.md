@@ -32,7 +32,7 @@ The rules it follows: [the flow](./flow.md).
 
 ## 2. The page
 
-- 🟡 The app that opens: one command, the engine, the page and the window ([ADR 0003](../adr/0003-the-engine-the-page-and-the-window.md))
+- ✅ The app that opens: one command, the engine, the page and the window ([ADR 0003](../adr/0003-the-engine-the-page-and-the-window.md))
 - 🟡 The bar: steps and checks (`packages/core`, `progressOf`)
 - 🟡 The factory, still when nothing runs, with the cards that can be moved. Today: its six stations, empty
 - ⬜ One session up close
