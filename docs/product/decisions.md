@@ -68,3 +68,18 @@ What does not change: the tasks of an approved plan follow one another by themse
 ## Where a session runs, 31 December 2026
 
 35. **A session runs in a `wslc` container, not a WSL2 distribution.** Shown the trial of [issue 10](https://github.com/m-bonanno/monster-oven/issues/10) — a distribution reaches the computer's files even locked down, a container reaches nothing of Windows and costs nothing — and asked on which to run the sessions, the owner chose "Il contenitore wslc". The choice and what it means: [ADR 0002](../adr/0002-a-closed-environment-on-windows.md).
+
+## The app that opens, 31 December 2026
+
+Asked while [issue 11](https://github.com/m-bonanno/monster-oven/issues/11) was prepared, each with a recommended answer. How it is made: [ADR 0003](../adr/0003-the-engine-the-page-and-the-window.md).
+
+36. **The first page already has the six stations, empty.** "Subito le stazioni", over a page with only the logo and a sentence.
+37. **A second start brings the open window to the front, and a wrong request reads nothing either.** "Sì, tieni entrambe".
+38. **The engine's first command is to stop, and the state can be read.** "Arresto e stato", over a command made for the tests.
+39. **The window stops the engine with that same request.** "Con la stessa richiesta", over a message between processes.
+40. **The page's sandbox is never off.** "Sempre accesa". Where Ubuntu refuses it, the remedy is for this app alone: "Solo per questa app".
+41. **A button starts the engine again, and it never starts again by itself. The page is light or dark as the computer is set.** "Confermo entrambe".
+42. **With the keyboard, an empty page is scrolled.** "Scorrimento", over a Tab stop on each station.
+43. **What closing the window does once sessions run is settled with issue 14.** "Issue 14".
+44. **The tests of the real app are in the gates, on the owner's computer too.** "Sì, anche sul mio PC", over GitHub only.
+45. **On Linux the engine keeps the one variable that Chromium adds by itself.** "Keep it, write it down", over deleting it. This question was asked in English.

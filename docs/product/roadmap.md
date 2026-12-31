@@ -32,8 +32,9 @@ The rules it follows: [the flow](./flow.md).
 
 ## 2. The page
 
+- ✅ The app that opens: one command, the engine, the page and the window ([ADR 0003](../adr/0003-the-engine-the-page-and-the-window.md))
 - 🟡 The bar: steps and checks (`packages/core`, `progressOf`)
-- ⬜ The factory, still when nothing runs, with the cards that can be moved
+- 🟡 The factory, still when nothing runs, with the cards that can be moved. Today: its six stations, empty
 - ⬜ One session up close
 - ⬜ What waits for the owner
 - ⬜ The first opening: Claude Code, then GitHub
@@ -53,5 +54,6 @@ The rules it follows: [the flow](./flow.md).
 - **How many sessions at once.** The owner named three repositories together. On their computer, more than two sessions that run test suites together made the suites fail from the load. Leaning on each repository's CI for the heavy suites may lift that: to be measured.
 - **How the phone reaches the page**: a private network app, free for one person, is the likely way. Not tried.
 - **Whether it can be given to others as it is**, each with their own Claude plan: Anthropic's page can be read both ways ([ADR 0001](../adr/0001-a-program-on-the-computer.md#consequences)). To be asked of Anthropic before section 4.
+- **What closing the window does once sessions run.** Today it ends everything. To be settled in [issue 14](https://github.com/m-bonanno/monster-oven/issues/14), the first where work starts by itself.
 - **How a repository receives the shared rules**: copied in by a pull request, or read from here.
 - **How a session keeps its own Claude Code state in the closed environment**, so sessions do not share one `/root/.claude` (settings, hooks, skills, transcripts) — a config directory per session, with at most the sign-in in common — and whether a session gets its own clone or a bind-mounted worktree. Left by [ADR 0002](../adr/0002-a-closed-environment-on-windows.md), to try before sessions start.

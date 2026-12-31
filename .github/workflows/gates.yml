@@ -35,4 +35,28 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run gates
+
+      # The README's own remedy, on the system that needs it. The setting that restricts every program is
+      # only read here, to show that it does not change.
+      - name: Let this checkout's Electron use its sandbox
+        if: runner.os == 'Linux'
+        run: |
+          restriction() { sysctl -n kernel.apparmor_restrict_unprivileged_userns; }
+          before="$(restriction)"
+          echo "Restriction before: $before"
+          sh scripts/ubuntu-sandbox.sh
+          after="$(restriction)"
+          echo "Restriction after: $after"
+          [ "$before" = "$after" ]
+          echo "::notice::Ubuntu's restriction on user namespaces was lifted for the Electron of this checkout only, for this run. The setting for every other program is unchanged: $after."
+      # The tests of the real app need a screen, and a window manager to minimise and focus a window.
+      - name: Install a window manager
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends openbox
+
+      - name: Gates
+        if: runner.os == 'Linux'
+        run: xvfb-run -a sh -c 'openbox & npm run gates'
+      - name: Gates
+        if: runner.os == 'Windows'
+        run: npm run gates

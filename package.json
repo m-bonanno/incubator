@@ -5,27 +5,30 @@
   "description": "A software factory on your own computer: one page to see and lead the Claude Code sessions that work on your repositories",
   "license": "MIT",
   "workspaces": [
-    "packages/core"
+    "packages/*"
   ],
   "engines": {
     "node": ">=24"
   },
   "scripts": {
     "prepare": "husky",
+    "start": "npm run build && electron packages/shell",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
-    "gates": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage"
+    "build": "npm run build --workspaces --if-present",
+    "test": "vitest run --project unit",
+    "test:coverage": "vitest run --project unit --coverage",
+    "test:app": "npm run build && vitest run --project app",
+    "gates": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run test:app"
   },
   "lint-staged": {
     "*.{ts,tsx}": [
       "eslint --fix",
       "prettier --write"
     ],
-    "*.{js,mjs,json,md,yml}": "prettier --write"
+    "*.{js,mjs,cjs,json,md,yml,html}": "prettier --write"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
