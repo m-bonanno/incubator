@@ -1,0 +1,68 @@
+# ADR 0004 — GitHub, through `gh`
+
+- **Date**: 31 December 2026
+- **Status**: proposed with the plan of [issue 12](https://github.com/m-bonanno/monster-oven/issues/12)
+
+## Context
+
+Monster Oven has to read the person's repositories, their issues, their pull requests (PRs) and their checks. It never reads, keeps or passes on a credential. The person already has [`gh`](https://cli.github.com), GitHub's own program, signed in on their computer.
+
+## Decision
+
+### The process
+
+**`gh` is a process of the engine, one for each read.** It starts in one place, `packages/engine/src/gh.ts`, never through a shell, and it is given 30 seconds at most.
+
+**What it can be asked is a closed list**, `packages/engine/src/calls.ts`, all of it reads, on `github.com` only. It is never asked for its credential. A query is constant, and its values travel beside it on the standard input. A name in an address is encoded. So nothing that GitHub or the person wrote is ever an argument, and `gh` replaces nothing in it.
+
+**A repository is asked for by GitHub's number, never by its name**: a renamed one is still found, and another that takes its old name is never read in its place.
+
+**It ends with the engine**:
+
+| System  | How                                                                                                                                                              |
+| ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Both    | At the stop, the engine kills what still runs before it closes                                                                                                   |
+| Windows | Node puts what it starts in a job that ends with its process, so a killed engine leaves none                                                                     |
+| Linux   | A child outlives a parent that is killed. So `gh` is started as `setpriv --pdeathsig KILL -- gh …`: the system ends it. `setpriv` is in the package `util-linux` |
+
+**It starts in the app's data folder**, not where the app was started: nothing of its own is left there, and Windows, which looks in the current folder before `PATH`, takes no other `gh.exe`.
+
+**How it failed is told from what GitHub answered and from the exit code.** The words of `gh` are looked at for one case, a configuration that it cannot read, and are never logged or shown: they can hold the address of a proxy, password included. The log has the name of the read and the kind of failure.
+
+### The variables
+
+The engine's closed list of [ADR 0003](./0003-the-engine-the-page-and-the-window.md) grows by name:
+
+| Variable                                                                                       | Why                                                                                            | Does `gh` get it? |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------- |
+| `MONSTER_OVEN_PAGE`                                                                            | The folder of the page                                                                         | No                |
+| `MONSTER_OVEN_DATA`                                                                            | The app's data folder: `gh` starts there, and the profiles will be kept there                  | No                |
+| `PATH`                                                                                         | To find `gh`                                                                                   | Yes               |
+| `SystemRoot`, `APPDATA`, `LOCALAPPDATA`, on Windows                                            | What Windows needs, where `gh` finds its sign-in, and where it keeps its own files             | Yes               |
+| `HOME`, elsewhere                                                                              | The same                                                                                       | Yes               |
+| `GH_CONFIG_DIR`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME`                                           | The same, where the person has moved them                                                      | Yes               |
+| `HTTPS_PROXY`, `HTTP_PROXY`, `NO_PROXY`, and the same in small letters where a name has a case | Without them `gh` finds no network behind a proxy. An address can hold a password: see above   | Yes               |
+| `GH_TELEMETRY=0`                                                                               | Monster Oven's reads send no usage statistics to GitHub, whatever the person set for their own | Only `gh`         |
+| `DBUS_SESSION_BUS_ADDRESS`, that Chromium sets on Linux to `disabled:`                         | It would keep `gh` from the system's keyring                                                   | No                |
+| `GH_TOKEN`, `GITHUB_TOKEN`, `GH_HOST` and anything else                                        | A token found in a variable is not passed on                                                   | Neither gets it   |
+
+### The answers
+
+**A list that is not whole says so.** An organisation can ask for its single sign-on (SAML), and GitHub then leaves its repositories out. The others are listed, and the answer has `whole: false`. GitHub documents this for REST, in the header `X-GitHub-SSO`. In GraphQL it was seen only in [an issue of `gh`](https://github.com/cli/cli/issues/11001), as an error beside the data. Both are looked for, and any other error is a failure: a part never passes for the whole.
+
+Every answer under `/api/` has `cache-control: no-store`. Without it Chromium writes the answers, with the titles that they will hold, inside the app's data.
+
+### Decided, and not built yet
+
+These come with the next parts of issue 12:
+
+- **The profiles are kept in a file of their own**, `profiles.json`, in the app's data folder, apart from the journal of [issue 13](https://github.com/m-bonanno/monster-oven/issues/13): a journal only grows, and a profile has to be forgotten when its repository is taken off.
+- **One way out of the window**: an address of `https://github.com/`, and of no other site, opens in the person's own browser. The window still goes nowhere.
+- **A new dependency, `yaml`**: it reads the workflow files, to see which ones make a release. It is ISC and has no dependency of its own.
+
+## Consequences
+
+- `gh`, signed in, is needed on the computer, and on Linux `util-linux` too. Nothing is installed or signed in by Monster Oven: that is [issue 22](https://github.com/m-bonanno/monster-oven/issues/22)'s.
+- The tests of the real app use a stand-in for `gh`, a copy of Node with that name in a `PATH` of its own. Only `npm run test:github`, outside the gates, uses the real one, with the sign-in of who runs it.
+- No organisation that asks for its single sign-on was tried.
+- `gh` on Linux with a person's sign-in in the system's keyring was not tried yet.

@@ -220,11 +220,26 @@ describe('the start of the real app', () => {
     await (await app.page()).getByText('Nessun repository ancora').waitFor();
     expect(await app.electron.evaluate(() => process.env.MADE_UP_VARIABLE)).toBe('made-up');
     const names = /The engine has (\[.*\])\./.exec(app.log())?.[1];
+    // The person who runs the tests can have set these.
+    const theirs = [
+      'GH_CONFIG_DIR',
+      'XDG_CONFIG_HOME',
+      'XDG_STATE_HOME',
+      ...['HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY'].flatMap((name) =>
+        process.platform === 'win32' ? [name] : [name, name.toLowerCase()],
+      ),
+    ].filter((name) => process.env[name] !== undefined);
     expect(JSON.parse(names ?? 'null')).toEqual(
-      process.platform === 'win32'
-        ? ['MONSTER_OVEN_PAGE', 'SystemRoot']
-        : // Chromium sets the first by itself, to the fixed text `disabled:`.
-          ['DBUS_SESSION_BUS_ADDRESS', 'MONSTER_OVEN_PAGE'],
+      [
+        'MONSTER_OVEN_DATA',
+        'MONSTER_OVEN_PAGE',
+        'PATH',
+        ...theirs,
+        ...(process.platform === 'win32'
+          ? ['APPDATA', 'LOCALAPPDATA', 'SystemRoot']
+          : // Chromium sets the first by itself, to the fixed text `disabled:`.
+            ['DBUS_SESSION_BUS_ADDRESS', 'HOME']),
+      ].sort(),
     );
   });
 });

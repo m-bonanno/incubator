@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest';
+import * as calls from './calls.ts';
+import type { Call } from './calls.ts';
+
+const NAMES = ['{owner}', '{branch}', 'a/b', '@file', '--method', '; rm -rf', '$(made-up)', '-f'];
+
+const every = (text: string): Call[] => [
+  calls.branch(7, text),
+  calls.protection(7, text),
+  calls.rules(7, text, 2),
+  calls.workflows(7, 2),
+  calls.mine(text),
+  calls.profile(text, text),
+  calls.branches(text, text),
+  calls.seenChecks(text, text),
+];
+
+describe('the closed list of calls', () => {
+  it('has all of them in this test', () => {
+    const made = Object.values(calls).filter((value) => typeof value === 'function');
+    expect(every('made-up')).toHaveLength(made.length);
+    expect(new Set(every('made-up').map(({ name }) => name)).size).toBe(made.length);
+  });
+
+  it.each(NAMES)('only reads, and gives gh nothing of %s as an argument', (text) => {
+    for (const { args, input } of every(text)) {
+      expect(args.slice(0, 1)).toEqual(['api']);
+      expect(args).toEqual(expect.arrayContaining(['--include', '--hostname', 'github.com']));
+      // The whole list of the flags: so neither `--method`, `-X`, `-f`, `-F` nor `--jq`.
+      expect(args.filter((arg) => arg.startsWith('-'))).toEqual(
+        input === undefined
+          ? ['--include', '--hostname']
+          : ['--include', '--hostname', '--input', '-'],
+      );
+      expect(args).not.toContain('auth');
+      expect(args).not.toContain(text);
+
+      if (input === undefined) {
+        const address = args.at(-1) ?? '';
+        expect(address).toMatch(/^repositories\/7\/[\w./%?=&$()*'!~-]+$/);
+        if (encodeURIComponent(text) !== text) expect(address).not.toContain(text);
+        continue;
+      }
+      const { query, variables } = JSON.parse(input) as { query: string; variables: unknown };
+      expect(query).toMatch(/^(query|fragment)\b/);
+      expect(query).not.toMatch(/mutation/i);
+      expect(query).not.toContain(text);
+      expect(query).toContain('rateLimit{cost remaining limit resetAt}');
+      expect(JSON.stringify(variables)).toContain(text);
+    }
+  });
+
+  it('puts a name in an address encoded, and asks for whole pages', () => {
+    expect(calls.branch(7, 'docs/6-the-flow').args.at(-1)).toBe(
+      'repositories/7/branches/docs%2F6-the-flow',
+    );
+    expect(calls.protection(7, 'a/b').args.at(-1)).toBe('repositories/7/branches/a%2Fb/protection');
+    expect(calls.rules(7, 'a/b', 3).args.at(-1)).toBe(
+      'repositories/7/rules/branches/a%2Fb?per_page=100&page=3',
+    );
+    expect(calls.workflows(7, 1).args.at(-1)).toBe(
+      'repositories/7/actions/workflows?per_page=100&page=1',
+    );
+  });
+
+  it.each([1.5, -1, 0, Number.NaN, 2 ** 53, '7/../../user' as unknown as number])(
+    'refuses the number %s',
+    (id) => {
+      expect(() => calls.branch(id, 'made-up')).toThrow('number');
+      expect(() => calls.protection(id, 'made-up')).toThrow('number');
+      expect(() => calls.rules(id, 'made-up', 1)).toThrow('number');
+      expect(() => calls.workflows(id, 1)).toThrow('number');
+    },
+  );
+});
