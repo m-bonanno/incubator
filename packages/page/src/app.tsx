@@ -1,4 +1,4 @@
-import type { State } from '@monster-oven/core';
+import { isToConfirm, type State } from '@monster-oven/core';
 import { useBreakpoints } from '@viraui/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AddRepository, ProfilePage, type One } from './add-repository.tsx';
@@ -81,8 +81,9 @@ export function App({ first }: { readonly first: State | undefined }) {
       onAdd={() => {
         setShown({ page: 'adding' });
       }}
-      onProfile={({ id, name }) => {
-        setShown({ page: 'profile', one: { id, name } });
+      onProfile={(repository) => {
+        const { id, name } = repository;
+        setShown({ page: 'profile', one: { id, name, toConfirm: isToConfirm(repository) } });
       }}
       onRemove={async (id) => {
         const answer = await remove(id);

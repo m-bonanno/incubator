@@ -351,3 +351,63 @@ describe('what GitHub tells', () => {
     expect(page(looked()).text).not.toContain('non gestito');
   });
 });
+
+describe('the rules that changed', () => {
+  const choices = {
+    base: 'main',
+    way: 'squash',
+    checks: [],
+    release: { how: 'never' },
+  } as const;
+  const approvals = {
+    point: 'approvals',
+    before: { count: 0, whole: true },
+    after: { count: 1, whole: true },
+  } as const;
+  const release = {
+    point: 'release',
+    before: { how: 'never' },
+    after: { is: 'possible', by: ['.github/workflows/release.yml'] },
+  } as const;
+
+  it('come first, with before and now, and are confirmed as new', () => {
+    const { text, html, canConfirm } = page(of({}, { choices, changes: [approvals] }));
+    expect(text).toContain(
+      'Le regole di acme/shop sono cambiate Su GitHub non sono più come le avevi confermate.',
+    );
+    expect(text).toContain('1 regola cambiata Approvazioni richieste Prima Nessuna Adesso 1');
+    expect(text.indexOf('1 regola cambiata')).toBeLessThan(text.indexOf('Da controllare'));
+    expect(text).toContain('Conferma le regole nuove');
+    expect(text).toContain('Finché non confermi');
+    expect(html).toContain('href="https://github.com/acme/shop"');
+    expect(canConfirm).toBe(true);
+  });
+
+  it('cannot be confirmed before the person chooses again what depends on them', () => {
+    const now = of({}, { choices, changes: [approvals, release] });
+    expect(page(now).text).toContain('2 regole cambiate');
+    expect(page(now)).toMatchObject({
+      canConfirm: false,
+      reason: 'Prima scegli quando esce una versione',
+    });
+    expect(page(now, { release: { how: 'by hand' } }).canConfirm).toBe(true);
+  });
+
+  it('are still told while another base is looked at', () => {
+    const gone = {
+      point: 'base',
+      before: { name: 'old', is: 'there' },
+      after: { name: 'old', is: 'gone' },
+    } as const;
+    const { text } = page(looked({}, { choices }), {}, { changes: [gone] });
+    expect(text).toContain('Prima old Adesso Non è più su GitHub: scegli un altro ramo');
+  });
+
+  it('are none when GitHub went back before the page was opened', () => {
+    const { text } = page(looked({}, { choices }), {}, { toConfirm: true });
+    expect(text).toContain(
+      'Il profilo di acme/shop Su GitHub è tornato tutto come lo avevi confermato: non devi riconfermare niente.',
+    );
+    expect(text).not.toContain('Prima ');
+  });
+});

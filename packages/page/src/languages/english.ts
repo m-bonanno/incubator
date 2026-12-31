@@ -37,6 +37,7 @@ export const english = {
     notRead: 'Not read yet',
     notReadOf: (names: string) => `Not read yet: ${names}`,
     notReadable: 'cannot be read',
+    rulesNotRead: 'The rules on GitHub could not be read again: a change may not show here yet.',
     noState: 'The state cannot be read',
     noProfiles: 'The saved profiles cannot be read. Until they can, you cannot add repositories.',
     fileIs: (path: string) => `The file is ${path}`,
@@ -109,7 +110,8 @@ export const english = {
     draft: 'Draft',
     by: (author: string) => `by ${author}`,
     noAuthor: 'deleted account',
-    rules: 'By the rules you confirmed: if they change on GitHub, it does not show here yet.',
+    rules:
+      'By the rules you confirmed and those that GitHub has now, read again about every five minutes.',
     green: 'Green',
     red: 'Red',
     waiting: 'Waiting',
@@ -357,6 +359,38 @@ export const english = {
     leave: 'If you leave now',
     leaveAdded: 'The profile you confirmed stays.',
     leaveNew: 'Nothing is added. Nothing changes on GitHub.',
+  },
+
+  /** The rules that are no longer as they were confirmed. */
+  changed: {
+    chip: 'To confirm again',
+    mark: 'rules to confirm again',
+    toConfirm: 'Rules to confirm again',
+    toConfirmOf: (name: string) => `${name}: rules to confirm again`,
+    held: (many: number) =>
+      `${many === 1 ? '1 rule has' : `${String(many)} rules have`} changed on GitHub. Until you confirm, nothing new starts here and nothing is merged.`,
+    see: 'See what changed',
+    title: (name: string) => `The rules of ${name} have changed`,
+    sentence: 'On GitHub they are no longer as you confirmed them.',
+    asBefore:
+      'On GitHub everything is again as you confirmed it: you have nothing to confirm again.',
+    count: (many: number) => (many === 1 ? '1 rule changed' : `${String(many)} rules changed`),
+    before: 'Before',
+    now: 'Now',
+    until:
+      'Until you confirm, nothing new starts in this repository and nothing is merged. Its issues and PRs are still read.',
+    goesAway: 'If everything on GitHub goes back as it was, this notice goes away by itself.',
+    confirm: 'Confirm the new rules',
+    open: 'Open on GitHub',
+    defaultBranch: 'Default branch on GitHub',
+    baseGone: 'It is no longer on GitHub: choose another branch',
+    baseRenamed: (to: string) => `It is now called “${to}”`,
+    added: (names: string) => `New: ${names}`,
+    gone: (names: string) => `No longer there: ${names}`,
+    otherValue: (names: string) => `With another value: ${names}`,
+    workflowGone: 'The workflow is no longer on this branch',
+    workflowOff: 'The workflow is turned off',
+    canRelease: (files: string) => `There is something new that can release: ${files}`,
   },
 
   /** The page shown in place of the others when there is no engine. */

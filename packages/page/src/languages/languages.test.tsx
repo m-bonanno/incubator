@@ -122,11 +122,16 @@ const factory = (state: Parameters<typeof Factory>[0]['state'], wide: boolean) =
   />
 );
 const now = looked();
+const changes = [
+  { point: 'account', before: 'administrator', after: 'write' },
+  { point: 'release', before: { how: 'never' }, after: { is: 'possible', by: ['FILE'] } },
+] as const;
 
 describe('every word of a page is of its language', () => {
   const some = [
     added(1, 'acme/shop', { open: read }),
-    added(2, 'acme/site', { failure: { kind: 'not found' } }),
+    added(2, 'acme/site', { failure: { kind: 'not found' }, changes }),
+    added(3, 'acme/tools', { rulesNotRead: true }),
   ];
 
   it.each([true, false])('in the factory, wide: %s', (wide) => {
@@ -140,7 +145,9 @@ describe('every word of a page is of its language', () => {
           factory(undefined, wide),
         ].flatMap(strangers),
       ),
-    ).toEqual(new Set([...(wide ? ['Monster', 'Oven'] : []), 'shop', 'site', 'TITLE', 'PR']));
+    ).toEqual(
+      new Set([...(wide ? ['Monster', 'Oven'] : []), 'shop', 'site', 'tools', 'TITLE', 'PR']),
+    );
   });
 
   it('where a repository is chosen', () => {
@@ -158,10 +165,11 @@ describe('every word of a page is of its language', () => {
     ).toEqual([]);
   });
 
-  it('in the profile', () => {
+  it.each([false, true])('in the profile, with rules that changed: %s', (changed) => {
     const form = (
       <ProfileForm
         looked={now}
+        {...(changed ? { changes } : { toConfirm: true })}
         base={now.facts.base.name}
         draft={draftOf(now)}
         reading={false}
@@ -173,7 +181,7 @@ describe('every word of a page is of its language', () => {
       />
     );
     const checks = now.facts.checks.list.map(({ name }) => name);
-    const told = new Set([...checks, ...now.offered, now.facts.base.name]);
+    const told = new Set([...checks, ...now.offered, now.facts.base.name, 'FILE']);
     expect(strangers(form).filter((word) => !told.has(word))).toEqual([]);
   });
 
