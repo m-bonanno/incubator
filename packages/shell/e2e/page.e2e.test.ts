@@ -35,7 +35,10 @@ describe('the page of the real app', () => {
     expect(stations.map((text) => text.split(/\s*\n\s*/)[0])).toEqual(NUMBERED);
     expect(await page.locator('body').innerText()).not.toMatch(/Niente qui|Nessun|Letto/);
     const controls = page.locator('button, a, input, select, textarea, [tabindex]');
-    expect(await controls.allInnerTexts()).toEqual(['Italiano', 'Aggiungi un repository']);
+    const names = await controls.evaluateAll((all) =>
+      all.map((one) => one.getAttribute('aria-label') ?? one.textContent),
+    );
+    expect(names).toEqual(['Lingua: Italiano', 'Aggiungi un repository']);
   });
 
   it('is one ordered list of six named items for a screen reader', async () => {
