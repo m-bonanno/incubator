@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { askMine, confirm, look, remove } from './ask.ts';
+import { askMine, confirm, look, remove, retryJournal, setJournalAside } from './ask.ts';
 
 const answers = (status: number, body?: unknown) => {
   const fetched = vi.fn(() =>
@@ -40,6 +40,15 @@ describe('what the page asks of the engine', () => {
     fetched = answers(204);
     expect(await remove(7)).toEqual({ value: undefined });
     expect(sent(fetched)).toEqual(['POST', '/api/remove', { id: 7 }]);
+  });
+
+  it('is the journal set aside, or tried again, and whether it was done', async () => {
+    let fetched = answers(204);
+    expect(await setJournalAside()).toEqual({ value: undefined });
+    expect(sent(fetched)).toEqual(['POST', '/api/journal/set-aside', {}]);
+    fetched = answers(409);
+    expect(await retryJournal()).toHaveProperty('problem');
+    expect(sent(fetched)).toEqual(['POST', '/api/journal/retry', {}]);
   });
 
   it.each([

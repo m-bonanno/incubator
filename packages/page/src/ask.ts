@@ -32,3 +32,7 @@ export const confirm = (what: {
 }) => ask<undefined>('/api/confirm', what);
 
 export const remove = (id: number) => ask<undefined>('/api/remove', { id });
+
+export const setJournalAside = () => ask<undefined>('/api/journal/set-aside', {});
+
+export const retryJournal = () => ask<undefined>('/api/journal/retry', {});

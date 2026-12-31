@@ -15,7 +15,7 @@ export interface World {
   readonly asked: () => number;
   /** How many acts it was asked for and has not done yet. */
   readonly owes: () => number;
-  /** Does them. */
+  /** Does them, and answers. */
   readonly doLate: () => void;
   readonly close: () => Promise<void>;
 }
@@ -41,7 +41,10 @@ export async function openWorld(): Promise<World> {
     }
     const doIt = () => done.push({ act, decision: searchParams.get('decision') ?? '' });
     if (world.answers === 'late') {
-      late.push(doIt);
+      late.push(() => {
+        doIt();
+        say({ outcome: 'done' });
+      });
       return;
     }
     doIt();

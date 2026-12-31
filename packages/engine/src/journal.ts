@@ -20,7 +20,7 @@ import {
   type Memory,
   type Said,
 } from '@monster-oven/core';
-import { readJournal, seal } from './journal-file.ts';
+import { readJournal, seal, type ReadJournal } from './journal-file.ts';
 import { takeLead as takeRealLead, type Lead } from './lead.ts';
 
 /** What the journal asks of the disk, so that a test can make each call fail. */
@@ -162,15 +162,14 @@ export function createJournal(options: {
     memory = createMemory();
     keep = 0;
     lineEnd = false;
-    let bytes: Buffer;
+    let found: ReadJournal;
     try {
       files.remove(probe);
-      bytes = files.read(path);
+      found = readJournal(files.read(path), kinds);
     } catch (error) {
       become(codeOf(error) === 'ENOENT' ? 'usable' : 'unavailable');
       return;
     }
-    const found = readJournal(bytes, kinds);
     if (found.state === 'usable') ({ memory, keep, lineEnd } = found);
     become(found.state);
   }
@@ -306,8 +305,9 @@ export function createJournal(options: {
     while (files.exists(nameOf(n))) n++;
     try {
       files.rename(path, nameOf(n));
-    } catch {
-      return false;
+    } catch (error) {
+      // Taken away by hand: nothing is left to keep.
+      if (codeOf(error) !== 'ENOENT') return false;
     }
     become('usable');
     return true;

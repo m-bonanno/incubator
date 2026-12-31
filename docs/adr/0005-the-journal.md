@@ -7,7 +7,7 @@
 
 The program will open PRs, merge them and create issues. It can be killed at any moment, also between asking GitHub for a merge and hearing that it was done. After that it must neither forget what the owner said yes to, nor do a thing twice. [The flow](../product/flow.md) answers with a journal on the computer, written before each act.
 
-This ADR says how the journal is made. Its rules are built and proven with made-up acts. **The app does not use it yet**, and the real acts come with the later issues.
+This ADR says how the journal is made. The app starts with it since the second PR of issue 13. Its rules are proven with made-up acts, **and the app has no act yet**: the real ones come with the later issues.
 
 ## Decision
 
@@ -73,6 +73,16 @@ At each start, and each time the journal can be used again, every open act is as
 **A decision is owed one act of each kind that follows it.** An act begins for a decision when none of its kind is open, done or failed, and the world, asked at that moment, says that what was meant still holds. That one rule is both "goes on after a kill" and "can begin again". A decision that can never hold again is closed by an entry of its own, and is asked about no more.
 
 **On what happened, GitHub is right.** When it says something else than the journal about an act that has ended, an entry is added that says so. Nothing is done again because of it: the owner may have deleted on purpose what is no longer there.
+
+### In the app
+
+- **The engine is given its journal**, as it is given `gh`, and starts it before it listens. So the first answer to the page already knows its state. A journal that cannot be used never stops the engine from starting, nor the page from showing what it reads.
+- **The page is told the state, one of the five words above, and nothing else.** The entries, their ids and the reason of the system stay in the engine. The log has the state, and at most the system's code for the error.
+- **The page says it by itself.** It asks for the state every two seconds, so the notice comes and goes with no new opening. It is above the stations, with what to do: a button sets a damaged journal aside, another tries again one that is unavailable. The other two states have no button.
+- **Both buttons are requests like the others**, with the same guard. Each says only whether it was done. Setting aside does nothing with a journal that is not damaged.
+- **The app has no kind of act and no kind of decision.** So it makes no journal file by itself, and an entry of a made-up act is for it one of a newer version.
+
+The issue that adds the first act gives the journal its kinds, and makes the acts **before** the engine starts: made after, they would not hear that the journal can be used, and what a stop left open would stay open.
 
 ## What each kind of act has to say
 

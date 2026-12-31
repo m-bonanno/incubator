@@ -1,15 +1,19 @@
 import { once } from 'node:events';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { request, type IncomingHttpHeaders } from 'node:http';
-import { connect, Server, type AddressInfo } from 'node:net';
+import { connect, Server } from 'node:net';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Looked, State } from '@monster-oven/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startEngine, type Engine } from './engine.ts';
 import { GhFailure, type Answer as GitHubAnswer, type Gh } from './gh.ts';
+import { at, begin, kinds } from './fixtures/entries.ts';
 import { mineOf as mineReply, repository } from './fixtures/made-up-github.ts';
 import { pretendGh } from './fixtures/pretend-gh.ts';
+import { seal } from './journal-file.ts';
+import { createJournal } from './journal.ts';
+import { takeLead } from './lead.ts';
 
 interface Answer {
   readonly status: number | undefined;
@@ -81,8 +85,14 @@ const listed = {
   defaultBranchRef: { name: 'main' },
 };
 
-async function start(): Promise<Engine> {
-  const engine = await startEngine({ pageDir, dataDir, gh });
+const NOTHING = { repositories: [], journal: 'usable' };
+
+type JournalOptions = Partial<Parameters<typeof createJournal>[0]>;
+const journalOf = (options: JournalOptions = {}) =>
+  createJournal({ dataDir, kinds, log: () => undefined, ...options });
+
+async function start(options?: JournalOptions): Promise<Engine> {
+  const engine = await startEngine({ pageDir, dataDir, gh, journal: journalOf(options) });
   engines.push(engine);
   return engine;
 }
@@ -115,11 +125,11 @@ describe('where the engine listens', () => {
   it('holds a socket on 127.0.0.1', async () => {
     const listen = vi.spyOn(Server.prototype, 'listen');
     const engine = await start();
-    const server = listen.mock.contexts[0] as Server;
-    expect(server.address() as AddressInfo).toMatchObject({
-      address: '127.0.0.1',
-      port: engine.port,
-    });
+    // The lead of the journal listens on a name, and on no address.
+    const addresses = (listen.mock.contexts as Server[]).map((server) => server.address());
+    expect(addresses.filter((address) => typeof address === 'object')).toEqual([
+      expect.objectContaining({ address: '127.0.0.1', port: engine.port }),
+    ]);
   });
 
   // On Windows each refusal takes about two seconds.
@@ -142,6 +152,8 @@ describe.each([
   ['a look', 'POST', '/api/look'],
   ['a confirm', 'POST', '/api/confirm'],
   ['a removal', 'POST', '/api/remove'],
+  ['a journal set aside', 'POST', '/api/journal/set-aside'],
+  ['a journal tried again', 'POST', '/api/journal/retry'],
 ])('%s, asked wrongly', (_, method, path) => {
   it.each<[string, (engine: Engine) => Record<string, string>]>([
     [
@@ -160,7 +172,7 @@ describe.each([
 
     const answer = await ask(engine, 'GET', '/api/state', withSecret(engine));
     expect(answer.status).toBe(200);
-    expect(JSON.parse(answer.body)).toEqual({ repositories: [] });
+    expect(JSON.parse(answer.body)).toEqual(NOTHING);
   });
 });
 
@@ -249,11 +261,12 @@ describe('a repository, asked rightly', () => {
     await vi.waitFor(async () => {
       expect(await state()).toEqual({
         repositories: [{ id: 7, name: 'acme/made-up-7', profile, open }],
+        journal: 'usable',
       });
     });
 
     expect((await post('/api/remove', { id: 7 })).status).toBe(204);
-    expect(await state()).toEqual({ repositories: [] });
+    expect(await state()).toEqual(NOTHING);
   });
 
   it.each([
@@ -269,11 +282,11 @@ describe('a repository, asked rightly', () => {
     const path = join(dataDir, 'profiles.json');
     await writeFile(path, 'made up');
     const { post, state } = await ready();
-    expect(await state()).toEqual({ repositories: [], unreadable: path });
+    expect(await state()).toEqual({ ...NOTHING, unreadable: path });
     const answer = await post('/api/remove', { id: 7 });
     expect([answer.status, answer.body]).toEqual([409, '{"refused":"unreadable"}']);
     await rm(path);
-    expect(await state()).toEqual({ repositories: [] });
+    expect(await state()).toEqual(NOTHING);
   });
 
   it.each([
@@ -299,7 +312,7 @@ describe('a repository, asked rightly', () => {
     const exact = JSON.stringify({ id: 7 }).padEnd(65_536);
     expect((await send(exact)).status).toBe(200);
     expect(await send(`${exact} `)).toMatchObject({ status: 413, body: '' });
-    expect(await state()).toEqual({ repositories: [] });
+    expect(await state()).toEqual(NOTHING);
   });
 
   it('is not harmed by a request that ends half way', async () => {
@@ -321,7 +334,76 @@ describe('a repository, asked rightly', () => {
     await vi.waitFor(() => {
       expect(log).toHaveBeenCalled();
     });
-    expect(await state()).toEqual({ repositories: [] });
+    expect(await state()).toEqual(NOTHING);
+  });
+});
+
+describe('the journal', () => {
+  const DAMAGED = 'made up\n';
+  const NEWER = `${seal({ ...at(begin(1)), kind: 'not-known-here' })}\n`;
+  const path = () => join(dataDir, 'journal.jsonl');
+  const stateOf = async (engine: Engine) =>
+    JSON.parse((await ask(engine, 'GET', '/api/state', withSecret(engine))).body) as State;
+  const press = async (engine: Engine, act: string, body = '{}') =>
+    (await ask(engine, 'POST', `/api/journal/${act}`, withSecret(engine), body)).status;
+
+  it.each<[State['journal'], () => Promise<unknown>, JournalOptions?]>([
+    ['damaged', () => writeFile(path(), DAMAGED)],
+    ['newer', () => writeFile(path(), NEWER)],
+    ['unavailable', () => mkdir(path())],
+    [
+      'unavailable',
+      () => Promise.resolve(),
+      { takeLead: () => Promise.reject(new Error('made up')) },
+    ],
+    ['led elsewhere', () => Promise.resolve(), { takeLead: () => Promise.resolve(undefined) }],
+  ])('tells the page that it is %s, and nothing else of it', async (journal, prepare, options) => {
+    await prepare();
+    const engine = await start(options);
+    expect(await stateOf(engine)).toEqual({ repositories: [], journal });
+    expect((await ask(engine, 'GET', '/')).status).toBe(200);
+  });
+
+  it('is set aside when it is damaged, and is kept whole', async () => {
+    await writeFile(path(), DAMAGED);
+    const engine = await start();
+    expect(await press(engine, 'set-aside')).toBe(204);
+    expect(await stateOf(engine)).toEqual(NOTHING);
+    const [kept = '', ...others] = await readdir(dataDir);
+    expect([kept, others]).toEqual([expect.stringMatching(/^journal-damaged-\d+\.jsonl$/), []]);
+    expect(await readFile(join(dataDir, kept), 'utf8')).toBe(DAMAGED);
+    expect(await press(engine, 'set-aside')).toBe(409);
+  });
+
+  it('is not touched when it is newer, or is asked for in another shape', async () => {
+    await writeFile(path(), NEWER);
+    const engine = await start();
+    expect(await press(engine, 'set-aside')).toBe(409);
+    expect(await press(engine, 'set-aside', '{"file":"made-up"}')).toBe(400);
+    expect(await press(engine, 'retry')).toBe(409);
+    expect(await readdir(dataDir)).toEqual(['journal.jsonl']);
+    expect(await readFile(path(), 'utf8')).toBe(NEWER);
+  });
+
+  it('is tried again when it is asked for, with no new start', async () => {
+    await mkdir(path());
+    const engine = await start();
+    expect(await press(engine, 'retry')).toBe(409);
+    expect((await stateOf(engine)).journal).toBe('unavailable');
+    await rm(path(), { recursive: true });
+    expect(await press(engine, 'retry')).toBe(204);
+    expect(await stateOf(engine)).toEqual(NOTHING);
+    expect(await readdir(dataDir)).toEqual([]);
+  });
+
+  it('is left to another engine at the stop', async () => {
+    const engine = await start();
+    expect(await takeLead(dataDir)).toBeUndefined();
+    await ask(engine, 'POST', '/api/stop', withSecret(engine));
+    await engine.stopped;
+    const lead = await takeLead(dataDir);
+    expect(lead).toBeDefined();
+    await lead?.release();
   });
 });
 
@@ -423,6 +505,8 @@ describe('the page', () => {
 
   it('fails the start when it is missing', async () => {
     await rm(join(pageDir, 'index.html'));
-    await expect(startEngine({ pageDir, dataDir, gh })).rejects.toThrow('index.html');
+    await expect(startEngine({ pageDir, dataDir, gh, journal: journalOf() })).rejects.toThrow(
+      'index.html',
+    );
   });
 });

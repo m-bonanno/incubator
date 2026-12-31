@@ -26,7 +26,7 @@ The rules it follows: [the flow](./flow.md).
 - ⬜ An idea becomes one or more issues, through an interview ([issue 32](https://github.com/m-bonanno/monster-oven/issues/32))
 - ⬜ A queue that takes the next marked issue
 - ⬜ Questions and answers
-- 🟡 A journal, so that nothing is lost when the program or the computer stops: its rules are built and proven with made-up acts, and the app does not use it yet ([ADR 0005](../adr/0005-the-journal.md))
+- 🟡 A journal, so that nothing is lost when the program or the computer stops: the app starts with it, and says so when it cannot be used. It is proven with made-up acts only: the first real one comes with [issue 14](https://github.com/m-bonanno/monster-oven/issues/14) ([ADR 0005](../adr/0005-the-journal.md))
 - ⬜ Merge what the owner approved, one or several
 - ⬜ An issue for what breaks after a merge
 

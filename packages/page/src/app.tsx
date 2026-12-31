@@ -2,7 +2,7 @@ import { isToConfirm, type State } from '@monster-oven/core';
 import { useBreakpoints } from '@viraui/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AddRepository, ProfilePage, type One } from './add-repository.tsx';
-import { remove } from './ask.ts';
+import { remove, retryJournal, setJournalAside } from './ask.ts';
 import { Factory } from './factory.tsx';
 import { readState } from './read-state.ts';
 
@@ -25,8 +25,9 @@ export function App({ first }: { readonly first: State | undefined }) {
     const turn = latest.current;
     const next = await readState();
     // One that was asked for before an act does not hide what the act did.
-    if (turn !== latest.current) return;
-    setState((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next));
+    if (turn === latest.current)
+      setState((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next));
+    return next;
   }, []);
 
   useEffect(() => {
@@ -89,6 +90,11 @@ export function App({ first }: { readonly first: State | undefined }) {
         const answer = await remove(id);
         await refresh();
         return 'problem' in answer ? answer.problem : undefined;
+      }}
+      onJournal={async (act) => {
+        await (act === 'set aside' ? setJournalAside() : retryJournal());
+        // Not the answer: it can have been well before the press.
+        return (await refresh())?.journal === 'usable';
       }}
     />
   );

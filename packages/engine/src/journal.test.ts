@@ -233,6 +233,16 @@ describe('a journal that cannot be used', () => {
     expect(log).toEqual([`journal: ${state}`]);
   });
 
+  it('is unavailable when it is too long to be read', async () => {
+    const tooLong = Object.assign(Buffer.alloc(0), {
+      toString: () => {
+        throw Object.assign(new Error('made up'), { code: 'ERR_STRING_TOO_LONG' });
+      },
+    });
+    const journal = await start({ files: { ...realFiles, read: () => tooLong } });
+    expect(journal.state()).toBe('unavailable');
+  });
+
   it('is unavailable with a folder in its place, until the folder is gone', async () => {
     mkdirSync(path());
     const journal = await start();
@@ -456,6 +466,14 @@ describe('a journal set aside', () => {
     expect(journal.state()).toBe(state);
     expect(names()).toEqual(['journal.jsonl']);
     expect(bytes()).toBe(text);
+  });
+
+  it('is usable again when the damaged file was taken away by hand', async () => {
+    writeFileSync(path(), 'made up\n');
+    const journal = await start();
+    rmSync(path());
+    expect(journal.setAside()).toBe(true);
+    expect([journal.state(), names()]).toEqual(['usable', []]);
   });
 
   it('stays damaged when its name cannot be changed', async () => {

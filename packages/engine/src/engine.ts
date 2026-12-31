@@ -2,9 +2,10 @@ import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { Failure, Refused } from '@monster-oven/core';
+import type { Failure, Refused, State } from '@monster-oven/core';
 import { GhFailure, type Gh } from './gh.ts';
 import { hasEngineHost, isAllowed } from './guard.ts';
+import type { Journal } from './journal.ts';
 import { readPage } from './page-files.ts';
 import { openProfilesFile } from './profiles-file.ts';
 import { createRepositories, Refusal, type Confirmed } from './repositories.ts';
@@ -31,6 +32,8 @@ const REFUSED: Readonly<Record<Refused, number>> = {
   'not written': 500,
 };
 const DONE: Reply = { status: 204 };
+/** The state says why. */
+const NOT_DONE: Reply = { status: 409 };
 
 /** Checks what the page sent before it is used. */
 function checked<T>(shape: Shape<T>, act: (body: T) => Promise<Reply>): Act {
@@ -40,6 +43,7 @@ function checked<T>(shape: Shape<T>, act: (body: T) => Promise<Reply>): Act {
 const isLook = fields({ id }, { base: text }) as Shape<{ id: number; base?: string }>;
 const isConfirmed = fields({ id, seen: text, choices: isChoices }) as Shape<Confirmed>;
 const isOne = fields({ id }) as Shape<{ id: number }>;
+const isNothing = fields({}) as Shape<object>;
 
 /** The body as JSON, or the status that refuses it. */
 async function jsonOf(
@@ -68,8 +72,9 @@ export async function startEngine(options: {
   readonly pageDir: string;
   readonly dataDir: string;
   readonly gh: Gh;
+  readonly journal: Journal;
 }): Promise<Engine> {
-  const { gh } = options;
+  const { gh, journal } = options;
   const page = await readPage(options.pageDir);
   const repositories = await createRepositories({
     gh,
@@ -78,6 +83,8 @@ export async function startEngine(options: {
   const secret = randomBytes(32).toString('base64url');
   const stopped = Promise.withResolvers<undefined>();
 
+  // Before the first answer, which so says how it is. It never fails: its state says why.
+  await journal.start();
   const server = createServer();
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -87,7 +94,9 @@ export async function startEngine(options: {
     repositories.stop();
     gh.close();
     server.close(() => {
-      stopped.resolve(undefined);
+      void journal.stop().then(() => {
+        stopped.resolve(undefined);
+      });
     });
     // Chromium keeps a connection open, and close() alone would wait for it.
     server.closeAllConnections();
@@ -96,7 +105,8 @@ export async function startEngine(options: {
   const routes: Readonly<Record<string, Act>> = {
     'GET /api/state': async () => {
       await repositories.refresh();
-      return { status: 200, body: repositories.state() };
+      const state: State = { ...repositories.state(), journal: journal.state() };
+      return { status: 200, body: state };
     },
     'GET /api/mine': async () => {
       await repositories.refresh();
@@ -114,6 +124,12 @@ export async function startEngine(options: {
       await repositories.remove(what.id);
       return DONE;
     }),
+    'POST /api/journal/set-aside': checked(isNothing, () =>
+      Promise.resolve(journal.setAside() ? DONE : NOT_DONE),
+    ),
+    'POST /api/journal/retry': checked(isNothing, async () =>
+      (await journal.retry()) ? DONE : NOT_DONE,
+    ),
   };
 
   async function reply(asked: string, request: IncomingMessage): Promise<Reply> {

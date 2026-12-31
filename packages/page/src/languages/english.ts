@@ -1,6 +1,7 @@
 import type {
   Facts,
   FailureKind,
+  JournalState,
   NotYet,
   Origin,
   Refused,
@@ -392,6 +393,19 @@ export const english = {
     workflowOff: 'The workflow is turned off',
     canRelease: (files: string) => `There is something new that can release: ${files}`,
   },
+
+  /** Why nothing starts, when the journal cannot be used. */
+  journal: {
+    damaged:
+      'The journal is damaged and cannot be read. To be safe, nothing starts. You can set it aside and begin again from what GitHub says: the file stays on the computer, but you will have to give your approvals again.',
+    newer:
+      'The journal was written by a newer version of Monster Oven. To be safe, nothing starts. Open that version.',
+    unavailable:
+      "The journal cannot be opened or written. To be safe, nothing starts. Check that the disk is not full and that the app's folder can be written to.",
+    'led elsewhere':
+      'Another Monster Oven engine is still using the journal. To be safe, nothing starts. When it has finished, this one will go on by itself.',
+    setAside: 'Set aside',
+  } satisfies Each<Exclude<JournalState, 'usable'> | 'setAside'>,
 
   /** The page shown in place of the others when there is no engine. */
   stopped: {

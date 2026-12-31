@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { Said } from '@monster-oven/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Stop } from './fixtures/acting-process.ts';
 import { killChildren, startChild } from './fixtures/child.ts';
 import { at, id, kinds, yes } from './fixtures/entries.ts';
+import type { Stop } from './fixtures/made-up-act.ts';
 import { openWorld, type World } from './fixtures/world.ts';
 import { readJournal, seal } from './journal-file.ts';
 

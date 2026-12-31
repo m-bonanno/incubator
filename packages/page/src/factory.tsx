@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { RulesHeld } from './changed-rules.tsx';
 import { Floor } from './floor.tsx';
 import { Heading } from './heading.tsx';
+import { JournalNotice, type JournalAct } from './journal-notice.tsx';
 import { NoRepository } from './no-repository.tsx';
 import { useWords } from './languages/speak.tsx';
 import { notReading } from './open-words.ts';
@@ -23,6 +24,8 @@ export interface FactoryProps {
   readonly onAdd: () => void;
   readonly onProfile: (repository: RepositoryState) => void;
   readonly onRemove: Remove;
+  /** Whether the journal can be used now. */
+  readonly onJournal: (act: JournalAct) => Promise<boolean>;
 }
 
 function Notices({
@@ -54,15 +57,15 @@ function Notices({
 
 /** What is not known is not claimed: then nothing is said to be empty, or not to be there. */
 export function Factory(props: FactoryProps) {
-  const { state, wide, back, onChoose, onAdd, onProfile, onRemove } = props;
+  const { state, wide, back, onChoose, onAdd, onProfile, onRemove, onJournal } = props;
   const { page } = useWords();
   const add = useRef<HTMLButtonElement>(null);
-  const [takenOff, setTakenOff] = useState(0);
-  // After one is taken off, its own menu is gone, and with the last one the button that adds is
+  const [gone, setGone] = useState(0);
+  // The control that was pressed can go away. After a repository is taken off its menu is gone, and with the last one the button that adds is
   // another: the focus waits for the page to be drawn again.
   useEffect(() => {
-    if (takenOff > 0) add.current?.focus();
-  }, [takenOff]);
+    if (gone > 0) add.current?.focus();
+  }, [gone]);
   const known = state !== undefined && state.unreadable === undefined;
   const all = known ? state.repositories : [];
   const names = namesOf(all);
@@ -82,6 +85,16 @@ export function Factory(props: FactoryProps) {
         {...addProps}
       />
       <Stack rowGap="l" hPadding="l" vPadding="l" render={<main />}>
+        {state && state.journal !== 'usable' && (
+          <JournalNotice
+            state={state.journal}
+            onAct={(act) => {
+              void onJournal(act).then((usable) => {
+                if (usable) setGone((times) => times + 1);
+              });
+            }}
+          />
+        )}
         {!state && <Text render={<p />}>{page.noState}</Text>}
         {state?.unreadable !== undefined && (
           <Stack rowGap="s">
@@ -102,7 +115,7 @@ export function Factory(props: FactoryProps) {
               onProfile={onProfile}
               onRemove={async (id) => {
                 const problem = await onRemove(id);
-                if (!problem) setTakenOff((times) => times + 1);
+                if (!problem) setGone((times) => times + 1);
                 return problem;
               }}
             />

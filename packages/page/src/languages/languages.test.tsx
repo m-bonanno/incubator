@@ -1,4 +1,4 @@
-import { LANGUAGES } from '@monster-oven/core';
+import { LANGUAGES, type State } from '@monster-oven/core';
 import type { ReactElement } from 'react';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { ChooseRepository } from '../choose-repository.tsx';
@@ -110,15 +110,16 @@ const read = open(
     pull(6, { title: 'TITLE', state: { is: 'red', failed: [{ name: 'TITLE', word: 'FAILURE' }] } }),
   ],
 );
-const factory = (state: Parameters<typeof Factory>[0]['state'], wide: boolean) => (
+const factory = (told: Partial<State> | undefined, wide: boolean) => (
   <Factory
-    state={state}
+    state={told && { repositories: [], journal: 'usable', ...told }}
     wide={wide}
     chosen={undefined}
     onChoose={NOTHING}
     onAdd={NOTHING}
     onProfile={NOTHING}
     onRemove={NOTHING}
+    onJournal={NOTHING}
   />
 );
 const now = looked();
@@ -143,6 +144,9 @@ describe('every word of a page is of its language', () => {
           factory({ repositories: [] }, wide),
           factory({ repositories: [], unreadable: 'FILE' }, wide),
           factory(undefined, wide),
+          ...(['damaged', 'newer', 'unavailable', 'led elsewhere'] as const).map((journal) =>
+            factory({ journal }, wide),
+          ),
         ].flatMap(strangers),
       ),
     ).toEqual(
