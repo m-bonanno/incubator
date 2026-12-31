@@ -17,3 +17,9 @@ Each only once the gates are green on the merged commit.
 | `docs`, `chore`, `refactor`, `test`, `build`, `ci`, `style` | none    |
 
 Until there is an app to install, what is merged is of a type that releases nothing.
+
+## What it runs on
+
+- The release job alone runs on Node 26: semantic-release does not start on an older one. The project stays on the Node of `.nvmrc`.
+- `overrides` in `package.json` puts a stand-in, the small `@semantic-release/error`, in the place of `@semantic-release/npm`. Nothing here is published to npm, and that plugin brings a whole copy of npm, with its known vulnerabilities. To publish to npm one day, take the override away first.
+- No check of a PR runs semantic-release. Its next major is tried by hand, on the Node of the release job, before it is merged.

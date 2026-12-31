@@ -36,7 +36,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version-file: .nvmrc
+          # semantic-release refuses to start on an older one. The project itself stays on .nvmrc.
+          node-version: '^26.13'
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npx --no-install semantic-release
