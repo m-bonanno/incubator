@@ -97,7 +97,7 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 
 ## Several repositories
 
-- A sidebar with each repository, its version, and how many things wait. "All" shows them together.
+- A sidebar with each repository, its version, and how many things wait. "All" shows them together. Today, in place of what waits, it counts the PRs that are red or in conflict, and has no version.
 - The places at work are shared: two to begin with ([open](./roadmap.md#open-for-the-owner)). Heavy test suites run one at a time on the computer.
 - Each repository has a **profile**, read from GitHub when it is added and confirmed by the owner. No two repositories are taken to be the same. It holds:
   - what the owner confirms or changes: the base branch, the way of merging, what makes a release, and the checks that count beside those that GitHub requires;

@@ -74,6 +74,19 @@ export interface OpenedApp {
   readonly github: StandIn;
 }
 
+/** As in the window's first size, with the sidebar, and in its narrowest one, without it. */
+export const WIDE = { width: 1184, height: 760 };
+export const NARROW = { width: 464, height: 560 };
+
+/** The page at a size of its own: a window is never larger than its screen, which can be small. */
+export async function pageOf(app: OpenedApp, size = WIDE): Promise<Page> {
+  const page = await app.page();
+  // On a menu that still moves Playwright scrolls to try again, and the scroll closes the menu.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize(size);
+  return page;
+}
+
 /** On Windows a variable has one value whatever its case, and `Path` would stay beside `PATH`. */
 function environment(changes: Readonly<Record<string, string>>): Record<string, string> {
   const same = (name: string) => (process.platform === 'win32' ? name.toUpperCase() : name);

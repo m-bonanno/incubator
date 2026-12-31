@@ -6,7 +6,7 @@
 
 One page on your own computer to see and lead the Claude Code sessions that work on your repositories, drawn as a software factory: a queue of issues, sessions at work, a gate where you decide, what was shipped, and the lessons learned.
 
-> **What runs today**: the app opens, you add your GitHub repositories to it and confirm how each one works. It shows their open issues, and their open pull requests with the state of the checks. The other four stations of the flow are still empty. It only reads: it does not lead any work yet. What comes next: [`docs/product/roadmap.md`](./docs/product/roadmap.md).
+> **What runs today**: the app opens, you add your GitHub repositories to it and confirm how each one works. One page, drawn as the flow, shows one repository or all together: the open issues, and the open pull requests, those that are red or in conflict first. The other four stations of the flow are still empty. It only reads: it does not lead any work yet. What comes next: [`docs/product/roadmap.md`](./docs/product/roadmap.md).
 
 ## What it will do
 

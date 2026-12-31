@@ -31,7 +31,7 @@ const MINE = {
 
 async function ready(app: OpenedApp) {
   const page = await app.page();
-  await page.getByText('Nessun repository ancora').waitFor();
+  await page.getByText('Aggiungi il primo repository').waitFor();
   return page;
 }
 

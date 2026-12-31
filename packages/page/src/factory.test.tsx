@@ -1,122 +1,249 @@
 import type { State } from '@monster-oven/core';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Factory } from './factory.tsx';
 import { added, AT, issue, open, pull } from './fixtures/open.ts';
 import { shown, textOf } from './fixtures/shown.ts';
 
 const NAMES = ['Issue', 'Preparazione', 'Lavoro', 'Controlli', 'Il tuo OK', 'Unite e rilasciate'];
 const CONTROLS = /<(button|a|input|select|textarea)[ >]/g;
+const RULES = /Secondo le regole che hai confermato/g;
 
-function factory(state: State | undefined) {
+beforeEach(() => {
+  vi.useFakeTimers({ now: AT });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function factory(
+  state: State | undefined,
+  { chosen, wide = true }: { readonly chosen?: number; readonly wide?: boolean } = {},
+) {
   const { html, text } = shown(
-    <Factory state={state} onAdd={vi.fn()} onProfile={vi.fn()} onRemove={vi.fn()} />,
+    <Factory
+      state={state}
+      wide={wide}
+      chosen={chosen}
+      onChoose={vi.fn()}
+      onAdd={vi.fn()}
+      onProfile={vi.fn()}
+      onRemove={vi.fn()}
+    />,
   );
   const [, list = ''] = /<ol[^>]*>(.*)<\/ol>/s.exec(html) ?? [];
+  const [, nav = ''] = /<nav[^>]*>(.*)<\/nav>/s.exec(html) ?? [];
+  const [, header = ''] = /<header[^>]*>(.*)<\/header>/s.exec(html) ?? [];
   return {
     html,
     text,
+    nav: textOf(nav),
+    header: textOf(header),
     controls: html.match(CONTROLS)?.length ?? 0,
-    // Each has one heading, and lists of its own inside.
+    // Each has one heading, and lists of its own inside. What is hidden is only drawn.
     stations: list
+      .replace(/<li[^>]*aria-hidden="true".*?<\/li>/gs, '')
       .split(/<h2(?=[ >])/)
       .slice(1)
       .map((station) => textOf(`<h2${station}`)),
   };
 }
+const station = (page: ReturnType<typeof factory>, name: string) =>
+  page.stations[NAMES.indexOf(name)] ?? '';
+
+const read = open([issue(25, 'Fix <b>it</b>'), issue(24, 'Add it')], [pull(62)]);
+const shop = added(1, 'acme/shop', { open: read });
+const site = added(2, 'acme/site', {
+  open: open([issue(3, 'Draw it')], [pull(9, { conflict: 'yes' })]),
+});
 
 describe('the factory with no repository', () => {
   const page = factory({ repositories: [] });
 
-  it('shows the six stations in their order, each empty', () => {
-    expect(page.stations).toEqual(NAMES.map((name) => `${name} Vuota`));
-  });
-
-  it('shows the name and says that there is no repository', () => {
-    expect(page.html).toMatch(/<h1[^>]*>Monster Oven<\/h1>/);
-    expect(page.text).toContain('Nessun repository ancora');
-  });
-
-  it('shows no number, and one control: the one that adds', () => {
-    expect(page.text).toContain('Aggiungi un repository');
-    expect(page.text).not.toMatch(/\d/);
+  it('asks for the first one, with one control', () => {
+    expect(page.html).toMatch(/<h1[^>]*>Aggiungi il primo repository<\/h1>/);
     expect(page.controls).toBe(1);
     expect(page.html).not.toMatch(/aria-disabled="true"| disabled/);
   });
+
+  it('shows the six steps in their order, and claims nothing of them', () => {
+    const at = NAMES.map((name, index) => page.text.indexOf(`${String(index + 1)}. ${name}`));
+    expect(at.every((place) => place > 0)).toBe(true);
+    expect(at).toEqual(at.toSorted((a, b) => a - b));
+    expect(page.text).not.toMatch(/Niente qui|Nessun|Letto/);
+  });
 });
 
-describe('the factory with repositories', () => {
-  const page = factory({ repositories: [added(1, 'acme/shop'), added(2, 'acme/<b>site</b>')] });
-
-  it('lists each with its profile and the way to take it off, then the way to add', () => {
-    expect(page.text).toContain(
-      'acme/shop Vedi il profilo Togli acme/<b>site</b> Vedi il profilo Togli Aggiungi un repository',
+describe('the sidebar', () => {
+  it('has all, each repository, and how many of its pull requests need a look', () => {
+    const page = factory({ repositories: [shop, site] });
+    expect(page.nav).toBe(
+      'Monster Oven Tutti 1 , 1 PR da guardare shop site 1 , 1 PR da guardare Aggiungi un repository',
     );
-    expect(page.text).not.toContain('Nessun repository');
-    expect(page.controls).toBe(5);
+    expect(page.html.match(/aria-current="page"/g)).toHaveLength(1);
   });
 
-  it('claims nothing of issues and checks, which are not read yet', () => {
-    const not = 'acme/shop Non ancora letto acme/<b>site</b> Non ancora letto';
-    expect(page.stations).toEqual(
-      NAMES.map((name) => `${name} ${['Issue', 'Controlli'].includes(name) ? not : 'Vuota'}`),
+  it('has no "Tutti" with one repository', () => {
+    expect(factory({ repositories: [shop] }).nav).toBe('Monster Oven shop Aggiungi un repository');
+  });
+
+  it('is a list to choose from when the window is narrow', () => {
+    const page = factory({ repositories: [shop, site] }, { wide: false });
+    expect(page.nav).not.toContain('Aggiungi un repository');
+    expect(page.html).toMatch(/<nav.*role="combobox".*aria-label="Aggiungi un repository"/s);
+  });
+});
+
+describe('the heading', () => {
+  it('says which one it is, how many are open, what needs a look and when it was read', () => {
+    const page = factory({ repositories: [shop, site] }, { chosen: 2 });
+    expect(page.html).toMatch(/<h1[^>]*>site<\/h1>/);
+    expect(page.header).toBe('site 1 issue aperta, 1 PR aperta 1 da guardare Letto alle 14:32');
+    expect(page.html).toMatch(/aria-label="Azioni per acme\/site"/);
+  });
+
+  it('is of all together until one is chosen, with no profile to open', () => {
+    const page = factory({ repositories: [shop, site] });
+    expect(page.header).toBe(
+      'Tutti i repository 3 issue aperte, 2 PR aperte 1 da guardare Letto alle 14:32',
+    );
+    expect(page.html).not.toContain('Azioni per');
+  });
+
+  it('names what was not read', () => {
+    const { header } = factory({ repositories: [shop, added(2, 'acme/site')] });
+    expect(header).toContain('Non ancora letto: site');
+    expect(factory({ repositories: [added(2, 'acme/site')] }).header).toBe('site Non ancora letto');
+  });
+});
+
+describe('the stations', () => {
+  it('have the issues in the first and the pull requests in the fourth', () => {
+    const page = factory({ repositories: [shop] });
+    expect(page.stations.map((text) => text.slice(0, text.indexOf(' ')))).toEqual(
+      NAMES.map((name) => name.split(' ')[0]),
+    );
+    expect(station(page, 'Issue')).toBe(
+      "Issue Quello che c'è da fare Fix <b>it</b> #25 Add it #24",
+    );
+    expect(station(page, 'Controlli')).toBe(
+      'Controlli GitHub prova la modifica Verde Change 62 PR 62, di made-up-person ' +
+        'Secondo le regole che hai confermato: se cambiano su GitHub, qui non si vede ancora.',
+    );
+    expect(page.html).toMatch(/<a[^>]* href="https:\/\/github.com\/acme\/shop\/issues\/25"/);
+    expect(page.html.match(/target="_blank"/g)).toHaveLength(3);
+  });
+
+  it('say that they are empty, and never that no pull request was merged', () => {
+    const page = factory({ repositories: [added(1, 'acme/shop', { open: open() })] });
+    for (const name of ['Preparazione', 'Lavoro', 'Il tuo OK'])
+      expect(station(page, name)).toMatch(/Niente qui$/);
+    expect(station(page, 'Issue')).toMatch(/Nessuna issue aperta$/);
+    expect(station(page, 'Controlli')).toMatch(/Nessuna PR aperta$/);
+    expect(station(page, 'Unite e rilasciate')).toMatch(/non si leggono ancora$/);
+  });
+
+  it('never call empty what was not read', () => {
+    const page = factory({
+      repositories: [added(1, 'acme/shop', { open: open() }), added(2, 'acme/site')],
+    });
+    for (const name of ['Issue', 'Controlli']) {
+      expect(station(page, name)).toMatch(/Non ancora letto$/);
+      expect(station(page, name)).not.toContain('Nessuna');
+    }
+  });
+
+  it('never call empty what GitHub counts and does not give', () => {
+    const hidden = open([], [], { issues: { total: 3, list: [] } });
+    const page = factory({ repositories: [added(1, 'acme/shop', { open: hidden })] });
+    expect(station(page, 'Issue')).toMatch(/Aperte ma non lette: 3$/);
+    expect(station(page, 'Controlli')).toMatch(/Nessuna PR aperta$/);
+  });
+
+  it('name the repository of each card only when all are shown, and one does not hide another', () => {
+    const page = factory({ repositories: [shop, site] });
+    expect(station(page, 'Issue')).toContain('Fix <b>it</b> shop #25 Draw it site #3 Add it');
+    expect(station(page, 'Controlli')).toMatch(/In conflitto .*site, PR 9.*Verde .*shop, PR 62/);
+    expect(station(factory({ repositories: [shop, site] }, { chosen: 1 }), 'Issue')).not.toMatch(
+      /shop|Draw it/,
     );
   });
 
-  it('has the issues in the first station and the pull requests in the fourth', () => {
-    const read = open([issue(25, 'Fix it')], [pull(62)]);
-    const { stations } = factory({ repositories: [added(1, 'acme/shop', { open: read })] });
-    expect(stations.map((text) => [text.includes('Fix it'), text.includes('PR 62')])).toEqual([
-      [true, false],
-      [false, false],
-      [false, false],
-      [false, true],
-      [false, false],
-      [false, false],
-    ]);
+  it('say once by which rules a pull request is green, and only where one has a state', () => {
+    expect(factory({ repositories: [shop, site] }).text.match(RULES)).toHaveLength(1);
+    const next = open([], [pull(1, { base: 'next', state: undefined })]);
+    const page = factory({ repositories: [added(1, 'acme/shop', { open: next })] });
+    expect(station(page, 'Controlli')).toContain('Altro ramo');
+    expect(page.text).not.toMatch(RULES);
   });
 
+  it('say that a pull request is a draft, or of an account that is gone', () => {
+    const pulls = [pull(1, { draft: true }), pull(2, { author: undefined })];
+    const page = factory({ repositories: [added(1, 'acme/shop', { open: open([], pulls) })] });
+    expect(station(page, 'Controlli')).toContain('Verde Bozza Change 1');
+    expect(station(page, 'Controlli')).toContain('PR 2, account cancellato');
+    expect(page.text.match(/Bozza/g)).toHaveLength(1);
+  });
+
+  it('show three of a hundred, how many are left, and how many GitHub has', () => {
+    const list = Array.from({ length: 100 }, (_, at) => issue(200 - at, `Title ${String(at)}`));
+    const many = open(list, [], { issues: { total: 1118, list } });
+    const text = station(
+      factory({ repositories: [added(1, 'acme/shop', { open: many })] }),
+      'Issue',
+    );
+    expect(text.match(/Title/g)).toHaveLength(3);
+    expect(text).toContain('Mostra le altre 97');
+    expect(text).toContain('Qui ci sono le 100 più nuove su 1.118');
+  });
+
+  it('show one more when it is the only one left, with no button for it', () => {
+    const issues = [4, 3, 2, 1].map((number) => issue(number, `Title ${String(number)}`));
+    const pulls = [6, 5, 4, 3, 2, 1].map((number) => pull(number));
+    const page = factory({ repositories: [added(1, 'acme/shop', { open: open(issues, pulls) })] });
+    expect(station(page, 'Issue').match(/Title/g)).toHaveLength(4);
+    expect(station(page, 'Controlli').match(/Change/g)).toHaveLength(6);
+    expect(page.text).not.toContain('Mostra');
+  });
+
+  it('are the same, in the same order, when the window is narrow', () => {
+    const state = { repositories: [shop, site] };
+    expect(factory(state, { wide: false }).stations).toEqual(factory(state).stations);
+  });
+});
+
+describe('when something cannot be read', () => {
   it('says why nothing is read, once for all, and keeps what was read', () => {
-    const repositories = [1, 2].map((id) =>
-      added(id, 'acme/shop', { open: open([issue(25, 'Fix it')]) }),
-    );
-    const { text } = factory({ repositories, failure: { kind: 'no network' } });
+    const state = { repositories: [shop, site] };
+    const { text } = factory({ ...state, failure: { kind: 'no network' } });
     expect(text.match(/GitHub non si raggiunge/g)).toHaveLength(1);
-    expect(text.match(/Fix it/g)).toHaveLength(2);
-    expect(text).toContain('Letto');
-    expect(factory({ repositories, restsUntil: AT }).text).toContain('Restano poche letture');
+    expect(text).toContain('Fix <b>it</b>');
+    expect(text).toContain('Letto alle 14:32');
+    expect(factory({ ...state, restsUntil: AT }).text).toContain('Restano poche letture');
   });
 
-  it('says beside its name what is wrong with one repository', () => {
-    const gone = added(1, 'acme/shop', { failure: { kind: 'not found' } });
-    expect(factory({ repositories: [gone] }).text).toContain(
-      'acme/shop GitHub non trova più questo repository',
-    );
+  it('says what is wrong with one repository, with its name when all are shown', () => {
+    const gone = added(3, 'acme/gone', { failure: { kind: 'not found' } });
+    const state = { repositories: [shop, gone] };
+    expect(factory(state).text).toContain('gone: GitHub non trova più questo repository');
+    expect(factory(state).nav).toContain('gone , non si legge');
+    expect(factory(state, { chosen: 3 }).text).toContain('GitHub non trova più questo repository');
+    const other = factory(state, { chosen: 1 });
+    expect(other.text).not.toContain('GitHub non trova più');
   });
-});
 
-describe('the factory with profiles that cannot be read', () => {
-  const page = factory({ repositories: [], unreadable: 'C:\\made-up\\profiles.json' });
-
-  it('says so, with the path, and that none can be added until then', () => {
+  it('claims nothing with profiles that cannot be read, and gives the path', () => {
+    const page = factory({ repositories: [], unreadable: 'C:\\made-up\\profiles.json' });
     expect(page.text).toContain('I profili salvati non si possono leggere');
     expect(page.text).toContain('C:\\made-up\\profiles.json');
     expect(page.text).toContain('non puoi aggiungere repository');
+    expect(page.text).not.toMatch(/primo repository|Niente qui|Nessun/);
     expect(page.controls).toBe(0);
   });
 
-  it('claims nothing: neither that there is no repository, nor that a station is empty', () => {
-    expect(page.text).not.toContain('Nessun repository');
-    expect(page.stations).toEqual(NAMES);
-  });
-});
-
-describe('the factory with a state that cannot be read', () => {
-  const page = factory(undefined);
-
-  it('says so, and claims nothing of the stations', () => {
+  it('claims nothing with a state that cannot be read', () => {
+    const page = factory(undefined);
     expect(page.text).toContain('Lo stato non si può leggere');
-    expect(page.text).not.toContain('Nessun repository');
-    expect(page.stations).toEqual(NAMES);
+    expect(page.text).not.toMatch(/primo repository|Niente qui|Nessun/);
     expect(page.controls).toBe(0);
   });
 });

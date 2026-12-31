@@ -1,4 +1,5 @@
 import type { State } from '@monster-oven/core';
+import { useBreakpoints } from '@viraui/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AddRepository, ProfilePage, type One } from './add-repository.tsx';
 import { remove } from './ask.ts';
@@ -15,6 +16,8 @@ type Shown =
 export function App({ first }: { readonly first: State | undefined }) {
   const [state, setState] = useState(first);
   const [shown, setShown] = useState<Shown>({ page: 'stations' });
+  const [chosen, setChosen] = useState<number>();
+  const wide = useBreakpoints('wide');
   const latest = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -44,7 +47,10 @@ export function App({ first }: { readonly first: State | undefined }) {
         onLeave={() => {
           setShown({ page: 'stations', back: 'add' });
         }}
-        onAdded={() => void leave('add')}
+        onAdded={(id) => {
+          setChosen(id);
+          void leave('add');
+        }}
       />
     );
   }
@@ -64,6 +70,13 @@ export function App({ first }: { readonly first: State | undefined }) {
   return (
     <Factory
       state={state}
+      wide={wide}
+      chosen={chosen}
+      onChoose={(id) => {
+        setChosen(id);
+        // Or the focus would go back to its menu each time it is chosen.
+        setShown({ page: 'stations' });
+      }}
       back={shown.back}
       onAdd={() => {
         setShown({ page: 'adding' });

@@ -7,7 +7,7 @@ import { cleanUp, electronPath, newFolder, openApp, runCommand, SHELL } from './
 import { leftAfter } from './processes.ts';
 
 const ROOT = join(SHELL, '../..');
-const READY = 'Nessun repository ancora';
+const READY = 'Aggiungi il primo repository';
 
 afterEach(cleanUp);
 

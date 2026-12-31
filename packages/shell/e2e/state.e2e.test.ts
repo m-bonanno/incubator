@@ -1,4 +1,4 @@
-import type { Page } from 'playwright-core';
+import type { Locator, Page } from 'playwright-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   answered,
@@ -8,7 +8,7 @@ import {
   type MadeUp,
 } from '../../engine/src/fixtures/made-up-github.ts';
 import { filesWith } from './files.ts';
-import { cleanUp, openApp, type OpenedApp } from './open-app.ts';
+import { cleanUp, NARROW, openApp, pageOf, type OpenedApp } from './open-app.ts';
 import { leftAfter } from './processes.ts';
 import type { Scenario } from './stand-in/make.ts';
 
@@ -47,8 +47,12 @@ const NO_NETWORK: Scenario = { '*': { exit: 1, stderr: 'made up' } };
 
 const station = (page: Page, name: string) =>
   page
-    .locator('ol[aria-label="Stazioni"] > li')
+    .getByRole('list', { name: 'Stazioni' })
+    .getByRole('listitem')
     .filter({ has: page.getByRole('heading', { name, exact: true }) });
+
+const cardsOf = async (within: Locator) =>
+  (await within.locator('ul > li').allInnerTexts()).map((text) => text.split(/\s*\n\s*/));
 
 /** To the last step but one: what is left is "Conferma e aggiungi". */
 async function openForm(page: Page, name: string): Promise<void> {
@@ -61,7 +65,7 @@ const confirm = (page: Page) => page.getByRole('button', { name: 'Conferma e agg
 
 async function withShop(): Promise<{ readonly app: OpenedApp; readonly page: Page }> {
   const app = await openApp({ github: github(SHOP, SITE) });
-  const page = await app.page();
+  const page = await pageOf(app);
   await openForm(page, 'made-up-shop');
   await confirm(page);
   await page.getByRole('link', { name: 'Made-up title of an issue' }).waitFor();
@@ -78,26 +82,27 @@ describe('what is open on GitHub', () => {
   it('is in its two stations, and a change is green only when it is', async () => {
     const { page } = await withShop();
     const issues = await station(page, 'Issue').innerText();
-    expect(issues).toMatch(
-      /#100\s+Another <b>one<\/b>\s+#99\s+Le più nuove: 2 di 118\s+Letto alle/,
+    expect(issues).toMatch(/#100\s+Another <b>one<\/b>\s+#99\s+Qui ci sono le 2 più nuove su 118$/);
+    const heading = await page.locator('header').innerText();
+    expect(heading).toMatch(
+      /118 issue aperte, 8 PR aperte\s+2 da guardare\s+Letto alle \d\d:\d\d$/,
     );
+    expect((await page.locator('body').innerText()).match(/Letto alle/g)).toHaveLength(1);
 
-    const lines = station(page, 'Controlli').getByRole('listitem');
-    const texts = (await lines.allInnerTexts()).map((text) => text.split(/\s*\n\s*/));
-    expect(texts).toEqual([
-      ['Made-up title of a change', 'PR 200, di made-up-person', 'Verde'],
-      ['It breaks', 'PR 199, di made-up-person', 'Rossa: Tests (fallito)'],
-      ['Half way', 'PR 198, di made-up-person', 'Bozza', 'In attesa: Tests. Non partiti: Build'],
-      ['Update a tool', 'PR 197, di dependabot', 'In attesa. Non partiti: Build'],
-      ['Not all told', 'PR 196, di made-up-person', expect.stringMatching(/^Non si sa: /)],
-      [
-        'Still tried',
-        'PR 195, di made-up-person',
-        'Conflitto: non si sa ancora',
-        expect.stringMatching(/^Non si sa ancora: /),
-      ],
-      ['It clashes', 'PR 194, di made-up-person', 'In conflitto', 'Verde'],
-      ['For later', 'PR 193, di made-up-person', expect.stringMatching(/^Va nel ramo next/)],
+    expect(await cardsOf(station(page, 'Controlli'))).toHaveLength(5);
+    await page.getByRole('button', { name: 'Mostra le altre 3' }).click();
+
+    const by = (number: number, author = 'made-up-person') => `PR ${String(number)}, di ${author}`;
+    const some: unknown = expect.any(String);
+    expect(await cardsOf(page.getByRole('dialog', { name: 'PR aperte' }))).toEqual([
+      ['Rossa', 'It breaks', by(199), 'Tests (fallito)'],
+      ['In conflitto', 'It clashes', by(194), 'Così non si può unire. I controlli sono passati'],
+      ['In attesa', 'Bozza', 'Half way', by(198), 'Non finiti: Tests. Non partiti: Build'],
+      ['In attesa', 'Update a tool', by(197, 'dependabot'), 'Non partiti: Build'],
+      ['Non si sa', 'Not all told', by(196), some],
+      ['Non si sa ancora', 'Still tried', by(195), some],
+      ['Verde', 'Made-up title of a change', by(200)],
+      ['Altro ramo', 'For later', by(193), expect.stringMatching(/^Va nel ramo next/)],
     ]);
   });
 
@@ -147,21 +152,129 @@ describe('when GitHub cannot be read any more', () => {
     await app.github.says(NO_NETWORK);
     await confirm(page);
     await page.getByText('GitHub non si raggiunge').waitFor();
-    for (const name of ['Issue', 'Controlli']) {
-      const text = await station(page, name).innerText();
-      expect(text).toMatch(/Letto alle \d\d:\d\d\s+acme\/made-up-site\s+Non ancora letto$/);
-      expect(text).not.toContain('Vuota');
-    }
-    await page.getByRole('link', { name: 'Made-up title of a change' }).waitFor();
+    for (const name of ['Issue', 'Controlli'])
+      expect(await station(page, name).innerText()).toMatch(/Non ancora letto$/);
+    expect(await page.locator('main').innerText()).not.toMatch(/Nessuna|Letto alle/);
+    await page.getByRole('button', { name: /^Tutti/ }).click();
+    expect(await page.locator('header').innerText()).toMatch(
+      /Letto alle \d\d:\d\d\s+Non ancora letto: made-up-site$/,
+    );
+    expect(await page.locator('main').innerText()).not.toContain('Nessuna');
+    await page.getByRole('link', { name: 'Made-up title of an issue' }).waitFor();
     await close(app);
 
     const again = await openApp({ github: NO_NETWORK, userData: app.userData });
-    const opened = await again.page();
+    const opened = await pageOf(again);
     await opened.getByText('GitHub non si raggiunge').waitFor();
-    for (const name of ['Issue', 'Controlli']) {
-      const text = await station(opened, name).innerText();
-      expect(text.match(/Non ancora letto/g)).toHaveLength(2);
-      expect(text).not.toMatch(/Vuota|Letto alle/);
-    }
+    for (const name of ['Issue', 'Controlli'])
+      expect(await station(opened, name).innerText()).toMatch(/Non ancora letto$/);
+    expect(await opened.locator('header').innerText()).toContain(
+      'Non ancora letto: made-up-shop, made-up-site',
+    );
+    expect(await opened.locator('main').innerText()).not.toMatch(/Nessuna|Letto alle/);
+  });
+});
+
+const LONG = 'made-up/path/to/aVeryLongNameWithNoSpaceWhereALineCouldBreakAnywhereInIt.ts '.repeat(
+  3,
+);
+const MANY: MadeUp = {
+  ...SHOP,
+  name: `acme/${'averylongname'.repeat(5)}`,
+  open: { issues: Array.from({ length: 100 }, () => LONG), totalIssues: 1118, pulls: [] },
+};
+
+describe('the place of the stations', () => {
+  it('is three above and three below, and one under the other where there is no room', async () => {
+    const app = await openApp({ github: github(MANY) });
+    const page = await pageOf(app);
+    await openForm(page, 'averylongname');
+    await confirm(page);
+    await page.getByRole('link').first().waitFor();
+    const placeOf = async (name: string) => {
+      const box = await station(page, name).boundingBox();
+      if (!box) throw new Error(`${name} is not there`);
+      return box;
+    };
+    const places = async () => ({
+      issue: await placeOf('Issue'),
+      preparation: await placeOf('Preparazione'),
+      work: await placeOf('Lavoro'),
+      checks: await placeOf('Controlli'),
+      gate: await placeOf('Il tuo OK'),
+      merged: await placeOf('Unite e rilasciate'),
+    });
+    const wide = await places();
+    expect(wide.issue.y).toBe(wide.work.y);
+    expect(wide.issue.x).toBeLessThan(wide.preparation.x);
+    expect(wide.preparation.x).toBeLessThan(wide.work.x);
+    expect([wide.checks.x, wide.gate.x, wide.merged.x]).toEqual([
+      wide.work.x,
+      wide.preparation.x,
+      wide.issue.x,
+    ]);
+    expect(wide.checks.y).toBeGreaterThan(wide.work.y + wide.work.height);
+    // A hundred long titles, and what is under them is still seen.
+    expect(wide.checks.y).toBeLessThan(await page.evaluate(() => innerHeight));
+
+    const fits = () =>
+      page.evaluate(() => document.documentElement.scrollWidth <= document.body.clientWidth);
+    expect(await fits()).toBe(true);
+    await page.setViewportSize(NARROW);
+    await page.getByRole('combobox', { name: 'Repository' }).waitFor();
+    const narrow = Object.values(await places());
+    expect(new Set(narrow.map(({ x }) => x)).size).toBe(1);
+    const tops = narrow.map(({ y }) => y);
+    expect(tops).toEqual(tops.toSorted((a, b) => a - b));
+    expect(await fits()).toBe(true);
+
+    const list = await page.getByRole('combobox', { name: 'Repository' }).boundingBox();
+    const add = await page.getByRole('button', { name: 'Aggiungi un repository' }).boundingBox();
+    expect((list?.x ?? 0) + (list?.width ?? 0)).toBeLessThan(add?.x ?? 0);
+
+    await page.getByRole('button', { name: 'Mostra le altre 97' }).click();
+    const panel = page.getByRole('dialog', { name: 'Issue aperte' });
+    await expect.poll(() => panel.getByRole('link').count()).toBe(100);
+    // It stays in sight at the end of the list, and gives the focus back.
+    await panel.getByRole('link').last().scrollIntoViewIfNeeded();
+    const close = panel.getByRole('button', { name: 'Chiudi', exact: true });
+    const { y } = (await close.boundingBox({ timeout: 2_000 })) ?? { y: -1 };
+    expect(y).toBeGreaterThan(0);
+    await close.press('Enter');
+    await panel.waitFor({ state: 'hidden' });
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.textContent))
+      .toBe('Mostra le altre 97');
+  });
+
+  it('changes with the repository that is chosen, from the sidebar and from the list', async () => {
+    const { page } = await withShop();
+    await openForm(page, 'made-up-site');
+    await confirm(page);
+    const title = page.getByRole('heading', { level: 1 });
+    await expect.poll(() => title.innerText()).toBe('made-up-site');
+    await page.getByRole('button', { name: /^Tutti/ }).click();
+    expect(await title.innerText()).toBe('Tutti i repository');
+    expect(await station(page, 'Issue').innerText()).toContain('made-up-shop #100');
+    await page.getByRole('button', { name: /^made-up-shop/ }).click();
+    expect(await title.innerText()).toBe('made-up-shop');
+
+    // Back from a profile the focus is on the menu, but not each time after that.
+    const focused = () =>
+      page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? 'none');
+    await page.getByRole('button', { name: 'Azioni per' }).click();
+    await page.getByRole('menuitem', { name: 'Vedi il profilo' }).click();
+    await page.getByRole('button', { name: 'Indietro' }).click();
+    await expect.poll(focused).toBe('Azioni per acme/made-up-shop');
+    await page.getByRole('button', { name: /^made-up-site/ }).press('Enter');
+    await expect.poll(() => title.innerText()).toBe('made-up-site');
+    await page.getByRole('button', { name: /^made-up-shop/ }).press('Enter');
+    await expect.poll(() => title.innerText()).toBe('made-up-shop');
+    expect(await focused()).toBe('none');
+
+    await page.setViewportSize(NARROW);
+    await page.getByRole('combobox', { name: 'Repository' }).click();
+    await page.getByRole('option', { name: 'made-up-site' }).click();
+    await expect.poll(() => title.innerText()).toBe('made-up-site');
   });
 });

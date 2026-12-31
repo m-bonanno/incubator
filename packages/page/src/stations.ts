@@ -7,3 +7,5 @@ export const STATIONS = [
   'Il tuo OK',
   'Unite e rilasciate',
 ] as const;
+
+export type StationName = (typeof STATIONS)[number];

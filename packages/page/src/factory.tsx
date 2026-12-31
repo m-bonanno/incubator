@@ -1,124 +1,112 @@
 import type { RepositoryState, State } from '@monster-oven/core';
-import { Button, Grid, Stack, Surface, Text, Title } from '@viraui/react';
-import { useRef } from 'react';
-import logo from '../../../docs/brand/logo.svg';
-import { OpenIssues, OpenPulls } from './open-lists.tsx';
+import { Stack, Text } from '@viraui/react';
+import { useEffect, useRef, useState } from 'react';
+import { Floor } from './floor.tsx';
+import { Heading } from './heading.tsx';
+import { NoRepository } from './no-repository.tsx';
 import { notReading, resting } from './open-words.ts';
-import { RepositoryList, type Remove } from './repository-list.tsx';
-import { STATIONS } from './stations.ts';
-
-const LISTS: Readonly<Partial<Record<string, typeof OpenIssues>>> = {
-  Issue: OpenIssues,
-  Controlli: OpenPulls,
-};
-
-function Station({ name, state }: { readonly name: string; readonly state: State }) {
-  const List = LISTS[name];
-  // With no repository there is nothing to read, so nothing that is not known.
-  return List && state.repositories.length > 0 ? (
-    <List repositories={state.repositories} />
-  ) : (
-    <Text tone="muted">Vuota</Text>
-  );
-}
-
-function Repositories({
-  state,
-  back,
-  onAdd,
-  onProfile,
-  onRemove,
-}: FactoryProps & { readonly state: State }) {
-  const add = useRef<HTMLButtonElement>(null);
-  const { repositories } = state;
-  return (
-    <Stack rowGap="m">
-      {repositories.length === 0 ? (
-        <Text render={<p />}>Nessun repository ancora</Text>
-      ) : (
-        <RepositoryList
-          repositories={repositories}
-          back={typeof back === 'number' ? back : undefined}
-          onProfile={onProfile}
-          onRemove={async (id) => {
-            const problem = await onRemove(id);
-            // Its own button is gone with it.
-            if (!problem) add.current?.focus();
-            return problem;
-          }}
-        />
-      )}
-      <Stack direction="row">
-        <Button ref={add} autoFocus={back === 'add'} onClick={onAdd}>
-          Aggiungi un repository
-        </Button>
-      </Stack>
-    </Stack>
-  );
-}
+import { fileIs, PAGE } from './page-words.ts';
+import { namesOf, shownOf } from './shown-repositories.ts';
+import { Sidebar, TopBar } from './sidebar.tsx';
+import type { Remove } from './take-off.tsx';
 
 export interface FactoryProps {
   readonly state: State | undefined;
+  /** Room for the sidebar, and for three stations side by side. */
+  readonly wide: boolean;
+  /** Undefined is all of them. */
+  readonly chosen: number | undefined;
   /** The control that opened the page before this one, which gets the focus back. */
   readonly back?: number | 'add' | undefined;
+  readonly onChoose: (id: number | undefined) => void;
   readonly onAdd: () => void;
   readonly onProfile: (repository: RepositoryState) => void;
   readonly onRemove: Remove;
 }
 
+function Notices({
+  state,
+  repositories,
+  names,
+}: {
+  readonly state: State;
+  readonly repositories: readonly RepositoryState[];
+  readonly names: ReadonlyMap<number, string> | undefined;
+}) {
+  const said = [
+    ...(state.failure ? [notReading(state.failure)] : []),
+    ...(state.restsUntil === undefined ? [] : [resting(state.restsUntil)]),
+    ...repositories.flatMap(({ id, failure }) => {
+      if (!failure) return [];
+      const name = names?.get(id);
+      return [name === undefined ? notReading(failure) : `${name}: ${notReading(failure)}`];
+    }),
+  ];
+  return said.map((words) => (
+    <Text key={words} size="s" lineHeight="m" render={<p role="status" />}>
+      {words}
+    </Text>
+  ));
+}
+
 /** What is not known is not claimed: then nothing is said to be empty, or not to be there. */
 export function Factory(props: FactoryProps) {
-  const { state } = props;
+  const { state, wide, back, onChoose, onAdd, onProfile, onRemove } = props;
+  const add = useRef<HTMLButtonElement>(null);
+  const [takenOff, setTakenOff] = useState(0);
+  // After one is taken off, its own menu is gone, and with the last one the button that adds is
+  // another: the focus waits for the page to be drawn again.
+  useEffect(() => {
+    if (takenOff > 0) add.current?.focus();
+  }, [takenOff]);
   const known = state !== undefined && state.unreadable === undefined;
+  const all = known ? state.repositories : [];
+  const names = namesOf(all);
+  const shown = shownOf(all, props.chosen);
+  const [one] = shown.repositories;
+  const onCards = shown.all ? names : undefined;
+  const addProps = { add, addFocused: back === 'add', onAdd };
+
+  const Bar = wide ? Sidebar : TopBar;
   return (
-    <Stack render={<main />} rowGap="l" hPadding="l" vPadding="l">
-      <Stack render={<header />} direction="row" columnGap="m" vAlign="safe center">
-        <Stack minWidth="48px" maxWidth="48px">
-          <img src={logo} alt="" />
-        </Stack>
-        <Title size="3" render={<h1 />}>
-          Monster Oven
-        </Title>
+    <div className="shell">
+      <Bar
+        repositories={all}
+        names={names}
+        chosen={shown.all ? undefined : one?.id}
+        onChoose={onChoose}
+        {...addProps}
+      />
+      <Stack rowGap="l" hPadding="l" vPadding="l" render={<main />}>
+        {!state && <Text render={<p />}>{PAGE.noState}</Text>}
+        {state?.unreadable !== undefined && (
+          <Stack rowGap="s">
+            <Text render={<p />}>{PAGE.noProfiles}</Text>
+            <Text size="s" tone="muted" render={<p />}>
+              {fileIs(state.unreadable)}
+            </Text>
+          </Stack>
+        )}
+        {known && !one && <NoRepository wide={wide} {...addProps} />}
+        {known && one && (
+          <>
+            <Heading
+              repositories={shown.repositories}
+              all={shown.all}
+              names={names}
+              focused={back === one.id}
+              onProfile={onProfile}
+              onRemove={async (id) => {
+                const problem = await onRemove(id);
+                if (!problem) setTakenOff((times) => times + 1);
+                return problem;
+              }}
+            />
+            <Notices state={state} repositories={shown.repositories} names={onCards} />
+            <Floor repositories={shown.repositories} names={onCards} wide={wide} />
+          </>
+        )}
       </Stack>
-      {!state && <Text render={<p />}>Lo stato non si può leggere</Text>}
-      {state?.unreadable !== undefined && (
-        <Stack rowGap="s">
-          <Text render={<p />}>
-            I profili salvati non si possono leggere. Finché è così non puoi aggiungere repository.
-          </Text>
-          <Text size="s" tone="muted" render={<p />}>
-            Il file è {state.unreadable}
-          </Text>
-        </Stack>
-      )}
-      {known && <Repositories {...props} state={state} />}
-      {known && state.failure && (
-        <Text render={<p role="status" />}>{notReading(state.failure)}</Text>
-      )}
-      {known && state.restsUntil !== undefined && (
-        <Text render={<p role="status" />}>{resting(state.restsUntil)}</Text>
-      )}
-      <Grid
-        render={<ol aria-label="Stazioni" />}
-        colMinWidth="180px"
-        columnGap="m"
-        rowGap="m"
-        hPadding={[0, 0]}
-      >
-        {STATIONS.map((name) => (
-          <Grid.Item key={name} render={<li />}>
-            <Stack
-              rowGap="m"
-              render={<Surface border="all" radius="m" hPadding="m" vPadding="m" />}
-            >
-              <Title size="6" render={<h2 />}>
-                {name}
-              </Title>
-              {known && <Station name={name} state={state} />}
-            </Stack>
-          </Grid.Item>
-        ))}
-      </Grid>
-    </Stack>
+    </div>
   );
 }
