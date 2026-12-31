@@ -24,7 +24,7 @@ export interface FactoryProps {
   readonly onAdd: () => void;
   readonly onProfile: (repository: RepositoryState) => void;
   readonly onRemove: Remove;
-  /** Whether it was done. */
+  /** Whether the journal can be used now. */
   readonly onJournal: (act: JournalAct) => Promise<boolean>;
 }
 
@@ -89,8 +89,8 @@ export function Factory(props: FactoryProps) {
           <JournalNotice
             state={state.journal}
             onAct={(act) => {
-              void onJournal(act).then((done) => {
-                if (done) setGone((times) => times + 1);
+              void onJournal(act).then((usable) => {
+                if (usable) setGone((times) => times + 1);
               });
             }}
           />

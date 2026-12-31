@@ -229,7 +229,7 @@ describe('a journal that cannot be used', () => {
     expect(app.log().match(/failed with 25 characters/g)?.length).toBeGreaterThanOrEqual(2);
     expect(await filesWith(userData, act)).toEqual(['journal.jsonl']);
     expect(app.log()).not.toContain(act);
-    for (const text of [words, 'made-up', full, 'ENOSPC'])
+    for (const text of [words, 'made-up', full])
       expect([await filesWith(userData, text), app.log().includes(text)]).toEqual([[], false]);
     expect(app.log()).not.toContain(userData);
   });

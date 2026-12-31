@@ -25,8 +25,9 @@ export function App({ first }: { readonly first: State | undefined }) {
     const turn = latest.current;
     const next = await readState();
     // One that was asked for before an act does not hide what the act did.
-    if (turn !== latest.current) return;
-    setState((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next));
+    if (turn === latest.current)
+      setState((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next));
+    return next;
   }, []);
 
   useEffect(() => {
@@ -91,9 +92,9 @@ export function App({ first }: { readonly first: State | undefined }) {
         return 'problem' in answer ? answer.problem : undefined;
       }}
       onJournal={async (act) => {
-        const answer = await (act === 'set aside' ? setJournalAside() : retryJournal());
-        await refresh();
-        return 'value' in answer;
+        await (act === 'set aside' ? setJournalAside() : retryJournal());
+        // Not the answer: it can have been well before the press.
+        return (await refresh())?.journal === 'usable';
       }}
     />
   );
