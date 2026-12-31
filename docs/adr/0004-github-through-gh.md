@@ -36,7 +36,7 @@ The engine's closed list of [ADR 0003](./0003-the-engine-the-page-and-the-window
 | Variable                                                                                       | Why                                                                                            | Does `gh` get it? |
 | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------- |
 | `MONSTER_OVEN_PAGE`                                                                            | The folder of the page                                                                         | No                |
-| `MONSTER_OVEN_DATA`                                                                            | The app's data folder: `gh` starts there, and the profiles will be kept there                  | No                |
+| `MONSTER_OVEN_DATA`                                                                            | The app's data folder: `gh` starts there, and the profiles are kept there                      | No                |
 | `PATH`                                                                                         | To find `gh`                                                                                   | Yes               |
 | `SystemRoot`, `APPDATA`, `LOCALAPPDATA`, on Windows                                            | What Windows needs, where `gh` finds its sign-in, and where it keeps its own files             | Yes               |
 | `HOME`, elsewhere                                                                              | The same                                                                                       | Yes               |
@@ -52,13 +52,14 @@ The engine's closed list of [ADR 0003](./0003-the-engine-the-page-and-the-window
 
 Every answer under `/api/` has `cache-control: no-store`. Without it Chromium writes the answers, with the titles that they will hold, inside the app's data.
 
+### The profiles
+
+- **They are kept in a file of their own**, `profiles.json`, in the app's data folder, apart from the journal of [issue 13](https://github.com/m-bonanno/monster-oven/issues/13): a journal only grows, and a profile has to be forgotten when its repository is taken off. It is written whole beside the old one, then takes its place. One that cannot be read is never written over: the page says where it is, and nothing can be added until it is put right.
+- **A new dependency, `yaml`**: it reads the workflow files, to see which ones make a release. It is ISC and has no dependency of its own.
+
 ### Decided, and not built yet
 
-These come with the next parts of issue 12:
-
-- **The profiles are kept in a file of their own**, `profiles.json`, in the app's data folder, apart from the journal of [issue 13](https://github.com/m-bonanno/monster-oven/issues/13): a journal only grows, and a profile has to be forgotten when its repository is taken off.
-- **One way out of the window**: an address of `https://github.com/`, and of no other site, opens in the person's own browser. The window still goes nowhere.
-- **A new dependency, `yaml`**: it reads the workflow files, to see which ones make a release. It is ISC and has no dependency of its own.
+**One way out of the window**, with a next part of issue 12: an address of `https://github.com/`, and of no other site, opens in the person's own browser. The window still goes nowhere.
 
 ## Consequences
 

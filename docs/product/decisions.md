@@ -129,3 +129,34 @@ Asked while [issue 13](https://github.com/m-bonanno/monster-oven/issues/13) was 
 71. **One yes can be followed by acts of more than one kind**, such as an update from the base and then the merge. "Fix it now", over "Leave it to issue 18".
 72. **A yes that can never hold again is closed, and not asked about any more.** "Close them now", over "Leave it to issue 18".
 73. **Many acts of one kind after one yes are not covered, and it is written.** "Write the limit", over "Build it now". [Issue 16](https://github.com/m-bonanno/monster-oven/issues/16) needs them, for a commit for each task.
+
+## The profile of a repository, 31 December 2026
+
+Asked while [issue 12](https://github.com/m-bonanno/monster-oven/issues/12) was prepared, each with a recommended answer. The answers in English were given to questions asked in English. Built with [issue 50](https://github.com/m-bonanno/monster-oven/issues/50) and, for the variables and the statistics of `gh`, with [issue 49](https://github.com/m-bonanno/monster-oven/issues/49).
+
+74. **Where GitHub does not allow required checks, the owner chooses in the profile which ones count.** "Li scelgo nel profilo", over "Tutti verdi" and "Niente verde".
+75. **A repository can be taken off Monster Oven.** Asked "Tengo nella issue 12 anche il pulsante per togliere un repository da Monster Oven?", they answered "Sì, tienilo".
+76. **The engine also receives the variables that `gh` needs to be found and to keep its own files.** "Yes, allow them", over "Only the sign-in one".
+77. **The profile also names the protection settings that Monster Oven does not handle.** "Yes, name them", over "Only whole rules".
+78. **Five fixes, approved together: "Yes, all five".** Three change what the app does: a profile cannot be confirmed when no way of merging is left; the workflows that GitHub adds by itself do not count; a conflict that GitHub is still working out is said to be not known yet.
+79. **CodeQL's "Analyze" checks are not proposed.** "Non li propone", over "Li conta".
+80. **`gh` sends no usage statistics for Monster Oven's calls.** "Sempre spente", over "Come sceglie la persona".
+81. **The variables of a proxy are passed on to `gh`.** "Sì, passale", over "No, per ora".
+82. **A release workflow that is turned off on GitHub cannot be chosen, and is said to be off.** "Non si può scegliere", over "Si può, senza avviso" and "Lascia così".
+83. **A profile can be confirmed when GitHub gives an answer that Monster Oven does not know**, and the page says that the branch could forbid some way of merging. "Si può confermare", over "Non si può".
+84. **When the base branch is changed in the form, the choices that no longer hold are emptied**, the checks added for the old branch too. "Sì, si svuotano", over "Restano, con un avviso"; and the same for the checks, over "No, restano".
+85. **The page says that GitHub could refuse the merge only for a rule that can stop it.** "Solo se può fermarla", over "Togli le tre regole" and "Lascia così". The rule that asks Copilot for a review is treated in the same way: "Sì, aggiungila".
+86. **The App of a required check is shown by its name when it has been seen, and by its number otherwise.** "Nome, se si è visto", over "Sempre il numero" and "Non mostrare l'App".
+87. **When `gh` cannot read its own configuration, the page says that `gh` does not start.** "Che gh non parte", over "Lascia così".
+88. **A release workflow counts as one that starts after a merge only when it starts for the base branch of the profile.** "Sì, guarda i rami", over "No, lascia così".
+89. **Issue 12 is made in four PRs.** Asked "Dividiamo la issue 12 in quattro PR?", they answered "Sì, quattro PR", over "Una PR sola".
+
+## For the issues that follow, 31 December 2026
+
+90. **A repository with no required check can be merged with the owner's yes.** Asked "se un repository non ha controlli obbligatori, la sua PR si può unire con il tuo sì e basta?", they answered "sì, si può unire con il mio sì". Only when it is known that none is required. For [issue 18](https://github.com/m-bonanno/monster-oven/issues/18).
+91. **When GitHub does not say which checks are required, the PR waits.** "No, aspetta", over "Sì, decido io". For [issue 18](https://github.com/m-bonanno/monster-oven/issues/18).
+92. **The page starts with the font Bricolage Grotesque, and the font can be chosen in the settings.** "Sì, va bene Bricolage Grotesque", and "fallo anche scegliere come impostazione". For [issue 20](https://github.com/m-bonanno/monster-oven/issues/20).
+93. **With large text, buttons and labels stay on one line, as ViraUI makes them.** Asked "Con i caratteri grandi, i pulsanti di ViraUI possono andare su due righe?", they answered "No, resta ViraUI". For [issue 20](https://github.com/m-bonanno/monster-oven/issues/20).
+94. **The button that sets a damaged journal aside is "Metti da parte".** "Sì, accorcialo", over "Metti da parte e ricomincia". For [issue 13](https://github.com/m-bonanno/monster-oven/issues/13).
+95. **While the journal cannot be read, three stations say "Non si sa" under the notice.** Asked "Quando il diario non si legge, sotto l'avviso tre stazioni dicono «Non si sa». Ti va bene?", they answered "Sì, va bene". It is built with [issue 20](https://github.com/m-bonanno/monster-oven/issues/20).
+96. **While a repository's rules wait to be confirmed again, a session already at work finishes, and nothing new begins.** "Sì, chi sta già lavorando finisce". Its merge still needs the owner's yes. For [issue 12](https://github.com/m-bonanno/monster-oven/issues/12).

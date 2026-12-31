@@ -1,6 +1,6 @@
 # The flow
 
-**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)), and changed by them on 31 December (decisions 24 to 34, and 49 to 52). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Of all this, only the six stations are built, and they are empty.
+**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)), and changed by them on 31 December (decisions 24 to 34, 49 to 52, and 74 to 96). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Of all this, only the six stations, which are empty, and the profile of a repository are built.
 
 One flow for one repository or for several. Each repository has its own line of stations. The places where sessions work are shared.
 
@@ -96,7 +96,11 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 
 - A sidebar with each repository, its version, and how many things wait. "All" shows them together.
 - The places at work are shared: two to begin with ([open](./roadmap.md#open-for-the-owner)). Heavy test suites run one at a time on the computer.
-- Each repository has a **profile**, read when it is added and confirmed by the owner: base branch, way of merging, required checks, what makes a release. No two repositories are taken to be the same.
+- Each repository has a **profile**, read from GitHub when it is added and confirmed by the owner. No two repositories are taken to be the same. It holds:
+  - what the owner confirms or changes: the base branch, the way of merging, what makes a release, and the checks that count beside those that GitHub requires;
+  - what GitHub alone tells: the required checks, the approvals, whether a PR has to be up to date with the base, what the owner's account can do, and the rules that are there and that Monster Oven does not handle.
+- Each value says whether it comes from GitHub, is supposed, or was chosen. What GitHub does not tell is said not to be known.
+- The profiles stay on the computer, in one file. Taking a repository off Monster Oven deletes its profile, and changes nothing on GitHub.
 
 ## When something goes wrong
 
