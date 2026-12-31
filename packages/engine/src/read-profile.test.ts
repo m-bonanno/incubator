@@ -66,7 +66,13 @@ describe('the protection of a branch', () => {
       true,
     ],
     ['is none, to who is no administrator', { classic: HIDDEN }, 'none', [], true],
-    ['is partly hidden', { classic: HIDDEN, rules, own }, 'partly hidden', ['Rule', 'Own'], true],
+    [
+      'is partly hidden',
+      { classic: HIDDEN, rules, own, updateRule: {} },
+      'partly hidden',
+      ['Rule', 'Own'],
+      true,
+    ],
     [
       'is unknown, with the classic one told',
       { classic: classic(classicChecks(['Classic'])), rules: strange },
@@ -108,6 +114,14 @@ describe('the protection of a branch', () => {
     ]);
     expect(facts.unhandled.whole).toBe(whole && protection !== 'partly hidden');
     expect(facts.ways.list).toEqual(['squash', 'merge']);
+  });
+
+  it('does not say what is hidden when GitHub tells it in no other answer', async () => {
+    const facts = await read({ classic: HIDDEN, rules, own, updateRule: null });
+    expect(facts.approvals.whole).toBe(false);
+    expect(facts.ways.whole).toBe(false);
+    expect(names(facts)).toEqual(['Rule', 'Own']);
+    expect(facts.checks.whole).toBe(true);
   });
 
   it('is unknown when a second page of rules cannot be read, and whole when it can', async () => {

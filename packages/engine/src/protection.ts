@@ -238,6 +238,8 @@ export function protectionOf(answers: {
     else if (classic.status === 200) protection = 'some';
   }
   const whole = protection !== 'unknown';
+  // Without it no answer tells the approvals and the history that a hidden protection asks for.
+  const allTold = whole && !(hidden && updateRule === undefined);
   const upToDate = sources.some((source) => source.upToDate);
   const linear = sources.some((source) => source.linear);
   return {
@@ -248,7 +250,7 @@ export function protectionOf(answers: {
           !(linear && way === 'merge') &&
           ofRules.every((rule) => rule.allowed === undefined || rule.allowed.includes(way)),
       ),
-      whole,
+      whole: allTold,
     },
     checks: {
       list: unique(
@@ -257,7 +259,10 @@ export function protectionOf(answers: {
       ),
       whole,
     },
-    approvals: { count: Math.max(0, ...sources.map(({ approvals }) => approvals)), whole },
+    approvals: {
+      count: Math.max(0, ...sources.map(({ approvals }) => approvals)),
+      whole: allTold,
+    },
     upToDate: upToDate || (whole && !hidden) ? { told: true, value: upToDate } : { told: false },
     unhandled: {
       list: unique(
