@@ -56,5 +56,6 @@ The rules it follows: [the flow](./flow.md).
 - **How the phone reaches the page**: a private network app, free for one person, is the likely way. Not tried.
 - **Whether it can be given to others as it is**, each with their own Claude plan: Anthropic's page can be read both ways ([ADR 0001](../adr/0001-a-program-on-the-computer.md#consequences)). To be asked of Anthropic before section 4.
 - **What closing the window does once sessions run.** Today it ends everything. To be settled in [issue 14](https://github.com/m-bonanno/monster-oven/issues/14), the first where work starts by itself.
+- **Whether the owner can say "it is not private" of what a session at work writes for the public**, as they can for an idea ([decision 52](./decisions.md)). To be settled in [issue 16](https://github.com/m-bonanno/monster-oven/issues/16), before a session's work is published.
 - **How a repository receives the shared rules**: copied in by a pull request, or read from here.
 - **How a session keeps its own Claude Code state in the closed environment**, so sessions do not share one `/root/.claude` (settings, hooks, skills, transcripts) — a config directory per session, with at most the sign-in in common — and whether a session gets its own clone or a bind-mounted worktree. Left by [ADR 0002](../adr/0002-a-closed-environment-on-windows.md), to try before sessions start.

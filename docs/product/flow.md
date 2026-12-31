@@ -1,6 +1,6 @@
 # The flow
 
-**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)), and changed by them on 31 December (decisions 24 to 34). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Of all this, only the six stations are built, and they are empty.
+**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)), and changed by them on 31 December (decisions 24 to 34, and 49 to 52). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Of all this, only the six stations are built, and they are empty.
 
 One flow for one repository or for several. Each repository has its own line of stations. The places where sessions work are shared.
 
@@ -21,7 +21,7 @@ An idea is a way in, not a station: there is a card only once there is an issue.
 
 The owner writes an idea in Monster Oven, and a session interviews them on it with `grill-me`: one question at a time, each with its recommended answer. They answer from the page. One or more issues come out, each with what was decided, and wait in "to triage" like any other ([issue 32](https://github.com/m-bonanno/monster-oven/issues/32)).
 
-They are created on GitHub at once, with no drafts to read, and none starts by itself. Their text is searched for private data first (Safety, point 7): if some is found, nothing is created and the owner is asked.
+They are created on GitHub at once, with no drafts to read, and none starts by itself. Their text is searched for private data first (Safety, point 7): if some is found, nothing is created and the owner is asked. They may answer that it is not private, and go on.
 
 ## Two sizes
 
@@ -71,6 +71,9 @@ Dragging is for the mouse. Each move is also in the card's menu, for the keyboar
 
 A drop never approves by itself: it opens what there is to read. Nothing else can be dragged, because the program would have to lie about work that was not done. For the rest there are buttons: answer, pause, resume, stop, try again, close as not to be done.
 
+- **Pause** frees the place, so another piece of work can take it. After "resume", the session goes on as soon as there is a place.
+- **Stop** sends the issue back to "to triage". What was done stays on the computer, and the work starts again only if the owner puts the issue in "next".
+
 Always in view, before the drawing: **what waits for the owner**, oldest first, each with its one button.
 
 ## The yeses
@@ -87,7 +90,7 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 
 **A yes is for one commit.** If anything but a clean update from the base arrives later, the yes is void and the owner is asked again.
 
-**Merges go one at a time** in each repository: update from the base, checks again, merge, next. Two PRs that are green alone can break together. The queue stops while the base is red.
+**Merges go one at a time** in each repository: update from the base, checks again, merge, next. Two PRs that are green alone can break together. While the base is red, only the PR that repairs it can be merged, still with the owner's yes.
 
 ## Several repositories
 
