@@ -1,4 +1,5 @@
 import './bootstrap.ts';
+import { LANGUAGES } from '@monster-oven/core';
 import { BreakpointsProvider, Dialog } from '@viraui/react';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -12,13 +13,16 @@ if (!root) throw new Error('The page has no root');
 /** The same width as in page.css. */
 const BREAKPOINTS = { wide: '64em' };
 
-const [language, first] = await Promise.all([window.monsterOven.language(), readState()]);
+const [language = LANGUAGES[0], first] = await Promise.all([
+  window.monsterOven?.language(),
+  readState(),
+]);
 createRoot(root).render(
   <StrictMode>
     <Speak
       first={language}
       onChoose={(next) => {
-        void window.monsterOven.chooseLanguage(next);
+        void window.monsterOven?.chooseLanguage(next);
       }}
     >
       <Dialog.Provider>

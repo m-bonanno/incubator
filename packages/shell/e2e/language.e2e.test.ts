@@ -108,3 +108,16 @@ it('adds, shows and takes off a repository in English, and leaves what GitHub wr
   await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
   await page.getByRole('heading', { level: 1, name: 'Add your first repository' }).waitFor();
 });
+
+it('says that the state cannot be read, and is not blank, where the window is not there', async () => {
+  const app = await openApp();
+  const page = await app.page();
+  await page.getByText('Aggiungi il primo repository').waitFor();
+  const outside = app.electron.waitForEvent('window');
+  // As an ordinary browser: with no preload, and in a session that adds no secret.
+  await app.electron.evaluate(({ BrowserWindow }, url) => {
+    const window = new BrowserWindow({ webPreferences: { partition: 'outside' } });
+    void window.loadURL(url);
+  }, page.url());
+  await (await outside).getByText('The state cannot be read').waitFor({ timeout: 10_000 });
+});
