@@ -20,6 +20,7 @@ export default defineConfig({
         // These run only in a browser: the tests of the real app prove them.
         'packages/page/src/bootstrap.ts',
         'packages/page/src/main.tsx',
+        'packages/page/src/stopped-main.tsx',
       ],
       thresholds: { lines: 90, functions: 90, statements: 90, branches: 90 },
     },
