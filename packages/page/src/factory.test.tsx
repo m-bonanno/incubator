@@ -1,7 +1,7 @@
 import type { State } from '@monster-oven/core';
 import { describe, expect, it, vi } from 'vitest';
-import { facts } from '../../core/src/fixtures/facts.ts';
 import { Factory } from './factory.tsx';
+import { added, AT, issue, open, pull } from './fixtures/open.ts';
 import { shown, textOf } from './fixtures/shown.ts';
 
 const NAMES = ['Issue', 'Preparazione', 'Lavoro', 'Controlli', 'Il tuo OK', 'Unite e rilasciate'];
@@ -16,10 +16,11 @@ function factory(state: State | undefined) {
     html,
     text,
     controls: html.match(CONTROLS)?.length ?? 0,
+    // Each has one heading, and lists of its own inside.
     stations: list
-      .split(/<li(?=[ >])/)
+      .split(/<h2(?=[ >])/)
       .slice(1)
-      .map((item) => textOf(`<li${item}`)),
+      .map((station) => textOf(`<h2${station}`)),
   };
 }
 
@@ -44,14 +45,7 @@ describe('the factory with no repository', () => {
 });
 
 describe('the factory with repositories', () => {
-  const choices = { base: 'main', way: 'squash', checks: [], release: { how: 'never' } } as const;
-  const profile = { facts: facts(), choices };
-  const page = factory({
-    repositories: [
-      { id: 1, name: 'acme/shop', profile },
-      { id: 2, name: 'acme/<b>site</b>', profile },
-    ],
-  });
+  const page = factory({ repositories: [added(1, 'acme/shop'), added(2, 'acme/<b>site</b>')] });
 
   it('lists each with its profile and the way to take it off, then the way to add', () => {
     expect(page.text).toContain(
@@ -62,10 +56,40 @@ describe('the factory with repositories', () => {
   });
 
   it('claims nothing of issues and checks, which are not read yet', () => {
+    const not = 'acme/shop Non ancora letto acme/<b>site</b> Non ancora letto';
     expect(page.stations).toEqual(
-      NAMES.map((name) =>
-        ['Issue', 'Controlli'].includes(name) ? `${name} Non ancora letti` : `${name} Vuota`,
-      ),
+      NAMES.map((name) => `${name} ${['Issue', 'Controlli'].includes(name) ? not : 'Vuota'}`),
+    );
+  });
+
+  it('has the issues in the first station and the pull requests in the fourth', () => {
+    const read = open([issue(25, 'Fix it')], [pull(62)]);
+    const { stations } = factory({ repositories: [added(1, 'acme/shop', { open: read })] });
+    expect(stations.map((text) => [text.includes('Fix it'), text.includes('PR 62')])).toEqual([
+      [true, false],
+      [false, false],
+      [false, false],
+      [false, true],
+      [false, false],
+      [false, false],
+    ]);
+  });
+
+  it('says why nothing is read, once for all, and keeps what was read', () => {
+    const repositories = [1, 2].map((id) =>
+      added(id, 'acme/shop', { open: open([issue(25, 'Fix it')]) }),
+    );
+    const { text } = factory({ repositories, failure: { kind: 'no network' } });
+    expect(text.match(/GitHub non si raggiunge/g)).toHaveLength(1);
+    expect(text.match(/Fix it/g)).toHaveLength(2);
+    expect(text).toContain('Letto');
+    expect(factory({ repositories, restsUntil: AT }).text).toContain('Restano poche letture');
+  });
+
+  it('says beside its name what is wrong with one repository', () => {
+    const gone = added(1, 'acme/shop', { failure: { kind: 'not found' } });
+    expect(factory({ repositories: [gone] }).text).toContain(
+      'acme/shop GitHub non trova più questo repository',
     );
   });
 });

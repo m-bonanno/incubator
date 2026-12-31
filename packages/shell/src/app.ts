@@ -1,7 +1,8 @@
 import { join } from 'node:path';
-import { app, BrowserWindow, ipcMain, session, utilityProcess } from 'electron';
+import { app, BrowserWindow, ipcMain, session, shell, utilityProcess } from 'electron';
 import { engineEnv } from './engine-env.ts';
 import { followEngine, type Ending, type FollowedEngine } from './engine-process.ts';
+import { gitHubAddress } from './outside.ts';
 
 const PAGE_DIR = join(import.meta.dirname, '../../page/dist');
 
@@ -119,7 +120,15 @@ function openWindow(): BrowserWindow {
   window.once('ready-to-show', () => {
     window.show();
   });
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    const address = gitHubAddress(url);
+    if (address !== undefined) {
+      shell.openExternal(address).catch(() => {
+        console.error('An address of GitHub could not be opened in the browser');
+      });
+    }
+    return { action: 'deny' };
+  });
   window.webContents.on('will-navigate', (event) => {
     event.preventDefault();
   });

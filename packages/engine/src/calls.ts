@@ -77,6 +77,24 @@ const BRANCHES = `query branches($id:ID!,$after:String){${RATE}
 export const branches = (nodeId: string, after?: string): Call =>
   graphql('branches', BRANCHES, { id: nodeId, after: after ?? null });
 
+const CONTEXTS = `contexts(first:100){totalCount nodes{
+  __typename
+  ... on CheckRun{name status conclusion
+    checkSuite{app{databaseId} workflowRun{runNumber event workflow{databaseId}}}}
+  ... on StatusContext{context state}}}`;
+
+const OPEN = `query open($id:ID!){${RATE}
+  node(id:$id){... on Repository{
+    databaseId nameWithOwner
+    issues(states:OPEN,first:100,orderBy:{field:CREATED_AT,direction:DESC}){
+      totalCount nodes{number title url}}
+    pullRequests(states:OPEN,first:50,orderBy:{field:CREATED_AT,direction:DESC}){
+      totalCount nodes{number title url isDraft mergeable baseRefName author{login}
+        commits(last:1){nodes{commit{statusCheckRollup{${CONTEXTS}}}}}
+        potentialMergeCommit{statusCheckRollup{state}}}}}}}`;
+
+export const open = (nodeId: string): Call => graphql('open', OPEN, { id: nodeId });
+
 const SEEN_CHECKS = `query seenChecks($id:ID!,$base:String!){${RATE}
   node(id:$id){... on Repository{
     pullRequests(first:20,baseRefName:$base,orderBy:{field:CREATED_AT,direction:DESC}){nodes{

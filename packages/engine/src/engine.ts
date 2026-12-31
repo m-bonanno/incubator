@@ -84,6 +84,7 @@ export async function startEngine(options: {
   const { port } = server.address() as AddressInfo;
 
   function stop(): void {
+    repositories.stop();
     gh.close();
     server.close(() => {
       stopped.resolve(undefined);
@@ -169,5 +170,6 @@ export async function startEngine(options: {
   server.on('request', (request, response) => {
     void answer(request, response);
   });
+  repositories.start();
   return { port, secret, stopped: stopped.promise };
 }

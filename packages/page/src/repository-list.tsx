@@ -1,6 +1,7 @@
 import type { RepositoryState } from '@monster-oven/core';
 import { Button, Dialog, Stack, Surface, Text } from '@viraui/react';
 import { useId, useState } from 'react';
+import { notReading } from './open-words.ts';
 import { problem as wordsOf, type Problem } from './words.ts';
 
 /** Undefined when it was done. */
@@ -79,9 +80,12 @@ function Line({
       wrap
       render={<Surface border="all" radius="m" hPadding="m" vPadding="m" render={<li />} />}
     >
-      <Text id={nameId} weight="semibold">
-        {repository.name}
-      </Text>
+      <Stack rowGap="xs">
+        <Text id={nameId} weight="semibold">
+          {repository.name}
+        </Text>
+        {repository.failure && <Text size="s">{notReading(repository.failure)}</Text>}
+      </Stack>
       <Stack direction="row" columnGap="s">
         <Button
           size="s"

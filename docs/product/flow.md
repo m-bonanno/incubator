@@ -1,6 +1,6 @@
 # The flow
 
-**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)), and changed by them on 31 December (decisions 24 to 34, 49 to 52, and 74 to 96). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Of all this, only the six stations, which are empty, and the profile of a repository are built.
+**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)), and changed by them on 31 December (decisions 24 to 34, 49 to 52, 74 to 96, and 99 to 114). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Of all this, what is built is the profile of a repository, the open issues in their station, and every open PR in Checks, with its state. The other four stations are empty.
 
 One flow for one repository or for several. Each repository has its own line of stations. The places where sessions work are shared.
 
@@ -11,7 +11,7 @@ an idea    (short work
 Issues ──▶ Preparation ──▶ Work ──▶ Checks ──▶ Your OK ──▶ Merged and released
   ▲             ▲           ▲         │           │                │
   │             │           └── red ──┘           │                │
-  │             └─────────── send back ───────────┘                │
+  │             └────── send back, full ──────────┘                │
   └─────────── what breaks after a merge, to be triaged ◀──────────┘
 ```
 
@@ -21,14 +21,16 @@ An idea is a way in, not a station: there is a card only once there is an issue.
 
 The owner writes an idea in Monster Oven, and a session interviews them on it with `grill-me`: one question at a time, each with its recommended answer. They answer from the page. One or more issues come out, each with what was decided, and wait in "to triage" like any other ([issue 32](https://github.com/m-bonanno/monster-oven/issues/32)).
 
-They are created on GitHub at once, with no drafts to read, and none starts by itself. Their text is searched for private data first (Safety, point 7): if some is found, nothing is created and the owner is asked. They may answer that it is not private, and go on.
+The owner reads the title and the text of each one first. They create them all on GitHub with one button, or say what to change and read them again. None starts by itself. Before they leave the computer, their text is searched for private data (Safety, point 7): if some is found, nothing is created and the owner is asked. They may answer that it is not private, and go on.
 
 ## Two sizes
 
 - **Full**: everything, unless the owner says otherwise.
-- **Short**: a small fix. It skips Preparation. If it turns out to be larger, it stops and becomes full. So does one that is sent back, or whose issue brings a change of behaviour: both go through a plan, since decisions 28 and 29 make no exception for short work.
+- **Short**: a small fix. It skips Preparation. If it turns out to be larger, it stops and becomes full. So does one whose issue brings a change of behaviour, since decision 28 makes no exception for short work.
 
 The owner sets the size when marking the issue. An issue written by someone else is always full.
+
+**A PR that is sent back has a size of its own**, which the owner chooses each time, whatever the size of the issue. A small correction goes straight back to Work, with no new plan. A full round goes through requirements, plan and work again. Both have the proof, the review, the checks and a new yes to the merge. A small correction that turns out to be larger stops, and a plan is proposed.
 
 ## The stations
 
@@ -57,19 +59,20 @@ The steps of Preparation and Work are the skills of [agent-toolkit](../../.claud
 
 ## What a person can move
 
-Dragging is for the mouse. Each move is also in the card's menu, for the keyboard and the phone. While a card is held, the stations that accept it say what the drop does; the others say why not.
+Each move is in the card's menu, for the mouse, the keyboard and the phone. Dragging, for the mouse, comes after it, with [issue 57](https://github.com/m-bonanno/monster-oven/issues/57): while a card is held, the stations that accept it say what the drop does; the others say why not. The cards move by themselves too, as the work goes on.
 
-| From                    | To                                   | What it does                                                                   |
-| ----------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
-| To triage               | Next                                 | Accepts the issue, at that position. Can be undone                             |
-| Next                    | Next                                 | Changes the order                                                              |
-| Next                    | To triage                            | Takes it out of the queue                                                      |
-| Next                    | Preparation, or Work for a short one | Puts it first. It starts when a place is free. Can be undone                   |
-| Preparation, plan ready | Work                                 | Opens the plan. The button in it gives the yes                                 |
-| Your OK                 | Merged and released                  | Opens the summary. The button in it gives the yes                              |
-| Your OK                 | Preparation                          | Asks what to change. The answer becomes requirements, then plan and work again |
+| From                    | To                                   | What it does                                                                                 |
+| ----------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------- |
+| To triage               | Next                                 | Accepts the issue, at that position. Can be undone                                           |
+| Next                    | Next                                 | Changes the order                                                                            |
+| Next                    | To triage                            | Takes it out of the queue                                                                    |
+| Next                    | Preparation, or Work for a short one | Puts it first. It starts when a place is free. Can be undone                                 |
+| Preparation, plan ready | Work                                 | Opens the plan. The button in it gives the yes                                               |
+| Your OK                 | Merged and released                  | Opens the summary. The button in it gives the yes                                            |
+| Your OK                 | Work                                 | A small correction: asks what to change. No new plan                                         |
+| Your OK                 | Preparation                          | A full round: asks what to change. The answer becomes requirements, then plan and work again |
 
-A drop never approves by itself: it opens what there is to read. Nothing else can be dragged, because the program would have to lie about work that was not done. For the rest there are buttons: answer, pause, resume, stop, try again, close as not to be done.
+A move never approves by itself: it opens what there is to read. Nothing else can be moved, because the program would have to lie about work that was not done. For the rest there are buttons: answer, pause, resume, stop, try again, close as not to be done.
 
 - **Pause** frees the place, so another piece of work can take it. After "resume", the session goes on as soon as there is a place.
 - **Stop** sends the issue back to "to triage". What was done stays on the computer, and the work starts again only if the owner puts the issue in "next".
@@ -79,7 +82,7 @@ Always in view, before the drawing: **what waits for the owner**, oldest first, 
 ## The yeses
 
 1. **The issue** goes into "next".
-2. **The plan**, for full work. It covers the tasks in it: they are saved one after the other without asking again. A plan seen again, after a send back or a change of the issue, needs a new yes.
+2. **The plan**, for full work. It covers the tasks in it: they are saved one after the other without asking again. A plan seen again, after a full round or a change of the issue, needs a new yes.
 3. **The merge**.
 
 Questions can arrive in between. A session that waits for an answer holds no place, so the others go on.
@@ -112,7 +115,7 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 | The Claude plan's usage limit, the network, sleep | Suspends and resumes the same session. It is not a failure. It never buys anything                                                                                                                          |
 | The program or the computer stops                 | Reads its journal, looks at GitHub and at the worktree, and goes on. Work not saved is kept, never deleted                                                                                                  |
 | The PR conflicts with the base                    | Back to Work. No check runs on a PR in conflict, so waiting would never end                                                                                                                                 |
-| A check that never started                        | "Blocked", not red                                                                                                                                                                                          |
+| A check that never started                        | "Blocked", not red. Until [issue 17](https://github.com/m-bonanno/monster-oven/issues/17) builds it, the PR waits and the check is named                                                                    |
 | A release is cancelled by a newer one             | Nothing: that is normal                                                                                                                                                                                     |
 | Something breaks after a merge                    | One issue, to be triaged, however often it repeats                                                                                                                                                          |
 

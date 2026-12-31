@@ -1,3 +1,4 @@
+export * from './checks.ts';
 export * from './events.ts';
 export * from './failure.ts';
 export * from './journal.ts';

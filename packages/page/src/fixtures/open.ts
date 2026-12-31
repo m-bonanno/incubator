@@ -1,0 +1,58 @@
+import type { Open, OpenIssue, OpenPull, RepositoryState } from '@monster-oven/core';
+import { facts } from '../../../core/src/fixtures/facts.ts';
+
+/** At 14:32 of the computer's own time. */
+export const AT = new Date(2026, 11, 31, 14, 32).getTime();
+
+export const issue = (number: number, title: string): OpenIssue => ({
+  number,
+  title,
+  url: `https://github.com/acme/shop/issues/${String(number)}`,
+});
+
+/** With `undefined`, a point that GitHub does not tell is not there. */
+type Change = { readonly [K in keyof OpenPull]?: OpenPull[K] | undefined };
+
+export const pull = (number: number, change: Change = {}): OpenPull => {
+  const all = {
+    number,
+    title: `Change ${String(number)}`,
+    url: `https://github.com/acme/shop/pull/${String(number)}`,
+    author: 'made-up-person',
+    draft: false,
+    conflict: 'no',
+    base: 'main',
+    state: { is: 'green', skipped: [] },
+    ...change,
+  };
+  return Object.fromEntries(
+    Object.entries(all).filter(([, value]) => value !== undefined),
+  ) as unknown as OpenPull;
+};
+
+export function open(
+  issues: readonly OpenIssue[] = [],
+  pulls: readonly OpenPull[] = [],
+  change: Partial<Open> = {},
+): Open {
+  return {
+    readAt: AT,
+    issues: { total: issues.length, list: issues },
+    pulls: { total: pulls.length, list: pulls },
+    ...change,
+  };
+}
+
+export const added = (
+  id: number,
+  name: string,
+  change: Partial<RepositoryState> = {},
+): RepositoryState => ({
+  id,
+  name,
+  profile: {
+    facts: facts(),
+    choices: { base: 'main', way: 'squash', checks: [], release: { how: 'never' } },
+  },
+  ...change,
+});

@@ -119,14 +119,21 @@ function ofClassic(protection: Settings): Source {
   };
 }
 
-/** In place of the classic protection, for who may not read it. */
-function ofUpdateRule(branch: unknown, rule: UpdateRule = {}): Source {
+/**
+ * In place of the classic protection, for who may not read it. Its names have no App: one
+ * that is `known` from a ruleset is not required twice.
+ */
+function ofUpdateRule(
+  branch: unknown,
+  rule: UpdateRule = {},
+  known: readonly RequiredCheck[] = [],
+): Source {
   const own = settingsOf(settingsOf(settingsOf(branch).protection).required_status_checks);
   const checks = listOf(own.checks).map((one) => {
     const { context, app_id: app } = settingsOf(one);
     return check(context, app);
   });
-  const named = new Set(checks.map(({ name }) => name));
+  const named = new Set([...checks, ...known].map(({ name }) => name));
   const more = (rule.requiredStatusCheckContexts ?? []).filter((name) => !named.has(name));
   const unhandled: [boolean | undefined, Unhandled][] = [
     [
@@ -228,7 +235,15 @@ export function protectionOf(answers: {
   const sources: Source[] = [
     ...(classic.status === 200 ? [ofClassic(settingsOf(classic.body))] : []),
     ...ofRules,
-    ...(hidden && 'list' in rules ? [ofUpdateRule(branch, updateRule)] : []),
+    ...(hidden && 'list' in rules
+      ? [
+          ofUpdateRule(
+            branch,
+            updateRule,
+            ofRules.flatMap(({ checks }) => checks),
+          ),
+        ]
+      : []),
   ];
 
   let protection: Points['protection'] = 'unknown';

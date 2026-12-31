@@ -1,0 +1,214 @@
+import { describe, expect, it } from 'vitest';
+import {
+  answered,
+  NOT_FOUND,
+  repository,
+  type MadeUpOpen,
+  type MadeUpPull,
+  type Replies,
+} from './fixtures/made-up-github.ts';
+import { pretendGh } from './fixtures/pretend-gh.ts';
+import { readOpen } from './read-open.ts';
+
+const IDS = { id: 7, nodeId: 'R_7' };
+const read = async (replies: Replies) => (await readOpen(pretendGh(replies), IDS)).answer;
+const told = (open: MadeUpOpen) => read(repository({ id: 7, name: 'acme/made-up-shop', open }));
+const pull = async (one: Partial<MadeUpPull>) => {
+  const { pulls } = await told({ pulls: [{ title: 'made up', ...one }] });
+  return pulls.list[0];
+};
+
+/** The reply with what `change` makes of it. */
+function changed(open: MadeUpOpen, change: (body: never) => void): Replies {
+  const replies = structuredClone(repository({ id: 7, open })) as Record<string, { body: object }>;
+  change(replies['open R_7']?.body as never);
+  return replies;
+}
+
+describe('what is open in a repository', () => {
+  it('has the issues and the pull requests, with how many there are', async () => {
+    const answer = await told({
+      issues: ['Second <b>issue</b>', 'First issue'],
+      totalIssues: 118,
+      pulls: [{ title: 'Update a tool', author: 'dependabot', draft: true, base: 'dev' }],
+    });
+    expect(answer.name).toBe('acme/made-up-shop');
+    expect(answer.issues).toEqual({
+      total: 118,
+      list: [
+        {
+          number: 100,
+          title: 'Second <b>issue</b>',
+          url: 'https://github.com/acme/made-up-shop/issues/100',
+        },
+        { number: 99, title: 'First issue', url: 'https://github.com/acme/made-up-shop/issues/99' },
+      ],
+    });
+    expect(answer.pulls).toEqual({
+      total: 1,
+      list: [
+        {
+          number: 200,
+          title: 'Update a tool',
+          url: 'https://github.com/acme/made-up-shop/pull/200',
+          author: 'dependabot',
+          draft: true,
+          conflict: 'no',
+          base: 'dev',
+          checks: { list: [], whole: true, merge: 'none' },
+        },
+      ],
+    });
+  });
+
+  it('has none when there is none', async () => {
+    const answer = await told({});
+    expect([answer.issues, answer.pulls]).toEqual([
+      { total: 0, list: [] },
+      { total: 0, list: [] },
+    ]);
+  });
+
+  it('has no author when the account was deleted', async () => {
+    expect(await pull({ author: null })).not.toHaveProperty('author');
+  });
+
+  it.each([
+    ['MERGEABLE', 'no', 'none'],
+    ['CONFLICTING', 'yes', 'none'],
+    ['UNKNOWN', 'not known yet', 'not ready'],
+  ] as const)('tells of a pull request that is %s', async (mergeable, conflict, merge) => {
+    expect(await pull({ mergeable })).toMatchObject({ conflict, checks: { merge } });
+  });
+});
+
+describe('the answers on a pull request', () => {
+  it.each([
+    ['SUCCESS', 'passed'],
+    ['NEUTRAL', 'passed'],
+    ['SKIPPED', 'skipped'],
+    ['FAILURE', 'failed'],
+    ['CANCELLED', 'failed'],
+    ['TIMED_OUT', 'failed'],
+    ['ACTION_REQUIRED', 'failed'],
+    ['STALE', 'failed'],
+    ['STARTUP_FAILURE', 'failed'],
+    ['A_NEW_WORD', 'failed'],
+    ['IN_PROGRESS', 'pending'],
+    ['QUEUED', 'pending'],
+  ])('has a check that says %s as %s', async (word, result) => {
+    const one = await pull({ checks: [answered('Tests', word, { number: 4 })] });
+    expect(one?.checks?.list).toEqual([
+      {
+        name: 'Tests',
+        app: 15368,
+        run: { workflow: 1, event: 'pull_request', number: 4 },
+        result,
+        word,
+      },
+    ]);
+  });
+
+  it.each([
+    ['SUCCESS', 'passed'],
+    ['FAILURE', 'failed'],
+    ['ERROR', 'failed'],
+    ['PENDING', 'pending'],
+    ['EXPECTED', 'pending'],
+    ['A_NEW_WORD', 'pending'],
+  ])('has a commit status that says %s as %s', async (state, result) => {
+    const one = await pull({ checks: [{ __typename: 'StatusContext', context: 'Site', state }] });
+    expect(one?.checks?.list).toEqual([{ name: 'Site', result, word: state }]);
+  });
+
+  it('has the check of an App, with no run', async () => {
+    const checkSuite = { app: { databaseId: 9 }, workflowRun: null };
+    const one = await pull({ checks: [{ ...answered('Scan'), checkSuite }] });
+    expect(one?.checks?.list).toEqual([
+      { name: 'Scan', app: 9, result: 'passed', word: 'SUCCESS' },
+    ]);
+  });
+
+  it('is not whole when GitHub has more', async () => {
+    const one = await pull({ checks: [answered('Tests')], totalChecks: 101 });
+    expect(one?.checks?.whole).toBe(false);
+  });
+
+  it('is not whole when GitHub gives nothing in place of one', async () => {
+    const one = await pull({ checks: [answered('Tests'), null as unknown as object] });
+    expect(one?.checks).toMatchObject({ list: [{ name: 'Tests' }], whole: false });
+  });
+
+  it('says that the test merge has checks of its own', async () => {
+    expect((await pull({ mergeChecks: true }))?.checks?.merge).toBe('has checks');
+  });
+
+  it('is not read for the one alone of which GitHub gives an error', async () => {
+    const pulls = [{ title: 'one' }, { title: 'two' }];
+    const answer = await read(
+      changed({ pulls }, (body: { errors?: object[] }) => {
+        body.errors = [
+          { type: 'FORBIDDEN', path: ['node', 'pullRequests', 'nodes', 1, 'commits'] },
+        ];
+      }),
+    );
+    expect(answer.pulls.list.map(({ checks }) => checks !== undefined)).toEqual([true, false]);
+  });
+
+  it('leaves out a pull request that GitHub does not give, and still counts it', async () => {
+    const answer = await read(
+      changed(
+        { pulls: [{ title: 'one' }, { title: 'two' }] },
+        (body: { data: { node: { pullRequests: { nodes: unknown[] } } }; errors?: object[] }) => {
+          body.data.node.pullRequests.nodes[0] = null;
+          body.errors = [{ path: ['node', 'pullRequests', 'nodes', 0] }];
+        },
+      ),
+    );
+    expect(answer.pulls.total).toBe(2);
+    expect(answer.pulls.list.map(({ title }) => title)).toEqual(['two']);
+  });
+});
+
+describe('a read that fails', () => {
+  it.each<[string, Replies, string]>([
+    ['the repository is not there', { open: NOT_FOUND }, 'not found'],
+    [
+      'the number is that of another one',
+      { open: repository({ id: 8 })['open R_8'] ?? NOT_FOUND },
+      'not found',
+    ],
+    [
+      'GitHub gives an error on something else',
+      changed({}, (body: { errors?: object[] }) => {
+        body.errors = [{ type: 'FORBIDDEN', path: ['node', 'issues'] }];
+      }),
+      'unexpected',
+    ],
+  ])('when %s', async (_, replies, kind) => {
+    await expect(read(replies)).rejects.toMatchObject({ kind });
+  });
+});
+
+describe('what a read costs', () => {
+  it('is what GitHub says, with what is left', async () => {
+    const replies = changed({}, (body: { data: { rateLimit?: object } }) => {
+      body.data.rateLimit = {
+        cost: 2,
+        remaining: 4000,
+        limit: 5000,
+        resetAt: '2026-12-31T18:00:00Z',
+      };
+    });
+    expect((await readOpen(pretendGh(replies), IDS)).rate).toEqual({
+      cost: 2,
+      remaining: 4000,
+      limit: 5000,
+      resetsAt: Date.UTC(2026, 11, 31, 18),
+    });
+  });
+
+  it('is not there when GitHub does not say it', async () => {
+    expect((await readOpen(pretendGh(repository({ id: 7 })), IDS)).rate).toBeUndefined();
+  });
+});

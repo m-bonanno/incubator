@@ -115,6 +115,101 @@ export const checkRun = (name: string, event: string | null = 'pull_request', ap
   },
 });
 
+const conclusions: Readonly<Record<string, string | null>> = { IN_PROGRESS: null, QUEUED: null };
+
+/** An answer on the last commit of a pull request: `word` is a conclusion, or a state not over. */
+export const answered = (
+  name: string,
+  word = 'SUCCESS',
+  { app = 15368, event = 'pull_request', number = 1, workflow = 1 } = {},
+) => ({
+  __typename: 'CheckRun',
+  name,
+  status: word in conclusions ? word : 'COMPLETED',
+  conclusion: word in conclusions ? null : word,
+  checkSuite: {
+    app: { databaseId: app },
+    workflowRun: { runNumber: number, event, workflow: { databaseId: workflow } },
+  },
+});
+
+export interface MadeUpPull {
+  readonly title: string;
+  readonly author?: string | null;
+  readonly draft?: boolean;
+  readonly mergeable?: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN';
+  readonly base?: string;
+  readonly checks?: readonly object[];
+  readonly totalChecks?: number;
+  readonly mergeChecks?: boolean;
+}
+
+export interface MadeUpOpen {
+  readonly issues?: readonly string[];
+  readonly totalIssues?: number;
+  readonly pulls?: readonly MadeUpPull[];
+  readonly totalPulls?: number;
+}
+
+/** The numbers go down from 100, as the newest is the first. */
+function openReply(one: MadeUp): Reply {
+  const { issues = [], pulls = [], totalIssues, totalPulls } = one.open ?? {};
+  const url = `https://github.com/${nameOf(one)}`;
+  return {
+    body: {
+      data: {
+        node: {
+          databaseId: one.id,
+          nameWithOwner: nameOf(one),
+          issues: {
+            totalCount: totalIssues ?? issues.length,
+            nodes: issues.map((title, at) => {
+              const number = 100 - at;
+              return { number, title, url: `${url}/issues/${String(number)}` };
+            }),
+          },
+          pullRequests: {
+            totalCount: totalPulls ?? pulls.length,
+            nodes: pulls.map((pull, at) => {
+              const { checks, mergeable = 'MERGEABLE', author = 'made-up-person' } = pull;
+              const number = 200 - at;
+              return {
+                number,
+                title: pull.title,
+                url: `${url}/pull/${String(number)}`,
+                isDraft: pull.draft ?? false,
+                mergeable,
+                baseRefName: pull.base ?? one.defaultBranch ?? 'main',
+                author: author === null ? null : { login: author },
+                commits: {
+                  nodes: [
+                    {
+                      commit: {
+                        statusCheckRollup: checks
+                          ? {
+                              contexts: {
+                                totalCount: pull.totalChecks ?? checks.length,
+                                nodes: checks,
+                              },
+                            }
+                          : null,
+                      },
+                    },
+                  ],
+                },
+                potentialMergeCommit:
+                  mergeable === 'MERGEABLE'
+                    ? { statusCheckRollup: pull.mergeChecks ? { state: 'SUCCESS' } : null }
+                    : null,
+              };
+            }),
+          },
+        },
+      },
+    },
+  };
+}
+
 export interface Branch {
   readonly classic?: Reply;
   readonly rules?: readonly object[] | Reply;
@@ -140,6 +235,7 @@ export interface MadeUp {
   readonly renamed?: Readonly<Record<string, string>>;
   /** The paths of the workflows that are turned off. */
   readonly off?: readonly string[];
+  readonly open?: MadeUpOpen;
   /** Changes to its line in the list of the person's repositories. */
   readonly listed?: object;
 }
@@ -249,6 +345,7 @@ export function repository(one: MadeUp): Replies {
       },
     },
   };
+  replies[`open ${nodeIdOf(one.id)}`] = openReply(one);
   const paths = new Set(
     Object.values(branches).flatMap(({ workflows = {} }) =>
       Object.keys(workflows).map((file) => `.github/workflows/${file}`),
