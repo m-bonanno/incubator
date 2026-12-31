@@ -1,7 +1,7 @@
 import type { Listed } from '@monster-oven/core';
 import * as calls from './calls.ts';
-import type { Gh } from './gh.ts';
-import { dataOf, everyPage, type Page } from './graphql.ts';
+import { GhFailure, type Gh } from './gh.ts';
+import { everyPage, partOf, type Page } from './graphql.ts';
 
 export interface Mine extends Listed {
   readonly nodeId: string;
@@ -22,13 +22,24 @@ interface Node {
   readonly defaultBranchRef: { readonly name: string } | null;
 }
 
-/** Every repository that the account owns, collaborates on or has through an organisation. */
-export async function readMine(gh: Gh): Promise<Mine[]> {
+/**
+ * Every repository that the account owns, collaborates on or has through an organisation. Not whole:
+ * an organisation asks for its single sign-on, and its repositories may be missing.
+ */
+export async function readMine(
+  gh: Gh,
+): Promise<{ readonly list: readonly Mine[]; readonly whole: boolean }> {
+  const wholes: boolean[] = [];
   const nodes = await everyPage(async (after) => {
-    const data = dataOf(await gh.ask(calls.mine(after)));
-    return (data as { viewer: { repositories: Page<Node> } }).viewer.repositories;
+    const part = partOf(await gh.ask(calls.mine(after)));
+    const { viewer } = part.data as { viewer: { repositories: Page<Node | null> } };
+    wholes.push(part.whole);
+    return viewer.repositories;
   });
-  return nodes.map((node) => ({
+  const whole = wholes.every(Boolean);
+  const there = nodes.filter((node) => node !== null);
+  if (whole && there.length < nodes.length) throw new GhFailure('unexpected');
+  const list = there.map((node) => ({
     id: node.databaseId,
     nodeId: node.id,
     name: node.nameWithOwner,
@@ -40,4 +51,5 @@ export async function readMine(gh: Gh): Promise<Mine[]> {
     permission: node.viewerPermission,
     defaultBranch: node.defaultBranchRef?.name,
   }));
+  return { list, whole };
 }

@@ -5,13 +5,23 @@ export interface Page<T> {
   readonly nodes: readonly T[];
 }
 
-/** What a query gave, when it gave all that was asked. */
-export function dataOf(answer: Answer): unknown {
-  const { data, errors } = (answer.body ?? {}) as { data?: unknown; errors?: unknown };
-  if (answer.status !== 200 || errors !== undefined || data === undefined || data === null) {
+interface Told {
+  readonly data?: unknown;
+  readonly errors?: readonly { readonly extensions?: { readonly saml_failure?: unknown } }[];
+}
+
+/**
+ * What a query gave. It is not whole when GitHub left out an organisation that asks for its single
+ * sign-on: it says so in an error beside the data, or in a header alone. Any other error is a failure.
+ */
+export function partOf(answer: Answer): { readonly data: unknown; readonly whole: boolean } {
+  const { data, errors = [] } = (answer.body ?? {}) as Told;
+  const others = errors.filter(({ extensions }) => extensions?.saml_failure !== true);
+  if (answer.status !== 200 || others.length > 0 || data === undefined || data === null) {
     throw new GhFailure('unexpected');
   }
-  return data;
+  const partial = answer.headers.get('x-github-sso')?.startsWith('partial-results') ?? false;
+  return { data, whole: errors.length === 0 && !partial };
 }
 
 /** Follows the pages to the last one. */

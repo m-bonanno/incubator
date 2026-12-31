@@ -176,6 +176,16 @@ describe("the person's repositories, asked rightly", () => {
         { id: 7, name: 'acme/made-up-shop' },
         { id: 8, name: 'acme/made-up-old', whyNot: 'archived' },
       ],
+      whole: true,
+    });
+  });
+
+  it('say that they are not whole when an organisation asks for its single sign-on', async () => {
+    const headers = new Map([['x-github-sso', 'partial-results; organizations=1']]);
+    gh.ask.mockResolvedValue({ ...mineOf(listed), headers });
+    expect(JSON.parse((await mine()).body)).toEqual({
+      repositories: [{ id: 7, name: 'acme/made-up-shop' }],
+      whole: false,
     });
   });
 

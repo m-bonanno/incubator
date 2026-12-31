@@ -48,6 +48,8 @@ The engine's closed list of [ADR 0003](./0003-the-engine-the-page-and-the-window
 
 ### The answers
 
+**A list that is not whole says so.** An organisation can ask for its single sign-on (SAML), and GitHub then leaves its repositories out. The others are listed, and the answer has `whole: false`. GitHub documents this for REST, in the header `X-GitHub-SSO`. In GraphQL it was seen only in [an issue of `gh`](https://github.com/cli/cli/issues/11001), as an error beside the data. Both are looked for, and any other error is a failure: a part never passes for the whole.
+
 Every answer under `/api/` has `cache-control: no-store`. Without it Chromium writes the answers, with the titles that they will hold, inside the app's data.
 
 ### Decided, and not built yet
@@ -62,4 +64,5 @@ These come with the next parts of issue 12:
 
 - `gh`, signed in, is needed on the computer, and on Linux `util-linux` too. Nothing is installed or signed in by Monster Oven: that is [issue 22](https://github.com/m-bonanno/monster-oven/issues/22)'s.
 - The tests of the real app use a stand-in for `gh`, a copy of Node with that name in a `PATH` of its own. Only `npm run test:github`, outside the gates, uses the real one, with the sign-in of who runs it.
+- No organisation that asks for its single sign-on was tried.
 - `gh` on Linux with a person's sign-in in the system's keyring was not tried yet.

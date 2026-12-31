@@ -59,7 +59,7 @@ it('gives gh the variables of its list and no other, and logs no password', asyn
   });
   expect(await askMine(app)).toEqual({
     status: 200,
-    body: { repositories: [{ id: 7, name: 'acme/made-up-shop' }] },
+    body: { repositories: [{ id: 7, name: 'acme/made-up-shop' }], whole: true },
   });
 
   const own =

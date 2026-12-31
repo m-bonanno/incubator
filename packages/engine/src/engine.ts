@@ -48,12 +48,13 @@ export async function startEngine(options: {
   }
 
   async function mine(): Promise<Reply> {
-    const repositories = (await readMine(gh)).map((listed): Offered => {
+    const { list, whole } = await readMine(gh);
+    const repositories = list.map((listed): Offered => {
       const reason = whyNot(listed, new Set());
       const { id, name } = listed;
       return { id, name, ...(reason === undefined ? {} : { whyNot: reason }) };
     });
-    return { status: 200, body: { repositories } };
+    return { status: 200, body: { repositories, whole } };
   }
 
   const routes: Readonly<Record<string, () => Reply | Promise<Reply>>> = {
