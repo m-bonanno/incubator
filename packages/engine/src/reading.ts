@@ -1,14 +1,17 @@
 import type { Failure, FailureKind } from '@monster-oven/core';
 import { GhFailure, type Gh } from './gh.ts';
-import { readOpen, type Rate, type ReadOpen } from './read-open.ts';
+import type { Rate, Spent } from './rate.ts';
+import { readOpen, type ReadOpen } from './read-open.ts';
 import type { Ids } from './read-profile.ts';
 
 const EVERY_MS = 60_000;
+const RULES_EVERY_MS = 5 * EVERY_MS;
 const HOUR_MS = 3_600_000;
 /** A fifth of the limit, spread over the hour: with one round at once it stays under a quarter. */
 const SHARE = 1 / 5;
 /** What a read costs, measured: for one of which GitHub does not say it. */
 const USUAL: Pick<Rate, 'cost' | 'limit'> = { cost: 2, limit: 5000 };
+const USUAL_RULES: typeof USUAL = { cost: 4, limit: 5000 };
 
 /** These concern one repository. Any other holds for all of them. */
 const OF_ONE: ReadonlySet<FailureKind> = new Set(['not found', 'unexpected']);
@@ -17,6 +20,8 @@ const OF_ONE: ReadonlySet<FailureKind> = new Set(['not found', 'unexpected']);
 export interface Known {
   readonly open?: ReadOpen & { readonly readAt: number };
   readonly failure?: Failure;
+  /** Its rules could not be read again: they can have changed. */
+  readonly rulesNotRead?: true;
 }
 
 export interface Reading {
@@ -46,10 +51,25 @@ function failureOf(error: unknown): Failure {
   return { kind: 'unexpected' };
 }
 
-/** Reads what is open in every repository, over and over. Nothing of it leaves the memory. */
-export function createReading(gh: Gh, list: () => readonly Ids[]): Reading {
+/** From a minute to an hour: the clocks of the computer and of GitHub can disagree. */
+const waitFor = (until = 0) => Math.min(Math.max(until - Date.now(), EVERY_MS), HOUR_MS);
+
+/**
+ * Reads what is open in every repository, over and over, and more rarely its rules, by
+ * `readRules`. Nothing of what is open leaves the memory.
+ */
+export function createReading<T extends Ids>(
+  gh: Gh,
+  list: () => readonly T[],
+  readRules: (one: T) => Promise<Spent>,
+): Reading {
   const known = new Map<number, Known>();
   const triedAt = new Map<number, number>();
+  const rulesTriedAt = new Map<number, number>();
+  const rulesNotRead = new Set<number>();
+  /** Up to when the reads of the rules have taken their share of GitHub's other limit. */
+  let rulesPaidUntil = 0;
+  let rulesRestUntil = 0;
   let failure: Failure | undefined;
   let restsUntil: number | undefined;
   let next = 0;
@@ -62,9 +82,8 @@ export function createReading(gh: Gh, list: () => readonly Ids[]): Reading {
   const isHeld = () => now() < heldUntil;
   const isNew = ({ id }: Ids) => !triedAt.has(id);
 
-  /** From a minute to an hour: the clocks of the computer and of GitHub can disagree. */
-  function hold(until = 0): number {
-    const wait = Math.min(Math.max(until - Date.now(), EVERY_MS), HOUR_MS);
+  function hold(until?: number): number {
+    const wait = waitFor(until);
     heldUntil = now() + wait;
     return Date.now() + wait;
   }
@@ -76,8 +95,17 @@ export function createReading(gh: Gh, list: () => readonly Ids[]): Reading {
       if (ids.has(id)) continue;
       triedAt.delete(id);
       known.delete(id);
+      rulesTriedAt.delete(id);
+      rulesNotRead.delete(id);
     }
   }
+
+  /** At the round before the five minutes are over: at the next one it would be late. */
+  const rulesAreDue = ({ id }: Ids) =>
+    now() - (rulesTriedAt.get(id) ?? -Infinity) > RULES_EVERY_MS - 1.5 * EVERY_MS;
+  /** What the reads of five minutes take can be taken at once, as at the start. */
+  const rulesCanBeRead = () =>
+    now() >= rulesRestUntil && rulesPaidUntil - now() < RULES_EVERY_MS && !isHeld();
 
   /** The pause that it asks for. */
   async function readOne(one: Ids): Promise<number> {
@@ -106,6 +134,31 @@ export function createReading(gh: Gh, list: () => readonly Ids[]): Reading {
     return pauseFor(rate);
   }
 
+  async function readRulesOf(one: T): Promise<number> {
+    const { id } = one;
+    const start = now();
+    let spent: Spent = {};
+    try {
+      spent = await readRules(one);
+      rulesNotRead.delete(id);
+    } catch (error) {
+      const why = failureOf(error);
+      if (!OF_ONE.has(why.kind)) {
+        failure = why;
+        hold(why.until);
+        return 0;
+      }
+      rulesNotRead.add(id);
+    }
+    rulesTriedAt.set(id, start);
+    const { graphql, rest } = spent;
+    rulesPaidUntil = Math.max(now(), rulesPaidUntil) + pauseFor(rest ?? USUAL_RULES);
+    if (rest && rest.remaining < rest.limit * SHARE) {
+      rulesRestUntil = now() + waitFor(rest.resetsAt);
+    }
+    return graphql ? pauseFor(graphql) : 0;
+  }
+
   async function round(): Promise<void> {
     clearTimeout(timer);
     reading = true;
@@ -121,6 +174,15 @@ export function createReading(gh: Gh, list: () => readonly Ids[]): Reading {
       pause += await readOne(one);
       if (!isOn()) return;
       if (isHeld()) break;
+    }
+    // Apart from the others, by their own waits: with many, only some have their turn in a round.
+    const rulesDue = list()
+      .filter((one) => (isWhole || !rulesTriedAt.has(one.id)) && rulesAreDue(one))
+      .toSorted((a, b) => (rulesTriedAt.get(a.id) ?? 0) - (rulesTriedAt.get(b.id) ?? 0));
+    for (const one of rulesDue) {
+      if (!rulesCanBeRead()) break;
+      pause += await readRulesOf(one);
+      if (!isOn()) return;
     }
     reading = false;
     forgetOthers();
@@ -141,7 +203,10 @@ export function createReading(gh: Gh, list: () => readonly Ids[]): Reading {
       void round();
     },
     wake,
-    of: (id) => known.get(id) ?? {},
+    of: (id) => ({
+      ...known.get(id),
+      ...(rulesNotRead.has(id) || now() < rulesRestUntil ? { rulesNotRead: true } : {}),
+    }),
     failure: () => failure,
     restsUntil: () => restsUntil,
     stop() {

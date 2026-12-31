@@ -1,8 +1,8 @@
 import { open, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
-import type { Profile } from '@monster-oven/core';
-import { fields, id, isProfile, list, text } from './shapes.ts';
+import type { Facts, Profile } from '@monster-oven/core';
+import { fields, id, isFacts, isProfile, list, text } from './shapes.ts';
 
 /** A repository that was added, with the profile that the person confirmed. */
 export interface Kept {
@@ -10,6 +10,8 @@ export interface Kept {
   readonly nodeId: string;
   readonly name: string;
   readonly profile: Profile;
+  /** What GitHub said last, as `settled` gives it. Not there until it was read once. */
+  readonly now?: Facts;
 }
 
 export type Read =
@@ -25,7 +27,9 @@ export interface ProfilesFile {
 const VERSION = 1;
 const isOurs = fields({
   version: (value) => value === VERSION,
-  repositories: list(fields({ id, nodeId: text, name: text, profile: isProfile })),
+  repositories: list(
+    fields({ id, nodeId: text, name: text, profile: isProfile }, { now: isFacts }),
+  ),
 }) as (value: unknown) => value is { readonly repositories: readonly Kept[] };
 
 const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code ?? '';

@@ -3,6 +3,7 @@ import * as calls from './calls.ts';
 import { GhFailure, type Answer, type Gh } from './gh.ts';
 import { everyPage, nodeOf, type Page } from './graphql.ts';
 import { protectionOf, type UpdateRule } from './protection.ts';
+import { graphqlRate, restRate, type Spent } from './rate.ts';
 import { readWorkflow, type Entry } from './workflow-signs.ts';
 
 /** How GitHub is asked of a repository: by its numbers, never by its name. */
@@ -88,17 +89,23 @@ export async function readProfile(
   gh: Gh,
   { id, nodeId }: Ids,
   base: string,
-): Promise<{ readonly name: string; readonly facts: Facts }> {
+): Promise<{ readonly name: string; readonly facts: Facts; readonly spent: Spent }> {
+  const answers: Answer[] = [];
+  const askRest = async (call: calls.Call) => {
+    const answer = await gh.ask(call);
+    answers.push(answer);
+    return answer;
+  };
   const [told, branch, classic, rules, listed] = await Promise.all([
     gh.ask(calls.profile(nodeId, base)),
-    gh.ask(calls.branch(id, base)),
-    gh.ask(calls.protection(id, base)),
+    askRest(calls.branch(id, base)),
+    askRest(calls.protection(id, base)),
     everyRest(
-      (page) => gh.ask(calls.rules(id, base, page)),
+      (page) => askRest(calls.rules(id, base, page)),
       (body) => body,
     ),
     everyRest(
-      (page) => gh.ask(calls.workflows(id, page)),
+      (page) => askRest(calls.workflows(id, page)),
       (body) => (body as { workflows?: unknown }).workflows,
     ),
   ]);
@@ -118,9 +125,11 @@ export async function readProfile(
     releases: node.releases.totalCount,
   };
   const name = node.nameWithOwner;
+  const spent = { graphql: graphqlRate(told.body), rest: restRate(answers) };
   if (known.base.is !== 'there') {
     return {
       name,
+      spent,
       facts: {
         ...known,
         protection: 'unknown',
@@ -137,6 +146,7 @@ export async function readProfile(
   const files = (node.root?.entries ?? []).map((entry) => entry.name);
   return {
     name,
+    spent,
     facts: {
       ...known,
       ...protectionOf({
