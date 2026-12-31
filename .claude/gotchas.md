@@ -8,3 +8,5 @@ Read before every push. An entry is one or two sentences: the rule, and where it
 - The Agent SDK's `subtype: success` does not mean success: a sign-out, a missing model and no network all came with it. Read `is_error` (issue 9, 31 December 2026).
 - Claude Code does not refuse an unknown `/command`: the model improvises the work and the run ends well. Look for the command in `supportedCommands()` before sending it: the `init` message, which lists it too, comes only after the first message (same trial).
 - Git Bash rewrites an argument that begins with `/` into a Windows path, so `/a-skill` given to a script on the command line arrives as another text (same trial).
+- An empty `env` given to Electron's `utilityProcess.fork` hands the process the app's whole environment, keys and tokens included: always give it one variable at least (issue 11, 31 December 2026).
+- Playwright adds `--no-sandbox` to Electron on Linux unless `chromiumSandbox: true` is passed, so a green test can have run without the sandbox (same issue).

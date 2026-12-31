@@ -1,0 +1,55 @@
+# ADR 0003 — The engine, the page and the window
+
+- **Date**: 31 December 2026
+- **Status**: accepted by the owner with the plan of [issue 11](https://github.com/m-bonanno/monster-oven/issues/11) ("Sì, parti con la 11")
+
+## Context
+
+[ADR 0001](./0001-a-program-on-the-computer.md) chose a desktop app: an engine in Node, a page on `127.0.0.1`, Electron as the window. This is how the three are made, and who may command the engine.
+
+## Decision
+
+### The processes
+
+| Process        | What it is                                                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The window's   | Electron's main process, `packages/shell`. It opens one window, and starts and stops the engine                                                               |
+| Chromium's own | The page, in Chromium's sandbox, and what Chromium needs to draw it and to use the network                                                                    |
+| The engine     | `packages/engine`, in a [utility process](https://www.electronjs.org/docs/latest/api/utility-process) of Electron. It serves the page, the state and the stop |
+
+**A utility process, not `child_process`.** It ends by itself when the window's process is killed. It gets only the variables it is given, while on Windows `child_process.fork` adds the person's name, folders and `PATH` to any list. One trap: given an empty list, Electron hands it the whole environment, so the list is never empty.
+
+**What the engine gets of the environment**: `MONSTER_OVEN_PAGE`, the folder of the page, and on Windows `SystemRoot`, without which Electron's network code logs an error. On Linux Chromium adds `DBUS_SESSION_BUS_ADDRESS` by itself, with the fixed text `disabled:`, so nothing of the person's reaches the engine through it. The owner chose to keep it and write it down. This engine is therefore not given `ANTHROPIC_API_KEY`. Whether the program may remove it from the Claude Code it will start is still the question of ADR 0001.
+
+### The port and the secret
+
+- The engine listens on `127.0.0.1` only, on a port that the system picks at each start, so nothing can already hold it.
+- Each start makes a new secret of 32 random bytes. A request that reads the state or stops the engine needs the exact Host, no other Origin, and the secret. Whatever is wrong, the answer is the same, and empty.
+- **The window adds the secret to the page's requests**, and the page never holds it. The engine gives it to the window on the channel between the two processes: it is in no argument, variable, file, address or log.
+- A page's file needs the right Host only: it holds nothing private.
+- The window stops the engine with the same guarded request. One that does not end in 5 seconds is ended by force.
+
+**No web framework**: there are two guarded routes and a page's files, read once at the start, so an address never reaches the disk.
+
+### The window
+
+It opens only the app's page: every other address and every new window is refused, and the page has no Node. When the engine did not start or has stopped, the window shows a page from the disk that says so, with a button. The engine never starts again by itself.
+
+**The sandbox is never off.** The app refuses to run with `--no-sandbox`. Ubuntu 24.04 and later let only programs with an AppArmor profile make the namespaces that the sandbox needs, so an Electron run from `node_modules` does not start there. The README gives [`scripts/ubuntu-sandbox.sh`](../../scripts/ubuntu-sandbox.sh), which gives a profile to this checkout's Electron only. CI runs the same script, and never lifts the restriction for the whole machine.
+
+### The new kinds of dependency
+
+| What                                 | Why                                                                                                            |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Electron                             | The window (ADR 0001). Its program is downloaded the first time it is asked for, not by `npm ci`               |
+| React, ViraUI and its font, Geist    | The page ([decision 5](../product/decisions.md)). ViraUI is free of charge and not open source                 |
+| Vite                                 | Builds the page. The engine and the window are not built: Node 24, and Electron's own, run TypeScript directly |
+| Playwright, without its own browsers | The tests drive the real app                                                                                   |
+
+## Consequences
+
+- A page of the engine opened in an ordinary browser says that the state cannot be read: it has no secret. That is by design. The phone will need a way of its own ([issue 24](https://github.com/m-bonanno/monster-oven/issues/24)).
+- What the engine will need later, such as `PATH` to find a program, is added to its list by name.
+- `npm run gates` opens real windows for about two minutes. In CI, Linux gives them a virtual screen and a window manager.
+- Closing the window ends everything. That has to be asked again once sessions run, in [issue 14](https://github.com/m-bonanno/monster-oven/issues/14).
+- After a kill, Electron on Windows was seen to tell that the engine had ended up to 5.5 seconds later. So the app waits 10 seconds at most, then closes anyway.

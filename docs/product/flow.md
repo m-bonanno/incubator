@@ -1,6 +1,6 @@
 # The flow
 
-**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)), and changed by them on 31 December (decisions 24 to 34). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Nothing here is built yet.
+**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)), and changed by them on 31 December (decisions 24 to 34). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Of all this, only the six stations are built, and they are empty.
 
 One flow for one repository or for several. Each repository has its own line of stations. The places where sessions work are shared.
 

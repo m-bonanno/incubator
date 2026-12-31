@@ -64,3 +64,18 @@ The same day the owner answered the four points that these changes had left open
 34. **A PR cannot be merged while its issue has a text the owner has not read**, in "accept all" either. Asked "Blocco l'unione di una PR finché non hai letto il testo nuovo della sua issue?", they answered "No, avvisami solo", then at once "scusa blocca". The last answer holds.
 
 What does not change: the tasks of an approved plan follow one another by themselves (decision 23), and both requirements and plan are hardened.
+
+## The app that opens, 31 December 2026
+
+Asked while [issue 11](https://github.com/m-bonanno/monster-oven/issues/11) was prepared, each with a recommended answer. How it is made: [ADR 0003](../adr/0003-the-engine-the-page-and-the-window.md).
+
+36. **The first page already has the six stations, empty.** "Subito le stazioni", over a page with only the logo and a sentence.
+37. **A second start brings the open window to the front, and a wrong request reads nothing either.** "Sì, tieni entrambe".
+38. **The engine's first command is to stop, and the state can be read.** "Arresto e stato", over a command made for the tests.
+39. **The window stops the engine with that same request.** "Con la stessa richiesta", over a message between processes.
+40. **The page's sandbox is never off.** "Sempre accesa". Where Ubuntu refuses it, the remedy is for this app alone: "Solo per questa app".
+41. **A button starts the engine again, and it never starts again by itself. The page is light or dark as the computer is set.** "Confermo entrambe".
+42. **With the keyboard, an empty page is scrolled.** "Scorrimento", over a Tab stop on each station.
+43. **What closing the window does once sessions run is settled with issue 14.** "Issue 14".
+44. **The tests of the real app are in the gates, on the owner's computer too.** "Sì, anche sul mio PC", over GitHub only.
+45. **On Linux the engine keeps the one variable that Chromium adds by itself.** "Keep it, write it down", over deleting it. This question was asked in English.

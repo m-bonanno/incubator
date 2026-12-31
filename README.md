@@ -6,7 +6,7 @@
 
 One page on your own computer to see and lead the Claude Code sessions that work on your repositories, drawn as a software factory: a queue of issues, sessions at work, a gate where you decide, what was shipped, and the lessons learned.
 
-> **Nothing runs yet.** This repository holds the decisions, the rules and the first piece of the domain. What comes next: [`docs/product/roadmap.md`](./docs/product/roadmap.md).
+> **What runs today**: the app opens, with the six stations of the flow, all empty. It does not lead any work yet. What comes next: [`docs/product/roadmap.md`](./docs/product/roadmap.md).
 
 ## What it will do
 
@@ -18,14 +18,15 @@ It runs on your computer, with the Claude Code and the GitHub sign-in you alread
 
 ## Documents
 
-|                                                          |                                        |
-| -------------------------------------------------------- | -------------------------------------- |
-| [Vision](./docs/product/vision.md)                       | What it is, and what it is not         |
-| [Flow](./docs/product/flow.md)                           | How an issue travels                   |
-| [Decisions](./docs/product/decisions.md)                 | What the owner decided, in their words |
-| [Roadmap](./docs/product/roadmap.md)                     | The steps, and what is still open      |
-| [ADR 0001](./docs/adr/0001-a-program-on-the-computer.md) | Why a program on the computer          |
-| [How we work](./docs/development/git-flow.md)            | Branches, reviews, releases            |
+|                                                                   |                                                       |
+| ----------------------------------------------------------------- | ----------------------------------------------------- |
+| [Vision](./docs/product/vision.md)                                | What it is, and what it is not                        |
+| [Flow](./docs/product/flow.md)                                    | How an issue travels                                  |
+| [Decisions](./docs/product/decisions.md)                          | What the owner decided, in their words                |
+| [Roadmap](./docs/product/roadmap.md)                              | The steps, and what is still open                     |
+| [ADR 0001](./docs/adr/0001-a-program-on-the-computer.md)          | Why a program on the computer                         |
+| [ADR 0003](./docs/adr/0003-the-engine-the-page-and-the-window.md) | How the engine, the page and the window hold together |
+| [How we work](./docs/development/git-flow.md)                     | Branches, reviews, releases                           |
 
 ## Develop
 
@@ -33,7 +34,24 @@ Node 24 or later.
 
 ```bash
 npm ci
-npm run gates
+npm start
+```
+
+The first start downloads Electron. `npm run gates` runs every check; its last tests open and close real windows by themselves.
+
+### Ubuntu 24.04 and later
+
+Electron refuses to start there, with a message about the sandbox: Ubuntu lets a program make its own sandbox only if it has an AppArmor profile. Give one to the Electron of this checkout, and to no other program:
+
+```bash
+sh scripts/ubuntu-sandbox.sh
+```
+
+It asks for your password, and writes `/etc/apparmor.d/monster-oven`. Run it again if you move the checkout. To undo it:
+
+```bash
+sudo apparmor_parser -R /etc/apparmor.d/monster-oven
+sudo rm /etc/apparmor.d/monster-oven
 ```
 
 ## License

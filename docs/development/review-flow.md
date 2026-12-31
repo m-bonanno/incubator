@@ -18,7 +18,7 @@ The skills that only a person can start are asked of the owner by their command,
 
 ## Before the pull request
 
-- `npm run gates`: format, lint, types, tests with coverage, stopping at the first that fails.
+- `npm run gates`: format, lint, types, tests with coverage, then the tests of the real app, which open windows by themselves. It stops at the first that fails.
 - `/code-review` on the branch. A bug, a security hole, a broken rule or a claim that is not true is fixed before the PR is opened.
 
 This is how this repository is reviewed today, by hand. [The flow](../product/flow.md) that Monster Oven will lead has `self-review` in its place.
