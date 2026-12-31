@@ -18,15 +18,16 @@ It runs on your computer, with the Claude Code and the GitHub sign-in you alread
 
 ## Documents
 
-|                                                                   |                                                       |
-| ----------------------------------------------------------------- | ----------------------------------------------------- |
-| [Vision](./docs/product/vision.md)                                | What it is, and what it is not                        |
-| [Flow](./docs/product/flow.md)                                    | How an issue travels                                  |
-| [Decisions](./docs/product/decisions.md)                          | What the owner decided, in their words                |
-| [Roadmap](./docs/product/roadmap.md)                              | The steps, and what is still open                     |
-| [ADR 0001](./docs/adr/0001-a-program-on-the-computer.md)          | Why a program on the computer                         |
-| [ADR 0003](./docs/adr/0003-the-engine-the-page-and-the-window.md) | How the engine, the page and the window hold together |
-| [How we work](./docs/development/git-flow.md)                     | Branches, reviews, releases                           |
+|                                                                   |                                                           |
+| ----------------------------------------------------------------- | --------------------------------------------------------- |
+| [Vision](./docs/product/vision.md)                                | What it is, and what it is not                            |
+| [Flow](./docs/product/flow.md)                                    | How an issue travels                                      |
+| [Decisions](./docs/product/decisions.md)                          | What the owner decided, in their words                    |
+| [Roadmap](./docs/product/roadmap.md)                              | The steps, and what is still open                         |
+| [ADR 0001](./docs/adr/0001-a-program-on-the-computer.md)          | Why a program on the computer                             |
+| [ADR 0002](./docs/adr/0002-a-closed-environment-on-windows.md)    | Where a session runs on Windows, closed off from the rest |
+| [ADR 0003](./docs/adr/0003-the-engine-the-page-and-the-window.md) | How the engine, the page and the window hold together     |
+| [How we work](./docs/development/git-flow.md)                     | Branches, reviews, releases                               |
 
 ## Develop
 

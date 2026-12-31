@@ -65,6 +65,10 @@ The same day the owner answered the four points that these changes had left open
 
 What does not change: the tasks of an approved plan follow one another by themselves (decision 23), and both requirements and plan are hardened.
 
+## Where a session runs, 31 December 2026
+
+35. **A session runs in a `wslc` container, not a WSL2 distribution.** Shown the trial of [issue 10](https://github.com/m-bonanno/monster-oven/issues/10) — a distribution reaches the computer's files even locked down, a container reaches nothing of Windows and costs nothing — and asked on which to run the sessions, the owner chose "Il contenitore wslc". The choice and what it means: [ADR 0002](../adr/0002-a-closed-environment-on-windows.md).
+
 ## The app that opens, 31 December 2026
 
 Asked while [issue 11](https://github.com/m-bonanno/monster-oven/issues/11) was prepared, each with a recommended answer. How it is made: [ADR 0003](../adr/0003-the-engine-the-page-and-the-window.md).
