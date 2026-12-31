@@ -10,6 +10,8 @@ issue → requirements, hardened → plan, hardened → tasks, grouped by PR →
 
 1. `/refine-ticket <N>` writes what is wanted. 2. `/harden-artifact` has a fresh reader check it. 3. `/create-implementation-plan` writes how, test first. 4. `/split-plan-tasks` groups the work by PR. 5. `/execute-plan-tasks` builds, one task per session.
 
+In the requirements, each part of a requirement, and each tentative answer that changes what is built, has an acceptance criterion that fails when it is broken.
+
 The skills that only a person can start are asked of the owner by their command, never imitated. Their files live in `.claude/plans/<N>-<slug>/`, which git ignores: they can hold a private link.
 
 ## Before the pull request

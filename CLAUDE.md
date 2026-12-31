@@ -29,7 +29,7 @@ The shell, the engine and the page do not exist yet ([ADR 0001](./docs/adr/0001-
 
 - `main` ← `develop` ← `<type>/<issue>-<description>`. Never commit or push to `main` or `develop`: [`git-flow.md`](./docs/development/git-flow.md).
 - Conventional commits, lower-case subject, on commits and PR titles. `Closes #N` in every PR's body.
-- The plan phase and the reviews use the skills of agent-toolkit: [`review-flow.md`](./docs/development/review-flow.md).
+- The plan phase and the reviews use the skills of agent-toolkit. Read [`review-flow.md`](./docs/development/review-flow.md) before either.
 - semantic-release owns the version: [`release-flow.md`](./docs/development/release-flow.md).
 - **No AI attribution** in a commit, a PR, the code or the docs.
 - Everything is written in **English**, but the words of the owner that are quoted, and the page's own words, which are in Italian.
