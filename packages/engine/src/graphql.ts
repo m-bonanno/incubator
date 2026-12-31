@@ -5,23 +5,40 @@ export interface Page<T> {
   readonly nodes: readonly T[];
 }
 
-interface Told {
-  readonly data?: unknown;
-  readonly errors?: readonly { readonly extensions?: { readonly saml_failure?: unknown } }[];
+interface Fault {
+  readonly type?: string;
+  readonly extensions?: { readonly saml_failure?: unknown };
 }
+
+/** An organisation asks for its single sign-on. */
+const isHidden = ({ extensions }: Fault) => extensions?.saml_failure === true;
 
 /**
  * What a query gave. It is not whole when GitHub left out an organisation that asks for its single
  * sign-on: it says so in an error beside the data, or in a header alone. Any other error is a failure.
  */
 export function partOf(answer: Answer): { readonly data: unknown; readonly whole: boolean } {
-  const { data, errors = [] } = (answer.body ?? {}) as Told;
-  const others = errors.filter(({ extensions }) => extensions?.saml_failure !== true);
+  const { data, errors = [] } = (answer.body ?? {}) as { data?: unknown; errors?: Fault[] };
+  const others = errors.filter((error) => !isHidden(error));
   if (answer.status !== 200 || others.length > 0 || data === undefined || data === null) {
     throw new GhFailure('unexpected');
   }
   const partial = answer.headers.get('x-github-sso')?.startsWith('partial-results') ?? false;
   return { data, whole: errors.length === 0 && !partial };
+}
+
+/** The repository that was asked for by its `node_id`. */
+export function nodeOf(answer: Answer): object {
+  const { data, errors } = (answer.body ?? {}) as {
+    data?: { node?: object | null } | null;
+    errors?: readonly Fault[];
+  };
+  const { node } = data ?? {};
+  if (node && errors === undefined) return node;
+  // GitHub does not tell a repository that is gone from one that the account may not see.
+  const gone =
+    node === null && (errors ?? []).every((error) => error.type === 'NOT_FOUND' || isHidden(error));
+  throw new GhFailure(gone ? 'not found' : 'unexpected');
 }
 
 /** Follows the pages to the last one. */

@@ -1,0 +1,376 @@
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { Page } from 'playwright-core';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  checkRun,
+  checksRule,
+  mineOf,
+  pullRequestRule,
+  repository,
+  type MadeUp,
+} from '../../engine/src/fixtures/made-up-github.ts';
+import { cleanUp, openApp, type OpenedApp } from './open-app.ts';
+import { leftAfter } from './processes.ts';
+import type { Reply, Scenario } from './stand-in/make.ts';
+
+afterEach(cleanUp);
+
+const SHOP: MadeUp = {
+  id: 7,
+  name: 'acme/made-up-shop',
+  branches: {
+    main: {
+      rules: [
+        checksRule(['Tests', 'Build']),
+        pullRequestRule({ required_approving_review_count: 1 }),
+      ],
+      seen: [[checkRun('Tests'), checkRun('Coverage')]],
+    },
+    dev: { seen: [[checkRun('Coverage')]] },
+  },
+};
+const SITE: MadeUp = {
+  id: 8,
+  name: 'acme/made-up-site',
+  ways: ['rebase'],
+  branches: { main: { seen: [[checkRun('Links')]] } },
+};
+const github = (...all: MadeUp[]): Scenario => ({
+  mine: mineOf(...all),
+  ...Object.fromEntries(all.flatMap((one) => Object.entries(repository(one)))),
+});
+
+const ADD = 'Aggiungi un repository';
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const line = (page: Page, name: string) =>
+  page.getByRole('list', { name: 'Repository' }).getByRole('listitem').filter({ hasText: name });
+/** The value beside a name in "Dette da GitHub". */
+const told = (page: Page, name: string) =>
+  page
+    .locator('dl > div')
+    .filter({ has: page.getByText(name, { exact: true }) })
+    .locator('dd');
+
+async function stations(app: OpenedApp): Promise<Page> {
+  const page = await app.page();
+  await page.getByRole('list', { name: 'Stazioni' }).waitFor();
+  return page;
+}
+
+async function openForm(page: Page, name: string): Promise<void> {
+  await button(page, ADD).click();
+  await page.getByRole('combobox', { name: 'Repository' }).fill(name);
+  await page.getByRole('option', { name }).click();
+  await page.getByRole('heading', { name: 'Da controllare' }).waitFor();
+}
+
+async function pick(page: Page, field: string, option: string): Promise<void> {
+  await page.getByRole('combobox', { name: field }).click();
+  await page.getByRole('option', { name: option }).click();
+}
+
+async function add(page: Page, name: string, way?: string): Promise<void> {
+  await openForm(page, name);
+  if (way !== undefined) await pick(page, 'Come si unisce', way);
+  await button(page, 'Conferma e aggiungi').click();
+  await line(page, name).waitFor();
+}
+
+async function close(app: OpenedApp): Promise<void> {
+  const tree = await app.processTree();
+  await app.closeWindow();
+  expect(await leftAfter(tree, 10_000)).toEqual([]);
+}
+
+/** The files of the app's data that hold the text, as Chromium may write it too. */
+async function filesWith(folder: string, text: string): Promise<string[]> {
+  const files = await readdir(folder, { recursive: true, withFileTypes: true });
+  const found = await Promise.all(
+    files
+      .filter((one) => one.isFile())
+      .map(async (one) => {
+        const bytes = await readFile(join(one.parentPath, one.name));
+        const has = bytes.includes(text) || bytes.includes(Buffer.from(text, 'utf16le'));
+        return has ? [one.name] : [];
+      }),
+  );
+  return found.flat();
+}
+
+describe('adding a repository', () => {
+  it('shows each one that cannot be chosen, with the reason', async () => {
+    const reasons: [string, Partial<MadeUp>, string][] = [
+      ['old', { listed: { isArchived: true } }, 'archiviato'],
+      ['quiet', { listed: { hasIssuesEnabled: false } }, 'le issue sono spente'],
+      ['closed', { listed: { hasPullRequestsEnabled: false } }, 'le pull request sono spente'],
+      ['new', { listed: { isEmpty: true, defaultBranchRef: null } }, 'vuoto'],
+      ['theirs', { permission: 'TRIAGE' }, 'il tuo account non può scriverci'],
+    ];
+    const all = reasons.map(([name, change], at) => ({
+      id: at + 20,
+      name: `acme/${name}`,
+      ...change,
+    }));
+    const app = await openApp({ github: github(SITE, ...all) });
+    const page = await stations(app);
+    await add(page, 'made-up-site');
+
+    await button(page, ADD).click();
+    await page.getByRole('combobox', { name: 'Repository' }).fill('acme');
+    const options = page.getByRole('option');
+    expect(await options.allInnerTexts()).toEqual([
+      'acme/made-up-site — già aggiunto',
+      ...reasons.map(([name, , words]) => `acme/${name} — ${words}`),
+    ]);
+    for (const option of await options.all()) {
+      expect(await option.getAttribute('aria-disabled')).toBe('true');
+    }
+    await options.first().click({ force: true });
+    expect(await page.locator('h1').innerText()).toBe(ADD);
+    expect(await options.count()).toBe(6);
+  });
+
+  it('adds nothing before it is confirmed, and keeps what was confirmed', async () => {
+    const first = await openApp({ github: github(SHOP) });
+    const { userData } = first;
+    let page = await stations(first);
+    await openForm(page, 'up-sh');
+    await pick(page, 'Come si unisce', 'Un commit per PR');
+    await close(first);
+
+    const second = await openApp({ github: github(SHOP), userData });
+    page = await stations(second);
+    await page.getByText('Nessun repository ancora').waitFor();
+    await openForm(page, 'made-up-shop');
+    await pick(page, 'Come si unisce', 'Commit di unione');
+    await pick(page, 'Quando esce una versione', 'A mano');
+    await button(page, 'Aggiungi un controllo').click();
+    await page.getByRole('checkbox', { name: 'Coverage' }).click();
+    await button(page, 'Conferma e aggiungi').click();
+    await line(page, 'made-up-shop').waitFor();
+    expect(await page.locator('ol > li').allInnerTexts()).toEqual([
+      expect.stringMatching(/^Issue\s+Non ancora letti$/),
+      expect.stringMatching(/^Preparazione\s+Vuota$/),
+      expect.stringMatching(/^Lavoro\s+Vuota$/),
+      expect.stringMatching(/^Controlli\s+Non ancora letti$/),
+      expect.stringMatching(/^Il tuo OK\s+Vuota$/),
+      expect.stringMatching(/^Unite e rilasciate\s+Vuota$/),
+    ]);
+    await close(second);
+
+    const third = await openApp({ github: github(SHOP), userData });
+    page = await stations(third);
+    await button(page, 'Vedi il profilo').click();
+    await page.getByRole('heading', { name: 'Il profilo di acme/made-up-shop' }).waitFor();
+    await page.getByRole('heading', { name: 'Da controllare' }).waitFor();
+    const chosen = (name: string) => page.getByRole('combobox', { name });
+    expect(await chosen('Come si unisce').innerText()).toBe('Commit di unione');
+    expect(await chosen('Quando esce una versione').innerText()).toBe('A mano');
+    expect(await chosen('Ramo di base').inputValue()).toBe('main');
+    await button(page, 'Aggiungi un controllo').click();
+    expect(await page.getByRole('checkbox', { name: 'Coverage' }).isChecked()).toBe(true);
+  });
+
+  it('gives each of two its own profile, and reads another base again', async () => {
+    const app = await openApp({ github: github(SHOP, SITE) });
+    const page = await stations(app);
+    await openForm(page, 'made-up-shop');
+    expect(await told(page, 'Approvazioni richieste').innerText()).toBe('1');
+    expect(await told(page, 'Controlli richiesti').innerText()).toMatch(/^2\s/);
+    await pick(page, 'Come si unisce', 'Un commit per PR');
+
+    await page.getByRole('combobox', { name: 'Ramo di base' }).fill('dev');
+    await page.getByRole('option', { name: 'dev' }).click();
+    await page.getByText('Il ramo non ha protezioni.').waitFor();
+    expect(await told(page, 'Approvazioni richieste').innerText()).toBe('Nessuna');
+    expect(await told(page, 'Controlli richiesti').innerText()).toBe('Nessuno');
+    // The way chosen holds there too.
+    await button(page, 'Conferma e aggiungi').click();
+    await line(page, 'made-up-shop').waitFor();
+
+    await openForm(page, 'made-up-site');
+    expect(await told(page, 'Come si unisce').innerText()).toBe('Tutti i commit, in fila');
+    await button(page, 'Conferma e aggiungi').click();
+    await line(page, 'made-up-site').waitFor();
+
+    const { repositories } = JSON.parse(
+      await readFile(join(app.userData, 'profiles.json'), 'utf8'),
+    ) as { repositories: { name: string; profile: { choices: unknown } }[] };
+    expect(repositories.map(({ name, profile }) => [name, profile.choices])).toEqual([
+      ['acme/made-up-shop', { base: 'dev', way: 'squash', checks: [], release: { how: 'never' } }],
+      ['acme/made-up-site', { base: 'main', checks: [], release: { how: 'never' } }],
+    ]);
+
+    // Only reads: no call has a method, and GraphQL was asked for queries alone.
+    const calls = await app.github.calls();
+    expect(calls.length).toBeGreaterThan(10);
+    for (const { args, input } of calls) {
+      expect(args.join(' ')).toMatch(
+        /^(graphql --include --hostname github\.com --input -|--include --hostname github\.com repositories\/\d+\/\S+)$/,
+      );
+      if (input !== undefined) expect(JSON.parse(input)).toMatchObject({ query: /^query / });
+    }
+  });
+
+  it('can be done with the keyboard alone, and the focus goes where the person is', async () => {
+    const app = await openApp({ github: github(SHOP) });
+    const page = await stations(app);
+    const focused = () => page.evaluate(() => document.activeElement?.textContent);
+    const press = (key: string) => page.keyboard.press(key);
+    /** Goes on with Tab to the control with this name. */
+    const tabTo = async (role: 'button' | 'combobox', name: string) => {
+      const wanted = page.getByRole(role, { name, exact: true });
+      for (let step = 0; step < 15; step += 1) {
+        if (await wanted.evaluate((one) => one === document.activeElement)) return;
+        await press('Tab');
+      }
+      throw new Error(`Tab does not reach ${name}`);
+    };
+
+    await tabTo('button', ADD);
+    await press('Enter');
+    await expect.poll(focused).toBe(ADD);
+    await tabTo('combobox', 'Repository');
+    await page.keyboard.type('shop');
+    await page.getByRole('option', { name: 'made-up-shop' }).waitFor();
+    await press('Enter');
+    await expect.poll(focused).toBe('Aggiungi acme/made-up-shop');
+    await page.getByRole('heading', { name: 'Da controllare' }).waitFor();
+    await tabTo('combobox', 'Come si unisce');
+    await press('Enter');
+    await page.getByRole('option', { name: 'Un commit per PR' }).waitFor();
+    await press('ArrowDown');
+    await press('Enter');
+    await tabTo('button', 'Conferma e aggiungi');
+    await press('Enter');
+    await line(page, 'made-up-shop').waitFor();
+    await expect.poll(focused).toBe(ADD);
+
+    await page.reload();
+    await tabTo('button', 'Vedi il profilo');
+    await press('Enter');
+    await page.getByRole('heading', { name: 'Il profilo di' }).waitFor();
+    await tabTo('button', 'Indietro');
+    await press('Enter');
+    await expect.poll(focused).toBe('Vedi il profilo');
+    await press('Tab');
+    await press('Enter');
+    const dialog = page.getByRole('dialog', { name: 'Togliere acme/made-up-shop?' });
+    await dialog.waitFor();
+    await press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    await expect.poll(focused).toBe('Togli');
+    await press('Enter');
+    await dialog.waitFor();
+    const takeOff = dialog.getByRole('button', { name: 'Togli' });
+    for (let step = 0; step < 5; step += 1) {
+      if (await takeOff.evaluate((one) => one === document.activeElement)) break;
+      await press('Tab');
+    }
+    await press('Enter');
+    await page.getByText('Nessun repository ancora').waitFor();
+    await expect.poll(focused).toBe(ADD);
+  });
+});
+
+describe('what is kept on the computer', () => {
+  it('is in one file, and in none after it is taken off', async () => {
+    const names = ['made-up-shop', 'Made-up check'];
+    const app = await openApp({
+      github: github({
+        ...SHOP,
+        branches: { main: { rules: [checksRule(['Made-up check'])] } },
+      }),
+    });
+    const { userData } = app;
+    const page = await stations(app);
+    await add(page, 'made-up-shop', 'Un commit per PR');
+    await close(app);
+    for (const name of names) expect(await filesWith(userData, name)).toEqual(['profiles.json']);
+
+    const again = await openApp({ github: github(SHOP), userData });
+    const opened = await stations(again);
+    await button(opened, 'Togli').click();
+    await opened.getByRole('dialog').getByRole('button', { name: 'Togli' }).click();
+    await opened.getByText('Nessun repository ancora').waitFor();
+    await close(again);
+    for (const name of names) expect(await filesWith(userData, name)).toEqual([]);
+  });
+
+  it('is never written over when it cannot be read, and comes back by itself', async () => {
+    const app = await openApp({ github: github(SHOP) });
+    const { userData } = app;
+    await add(await stations(app), 'made-up-shop', 'Un commit per PR');
+    await close(app);
+
+    const file = join(userData, 'profiles.json');
+    await rename(file, join(userData, 'aside.json'));
+    await writeFile(file, '{ "made up');
+    const again = await openApp({ github: github(SHOP), userData });
+    const page = await stations(again);
+    await page.getByText('I profili salvati non si possono leggere').waitFor();
+    expect(await page.locator('main').innerText()).toContain(file);
+    expect(await page.locator('body').innerText()).not.toMatch(/Nessun repository|Vuota/);
+    expect(await page.locator('button').count()).toBe(0);
+    expect(await readFile(file, 'utf8')).toBe('{ "made up');
+
+    await rm(file);
+    await mkdir(file);
+    await page.waitForTimeout(2_500);
+    expect(await page.locator('button').count()).toBe(0);
+
+    await rm(file, { recursive: true });
+    await rename(join(userData, 'aside.json'), file);
+    await line(page, 'made-up-shop').waitFor();
+  });
+});
+
+describe('when GitHub cannot be read', () => {
+  it('says each reason, and goes on once its cause is gone', async () => {
+    const all = (reply: Reply): Scenario => ({ '*': reply });
+    const app = await openApp({ github: all({ exit: 4 }) });
+    const page = await stations(app);
+    await button(page, ADD).click();
+    const says = page.getByRole('status');
+    await expect.poll(() => says.innerText()).toContain('gh non è collegato');
+
+    const reasons: [Reply, string][] = [
+      [{ status: 401, body: { message: 'made up' } }, "GitHub non accetta l'accesso di gh"],
+      [{ exit: 1, stderr: 'failed to create root command: made up' }, 'gh auth status'],
+      [{ exit: 1, stderr: 'made up' }, 'GitHub non si raggiunge'],
+      [
+        { status: 403, headers: { 'X-Ratelimit-Remaining': '0' }, body: { message: 'made up' } },
+        'Si può riprovare dalle',
+      ],
+      [{ status: 418, body: { message: 'made up' } }, 'Monster Oven non sa perché'],
+    ];
+    for (const [reply, words] of reasons) {
+      await app.github.says(all(reply));
+      await button(page, 'Riprova').click();
+      await expect.poll(() => says.innerText()).toContain(words);
+    }
+    await app.github.says(github(SHOP));
+    await button(page, 'Riprova').click();
+    await page.getByRole('combobox', { name: 'Repository' }).waitFor();
+
+    // And the same for one repository, once it is chosen.
+    await app.github.says(all({ exit: 1, stderr: 'made up' }));
+    await page.getByRole('combobox', { name: 'Repository' }).fill('shop');
+    await page.getByRole('option', { name: 'made-up-shop' }).click();
+    await expect.poll(() => says.innerText()).toContain('GitHub non si raggiunge');
+    await app.github.says({ mine: mineOf(SHOP) });
+    await button(page, 'Riprova').click();
+    await expect.poll(() => says.innerText()).toContain('GitHub non trova più questo repository');
+    await app.github.says(github(SHOP));
+    await button(page, 'Riprova').click();
+    await page.getByRole('heading', { name: 'Da controllare' }).waitFor();
+  });
+
+  it('says that gh is not there, and where to find it', async () => {
+    const page = await stations(await openApp());
+    await button(page, ADD).click();
+    await expect.poll(() => page.getByRole('status').innerText()).toContain('cli.github.com');
+    expect(await button(page, 'Riprova').isVisible()).toBe(true);
+  });
+});

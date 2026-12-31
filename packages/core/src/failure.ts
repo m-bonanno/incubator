@@ -1,4 +1,4 @@
-/** Why GitHub was not read. */
+/** Why GitHub was not read. The last one is told by the answer for one repository. */
 export type FailureKind =
   | 'missing'
   | 'signed out'
@@ -7,10 +7,11 @@ export type FailureKind =
   | 'no network'
   | 'limit'
   | 'no answer'
-  | 'unexpected';
+  | 'unexpected'
+  | 'not found';
 
 /** `until`, for a limit: when GitHub can be asked again, in milliseconds. */
 export interface Failure {
-  readonly kind: FailureKind | 'not found';
+  readonly kind: FailureKind;
   readonly until?: number;
 }

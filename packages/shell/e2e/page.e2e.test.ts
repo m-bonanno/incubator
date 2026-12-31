@@ -24,7 +24,7 @@ describe('the page of the real app', () => {
   });
   afterAll(cleanUp);
 
-  it('shows the logo, the name and the six stations, empty, with no number and no control', async () => {
+  it('shows the logo, the name and the six stations, empty, with no number and one control', async () => {
     expect(await page.getByRole('heading', { level: 1 }).innerText()).toBe('Monster Oven');
     expect(
       await page.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth > 0),
@@ -34,7 +34,8 @@ describe('the page of the real app', () => {
       NAMES.map((name) => [name, 'Vuota']),
     );
     expect(await page.locator('body').innerText()).not.toMatch(/\d/);
-    expect(await page.locator('button, a, input, select, textarea, [tabindex]').count()).toBe(0);
+    const controls = page.locator('button, a, input, select, textarea, [tabindex]');
+    expect(await controls.allInnerTexts()).toEqual(['Aggiungi un repository']);
   });
 
   it('is one ordered list of six named items for a screen reader', async () => {
@@ -130,7 +131,7 @@ describe('the page of the real app', () => {
     }
   });
 
-  it('shows every station with the keyboard alone at its smallest size, with no Tab stop', async () => {
+  it('shows every station with the keyboard alone at its smallest size, with one Tab stop', async () => {
     const size = await app.electron.evaluate(({ BrowserWindow }) => {
       const [window] = BrowserWindow.getAllWindows();
       window?.setSize(100, 100);
@@ -156,9 +157,10 @@ describe('the page of the real app', () => {
     }
     expect([...seen].sort()).toEqual([...NAMES].sort());
 
+    const focused = () => page.evaluate(() => document.activeElement?.textContent);
     for (let press = 0; press < 3; press += 1) {
       await page.keyboard.press('Tab');
-      expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('BODY');
+      expect(await focused()).toBe('Aggiungi un repository');
     }
   });
 

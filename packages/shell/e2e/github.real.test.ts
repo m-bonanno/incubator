@@ -4,7 +4,10 @@ import { createServer } from 'node:http';
 import { connect, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
+import type { Facts } from '@monster-oven/core';
+import { createGh, ghEnv } from '@monster-oven/engine';
 import { afterEach, expect, it } from 'vitest';
+import { readProfile } from '../../engine/src/read-profile.ts';
 import { cleanUp, newFolder, openApp } from './open-app.ts';
 
 // With the real gh and the sign-in of who runs it. Numbers and kinds only: no name is ever printed.
@@ -123,4 +126,75 @@ it('goes through a proxy that asks for a password, and never tells it', async ()
     proxy.close();
     proxy.closeAllConnections();
   }
+});
+
+/** One that need not be the person's: read as the engine reads it, and never added. */
+async function profileOf(name: string, base: string): Promise<Facts> {
+  const [id = '', nodeId = ''] = await gh('api', `repos/${name}`, '--jq', '.id, .node_id');
+  const { env, platform } = process;
+  const read = createGh({ env: ghEnv(env, platform), cwd: await newFolder(), platform });
+  try {
+    return (await readProfile(read, { id: Number(id), nodeId }, base)).facts;
+  } finally {
+    read.close();
+  }
+}
+
+// These rest on settings of 31 December 2026. When one fails, read what GitHub says now.
+
+it('reads the profile of this repository, found by a part of its name', async () => {
+  const app = await openApp({ github: 'real' });
+  const page = await app.page();
+  await page.getByRole('button', { name: 'Aggiungi un repository' }).click();
+  await page.getByRole('combobox', { name: 'Repository' }).fill('monster-ov');
+  await page.getByRole('option', { name: 'm-bonanno/monster-oven', exact: true }).click();
+  await page.getByRole('heading', { name: 'Da controllare' }).waitFor();
+
+  const row = (name: string) => page.getByRole('combobox', { name });
+  expect(await row('Ramo di base').inputValue()).toBe('develop');
+  expect(await row('Come si unisce').innerText()).toBe('Scegli');
+  expect(await row('Quando esce una versione').innerText()).toBe("Da sola, dopo un'unione");
+  expect(await row('Workflow che rilascia').innerText()).toBe('release.yml');
+  await row('Come si unisce').click();
+  expect(await page.getByRole('option').allInnerTexts()).toEqual([
+    'Un commit per PR',
+    'Commit di unione',
+  ]);
+  await page.keyboard.press('Escape');
+
+  const told = (name: string) =>
+    page
+      .locator('dl > div')
+      .filter({ has: page.getByText(name, { exact: true }) })
+      .locator('dd');
+  await page.getByRole('button', { name: 'Vedi i 5 controlli' }).click();
+  expect(await told('Controlli richiesti').getByRole('listitem').count()).toBe(5);
+  expect(await told('Approvazioni richieste').innerText()).toBe('1');
+  expect(await told('Da aggiornare prima di unire').innerText()).toBe('No');
+  expect(await told('Cosa puoi fare tu').innerText()).toBe('Amministratore');
+});
+
+it('tells what an account that is no administrator cannot see from what is not there', async () => {
+  const [hidden, none, ruled] = await Promise.all([
+    profileOf('cli/cli', 'trunk'),
+    profileOf('pypa/setuptools', 'main'),
+    profileOf('freeCodeCamp/freeCodeCamp', 'main'),
+  ]);
+  expect(hidden).toMatchObject({
+    protection: 'partly hidden',
+    approvals: { count: 1, whole: true },
+    upToDate: { told: false },
+    account: 'none',
+  });
+  expect(hidden.checks.list).toHaveLength(3);
+  expect(hidden.ways.list).toContain('merge');
+  expect(hidden.unhandled.list).toContainEqual({
+    source: 'classic',
+    rule: 'required_pull_request_reviews',
+    setting: 'require_code_owner_reviews',
+    value: true,
+  });
+  expect(none).toMatchObject({ protection: 'none', upToDate: { told: true, value: false } });
+  expect(ruled).toMatchObject({ protection: 'some', upToDate: { told: true } });
+  expect(ruled.unhandled.whole).toBe(true);
 });

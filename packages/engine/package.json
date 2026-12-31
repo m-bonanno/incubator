@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@monster-oven/core": "*"
+    "@monster-oven/core": "*",
+    "yaml": "^2.9.1"
   }
 }

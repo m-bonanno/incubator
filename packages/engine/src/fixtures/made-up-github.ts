@@ -1,0 +1,276 @@
+// GitHub's answers, of the real shape and with made-up values, for the tests of the engine and for
+// the stand-in for `gh` of the real app.
+
+export interface Reply {
+  readonly status?: number;
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly body: object;
+}
+export type Replies = Readonly<Record<string, Reply>>;
+
+/** From the most precise name of a call to the least: each repository or branch can have its own. */
+export function namesOf(args: readonly string[], input: string | undefined): string[] {
+  if (args[1] !== 'graphql' || input === undefined) return [args.at(-1) ?? ''];
+  const { query, variables } = JSON.parse(input) as {
+    query: string;
+    variables: Readonly<Record<string, string | null | undefined>>;
+  };
+  const [, name] = /^query (\w+)/.exec(query) ?? [];
+  const { id, after } = variables;
+  const base = variables.base ?? variables.ref?.replace('refs/heads/', '');
+  return [[name, id, base, after], [name, id, base], [name, id], [name]].map((parts) =>
+    parts.filter(Boolean).join(' '),
+  );
+}
+
+export const NOT_FOUND: Reply = {
+  body: { data: { node: null }, errors: [{ type: 'NOT_FOUND', path: ['node'] }] },
+};
+export const NO_PROTECTION: Reply = { status: 404, body: { message: 'Branch not protected' } };
+export const HIDDEN: Reply = { status: 404, body: { message: 'Not Found' } };
+export const NOT_OFFERED: Reply = {
+  status: 403,
+  body: { message: 'Upgrade to GitHub Pro or make this repository public to enable this feature.' },
+};
+
+const off = { enabled: false };
+
+/** The classic protection as GitHub gives it, with every setting off but those given. */
+export function classic(change: object = {}): Reply {
+  return {
+    body: {
+      url: 'https://api.github.com/made-up',
+      required_signatures: { url: 'https://api.github.com/made-up', ...off },
+      enforce_admins: { url: 'https://api.github.com/made-up', ...off },
+      required_linear_history: off,
+      allow_force_pushes: off,
+      allow_deletions: off,
+      block_creations: off,
+      required_conversation_resolution: off,
+      lock_branch: off,
+      allow_fork_syncing: off,
+      ...change,
+    },
+  };
+}
+
+export const classicChecks = (names: readonly string[], change: object = {}) => ({
+  required_status_checks: {
+    url: 'https://api.github.com/made-up',
+    strict: false,
+    contexts: names,
+    contexts_url: 'https://api.github.com/made-up',
+    checks: names.map((context) => ({ context, app_id: null })),
+    ...change,
+  },
+});
+
+export const classicReviews = (change: object = {}) => ({
+  required_pull_request_reviews: {
+    url: 'https://api.github.com/made-up',
+    dismiss_stale_reviews: false,
+    require_code_owner_reviews: false,
+    require_last_push_approval: false,
+    required_approving_review_count: 0,
+    ...change,
+  },
+});
+
+/** A rule of a ruleset. */
+export const rule = (type: string, parameters?: object) => ({
+  type,
+  ...(parameters ? { parameters } : {}),
+  ruleset_source_type: 'Repository',
+  ruleset_source: 'acme/made-up-shop',
+  ruleset_id: 1,
+});
+
+export const pullRequestRule = (change: object = {}) =>
+  rule('pull_request', {
+    required_approving_review_count: 0,
+    dismiss_stale_reviews_on_push: false,
+    required_reviewers: [],
+    dismissal_restriction: { enabled: false, allowed_actors: [] },
+    require_code_owner_review: false,
+    require_last_push_approval: false,
+    required_review_thread_resolution: false,
+    allowed_merge_methods: ['merge', 'squash', 'rebase'],
+    ...change,
+  });
+
+export const checksRule = (names: readonly string[], change: object = {}) =>
+  rule('required_status_checks', {
+    strict_required_status_checks_policy: false,
+    do_not_enforce_on_create: true,
+    required_status_checks: names.map((context) => ({ context, integration_id: 15368 })),
+    ...change,
+  });
+
+export const checkRun = (name: string, event: string | null = 'pull_request', app = 15368) => ({
+  __typename: 'CheckRun',
+  name,
+  checkSuite: {
+    app: { databaseId: app, name: app === 15368 ? 'GitHub Actions' : 'Made-up App' },
+    workflowRun: event === null ? null : { event },
+  },
+});
+
+export interface Branch {
+  readonly classic?: Reply;
+  readonly rules?: readonly object[] | Reply;
+  /** `protection` of the branch's own answer. */
+  readonly own?: object;
+  readonly updateRule?: object | null;
+  readonly root?: readonly string[];
+  readonly workflows?: Readonly<Record<string, string>>;
+  /** What was seen on the latest pull requests, one list for each. */
+  readonly seen?: readonly (readonly object[])[];
+}
+
+export interface MadeUp {
+  readonly id: number;
+  readonly name?: string;
+  readonly permission?: string;
+  readonly defaultBranch?: string;
+  readonly ways?: readonly ('squash' | 'merge' | 'rebase')[];
+  readonly tags?: number;
+  readonly releases?: number;
+  readonly branches?: Readonly<Record<string, Branch>>;
+  /** Old names that GitHub still answers to. */
+  readonly renamed?: Readonly<Record<string, string>>;
+  /** The paths of the workflows that are turned off. */
+  readonly off?: readonly string[];
+  /** Changes to its line in the list of the person's repositories. */
+  readonly listed?: object;
+}
+
+const nameOf = ({ id, name }: MadeUp) => name ?? `acme/made-up-${String(id)}`;
+export const nodeIdOf = (id: number) => `R_${String(id)}`;
+const seenOn = (nodes: readonly object[]) => ({
+  commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes } } } }] },
+});
+const lastPage = { hasNextPage: false, endCursor: null };
+
+export function mineOf(...all: readonly MadeUp[]): Reply {
+  const nodes = all.map((one) => ({
+    id: nodeIdOf(one.id),
+    databaseId: one.id,
+    nameWithOwner: nameOf(one),
+    isPrivate: false,
+    isArchived: false,
+    isEmpty: false,
+    hasIssuesEnabled: true,
+    hasPullRequestsEnabled: true,
+    viewerPermission: one.permission ?? 'ADMIN',
+    defaultBranchRef: { name: one.defaultBranch ?? 'main' },
+    ...one.listed,
+  }));
+  return { body: { data: { viewer: { repositories: { pageInfo: lastPage, nodes } } } } };
+}
+
+function branchReplies(one: MadeUp, name: string, branch: Branch): Replies {
+  const { id, ways = ['squash', 'merge'], tags = 0, releases = 0 } = one;
+  const at = `repositories/${String(id)}`;
+  const encoded = encodeURIComponent(name);
+  const { rules = [], seen = [], workflows = {} } = branch;
+  return {
+    [`${at}/branches/${encoded}`]: {
+      body: { name, protected: true, protection: branch.own ?? off },
+    },
+    [`${at}/branches/${encoded}/protection`]: branch.classic ?? NO_PROTECTION,
+    [`${at}/rules/branches/${encoded}?per_page=100&page=1`]:
+      'body' in rules ? rules : { body: rules },
+    [`profile ${nodeIdOf(id)} ${name}`]: {
+      body: {
+        data: {
+          node: {
+            databaseId: id,
+            nameWithOwner: nameOf(one),
+            viewerPermission: one.permission ?? 'ADMIN',
+            squashMergeAllowed: ways.includes('squash'),
+            mergeCommitAllowed: ways.includes('merge'),
+            rebaseMergeAllowed: ways.includes('rebase'),
+            defaultBranchRef: { name: one.defaultBranch ?? 'main' },
+            ref: { name, refUpdateRule: branch.updateRule ?? null },
+            tags: { totalCount: tags },
+            releases: { totalCount: releases },
+            root: { entries: (branch.root ?? ['README.md']).map((file) => ({ name: file })) },
+            flows:
+              Object.keys(workflows).length === 0
+                ? null
+                : {
+                    entries: Object.entries(workflows).map(([file, text]) => ({
+                      name: file,
+                      object: { text, isTruncated: false },
+                    })),
+                  },
+          },
+        },
+      },
+    },
+    [`seenChecks ${nodeIdOf(id)} ${name}`]: {
+      body: { data: { node: { pullRequests: { nodes: seen.map(seenOn) } } } },
+    },
+  };
+}
+
+/** All that is asked of one repository, by the names of `namesOf`. */
+export function repository(one: MadeUp): Replies {
+  const branches = one.branches ?? { main: {} };
+  const at = `repositories/${String(one.id)}`;
+  const replies: Record<string, Reply> = {};
+  for (const [name, branch] of Object.entries(branches)) {
+    Object.assign(replies, branchReplies(one, name, branch));
+  }
+  for (const [old, name] of Object.entries(one.renamed ?? {})) {
+    const answers = branchReplies(one, name, branches[name] ?? {});
+    for (const [key, reply] of Object.entries(answers)) {
+      const oldKey = key
+        .replace(`branches/${encodeURIComponent(name)}`, `branches/${encodeURIComponent(old)}`)
+        .replace(`${nodeIdOf(one.id)} ${name}`, `${nodeIdOf(one.id)} ${old}`);
+      replies[oldKey] = reply;
+    }
+  }
+  // A branch that is not there: the repository is still told, and its rules are an empty list.
+  const gone = branchReplies(one, 'gone', {})[`profile ${nodeIdOf(one.id)} gone`];
+  const node = (gone?.body as { data: { node: object } }).data.node;
+  replies[`profile ${nodeIdOf(one.id)}`] = {
+    body: { data: { node: { ...node, ref: null, root: null, flows: null } } },
+  };
+  replies[`seenChecks ${nodeIdOf(one.id)}`] = {
+    body: { data: { node: { pullRequests: { nodes: [] } } } },
+  };
+  replies[`branches ${nodeIdOf(one.id)}`] = {
+    body: {
+      data: {
+        node: {
+          refs: { pageInfo: lastPage, nodes: Object.keys(branches).map((name) => ({ name })) },
+        },
+      },
+    },
+  };
+  const paths = new Set(
+    Object.values(branches).flatMap(({ workflows = {} }) =>
+      Object.keys(workflows).map((file) => `.github/workflows/${file}`),
+    ),
+  );
+  replies[`${at}/actions/workflows?per_page=100&page=1`] = {
+    body: {
+      total_count: paths.size + 1,
+      workflows: [
+        ...[...paths].map((path) => ({
+          path,
+          state: one.off?.includes(path) ? 'disabled_manually' : 'active',
+        })),
+        { path: 'dynamic/github-code-scanning/codeql', state: 'active' },
+      ],
+    },
+  };
+  return replies;
+}
+
+/** What GitHub says of anything else. */
+export function nothing(args: readonly string[]): Reply {
+  if (args[1] === 'graphql') return NOT_FOUND;
+  return args.at(-1)?.includes('/rules/') ? { body: [] } : HIDDEN;
+}
