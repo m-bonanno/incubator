@@ -1,51 +1,73 @@
 # The flow
 
-**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Nothing here is built yet.
+**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)), and changed by them on 31 December (decisions 24 to 30). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Nothing here is built yet.
 
 One flow for one repository or for several. Each repository has its own line of stations. The places where sessions work are shared.
 
 ```text
+an idea    (short work
+  │         skips it)
+  ▼
 Issues ──▶ Preparation ──▶ Work ──▶ Checks ──▶ Your OK ──▶ Merged and released
-  ▲        (short work        ▲        │           │                │
-  │         skips it)         └── red ─┴─ send back┘                │
-  └──────────────── what breaks after a merge, to be triaged ◀──────┘
+  ▲             ▲           ▲         │           │                │
+  │             │           └── red ──┘           │                │
+  │             └─────────── send back ───────────┘                │
+  └─────────── what breaks after a merge, to be triaged ◀──────────┘
 ```
+
+## From an idea
+
+An idea is a way in, not a station: there is a card only once there is an issue.
+
+The owner writes an idea in Monster Oven, and a session interviews them on it with `grill-me`: one question at a time, each with its recommended answer. They answer from the page. One or more issues come out, each with what was decided, and wait in "to triage" like any other ([issue 32](https://github.com/m-bonanno/monster-oven/issues/32)).
+
+**Proposed, not decided**: the owner reads the drafts, and nothing reaches GitHub before they say so.
 
 ## Two sizes
 
 - **Full**: everything, unless the owner says otherwise.
-- **Short**: a small fix. It skips Preparation. If it turns out to be larger, it stops and becomes full.
+- **Short**: a small fix. It skips Preparation. If it turns out to be larger, it stops and becomes full. So does one that is sent back, or whose issue brings a change of behaviour: both go through a plan, since decisions 28 and 29 make no exception for short work.
 
 The owner sets the size when marking the issue. An issue written by someone else is always full.
 
 ## The stations
 
-| Station                 | What happens by itself                                                                                                                         | It ends when                                                                               |
-| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| **Issues**              | New ones wait in "to triage". The marked ones wait in "next", in the owner's order                                                             | A place is free                                                                            |
-| **Preparation**         | One session for each step: fetch, refine, harden, plan, harden, split into tasks. A line, not a loop                                           | The owner approves the plan                                                                |
-| **Work**                | One session for each task: a failing test, the change, the proof. The program saves each one. Then the gates, a review with fresh eyes, the PR | The PR is open                                                                             |
-| **Checks**              | GitHub runs the checks on the PR's last commit                                                                                                 | Every required check has answered, and is green                                            |
-| **Your OK**             | Nothing. It waits                                                                                                                              | The owner approves, or sends it back                                                       |
-| **Merged and released** | The program merges. The repository's own release follows                                                                                       | A tag holds the commit, or the change is of a type that releases nothing (`docs`, `chore`) |
+| Station                 | What happens by itself                                                                                                                                                                           | It ends when                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| **Issues**              | New ones wait in "to triage". The marked ones wait in "next", in the owner's order                                                                                                               | A place is free                                                                            |
+| **Preparation**         | One session for each step: fetch, refine, harden, plan, harden, then split into tasks if one PR is not enough. A line, not a loop                                                                | The owner approves the plan                                                                |
+| **Work**                | One session for each task, or one for a plan that is not split: a failing test, the change, the proof. The program saves each one. Then the gates, the change tried for real, the review, the PR | The PR is open                                                                             |
+| **Checks**              | GitHub runs the checks on the PR's last commit                                                                                                                                                   | Every required check has answered, and is green                                            |
+| **Your OK**             | Nothing. It waits                                                                                                                                                                                | The owner approves, or sends it back                                                       |
+| **Merged and released** | The program merges. The repository's own release follows                                                                                                                                         | A tag holds the commit, or the change is of a type that releases nothing (`docs`, `chore`) |
 
-The steps of Preparation and Work are the skills of [agent-toolkit](../../.claude/skills/README.md), each in a new session. **One departure, which the owner accepted**: `execute-plan-tasks` stops after each task so that a person reviews it. Here the yes to the plan lets the tasks follow one another, each with its own proof; the review comes at the end, with fresh eyes, and the owner's at the merge.
+The steps of Preparation and Work are the skills of [agent-toolkit](../../.claude/skills/README.md), each in a new session. **One departure, which the owner accepted**: `execute-plan-tasks` stops after each task so that a person reviews it. Here the yes to the plan lets the tasks follow one another, each with its own proof; the review comes at the end, with fresh eyes, and the owner's at the merge. Some of these skills start only when a person gives their command: whether the program can send it is [still to be tried](./roadmap.md#0-what-is-uncertain-tried-first).
 
-**One issue can give several PRs.** Each group of tasks becomes a sub-issue with a PR of its own, so a merged PR closes its part and never the whole issue. A group starts when the groups it depends on are merged, from the updated base. Independent groups can go side by side.
+**Each step has its model**, so that the person's Claude plan lasts longer: Haiku to fetch, Opus for the requirements and the plan, Sonnet for the code. For the other steps it is [open](./roadmap.md#open-for-the-owner).
+
+**Between the gates and the PR**, in this order:
+
+1. When a page or the engine changes, it is tried for real. This comes before the review, so that what it makes change is reviewed too.
+2. The review is `self-review`, with fresh eyes, three rounds at most. Who answers what it finds is [open](./roadmap.md#open-for-the-owner).
+3. `handover` writes the PR's text.
+
+**A plan that fits in one PR is executed directly**, without splitting it, and that PR closes the issue.
+
+**A larger plan gives several PRs.** Each group of tasks becomes a sub-issue with a PR of its own, so a merged PR closes its part and never the whole issue. A group starts when the groups it depends on are merged, from the updated base. Independent groups can go side by side.
 
 ## What a person can move
 
 Dragging is for the mouse. Each move is also in the card's menu, for the keyboard and the phone. While a card is held, the stations that accept it say what the drop does; the others say why not.
 
-| From                    | To                                   | What it does                                                 |
-| ----------------------- | ------------------------------------ | ------------------------------------------------------------ |
-| To triage               | Next                                 | Accepts the issue, at that position. Can be undone           |
-| Next                    | Next                                 | Changes the order                                            |
-| Next                    | To triage                            | Takes it out of the queue                                    |
-| Next                    | Preparation, or Work for a short one | Puts it first. It starts when a place is free. Can be undone |
-| Preparation, plan ready | Work                                 | Opens the plan. The button in it gives the yes               |
-| Your OK                 | Merged and released                  | Opens the summary. The button in it gives the yes            |
-| Your OK                 | Work                                 | Asks what to change, then sends it back                      |
+| From                    | To                                   | What it does                                                                   |
+| ----------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
+| To triage               | Next                                 | Accepts the issue, at that position. Can be undone                             |
+| Next                    | Next                                 | Changes the order                                                              |
+| Next                    | To triage                            | Takes it out of the queue                                                      |
+| Next                    | Preparation, or Work for a short one | Puts it first. It starts when a place is free. Can be undone                   |
+| Preparation, plan ready | Work                                 | Opens the plan. The button in it gives the yes                                 |
+| Your OK                 | Merged and released                  | Opens the summary. The button in it gives the yes                              |
+| Your OK                 | Preparation                          | Asks what to change. The answer becomes requirements, then plan and work again |
 
 A drop never approves by itself: it opens what there is to read. Nothing else can be dragged, because the program would have to lie about work that was not done. For the rest there are buttons: answer, pause, resume, stop, try again, close as not to be done.
 
@@ -54,7 +76,7 @@ Always in view, before the drawing: **what waits for the owner**, oldest first, 
 ## The yeses
 
 1. **The issue** goes into "next".
-2. **The plan**, for full work. It covers the tasks in it: they are saved one after the other without asking again.
+2. **The plan**, for full work. It covers the tasks in it: they are saved one after the other without asking again. A plan seen again, after a send back or a change of the issue, needs a new yes.
 3. **The merge**.
 
 Questions can arrive in between. A session that waits for an answer holds no place, so the others go on.
@@ -73,16 +95,17 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 
 ## When something goes wrong
 
-| What                                       | The program                                                                                                |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| A check is red                             | Asks first whether the change caused it. If so, a session fixes it, twice at most. If not, one more run    |
-| A task fails twice                         | Stops, keeps the reason, and asks the owner whether to plan again                                          |
-| The plan's usage limit, the network, sleep | Suspends and resumes the same session. It is not a failure. It never buys anything                         |
-| The program or the computer stops          | Reads its journal, looks at GitHub and at the worktree, and goes on. Work not saved is kept, never deleted |
-| The PR conflicts with the base             | Back to Work. No check runs on a PR in conflict, so waiting would never end                                |
-| A check that never started                 | "Blocked", not red                                                                                         |
-| A release is cancelled by a newer one      | Nothing: that is normal                                                                                    |
-| Something breaks after a merge             | One issue, to be triaged, however often it repeats                                                         |
+| What                                              | The program                                                                                                                                               |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A check is red                                    | Asks first whether the change caused it. If so, a session fixes it, twice at most. If not, one more run                                                   |
+| A task fails twice                                | Stops, keeps the reason, and asks the owner whether to plan again                                                                                         |
+| The issue changes once the work has begun         | Asks the owner to read the new text and say which it is. A detail is checked at the end. A change of behaviour stops the work, and the plan is seen again |
+| The Claude plan's usage limit, the network, sleep | Suspends and resumes the same session. It is not a failure. It never buys anything                                                                        |
+| The program or the computer stops                 | Reads its journal, looks at GitHub and at the worktree, and goes on. Work not saved is kept, never deleted                                                |
+| The PR conflicts with the base                    | Back to Work. No check runs on a PR in conflict, so waiting would never end                                                                               |
+| A check that never started                        | "Blocked", not red                                                                                                                                        |
+| A release is cancelled by a newer one             | Nothing: that is normal                                                                                                                                   |
+| Something breaks after a merge                    | One issue, to be triaged, however often it repeats                                                                                                        |
 
 **Two sources of truth.** GitHub says what happened. A journal on the computer, written before each act, says what was meant: the size, the yeses and their commit, the open question, the attempts.
 
@@ -93,7 +116,7 @@ An issue can be written by anyone, and a session reads it. So:
 1. A session runs in a closed environment, where it reaches its own copy of one repository and nothing else of the computer. Without it, no session starts.
 2. A session has no GitHub credential. It never pushes, approves or merges: the program does.
 3. The program never runs a repository's own scripts outside that environment, its git hooks included.
-4. Marking an issue fixes the text that was read. If the text changes while the issue waits in the queue, it goes back to triage. Once the work has begun, the session goes on with the text that was read, and the owner is told that it changed.
+4. Marking an issue fixes the text that was read. If the text changes while the issue waits in the queue, it goes back to triage. Once the work has begun, a new text reaches a session only after the owner has read it and said whether it is a detail or a change of behaviour. Until then the session has only the text that was read.
 5. A change to the rules of the work (`.github`, `.claude`, `CLAUDE.md`, hooks, package scripts, lockfiles) stops before it takes effect, and is shown to the owner alone.
 6. The page answers only to this computer and to the devices the owner paired, never by address alone.
 7. What a session writes for the public is searched for private data before it leaves the computer.
@@ -104,3 +127,5 @@ An issue can be written by anyone, and a session reads it. So:
 A first draft was read by five reviewers, each on one subject: CI/CD, agent-toolkit, architecture, interaction, security. The claims that weigh most were checked at the source; the rest is for the trial to prove. The largest corrections: merging one at a time, the sub-issues, the closed environment, the journal, and a line of stations in place of a circle.
 
 A page to touch, with invented data, was built with ViraUI and tried with the mouse, the keyboard and a phone's width. It is not in the repository.
+
+On 31 December 2026 the owner compared the flow with a way of working they already use, on the same skills, and changed it. Neither the reviewers nor that page have seen the changes.
