@@ -1,7 +1,7 @@
 # ADR 0001 — A program on the computer that starts Claude Code
 
 - **Date**: 30 December 2026
-- **Status**: accepted by the owner. The program on 30 December 2026 ("la cosa più solida scegli"); how it starts Claude Code on 31 December 2026, after the trial below. Where a session runs is still open
+- **Status**: accepted by the owner. The program on 30 December 2026 ("la cosa più solida scegli"); how it starts Claude Code, after the trial of 31 December 2026 below. Where a session runs is still open
 
 ## Context
 
@@ -35,7 +35,7 @@ On 31 December 2026, on Windows 11, with the Agent SDK 0.3.358 and Claude Code 2
 
 **The installed Claude Code does the same as the SDK's copy**, through `pathToClaudeCodeExecutable`. Windows' list of processes gave the path of the one that ran: the version cannot tell them apart, because at these versions the two files are identical, byte for byte. The SDK also runs installed without its copy (`npm install --omit=optional`), which is 329 MB.
 
-**A skill that only a person can start runs when the program sends its command** as the person's message, `/harden-artifact <file>`. So it was for `harden-artifact`, `split-plan-tasks`, `execute-plan-tasks` and `self-review`: the session's record holds the whole text of each `SKILL.md`, and each took the first steps it asks for. They were stopped there, on Haiku, so none was seen to its end. Asked to start such a skill by itself, the model is refused.
+**A skill that only a person can start runs when the program sends its command** as the person's message, `/harden-artifact <file>`. So it was for `harden-artifact`, `split-plan-tasks`, `execute-plan-tasks` and `self-review`: the session's record holds the whole text of each `SKILL.md`, and each took the first steps it asks for. They were stopped there, on Haiku, so none was seen to its end. The fresh reviewer that `harden-artifact` and `self-review` rest on was asked for by both, and refused by the trial: it was not seen at work. Asked to start such a skill by itself, the model is refused.
 
 **The program chooses the model.** Haiku 5.5, Sonnet 5.6 and Opus 5.6 each answered when asked for, and each reply names its model. The totals of a run also list Haiku when another model was asked for: they do not say who answered.
 
@@ -44,7 +44,7 @@ On 31 December 2026, on Windows 11, with the Agent SDK 0.3.358 and Claude Code 2
 | What                        | What tells it                                                                                                                                                                       |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Success                     | A result with `is_error: false` and `terminal_reason: completed`                                                                                                                    |
-| Stopped by the program      | `error_during_execution`, with `terminal_reason: aborted_streaming`                                                                                                                 |
+| Stopped by the program      | `error_during_execution`, with `terminal_reason: aborted_streaming`. By the types, `aborted_tools` while a tool runs: not seen                                                      |
 | Signed out                  | `authentication_failed` on the message. `claude auth status` also tells it with no session: it exits with 1                                                                         |
 | A model that does not exist | `model_not_found` on the message                                                                                                                                                    |
 | No network                  | `api_retry` events, then `server_error` on the message. Tried with a proxy that does not answer                                                                                     |
