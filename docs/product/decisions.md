@@ -41,7 +41,7 @@ Settled in an interview on 30 December 2026, one question at a time; what came l
 19. **One delivery with everything in it.** "Tutto insieme". A trial of what is uncertain comes before it.
 20. **The standards of the other projects.** "semantic release, analisi statica, tutto quanto, tutti gli standard possibili che ti vengono in mente anche sulla CI/CD e sul workflow".
 21. **Its name is Monster Oven, and it is a game of making monsters.** "trova un modo per disegnare un logo e dare un nome al nostro progetto, che faccia capire che in qualche modo sia proprio questo il gioco, creare dei mostri." In English: "vorrei comunque sponsorizzare in tutto il mondo". "quando hai scelto il nome che me l'hai proposto, fai tutti i cambiamenti."
-22. **The logo is approved by designers.** "fanne ovviamente più versioni e falle rivedere da dei designer che l'approvano o no." Five versions, two rounds, three reviewers with the role of designer: [`logo.svg`](../brand/logo.svg) is the one all three approved, with [`logo-small.svg`](../brand/logo-small.svg) at 32 pixels and below.
+22. **The logo is approved by designers.** "fanne ovviamente più versioni e falle rivedere da dei designer che l'approvano o no." Five versions, two rounds, three reviewers with the role of designer: [`logo.svg`](https://github.com/m-bonanno/monster-oven/blob/8a125e7ea07b7fbba19cf442be899eeddc1032d8/docs/brand/logo.svg) was the one all three approved, with [`logo-small.svg`](https://github.com/m-bonanno/monster-oven/blob/8a125e7ea07b7fbba19cf442be899eeddc1032d8/docs/brand/logo-small.svg) at 32 pixels and below. That logo is replaced: the one of decision 46 holds now, and it is not final until the search among the registered trademarks ([issue 26](https://github.com/m-bonanno/monster-oven/issues/26)).
 23. **The [flow](./flow.md) is approved, and the tasks of an approved plan follow one another by themselves.** Asked "Approvi il flusso, con i compiti che vanno avanti da soli dopo il tuo sì al piano?", the owner answered "Si". The merge still waits for their approval.
 
 ## The flow, changed on 31 December 2026
@@ -83,3 +83,11 @@ Asked while [issue 11](https://github.com/m-bonanno/monster-oven/issues/11) was 
 43. **What closing the window does once sessions run is settled with issue 14.** "Issue 14".
 44. **The tests of the real app are in the gates, on the owner's computer too.** "Sì, anche sul mio PC", over GitHub only.
 45. **On Linux the engine keeps the one variable that Chromium adds by itself.** "Keep it, write it down", over deleting it. This question was asked in English.
+
+## The logo and the page, 31 December 2026
+
+Chosen on drawings, with made-up data.
+
+46. **The logo is a monster that comes out of the oven.** "A, esce dal forno", among three directions. Three reviewers with the role of designer preferred it to the one of decision 22; the last retouches they asked for were not seen by them again. The files, and how to use them: [the logo](../brand/README.md). The trademarks have not been searched ([issue 26](https://github.com/m-bonanno/monster-oven/issues/26)), so it is not final.
+47. **The page is "Il giro".** "Scelgo Il giro per la pagina", over "La scrivania" and "I binari". It is built with [issue 20](https://github.com/m-bonanno/monster-oven/issues/20).
+48. **"Il tuo account" has a switch that stops the queue, the numbers of the activity, and three more settings.** Asked "Confermi l'interruttore che ferma la coda e i numeri dell'attività?", they answered "Sì, tienili". Asked "Tieni anche le altre tre impostazioni: misura proposta, apertura, avvio col computer?", they answered "Sì, tutte e tre". It is an issue of its own, [issue 44](https://github.com/m-bonanno/monster-oven/issues/44): asked "Scrivo questi testi su GitHub, con la issue nuova per l'account?", they answered "Sì, scrivili". The switch is also in [issue 14](https://github.com/m-bonanno/monster-oven/issues/14), and starting with the computer is in [issue 25](https://github.com/m-bonanno/monster-oven/issues/25).
