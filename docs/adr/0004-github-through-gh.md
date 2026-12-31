@@ -64,6 +64,16 @@ Every answer under `/api/` has `cache-control: no-store`. Without it Chromium wr
 - **What was read stays in the memory of the engine.** No title is on the disk or in the log. When a read fails the last values stay, with their time.
 - **What GitHub gives in part is not taken for the whole**: a pull request whose checks are not all told is never called green (`packages/core/src/checks.ts`).
 
+### The rules, again
+
+- **The rules of each repository are read again at every start, then before five minutes have passed.** One read takes 1 query, of 1 point, and 4 other requests, measured on GitHub. So each repository takes 15 points and 60 requests more in an hour, out of 5,000 of each kind.
+- **These reads have a share of their own**, a fifth of the limit of those other requests. The five minutes hold for up to 18 repositories. With more, each waits longer, all of them equally: up to ten minutes with 40. With less than a fifth of that limit left, whoever used it, the rules wait until it starts again, and the page says that they could not be read.
+- **What GitHub says now is kept beside what was confirmed**, in `profiles.json`, and never takes its place: only the person does that. What changed is worked out from the two each time (`packages/core/src/changes.ts`). There is no mark to put on or take off, so when GitHub goes back nothing is left.
+- **What could not be read is not a change**: the last value that is known stays. Of a point that GitHub tells only in part, one check more or one way less is sure, and counts. A tag, a release and a new name never count.
+- **`isToConfirm` in `packages/core` is the one place that says whether a repository waits to be confirmed again.** What starts work and what merges has to ask it, with the state that the engine gives.
+- **From a start to the first read, the engine knows only the changes that it knew before.** What starts work or merges by itself has to wait for that read.
+- **The checks that a pull request needs are those confirmed and those required now**, together. If the last read could not tell which are required now, no pull request is called green.
+
 ### The way out of the window
 
 An address of `https://github.com/`, and of no other site, opens in the person's own browser. The window itself goes nowhere.

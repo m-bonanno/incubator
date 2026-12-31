@@ -102,24 +102,26 @@ function Choice({
       <Text lineHeight="m" align="start" {...(current && { weight: 'semibold' })}>
         {name}
       </Text>
-      {unreadable && (
-        <>
-          <TriangleAlert size={16} aria-hidden="true" />
-          <SROnly>, {page.notReadable}</SROnly>
-        </>
-      )}
-      {toConfirm && (
-        <>
-          <Lock size={16} aria-hidden="true" />
-          <SROnly>, {changed.mark}</SROnly>
-        </>
-      )}
-      {look > 0 && (
-        <Chip variant="red">
-          <span aria-hidden="true">{look}</span>
-          <SROnly>, {page.lookOfPulls(look)}</SROnly>
-        </Chip>
-      )}
+      <Stack direction="row" columnGap="s" vAlign="safe center" render={<span />}>
+        {unreadable && (
+          <>
+            <TriangleAlert size={16} aria-hidden="true" />
+            <SROnly>, {page.notReadable}</SROnly>
+          </>
+        )}
+        {toConfirm && (
+          <>
+            <Lock size={16} aria-hidden="true" />
+            <SROnly>, {changed.mark}</SROnly>
+          </>
+        )}
+        {look > 0 && (
+          <Chip variant="red">
+            <span aria-hidden="true">{look}</span>
+            <SROnly>, {page.lookOfPulls(look)}</SROnly>
+          </Chip>
+        )}
+      </Stack>
     </Surface>
   );
 }

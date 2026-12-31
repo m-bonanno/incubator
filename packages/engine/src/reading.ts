@@ -73,6 +73,8 @@ export function createReading<T extends Ids>(
   let failure: Failure | undefined;
   let restsUntil: number | undefined;
   let next = 0;
+  /** From the start of a round to that of the next one: with many repositories it is longer. */
+  let every = EVERY_MS;
   let heldUntil = 0;
   let timer: NodeJS.Timeout | undefined;
   let reading = false;
@@ -102,7 +104,7 @@ export function createReading<T extends Ids>(
 
   /** At the round before the five minutes are over: at the next one it would be late. */
   const rulesAreDue = ({ id }: Ids) =>
-    now() - (rulesTriedAt.get(id) ?? -Infinity) > RULES_EVERY_MS - 1.5 * EVERY_MS;
+    now() - (rulesTriedAt.get(id) ?? -Infinity) > RULES_EVERY_MS - 1.5 * every;
   /** What the reads of five minutes take can be taken at once, as at the start. */
   const rulesCanBeRead = () =>
     now() >= rulesRestUntil && rulesPaidUntil - now() < RULES_EVERY_MS && !isHeld();
@@ -186,7 +188,8 @@ export function createReading<T extends Ids>(
     }
     reading = false;
     forgetOthers();
-    next = Math.max(isWhole ? start + Math.max(EVERY_MS, pause) : next + pause, heldUntil);
+    if (isWhole) every = Math.max(EVERY_MS, pause);
+    next = Math.max(isWhole ? start + every : next + pause, heldUntil);
     timer = setTimeout(() => void round(), next - now());
     wake();
   }

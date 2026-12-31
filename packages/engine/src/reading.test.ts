@@ -297,7 +297,7 @@ describe('the rules of each repository', () => {
     });
   });
 
-  it.each([1, 3, 8])('of %i are read at the start, then within five minutes', async (count) => {
+  it.each([1, 3, 9, 18])('of %i are read at the start, then within five minutes', async (count) => {
     added = some(count);
     reading.start();
     await pass(2 * HOUR);
@@ -306,7 +306,7 @@ describe('the rules of each repository', () => {
       expect(times[0]).toBeLessThan(START + MINUTE);
       const pauses = times.slice(1).map((at, before) => at - (times[before] ?? 0));
       expect(Math.max(...pauses)).toBeLessThan(5 * MINUTE);
-      expect(times.length).toBeLessThanOrEqual(2 * 15 + 1);
+      expect(times.length).toBeLessThanOrEqual(2 * (count <= 8 ? 15 : 20) + 1);
     }
   });
 

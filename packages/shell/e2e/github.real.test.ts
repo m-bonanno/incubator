@@ -204,6 +204,14 @@ it('tells what an account that is no administrator cannot see from what is not t
   expect(ruled.unhandled.whole).toBe(true);
 });
 
+it('reads the rules in one query of one point and four other calls', async () => {
+  const { spent } = await readOf('cli/cli', (real, ids) => readProfile(real, ids, 'trunk'));
+  expect(spent.graphql).toMatchObject({ cost: 1, limit: 5000 });
+  expect(spent.rest).toMatchObject({ cost: 4, limit: 5000 });
+  expect(spent.rest?.remaining).toBeGreaterThan(0);
+  expect(spent.rest?.resetsAt).toBeGreaterThan(Date.now());
+});
+
 it('reads what is open in one query of two points, and calls green only what passed', async () => {
   const [{ answer, rate }, { checks }] = await Promise.all([
     readOf('cli/cli', readOpen),

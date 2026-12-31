@@ -103,6 +103,7 @@ Questions can arrive in between. A session that waits for an answer holds no pla
   - what the owner confirms or changes: the base branch, the way of merging, what makes a release, and the checks that count beside those that GitHub requires;
   - what GitHub alone tells: the required checks, the approvals, whether a PR has to be up to date with the base, what the owner's account can do, and the rules that are there and that Monster Oven does not handle.
 - Each value says whether it comes from GitHub, is supposed, or was chosen. What GitHub does not tell is said not to be known.
+- A profile that is no longer as GitHub has it is **to confirm again**. Nothing new starts in that repository and nothing is merged, until the owner reads what changed and confirms. A session already at work finishes. If GitHub goes back, the notice goes away by itself. A check that GitHub requires from now on counts at once.
 - The profiles stay on the computer, in one file. Taking a repository off Monster Oven deletes its profile, and changes nothing on GitHub.
 
 ## When something goes wrong
