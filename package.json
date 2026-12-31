@@ -5,7 +5,7 @@
   "description": "A software factory on your own computer: one page to see and lead the Claude Code sessions that work on your repositories",
   "license": "MIT",
   "workspaces": [
-    "packages/core"
+    "packages/*"
   ],
   "engines": {
     "node": ">=24"
