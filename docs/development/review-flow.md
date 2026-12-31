@@ -12,6 +12,8 @@ issue → requirements, hardened → plan, hardened → tasks, grouped by PR →
 
 In the requirements, each part of a requirement, and each tentative answer that changes what is built, has an acceptance criterion that fails when it is broken.
 
+A test that something is absent first proves that it read something: otherwise it passes when the reading fails.
+
 The skills that only a person can start are asked of the owner by their command, never imitated. Their files live in `.claude/plans/<N>-<slug>/`, which git ignores: they can hold a private link.
 
 ## Before the pull request
