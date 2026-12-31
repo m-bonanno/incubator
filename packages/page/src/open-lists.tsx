@@ -37,10 +37,13 @@ function Pull({ of: pull }: { readonly of: OpenPull }) {
   const by = author === undefined ? 'account cancellato' : `di ${author}`;
   return (
     <Line of={pull} number={`PR ${String(number)}, ${by}`}>
-      {(draft || conflict === 'yes') && (
+      {(draft || conflict !== 'no') && (
         <Stack direction="row" columnGap="xs" rowGap="xs" wrap>
           {draft && <Chip>Bozza</Chip>}
           {conflict === 'yes' && <Chip variant="red">In conflitto</Chip>}
+          {conflict === 'not known yet' && (
+            <Chip variant="secondary">Conflitto: non si sa ancora</Chip>
+          )}
         </Stack>
       )}
       {state ? (

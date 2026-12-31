@@ -31,6 +31,9 @@ export interface Reading {
   stop(): void;
 }
 
+/** The pauses are counted on it: the computer's own clock can be put right in the meantime. */
+const now = () => performance.now();
+
 const pauseFor = ({ cost, limit } = USUAL) => (cost * HOUR_MS) / (limit * SHARE);
 
 function failureOf(error: unknown): Failure {
@@ -56,11 +59,19 @@ export function createReading(gh: Gh, list: () => readonly Ids[]): Reading {
   let on = false;
   // A function, so that each wait is followed by a fresh look.
   const isOn = () => on;
-  const isHeld = () => Date.now() < heldUntil;
+  const isHeld = () => now() < heldUntil;
   const isNew = ({ id }: Ids) => !triedAt.has(id);
+
+  /** From a minute to an hour: the clocks of the computer and of GitHub can disagree. */
+  function hold(until = 0): number {
+    const wait = Math.min(Math.max(until - Date.now(), EVERY_MS), HOUR_MS);
+    heldUntil = now() + wait;
+    return Date.now() + wait;
+  }
 
   function forgetOthers(): void {
     const ids = new Set(list().map(({ id }) => id));
+    if (ids.size === 0) failure = undefined;
     for (const id of triedAt.keys()) {
       if (ids.has(id)) continue;
       triedAt.delete(id);
@@ -84,14 +95,13 @@ export function createReading(gh: Gh, list: () => readonly Ids[]): Reading {
         failure = undefined;
       } else {
         failure = why;
-        heldUntil = why.until ?? Date.now() + EVERY_MS;
+        hold(why.until);
         return pauseFor();
       }
     }
-    triedAt.set(id, Date.now());
+    triedAt.set(id, now());
     if (rate && rate.remaining < rate.limit * SHARE) {
-      restsUntil = Math.min(rate.resetsAt, Date.now() + HOUR_MS);
-      heldUntil = restsUntil;
+      restsUntil = hold(rate.resetsAt);
     }
     return pauseFor(rate);
   }
@@ -99,7 +109,7 @@ export function createReading(gh: Gh, list: () => readonly Ids[]): Reading {
   async function round(): Promise<void> {
     clearTimeout(timer);
     reading = true;
-    const start = Date.now();
+    const start = now();
     const isWhole = start >= next;
     if (isWhole) restsUntil = undefined;
     // The one that waits longest first: a round that is cut short leaves none always behind.
@@ -115,7 +125,7 @@ export function createReading(gh: Gh, list: () => readonly Ids[]): Reading {
     reading = false;
     forgetOthers();
     next = Math.max(isWhole ? start + Math.max(EVERY_MS, pause) : next + pause, heldUntil);
-    timer = setTimeout(() => void round(), next - Date.now());
+    timer = setTimeout(() => void round(), next - now());
     wake();
   }
 

@@ -133,6 +133,32 @@ describe('the rhythm of the reads', () => {
     expect(reading.failure()).toBeUndefined();
   });
 
+  it.each([
+    ['is already past', START - HOUR, 5],
+    ['is years away', START + 5 * 365 * 24 * HOUR, 1],
+  ])('waits from a minute to an hour with a limit whose end %s', async (_, until, tries) => {
+    added = some(1);
+    github.failure = new GhFailure('limit', until);
+    reading.start();
+    await pass(5 * MINUTE);
+    expect(github.asked).toHaveLength(tries);
+    github.failure = undefined;
+    await pass(HOUR);
+    expect(reading.failure()).toBeUndefined();
+  });
+
+  it.each([-24 * HOUR, 24 * HOUR])(
+    'goes on each minute when the clock of the computer is moved by %i ms',
+    async (change) => {
+      added = some(1);
+      reading.start();
+      await pass(10_000);
+      vi.setSystemTime(Date.now() + change);
+      await pass(5 * MINUTE);
+      expect(github.asked).toHaveLength(6);
+    },
+  );
+
   it('ends when it is stopped, during a read too', async () => {
     reading.start();
     await pass(500);
@@ -193,6 +219,15 @@ describe('a read that fails', () => {
     await pass(MINUTE + 5_000);
     expect(reading.failure()).toBeUndefined();
     expect(readAt(1)).toBeGreaterThan(before ?? 0);
+  });
+
+  it('says nothing of GitHub once no repository is left', async () => {
+    github.failure = new GhFailure('no network');
+    reading.start();
+    await pass(5_000);
+    added = [];
+    reading.wake();
+    expect(reading.failure()).toBeUndefined();
   });
 
   it('knows nothing of a repository that was never read', async () => {

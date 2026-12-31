@@ -134,6 +134,11 @@ describe('the answers on a pull request', () => {
     expect(one?.checks?.whole).toBe(false);
   });
 
+  it('is not whole when GitHub gives nothing in place of one', async () => {
+    const one = await pull({ checks: [answered('Tests'), null as unknown as object] });
+    expect(one?.checks).toMatchObject({ list: [{ name: 'Tests' }], whole: false });
+  });
+
   it('says that the test merge has checks of its own', async () => {
     expect((await pull({ mergeChecks: true }))?.checks?.merge).toBe('has checks');
   });

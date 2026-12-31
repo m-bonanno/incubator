@@ -90,7 +90,12 @@ describe('what is open on GitHub', () => {
       ['Half way', 'PR 198, di made-up-person', 'Bozza', 'In attesa: Tests. Non partiti: Build'],
       ['Update a tool', 'PR 197, di dependabot', 'In attesa. Non partiti: Build'],
       ['Not all told', 'PR 196, di made-up-person', expect.stringMatching(/^Non si sa: /)],
-      ['Still tried', 'PR 195, di made-up-person', expect.stringMatching(/^Non si sa ancora: /)],
+      [
+        'Still tried',
+        'PR 195, di made-up-person',
+        'Conflitto: non si sa ancora',
+        expect.stringMatching(/^Non si sa ancora: /),
+      ],
       ['It clashes', 'PR 194, di made-up-person', 'In conflitto', 'Verde'],
       ['For later', 'PR 193, di made-up-person', expect.stringMatching(/^Va nel ramo next/)],
     ]);

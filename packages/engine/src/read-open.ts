@@ -30,7 +30,10 @@ interface PullNode extends OpenIssue {
     readonly nodes: readonly {
       readonly commit: {
         readonly statusCheckRollup: {
-          readonly contexts: { readonly totalCount: number; readonly nodes: readonly Context[] };
+          readonly contexts: {
+            readonly totalCount: number;
+            readonly nodes: readonly (Context | null)[];
+          };
         } | null;
       };
     }[];
@@ -114,7 +117,7 @@ function mergeOf({ mergeable, potentialMergeCommit: merge }: PullNode): PullChec
 function pullOf(node: PullNode, isTold: boolean): ReadPull {
   const { number, title, url, author } = node;
   const contexts = node.commits.nodes[0]?.commit.statusCheckRollup?.contexts;
-  const list = contexts?.nodes.map(answerOf) ?? [];
+  const list = contexts?.nodes.filter((one) => one !== null).map(answerOf) ?? [];
   const whole = list.length === (contexts?.totalCount ?? 0);
   return {
     number,

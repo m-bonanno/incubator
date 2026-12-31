@@ -72,7 +72,8 @@ describe('the open pull requests', () => {
   it('say that they are a draft, in conflict, or of an account that is gone', () => {
     expect(one({ draft: true })).toContain('Bozza');
     expect(one({ conflict: 'yes' })).toContain('In conflitto');
-    expect(one({})).not.toMatch(/Bozza|conflitto/);
+    expect(one({ conflict: 'not known yet' })).toContain('Conflitto: non si sa ancora');
+    expect(one({})).not.toMatch(/Bozza|conflitto/i);
     expect(one({ author: undefined })).toContain('PR 62, account cancellato');
   });
 
