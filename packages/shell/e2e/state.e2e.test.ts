@@ -237,6 +237,16 @@ describe('the place of the stations', () => {
     await page.getByRole('button', { name: 'Mostra le altre 97' }).click();
     const panel = page.getByRole('dialog', { name: 'Issue aperte' });
     await expect.poll(() => panel.getByRole('link').count()).toBe(100);
+    // It stays in sight at the end of the list, and gives the focus back.
+    await panel.getByRole('link').last().scrollIntoViewIfNeeded();
+    const close = panel.getByRole('button', { name: 'Chiudi', exact: true });
+    const { y } = (await close.boundingBox({ timeout: 2_000 })) ?? { y: -1 };
+    expect(y).toBeGreaterThan(0);
+    await close.press('Enter');
+    await panel.waitFor({ state: 'hidden' });
+    await expect
+      .poll(() => page.evaluate(() => document.activeElement?.textContent))
+      .toBe('Mostra le altre 97');
   });
 
   it('changes with the repository that is chosen, from the sidebar and from the list', async () => {

@@ -1,9 +1,10 @@
 import type { Newest, OpenIssue } from '@monster-oven/core';
-import { Button, Dialog, Stack, Text, Title } from '@viraui/react';
+import { Button, Dialog, IconButton, Stack, Text, Title } from '@viraui/react';
+import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { CardProps } from './cards.tsx';
 import { newestOf } from './open-words.ts';
-import { showRest } from './page-words.ts';
+import { PAGE, showRest } from './page-words.ts';
 import { inTurn } from './shown-repositories.ts';
 
 export interface Group<T> {
@@ -67,6 +68,11 @@ export function CardList<T extends OpenIssue>({
               }
             />
             <Dialog.Sheet title={title} maxContentWidth="640px">
+              {/* ViraUI's own has a name in English that cannot be changed. */}
+              <Dialog.Close
+                className="panel-close"
+                render={<IconButton variant="flat" icon={<X />} aria-label={PAGE.close} />}
+              />
               <Stack rowGap="xl" hPadding="l" vPadding={[0, 'l']}>
                 {groups
                   .filter(({ open }) => open.list.length > 0)

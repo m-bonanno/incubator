@@ -9,6 +9,13 @@
   min-block-size: 2.5rem;
 }
 
+/* Where ViraUI puts its own. */
+.panel-close {
+  position: absolute;
+  inset-block-start: 1rem;
+  inset-inline-end: 1rem;
+}
+
 @media (min-width: 64em) {
   .shell {
     display: grid;

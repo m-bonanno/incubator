@@ -17,6 +17,7 @@ export const PAGE = {
   profile: 'Vedi il profilo',
   takeOff: 'Togli',
   cancel: 'Annulla',
+  close: 'Chiudi',
   takeOffText: 'Monster Oven dimentica il suo profilo. Su GitHub non cambia niente.',
   draft: 'Bozza',
   rules: 'Secondo le regole che hai confermato: se cambiano su GitHub, qui non si vede ancora.',
