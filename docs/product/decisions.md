@@ -1,6 +1,6 @@
 # Decisions of the owner
 
-Settled in an interview on 30 December 2026, one question at a time. The owner's words are quoted as they gave them, in Italian: where they chose an option, the quote is that option's name.
+Settled in an interview on 30 December 2026, one question at a time; what came later has its date. The owner's words are quoted as they gave them, in Italian: where they chose an option, the quote is that option's name.
 
 ## The goal
 
@@ -43,3 +43,17 @@ Settled in an interview on 30 December 2026, one question at a time. The owner's
 21. **Its name is Monster Oven, and it is a game of making monsters.** "trova un modo per disegnare un logo e dare un nome al nostro progetto, che faccia capire che in qualche modo sia proprio questo il gioco, creare dei mostri." In English: "vorrei comunque sponsorizzare in tutto il mondo". "quando hai scelto il nome che me l'hai proposto, fai tutti i cambiamenti."
 22. **The logo is approved by designers.** "fanne ovviamente più versioni e falle rivedere da dei designer che l'approvano o no." Five versions, two rounds, three reviewers with the role of designer: [`logo.svg`](../brand/logo.svg) is the one all three approved, with [`logo-small.svg`](../brand/logo-small.svg) at 32 pixels and below.
 23. **The [flow](./flow.md) is approved, and the tasks of an approved plan follow one another by themselves.** Asked "Approvi il flusso, con i compiti che vanno avanti da soli dopo il tuo sì al piano?", the owner answered "Si". The merge still waits for their approval.
+
+## The flow, changed on 31 December 2026
+
+The owner compared the flow with a way of working they already use, and six changes were proposed. Asked "Preparo l'aggiornamento del flusso con questi sei punti?", they answered: "Si tutte e 6 e poi vorrei anche che monster oven facesse un grill me quindi una specie di qualcosa dove tu scrivi un idea lui ti lancia il grill me, rispondi alle domande direttamente da monstr over e ti crea una o piu issue, un punto di ingresso".
+
+24. **A model for each step**: Haiku to fetch, Opus for requirements and plan, Sonnet for the code. The person's Claude plan lasts longer.
+25. **A plan that fits in one PR is executed directly**, without splitting it.
+26. **The review before a PR is `self-review`, three rounds at most.** Then `handover` writes the PR's text.
+27. **When a page or the engine changes, it is tried for real before the review**, so that what the trial makes change is reviewed too.
+28. **An issue that changes once the work has begun**: a detail is checked at the end; a change of behaviour stops the work, and the plan is seen again. The owner reads the new text first, and says which of the two it is.
+29. **What the owner writes when sending a PR back becomes requirements**, and goes through plan and work again.
+30. **An idea can come before an issue.** The owner writes it in Monster Oven, is interviewed with `grill-me`, answers from there, and one or more issues come out.
+
+What does not change: the tasks of an approved plan follow one another by themselves (decision 23), and both requirements and plan are hardened.

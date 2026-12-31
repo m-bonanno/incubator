@@ -22,6 +22,7 @@ The rules it follows: [the flow](./flow.md).
 
 - ⬜ Add a repository, and check that it has what the flow needs
 - ⬜ Start, stop and resume a session in a worktree of its own
+- ⬜ An idea becomes one or more issues, through an interview ([issue 32](https://github.com/m-bonanno/monster-oven/issues/32))
 - ⬜ A queue that takes the next marked issue
 - ⬜ Questions and answers
 - ⬜ A journal, so that nothing is lost when the program or the computer stops
@@ -48,7 +49,9 @@ The rules it follows: [the flow](./flow.md).
 
 ## Open for the owner
 
-- **Which review comes before a PR**: agent-toolkit's `self-review`, or `/code-review` as [the review flow](../development/review-flow.md) asks today. Not both.
+- **Whether the owner reads the drafts of the issues** that come out of an idea, before they are created on GitHub. Recommended: yes.
+- **Which model for the steps that [decision 24](./decisions.md) does not name**: the interview, the hardening, the split into tasks, trying the change, the review, the PR's text. Recommended: Sonnet to try the change and to write the PR's text, Opus for the others.
+- **Whether a PR can be merged while its issue has a new text that the owner has not read.** Recommended: no.
 - **How many sessions at once.** The owner named three repositories together. On their computer, more than two sessions that run test suites together made the suites fail from the load. Leaning on each repository's CI for the heavy suites may lift that: to be measured.
 - **How the phone reaches the page**: a private network app, free for one person, is the likely way. Not tried.
 - **How a repository receives the shared rules**: copied in by a pull request, or read from here.
