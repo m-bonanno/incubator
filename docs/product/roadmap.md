@@ -6,16 +6,16 @@ The owner chose one delivery with everything in it ([decision 19](./decisions.md
 
 ## 0. What is uncertain, tried first
 
-| State | What                                                                                                             |
-| ----- | ---------------------------------------------------------------------------------------------------------------- |
-| ✅    | Read the state and the steps of the sessions from a program: three sessions in 0.1 s                             |
-| ✅    | Read a repository's issues and pull requests through `gh`: 0.8 s                                                 |
-| ✅    | Start the installed Claude Code from a program, signed in by the person, with the model of each step             |
-| ✅    | Get a session's question in the program, send the answer back, stop the session, resume it                       |
-| ✅    | Send a skill's command from the program, for those that only a person can start: four begun, none run to its end |
-| 🟡    | Tell success, an error, a sign-out and the plan's usage limit apart. The limit was not seen, only its types      |
-| ⬜    | Keep a session in a closed environment on Windows, signed in, with one repository and no credential              |
-| ⬜    | See the page from the phone, away from home, at no cost                                                          |
+| State | What                                                                                                                                                                         |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ✅    | Read the state and the steps of the sessions from a program: three sessions in 0.1 s                                                                                         |
+| ✅    | Read a repository's issues and pull requests through `gh`: 0.8 s                                                                                                             |
+| ✅    | Start the installed Claude Code from a program, signed in by the person, with the model of each step                                                                         |
+| ✅    | Get a session's question in the program, send the answer back, stop the session, resume it                                                                                   |
+| ✅    | Send a skill's command from the program, for those that only a person can start: four begun, none run to its end                                                             |
+| 🟡    | Tell success, an error, a sign-out and the plan's usage limit apart. The limit was not seen, only its types                                                                  |
+| ✅    | Keep a session in a closed environment on Windows: a `wslc` container, signed in, one repository, no credential ([ADR 0002](../adr/0002-a-closed-environment-on-windows.md)) |
+| ⬜    | See the page from the phone, away from home, at no cost                                                                                                                      |
 
 ## 1. The engine
 

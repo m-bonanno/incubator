@@ -64,3 +64,7 @@ The same day the owner answered the four points that these changes had left open
 34. **A PR cannot be merged while its issue has a text the owner has not read**, in "accept all" either. Asked "Blocco l'unione di una PR finché non hai letto il testo nuovo della sua issue?", they answered "No, avvisami solo", then at once "scusa blocca". The last answer holds.
 
 What does not change: the tasks of an approved plan follow one another by themselves (decision 23), and both requirements and plan are hardened.
+
+## Where a session runs, 31 December 2026
+
+35. **A session runs in a `wslc` container, not a WSL2 distribution.** Shown the trial of [issue 10](https://github.com/m-bonanno/monster-oven/issues/10) — a distribution reaches the computer's files even locked down, a container reaches nothing of Windows and costs nothing — and asked on which to run the sessions, the owner chose "Il contenitore wslc". The choice and what it means: [ADR 0002](../adr/0002-a-closed-environment-on-windows.md).
