@@ -34,3 +34,10 @@ export function restRate(answers: readonly Answer[]): Rate | undefined {
   if (!(remaining >= 0 && limit > 0 && reset > 0)) return undefined;
   return { cost: answers.length, remaining, limit, resetsAt: reset * 1000 };
 }
+
+/** What two reads took, one after the other. */
+export function bothOf(one: Spent, other: Spent): Spent {
+  const sum = (a: Rate | undefined, b: Rate | undefined) =>
+    a && b ? { ...b, cost: a.cost + b.cost } : (b ?? a);
+  return { graphql: sum(one.graphql, other.graphql), rest: sum(one.rest, other.rest) };
+}

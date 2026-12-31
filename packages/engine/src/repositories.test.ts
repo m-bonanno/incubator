@@ -616,6 +616,16 @@ describe('a profile that changes on GitHub', () => {
     expect(first(await open())).not.toHaveProperty('changes');
   });
 
+  it('stays marked by what was read after the look that is confirmed', async () => {
+    const repositories = await withShop();
+    const { seen } = await repositories.look(7);
+    gh.says(github(STRICTER));
+    await repositories.look(7);
+    await repositories.confirm({ id: 7, seen, choices: choices() });
+    expect(first(repositories).changes).toEqual([CHECKS]);
+    expect(first(await open()).changes).toEqual([CHECKS]);
+  });
+
   it('is not marked by a read that began before the confirm', async () => {
     const repositories = await withShop();
     running.push(repositories);
@@ -668,6 +678,37 @@ describe('a profile that changes on GitHub', () => {
     expect((await repositories.look(7)).changes).toEqual(changes);
     const { seen } = await repositories.look(7, 'trunk');
     await repositories.confirm({ id: 7, seen, choices: choices({ base: 'trunk' }) });
+    expect(first(repositories)).not.toHaveProperty('changes');
+  });
+
+  it('says what else changed with the name of its base, and counts both reads', async () => {
+    await withShop();
+    const stricter = STRICTER.branches?.main;
+    gh.says(
+      github({
+        ...SHOP,
+        defaultBranch: 'trunk',
+        branches: { trunk: stricter ?? {} },
+        renamed: { main: 'trunk' },
+      }),
+    );
+    const repositories = await openedAgain();
+    const changes = [
+      {
+        point: 'base',
+        before: { name: 'main', is: 'there' },
+        after: { name: 'main', is: 'renamed', to: 'trunk' },
+      },
+      CHECKS,
+    ];
+    expect(first(repositories).changes).toEqual(changes);
+    const looked = await repositories.look(7);
+    expect(looked.changes).toEqual(changes);
+    await repositories.confirm({
+      id: 7,
+      seen: looked.seen,
+      choices: choices({ base: 'trunk' }),
+    });
     expect(first(repositories)).not.toHaveProperty('changes');
   });
 

@@ -67,14 +67,31 @@ describe('what changed since the profile was confirmed', () => {
     ]);
   });
 
-  it.each<Facts['base']>([
-    { name: 'main', is: 'gone' },
-    { name: 'main', is: 'renamed', to: 'trunk' },
-  ])('is the base alone when it is $is: nothing else of it was read', (base) => {
+  it('is the base alone when it is gone: nothing else of it was read', () => {
+    const base = { name: 'main', is: 'gone' } as const;
     const now = of({ base, defaultBranch: 'trunk', approvals: { count: 0, whole: false } });
     expect(changesBetween(profile(confirmed), now)).toEqual([
       { point: 'base', before: confirmed.base, after: base },
     ]);
+  });
+});
+
+it('of a base that was renamed is also what changed under its new name', () => {
+  const base = { name: 'main', is: 'renamed', to: 'trunk' } as const;
+  const release = workflow('release.yml', { sign: true, afterMerge: true });
+  const now = settled(
+    facts(),
+    facts({ base, defaultBranch: 'trunk', workflows: { told: true, value: [release] } }),
+  );
+  expect(changesBetween(profile(facts(), { how: 'never' }), now)).toEqual([
+    { point: 'base', before: facts().base, after: base },
+    { point: 'release', before: { how: 'never' }, after: { is: 'possible', by: [release.path] } },
+  ]);
+  const other = { ...now, defaultBranch: 'next' };
+  expect(changesBetween(profile(facts(), { how: 'by hand' }), other)).toContainEqual({
+    point: 'defaultBranch',
+    before: 'main',
+    after: 'next',
   });
 });
 

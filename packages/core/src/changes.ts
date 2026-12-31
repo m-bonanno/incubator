@@ -83,11 +83,16 @@ const COMPARED: readonly Compared[] = [
 /** Empty when what was confirmed still holds. `now` is what `settled` gives. */
 export function changesBetween(profile: Profile, now: Facts): readonly Change[] {
   const { facts } = profile;
-  if (now.base.is !== 'there') return [{ point: 'base', before: facts.base, after: now.base }];
+  const base: Change = { point: 'base', before: facts.base, after: now.base };
+  if (now.base.is === 'gone') return [base];
+  // The default branch that was renamed is one change, not two.
+  const { to } = now.base.is === 'renamed' ? now.base : { to: undefined };
+  const isTold = to === now.defaultBranch && facts.base.name === facts.defaultBranch;
   return [
-    ...COMPARED.filter((point) => !isSame(facts[point], now[point])).map(
-      (point) => ({ point, before: facts[point], after: now[point] }) as Change,
-    ),
+    ...(to === undefined ? [] : [base]),
+    ...COMPARED.filter(
+      (point) => !isSame(facts[point], now[point]) && !(isTold && point === 'defaultBranch'),
+    ).map((point) => ({ point, before: facts[point], after: now[point] }) as Change),
     ...releaseChange(profile, now),
   ];
 }
@@ -101,7 +106,7 @@ const together = <T>(one: readonly T[], other: readonly T[], key: (item: T) => s
  * Of a part alone only what is sure is taken: one more check, one way less, a higher number.
  */
 export function settled(confirmed: Facts, read: Facts, last: Facts = confirmed): Facts {
-  if (read.base.is !== 'there') return { ...last, base: read.base };
+  if (read.base.is === 'gone') return { ...last, base: read.base };
   const { ways, checks, approvals, unhandled, upToDate, workflows } = read;
   // Who never sees the whole of a point has what they confirmed to compare it with: or one check
   // more, once seen, would stay for ever.

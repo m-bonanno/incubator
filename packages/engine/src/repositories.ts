@@ -19,6 +19,7 @@ import {
 } from '@monster-oven/core';
 import type { Gh } from './gh.ts';
 import type { Kept, ProfilesFile } from './profiles-file.ts';
+import { bothOf } from './rate.ts';
 import { readMine, type Mine } from './read-mine.ts';
 import { readBranches, readProfile, readSeen } from './read-profile.ts';
 import { createReading, type Known } from './reading.ts';
@@ -57,6 +58,8 @@ interface Seen {
   readonly kept: Omit<Kept, 'profile' | 'now'>;
   readonly facts: Facts;
   readonly offered: readonly string[];
+  /** Its place among all the reads of rules. */
+  readonly turn: number;
 }
 
 /** Worked out each time, not kept: once GitHub goes back, nothing is left to take away. */
@@ -90,14 +93,25 @@ export async function createRepositories(options: {
   let unreadable: string | undefined;
   let choosable: ReadonlyMap<number, Mine> = new Map();
   const seen = new Map<string, Seen>();
+  /** What GitHub said last of the base that was confirmed, as it said it. */
+  const latest = new Map<number, Pick<Seen, 'facts' | 'turn'>>();
+  let turns = 0;
 
   const reading = createReading(
     gh,
     () => kept,
     async (one) => {
-      const { facts, spent } = await readProfile(gh, one, one.profile.choices.base);
-      await noteRules(one, facts);
-      return spent;
+      turns += 1;
+      const turn = turns;
+      const first = await readProfile(gh, one, one.profile.choices.base);
+      const { base } = first.facts;
+      if (base.is !== 'renamed') {
+        await noteRules(one, { facts: first.facts, turn });
+        return first.spent;
+      }
+      const renamed = await readProfile(gh, one, base.to);
+      await noteRules(one, { facts: { ...renamed.facts, base }, turn });
+      return bothOf(first.spent, renamed.spent);
     },
   );
 
@@ -115,12 +129,13 @@ export async function createRepositories(options: {
   }
 
   /** In the file too, so that the next start knows it with no network. */
-  const noteRules = ({ id, profile }: Kept, facts: Facts) =>
+  const noteRules = ({ id, profile }: Kept, said: Pick<Seen, 'facts' | 'turn'>) =>
     inTurn(async () => {
       const one = added(id);
       // What was asked before a confirm says nothing of what was confirmed.
-      if (one?.profile !== profile) return;
-      const now = settled(profile.facts, facts, one.now);
+      if (one?.profile !== profile || said.turn < (latest.get(id)?.turn ?? 0)) return;
+      latest.set(id, said);
+      const now = settled(profile.facts, said.facts, one.now);
       if (JSON.stringify(now) === JSON.stringify(one.now)) return;
       kept = kept.map((other) => (other.id === id ? { ...one, now } : other));
       await file.write(kept).catch(saidWhyNotWritten);
@@ -219,11 +234,15 @@ export async function createRepositories(options: {
       if (nodeId === undefined || asked === undefined) throw new Refusal('not listed');
 
       const ids = { id, nodeId };
+      turns += 1;
+      const turn = turns;
       const [first, branches] = await Promise.all([read(ids, asked), readBranches(gh, ids)]);
       const to = first.facts.base.is === 'renamed' ? first.facts.base.to : undefined;
       const { name, facts, names, apps } = to === undefined ? first : await read(ids, to);
       // It is a read of the rules like any other, and what the person sees agrees with the mark.
-      if (before && asked === confirmed) await noteRules(before, first.facts);
+      if (before && asked === confirmed) {
+        await noteRules(before, { facts: { ...facts, base: first.facts.base }, turn });
+      }
       const after = added(id);
       if (before && !after) throw new Refusal('look again');
 
@@ -233,7 +252,7 @@ export async function createRepositories(options: {
       );
       const release = supposeRelease(facts);
       const key = randomUUID();
-      seen.set(key, { kept: { id, nodeId, name }, facts, offered });
+      seen.set(key, { kept: { id, nodeId, name }, facts, offered, turn });
       const [oldest] = seen.keys();
       if (seen.size > MOST_SEEN && oldest !== undefined) seen.delete(oldest);
       return {
@@ -261,7 +280,14 @@ export async function createRepositories(options: {
         ) {
           throw new Refusal('look again');
         }
-        const one: Kept = { ...told.kept, profile: { facts: told.facts, choices } };
+        // A rule that changed while the person was reading was not confirmed.
+        const newer = latest.get(id);
+        const isNewer = newer && newer.turn > told.turn && newer.facts.base.name === choices.base;
+        const one: Kept = {
+          ...told.kept,
+          profile: { facts: told.facts, choices },
+          ...(isNewer ? { now: settled(told.facts, newer.facts) } : {}),
+        };
         return now.some((other) => other.id === id)
           ? now.map((other) => (other.id === id ? one : other))
           : [...now, one];

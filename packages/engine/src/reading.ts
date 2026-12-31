@@ -145,6 +145,11 @@ export function createReading<T extends Ids>(
       rulesNotRead.delete(id);
     } catch (error) {
       const why = failureOf(error);
+      if (why.kind === 'limit') {
+        // It can be the limit of the rules alone. If it is not, the next read of what is open says so.
+        rulesRestUntil = now() + waitFor(why.until);
+        return 0;
+      }
       if (!OF_ONE.has(why.kind)) {
         failure = why;
         hold(why.until);

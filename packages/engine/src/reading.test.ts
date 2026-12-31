@@ -339,6 +339,21 @@ describe('the rules of each repository', () => {
     expect(reading.of(1)).not.toHaveProperty('rulesNotRead');
   });
 
+  it('rest until the time that GitHub gives with their limit, and what is open goes on', async () => {
+    says = new GhFailure('limit', START + HOUR);
+    added = some(2);
+    reading.start();
+    await pass(HOUR - MINUTE);
+    expect(read).toHaveLength(1);
+    expect(github.times(1)).toBeGreaterThan(50);
+    expect(reading.failure()).toBeUndefined();
+    expect(reading.of(2).rulesNotRead).toBe(true);
+    says = rest();
+    await pass(3 * MINUTE);
+    expect(read).toHaveLength(3);
+    expect(reading.of(2)).not.toHaveProperty('rulesNotRead');
+  });
+
   it('that cannot be read say so of that repository alone, until they are', async () => {
     rules.mockImplementation(({ id }) =>
       id === 1 ? Promise.reject(new GhFailure('unexpected')) : Promise.resolve({}),
