@@ -56,4 +56,11 @@ The owner compared the flow with a way of working they already use, and six chan
 29. **What the owner writes when sending a PR back becomes requirements**, and goes through plan and work again.
 30. **An idea can come before an issue.** The owner writes it in Monster Oven, is interviewed with `grill-me`, answers from there, and one or more issues come out.
 
+The same day the owner answered the four points that these changes had left open.
+
+31. **The issues that come out of an idea are created at once.** Asked "Dopo il grill, vuoi leggere le bozze delle issue prima che vadano su GitHub?", they answered "No, creale subito". They wait in "to triage", and none starts by itself. The search for private data still comes before.
+32. **The model of the other steps**: Sonnet to try the change and to write the PR's text; Opus for the interview, the hardening, the split into tasks and the review. Asked "Uso Sonnet per prova dal vivo e testo della PR, e Opus per gli altri passi?", they answered "Sì, così".
+33. **`self-review` fixes what it finds by itself**, and asks the owner only before a fix that would reshape the change. Asked "Lascio che self-review corregga da sola, e ti chieda solo per i cambi grossi?", they answered "Sì, da sola".
+34. **A PR cannot be merged while its issue has a text the owner has not read**, in "accept all" either. Asked "Blocco l'unione di una PR finché non hai letto il testo nuovo della sua issue?", they answered "No, avvisami solo", then at once "scusa blocca". The last answer holds.
+
 What does not change: the tasks of an approved plan follow one another by themselves (decision 23), and both requirements and plan are hardened.

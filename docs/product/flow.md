@@ -1,6 +1,6 @@
 # The flow
 
-**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)), and changed by them on 31 December (decisions 24 to 30). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Nothing here is built yet.
+**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)), and changed by them on 31 December (decisions 24 to 34). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Nothing here is built yet.
 
 One flow for one repository or for several. Each repository has its own line of stations. The places where sessions work are shared.
 
@@ -21,7 +21,7 @@ An idea is a way in, not a station: there is a card only once there is an issue.
 
 The owner writes an idea in Monster Oven, and a session interviews them on it with `grill-me`: one question at a time, each with its recommended answer. They answer from the page. One or more issues come out, each with what was decided, and wait in "to triage" like any other ([issue 32](https://github.com/m-bonanno/monster-oven/issues/32)).
 
-**Proposed, not decided**: the owner reads the drafts, and nothing reaches GitHub before they say so.
+They are created on GitHub at once, with no drafts to read, and none starts by itself. Their text is searched for private data first (Safety, point 7): if some is found, nothing is created and the owner is asked.
 
 ## Two sizes
 
@@ -43,12 +43,12 @@ The owner sets the size when marking the issue. An issue written by someone else
 
 The steps of Preparation and Work are the skills of [agent-toolkit](../../.claude/skills/README.md), each in a new session. **One departure, which the owner accepted**: `execute-plan-tasks` stops after each task so that a person reviews it. Here the yes to the plan lets the tasks follow one another, each with its own proof; the review comes at the end, with fresh eyes, and the owner's at the merge. Some of these skills start only when a person gives their command: whether the program can send it is [still to be tried](./roadmap.md#0-what-is-uncertain-tried-first).
 
-**Each step has its model**, so that the person's Claude plan lasts longer: Haiku to fetch, Opus for the requirements and the plan, Sonnet for the code. For the other steps it is [open](./roadmap.md#open-for-the-owner).
+**Each step has its model**, so that the person's Claude plan lasts longer: Haiku to fetch; Opus for the interview, the requirements, the plan, their hardening, the split into tasks and the review; Sonnet for the code, for trying the change and for the PR's text.
 
 **Between the gates and the PR**, in this order:
 
 1. When a page or the engine changes, it is tried for real. This comes before the review, so that what it makes change is reviewed too.
-2. The review is `self-review`, with fresh eyes, three rounds at most. Who answers what it finds is [open](./roadmap.md#open-for-the-owner).
+2. The review is `self-review`, with fresh eyes, three rounds at most. It fixes what it finds by itself (its `autoaccept`), and asks the owner only before a fix that would reshape the change.
 3. `handover` writes the PR's text.
 
 **A plan that fits in one PR is executed directly**, without splitting it, and that PR closes the issue.
@@ -81,7 +81,9 @@ Always in view, before the drawing: **what waits for the owner**, oldest first, 
 
 Questions can arrive in between. A session that waits for an answer holds no place, so the others go on.
 
-**"Accept all"** opens the list of what is ready, says what was not tried for each one, and lets the owner take some out. A PR that changes the rules of the work (below) is never in it.
+**"Accept all"** opens the list of what is ready, says what was not tried for each one, and lets the owner take some out. A PR that changes the rules of the work (below) is never in it, and neither is one whose issue has a text the owner has not read.
+
+**No merge on a text not read.** While a PR's issue has a text the owner has not read, the PR cannot be merged. It says so, and opens the text.
 
 **A yes is for one commit.** If anything but a clean update from the base arrives later, the yes is void and the owner is asked again.
 
@@ -95,17 +97,17 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 
 ## When something goes wrong
 
-| What                                              | The program                                                                                                                                               |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A check is red                                    | Asks first whether the change caused it. If so, a session fixes it, twice at most. If not, one more run                                                   |
-| A task fails twice                                | Stops, keeps the reason, and asks the owner whether to plan again                                                                                         |
-| The issue changes once the work has begun         | Asks the owner to read the new text and say which it is. A detail is checked at the end. A change of behaviour stops the work, and the plan is seen again |
-| The Claude plan's usage limit, the network, sleep | Suspends and resumes the same session. It is not a failure. It never buys anything                                                                        |
-| The program or the computer stops                 | Reads its journal, looks at GitHub and at the worktree, and goes on. Work not saved is kept, never deleted                                                |
-| The PR conflicts with the base                    | Back to Work. No check runs on a PR in conflict, so waiting would never end                                                                               |
-| A check that never started                        | "Blocked", not red                                                                                                                                        |
-| A release is cancelled by a newer one             | Nothing: that is normal                                                                                                                                   |
-| Something breaks after a merge                    | One issue, to be triaged, however often it repeats                                                                                                        |
+| What                                              | The program                                                                                                                                                                                                 |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A check is red                                    | Asks first whether the change caused it. If so, a session fixes it, twice at most. If not, one more run                                                                                                     |
+| A task fails twice                                | Stops, keeps the reason, and asks the owner whether to plan again                                                                                                                                           |
+| The issue changes once the work has begun         | Asks the owner to read the new text and say which it is. A detail is checked at the end. A change of behaviour stops the work, and the plan is seen again. Until they have read it, the PR cannot be merged |
+| The Claude plan's usage limit, the network, sleep | Suspends and resumes the same session. It is not a failure. It never buys anything                                                                                                                          |
+| The program or the computer stops                 | Reads its journal, looks at GitHub and at the worktree, and goes on. Work not saved is kept, never deleted                                                                                                  |
+| The PR conflicts with the base                    | Back to Work. No check runs on a PR in conflict, so waiting would never end                                                                                                                                 |
+| A check that never started                        | "Blocked", not red                                                                                                                                                                                          |
+| A release is cancelled by a newer one             | Nothing: that is normal                                                                                                                                                                                     |
+| Something breaks after a merge                    | One issue, to be triaged, however often it repeats                                                                                                                                                          |
 
 **Two sources of truth.** GitHub says what happened. A journal on the computer, written before each act, says what was meant: the size, the yeses and their commit, the open question, the attempts.
 
