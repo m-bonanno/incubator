@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Floor } from './floor.tsx';
 import { Heading } from './heading.tsx';
 import { NoRepository } from './no-repository.tsx';
-import { notReading, resting } from './open-words.ts';
-import { fileIs, PAGE } from './page-words.ts';
+import { useWords } from './languages/speak.tsx';
+import { notReading } from './open-words.ts';
 import { namesOf, shownOf } from './shown-repositories.ts';
 import { Sidebar, TopBar } from './sidebar.tsx';
 import type { Remove } from './take-off.tsx';
@@ -33,18 +33,19 @@ function Notices({
   readonly repositories: readonly RepositoryState[];
   readonly names: ReadonlyMap<number, string> | undefined;
 }) {
+  const words = useWords();
   const said = [
-    ...(state.failure ? [notReading(state.failure)] : []),
-    ...(state.restsUntil === undefined ? [] : [resting(state.restsUntil)]),
+    ...(state.failure ? [notReading(words, state.failure)] : []),
+    ...(state.restsUntil === undefined ? [] : [words.resting(state.restsUntil)]),
     ...repositories.flatMap(({ id, failure }) => {
       if (!failure) return [];
       const name = names?.get(id);
-      return [name === undefined ? notReading(failure) : `${name}: ${notReading(failure)}`];
+      return [(name === undefined ? '' : `${name}: `) + notReading(words, failure)];
     }),
   ];
-  return said.map((words) => (
-    <Text key={words} size="s" lineHeight="m" render={<p role="status" />}>
-      {words}
+  return said.map((line) => (
+    <Text key={line} size="s" lineHeight="m" render={<p role="status" />}>
+      {line}
     </Text>
   ));
 }
@@ -52,6 +53,7 @@ function Notices({
 /** What is not known is not claimed: then nothing is said to be empty, or not to be there. */
 export function Factory(props: FactoryProps) {
   const { state, wide, back, onChoose, onAdd, onProfile, onRemove } = props;
+  const { page } = useWords();
   const add = useRef<HTMLButtonElement>(null);
   const [takenOff, setTakenOff] = useState(0);
   // After one is taken off, its own menu is gone, and with the last one the button that adds is
@@ -78,12 +80,12 @@ export function Factory(props: FactoryProps) {
         {...addProps}
       />
       <Stack rowGap="l" hPadding="l" vPadding="l" render={<main />}>
-        {!state && <Text render={<p />}>{PAGE.noState}</Text>}
+        {!state && <Text render={<p />}>{page.noState}</Text>}
         {state?.unreadable !== undefined && (
           <Stack rowGap="s">
-            <Text render={<p />}>{PAGE.noProfiles}</Text>
+            <Text render={<p />}>{page.noProfiles}</Text>
             <Text size="s" tone="muted" render={<p />}>
-              {fileIs(state.unreadable)}
+              {page.fileIs(state.unreadable)}
             </Text>
           </Stack>
         )}

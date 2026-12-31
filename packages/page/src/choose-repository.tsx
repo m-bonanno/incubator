@@ -1,5 +1,6 @@
 import type { Offered } from '@monster-oven/core';
 import { Button, Combobox, Stack, Text } from '@viraui/react';
+import { useWords } from './languages/speak.tsx';
 import { WholePage } from './whole-page.tsx';
 import { lineOf, problem as wordsOf, type Problem } from './words.ts';
 
@@ -16,10 +17,12 @@ function Choice({
   readonly repositories: readonly Offered[];
   readonly onChoose: (one: Offered) => void;
 }) {
+  const words = useWords();
+  const { choose, page } = words;
   return (
     <Combobox
-      label="Repository"
-      description="Scrivi una parte del nome, poi scegli."
+      label={page.repository}
+      description={choose.how}
       items={repositories}
       itemToStringLabel={({ name }: Offered) => name}
       autoHighlight
@@ -28,13 +31,13 @@ function Choice({
         if (one) onChoose(one);
       }}
     >
-      <Combobox.Input placeholder="Cerca per nome" />
+      <Combobox.Input placeholder={choose.search} />
       <Combobox.Popup>
-        <Combobox.Empty>Nessun repository con questo nome.</Combobox.Empty>
+        <Combobox.Empty>{choose.noMatch}</Combobox.Empty>
         <Combobox.List>
           {(one: Offered) => (
             <Combobox.Item key={one.id} value={one} disabled={one.whyNot !== undefined}>
-              {lineOf(one)}
+              {lineOf(words, one)}
             </Combobox.Item>
           )}
         </Combobox.List>
@@ -57,24 +60,19 @@ export function ChooseRepository({
   readonly onRetry: () => void;
   readonly onBack: () => void;
 }) {
+  const words = useWords();
+  const { choose, page } = words;
   const reading = mine === undefined && problem === undefined;
   return (
-    <WholePage
-      title="Aggiungi un repository"
-      sentence="Scegli tra quelli del tuo account GitHub."
-      onBack={onBack}
-    >
+    <WholePage title={page.add} sentence={choose.sentence} onBack={onBack}>
       <Stack rowGap="m" hAlign="start">
         <Text render={<p role="status" />}>
-          {reading && 'Leggo i tuoi repository…'}
-          {problem && wordsOf(problem)}
-          {mine?.whole === false &&
-            "Questo elenco non è completo: un'organizzazione chiede di accedere con il suo single sign-on, e finché non lo fai GitHub non mostra i suoi repository."}
-          {mine?.whole &&
-            mine.repositories.length === 0 &&
-            'Questo account non ha nessun repository.'}
+          {reading && choose.reading}
+          {problem && wordsOf(words, problem)}
+          {mine?.whole === false && choose.notWhole}
+          {mine?.whole && mine.repositories.length === 0 && choose.none}
         </Text>
-        {problem && <Button onClick={onRetry}>Riprova</Button>}
+        {problem && <Button onClick={onRetry}>{page.again}</Button>}
         {mine && mine.repositories.length > 0 && (
           <Stack fullWidth>
             <Choice repositories={mine.repositories} onChoose={onChoose} />

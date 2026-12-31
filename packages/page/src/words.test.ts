@@ -1,11 +1,12 @@
 import type { FailureKind, Facts, Refused, Unhandled, WhyNot } from '@monster-oven/core';
 import { describe, expect, it } from 'vitest';
 import { looked } from './fixtures/looked.ts';
+import { italian } from './languages/italian.ts';
 import { lineOf, notHandled, problem, protectionMissing, signsOf } from './words.ts';
 
 describe('a line of the list', () => {
   it('is the name alone when it can be chosen', () => {
-    expect(lineOf({ id: 1, name: 'acme/shop' })).toBe('acme/shop');
+    expect(lineOf(italian, { id: 1, name: 'acme/shop' })).toBe('acme/shop');
   });
 
   it.each<[WhyNot, string]>([
@@ -16,7 +17,7 @@ describe('a line of the list', () => {
     ['empty', 'vuoto'],
     ['cannot write', 'il tuo account non può scriverci'],
   ])('says why not: %s', (whyNot, words) => {
-    expect(lineOf({ id: 1, name: 'acme/shop', whyNot })).toBe(`acme/shop — ${words}`);
+    expect(lineOf(italian, { id: 1, name: 'acme/shop', whyNot })).toBe(`acme/shop — ${words}`);
   });
 });
 
@@ -42,17 +43,17 @@ describe('a problem', () => {
     ['not written', /niente è cambiato/],
     ['broken', /motore/],
   ])('is said with what to do: %s', (kind, words) => {
-    expect(problem({ kind })).toMatch(words);
+    expect(problem(italian, { kind })).toMatch(words);
   });
 
   it.each(['no network', 'no answer'] as const)('never speaks of signing in: %s', (kind) => {
-    expect(problem({ kind })).not.toMatch(/login|accesso/);
+    expect(problem(italian, { kind })).not.toMatch(/login|accesso/);
   });
 
   it('says when a limit ends, and nothing when it is not known', () => {
     const until = new Date(2026, 11, 31, 9, 5).getTime();
-    expect(problem({ kind: 'limit', until })).toContain('dalle 09:05');
-    expect(problem({ kind: 'limit' })).not.toMatch(/\d/);
+    expect(problem(italian, { kind: 'limit', until })).toContain('dalle 09:05');
+    expect(problem(italian, { kind: 'limit' })).not.toMatch(/\d/);
   });
 });
 
@@ -73,7 +74,7 @@ describe('what is missing of the protections', () => {
       'GitHub ha dato una risposta che Monster Oven non conosce: le protezioni non si sanno tutte. Finché è così, nessuna PR sarà detta verde.',
     ],
   ])('is told apart: %s', (protection, words) => {
-    expect(protectionMissing(protection)).toBe(words);
+    expect(protectionMissing(italian, protection)).toBe(words);
   });
 });
 
@@ -86,7 +87,7 @@ describe('the signs of a release', () => {
     afterMerge: true,
     ...change,
   });
-  const signs = (facts: Partial<Facts>) => signsOf(looked(facts).facts);
+  const signs = (facts: Partial<Facts>) => signsOf(italian, looked(facts).facts);
   const flows = (...value: ReturnType<typeof flow>[]) =>
     ({ workflows: { told: true, value } }) as const;
 
@@ -140,7 +141,7 @@ describe('what is not handled', () => {
 
   it('names a rule and a setting, and says that they can stop a merge', () => {
     const setting = rule('pull_request', { setting: 'require_code_owner_review', value: true });
-    expect(notHandled([rule('required_signatures'), setting])).toEqual([
+    expect(notHandled(italian, [rule('required_signatures'), setting])).toEqual([
       "Commit firmati: la regola c'è, ma Monster Oven non la gestisce.",
       "Approvazione dei responsabili del codice: l'impostazione c'è, ma Monster Oven non la gestisce.",
       STOPS,
@@ -149,20 +150,23 @@ describe('what is not handled', () => {
 
   it('says once what two sources ask', () => {
     const both = [rule('required_signatures'), rule('required_signatures', { source: 'classic' })];
-    expect(notHandled(both)).toHaveLength(2);
+    expect(notHandled(italian, both)).toHaveLength(2);
   });
 
   it('only names the rules that never stop the merge of a PR', () => {
     const never = ['creation', 'deletion', 'non_fast_forward', 'copilot_code_review'];
-    const lines = notHandled(never.map((name) => rule(name)));
+    const lines = notHandled(
+      italian,
+      never.map((name) => rule(name)),
+    );
     expect(lines).toHaveLength(4);
     expect(lines).not.toContain(STOPS);
-    expect(notHandled([rule('deletion'), rule('merge_queue')])).toContain(STOPS);
+    expect(notHandled(italian, [rule('deletion'), rule('merge_queue')])).toContain(STOPS);
   });
 
   it("keeps GitHub's own name for what it does not know", () => {
     expect(
-      notHandled([rule('made_up'), rule('made_up_too', { setting: 'made_up_setting' })]),
+      notHandled(italian, [rule('made_up'), rule('made_up_too', { setting: 'made_up_setting' })]),
     ).toEqual([
       "made_up: la regola c'è, ma Monster Oven non la gestisce.",
       "made_up_setting: l'impostazione c'è, ma Monster Oven non la gestisce.",
@@ -171,6 +175,6 @@ describe('what is not handled', () => {
   });
 
   it('is nothing when there is none', () => {
-    expect(notHandled([])).toEqual([]);
+    expect(notHandled(italian, [])).toEqual([]);
   });
 });

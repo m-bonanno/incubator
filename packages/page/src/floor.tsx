@@ -4,7 +4,8 @@ import { Fragment, type ReactNode } from 'react';
 import { CardList, type Group } from './card-list.tsx';
 import { IssueCard, PullCard } from './cards.tsx';
 import { Back, Diamond, Forward } from './drawn.tsx';
-import { doesWords, EMPTY, PAGE, PANEL } from './page-words.ts';
+import { useWords } from './languages/speak.tsx';
+import { doesWords } from './open-words.ts';
 import { byAttention } from './shown-repositories.ts';
 import { STATIONS, type StationName } from './stations.ts';
 
@@ -20,25 +21,26 @@ const MOST = { issues: 3, pulls: 5 };
 const attention = (list: readonly OpenPull[]) => byAttention(list, (pull) => pull);
 
 function Station({ name, repositories, names }: FloorProps & { readonly name: StationName }) {
+  const { page, cards, pull, empty } = useWords();
   function groups<K extends 'issues' | 'pulls'>(of: K): Group<Open[K]['list'][number]>[] {
     return repositories.flatMap(({ id, open }) =>
       open ? [{ id, name: names?.get(id), open: open[of] }] : [],
     );
   }
-  const reads = name === 'Issue' || name === 'Controlli';
-  const some = groups(name === 'Issue' ? 'issues' : 'pulls').some(({ open }) => open.total > 0);
+  const reads = name === 'issues' || name === 'checks';
+  const some = groups(name === 'issues' ? 'issues' : 'pulls').some(({ open }) => open.total > 0);
   if (!reads || !some) {
     const known = !reads || repositories.every(({ open }) => open);
     return (
       <Text size="s" tone="muted" lineHeight="m">
-        {known ? EMPTY[name] : PAGE.notRead}
+        {known ? empty[name] : page.notRead}
       </Text>
     );
   }
-  if (name === 'Issue') {
+  if (name === 'issues') {
     return (
       <CardList
-        title={PANEL.issues}
+        title={cards.issues}
         most={MOST.issues}
         groups={groups('issues')}
         card={IssueCard}
@@ -48,7 +50,7 @@ function Station({ name, repositories, names }: FloorProps & { readonly name: St
   return (
     <Stack rowGap="m">
       <CardList
-        title={PANEL.pulls}
+        title={cards.pulls}
         most={MOST.pulls}
         groups={groups('pulls')}
         order={attention}
@@ -56,7 +58,7 @@ function Station({ name, repositories, names }: FloorProps & { readonly name: St
       />
       {repositories.some(({ open }) => open?.pulls.list.some(({ state }) => state)) && (
         <Text size="xs" tone="muted" lineHeight="m">
-          {PAGE.rules}
+          {pull.rules}
         </Text>
       )}
     </Stack>
@@ -65,12 +67,12 @@ function Station({ name, repositories, names }: FloorProps & { readonly name: St
 
 /** Three above and three below, with a track between two boxes for the lines. */
 const PLACES: Readonly<Record<StationName, readonly [column: number, row: number]>> = {
-  Issue: [1, 1],
-  Preparazione: [3, 1],
-  Lavoro: [5, 1],
-  Controlli: [5, 3],
-  'Il tuo OK': [3, 3],
-  'Unite e rilasciate': [1, 3],
+  issues: [1, 1],
+  preparation: [3, 1],
+  work: [5, 1],
+  checks: [5, 3],
+  'your ok': [3, 3],
+  merged: [1, 3],
 };
 
 /** What is drawn after each station: the way forward, and the way back to the one above. */
@@ -79,10 +81,10 @@ const WAYS: Readonly<
     Record<StationName, { readonly to: 'left' | 'right'; readonly at: readonly [number, number] }>
   >
 > = {
-  Issue: { to: 'right', at: [2, 1] },
-  Preparazione: { to: 'right', at: [4, 1] },
-  Controlli: { to: 'left', at: [4, 3] },
-  'Il tuo OK': { to: 'left', at: [2, 3] },
+  issues: { to: 'right', at: [2, 1] },
+  preparation: { to: 'right', at: [4, 1] },
+  checks: { to: 'left', at: [4, 3] },
+  'your ok': { to: 'left', at: [2, 3] },
 };
 
 function Drawn({
@@ -109,6 +111,7 @@ function Drawn({
 }
 
 export function Floor({ wide, ...shown }: FloorProps & { readonly wide: boolean }) {
+  const words = useWords();
   const boxes = STATIONS.map((name) => {
     const box = (
       <Surface
@@ -117,20 +120,20 @@ export function Floor({ wide, ...shown }: FloorProps & { readonly wide: boolean 
         radius="l"
         hPadding="m"
         vPadding="m"
-        render={<li aria-label={name} />}
+        render={<li aria-label={words.station[name]} />}
       />
     );
     const [column, row] = PLACES[name];
     const content = (
       <Stack rowGap="m">
         <Stack direction="row" columnGap="s" vAlign="safe center">
-          {name === 'Il tuo OK' && <Diamond />}
+          {name === 'your ok' && <Diamond />}
           <Stack rowGap="s">
             <Title size="5" render={<h2 />}>
-              {name}
+              {words.station[name]}
             </Title>
             <Text size="xs" tone="muted" lineHeight="m">
-              {doesWords(name, shown.repositories)}
+              {doesWords(words, name, shown.repositories)}
             </Text>
           </Stack>
         </Stack>
@@ -148,9 +151,9 @@ export function Floor({ wide, ...shown }: FloorProps & { readonly wide: boolean 
             <Forward to={way.to} />
           </Drawn>
         )}
-        {name === 'Lavoro' && (
+        {name === 'work' && (
           <Drawn at={[5, 2]}>
-            <Back why={PAGE.back.red} />
+            <Back why={words.wayBack.red} />
             <Forward to="down" length={64} />
           </Drawn>
         )}
@@ -158,7 +161,7 @@ export function Floor({ wide, ...shown }: FloorProps & { readonly wide: boolean 
     ) : (
       <Fragment key={name}>
         <Stack render={box}>{content}</Stack>
-        {name !== 'Unite e rilasciate' && (
+        {name !== 'merged' && (
           <Stack direction="row" hAlign="center" render={<li aria-hidden="true" />}>
             <Forward to="down" length={32} />
           </Stack>
@@ -169,7 +172,7 @@ export function Floor({ wide, ...shown }: FloorProps & { readonly wide: boolean 
 
   if (!wide) {
     return (
-      <Stack rowGap="xs" hPadding={[0, 0]} render={<ol aria-label="Stazioni" />}>
+      <Stack rowGap="xs" hPadding={[0, 0]} render={<ol aria-label={words.page.stations} />}>
         {boxes}
       </Stack>
     );
@@ -179,14 +182,14 @@ export function Floor({ wide, ...shown }: FloorProps & { readonly wide: boolean 
       templateColumns="minmax(0, 1fr) 3.5rem minmax(0, 1fr) 3.5rem minmax(0, 1fr)"
       templateRows="auto 5rem auto"
       hPadding={[0, 0]}
-      render={<ol aria-label="Stazioni" />}
+      render={<ol aria-label={words.page.stations} />}
     >
       {boxes}
       <Drawn at={[3, 2]}>
-        <Back why={PAGE.back.sentBack} />
+        <Back why={words.wayBack.sentBack} />
       </Drawn>
       <Drawn at={[1, 2]}>
-        <Back why={PAGE.back.broken} />
+        <Back why={words.wayBack.broken} />
       </Drawn>
     </Grid>
   );

@@ -14,7 +14,9 @@ import {
 import { Plus, TriangleAlert } from 'lucide-react';
 import type { Ref } from 'react';
 import logo from '../../../docs/brand/logo.svg';
-import { lookOfPulls, PAGE } from './page-words.ts';
+import { LanguageMenu } from './language-menu.tsx';
+import type { Words } from './languages/english.ts';
+import { useWords } from './languages/speak.tsx';
 import { countsOf } from './shown-repositories.ts';
 
 export interface SidebarProps {
@@ -35,14 +37,14 @@ interface Row {
   readonly unreadable: boolean;
 }
 
-function rowsOf({ repositories, names }: SidebarProps): readonly Row[] {
+function rowsOf({ page }: Words, { repositories, names }: SidebarProps): readonly Row[] {
   const rows = repositories.map((one) => ({
     id: one.id,
     name: names.get(one.id) ?? one.name,
     look: countsOf([one]).look ?? 0,
     unreadable: one.failure !== undefined,
   }));
-  const all = { id: undefined, name: PAGE.all, look: countsOf(repositories).look ?? 0 };
+  const all = { id: undefined, name: page.all, look: countsOf(repositories).look ?? 0 };
   return rows.length > 1 ? [{ ...all, unreadable: false }, ...rows] : rows;
 }
 
@@ -61,6 +63,7 @@ function Choice({
   readonly current: boolean;
   readonly onChoose: SidebarProps['onChoose'];
 }) {
+  const { page } = useWords();
   return (
     <Surface
       radius="m"
@@ -94,13 +97,13 @@ function Choice({
       {unreadable && (
         <>
           <TriangleAlert size={16} aria-hidden="true" />
-          <SROnly>, {PAGE.notReadable}</SROnly>
+          <SROnly>, {page.notReadable}</SROnly>
         </>
       )}
       {look > 0 && (
         <Chip variant="red">
           <span aria-hidden="true">{look}</span>
-          <SROnly>, {lookOfPulls(look)}</SROnly>
+          <SROnly>, {page.lookOfPulls(look)}</SROnly>
         </Chip>
       )}
     </Surface>
@@ -109,7 +112,9 @@ function Choice({
 
 export function Sidebar(props: SidebarProps) {
   const { chosen, onChoose, onAdd, add, addFocused } = props;
-  const rows = rowsOf(props);
+  const words = useWords();
+  const { page } = words;
+  const rows = rowsOf(words, props);
   return (
     <Surface
       color={1}
@@ -117,38 +122,43 @@ export function Sidebar(props: SidebarProps) {
       hPadding="m"
       vPadding="l"
       className="sidebar"
-      render={<nav aria-label="Repository" />}
+      render={<nav aria-label={page.repository} />}
     >
-      <Stack rowGap="l">
-        <Stack direction="row" columnGap="s" vAlign="safe center">
-          <Logo />
-          <Title size="5" render={<span />}>
-            Monster Oven
-          </Title>
+      <Stack rowGap="l" fullHeight vAlign="space-between">
+        <Stack rowGap="l">
+          <Stack direction="row" columnGap="s" vAlign="safe center">
+            <Logo />
+            <Title size="5" render={<span />}>
+              Monster Oven
+            </Title>
+          </Stack>
+          {rows.length > 0 && (
+            <>
+              <Stack rowGap="s" hPadding={[0, 0]} render={<ul aria-label={page.repository} />}>
+                {rows.map((row) => (
+                  <Stack key={row.id ?? 'all'} hAlign="stretch" render={<li />}>
+                    <Choice row={row} current={row.id === chosen} onChoose={onChoose} />
+                  </Stack>
+                ))}
+              </Stack>
+              <Stack direction="row">
+                <Button
+                  ref={add}
+                  size="s"
+                  variant="flat"
+                  addon={<Plus />}
+                  autoFocus={addFocused}
+                  onClick={onAdd}
+                >
+                  {page.add}
+                </Button>
+              </Stack>
+            </>
+          )}
         </Stack>
-        {rows.length > 0 && (
-          <>
-            <Stack rowGap="s" hPadding={[0, 0]} render={<ul aria-label="Repository" />}>
-              {rows.map((row) => (
-                <Stack key={row.id ?? 'all'} hAlign="stretch" render={<li />}>
-                  <Choice row={row} current={row.id === chosen} onChoose={onChoose} />
-                </Stack>
-              ))}
-            </Stack>
-            <Stack direction="row">
-              <Button
-                ref={add}
-                size="s"
-                variant="flat"
-                addon={<Plus />}
-                autoFocus={addFocused}
-                onClick={onAdd}
-              >
-                {PAGE.add}
-              </Button>
-            </Stack>
-          </>
-        )}
+        <Stack direction="row">
+          <LanguageMenu />
+        </Stack>
       </Stack>
     </Surface>
   );
@@ -159,16 +169,18 @@ const ALL = 'all';
 /** In place of the sidebar, where there is no room for it. */
 export function TopBar(props: SidebarProps) {
   const { chosen, onChoose, onAdd, add, addFocused } = props;
-  const rows = rowsOf(props);
+  const words = useWords();
+  const { page } = words;
+  const rows = rowsOf(words, props);
   const valueOf = (id: number | undefined) => (id === undefined ? ALL : String(id));
-  const textOf = ({ name, look }: Row) => (look > 0 ? `${name}, ${lookOfPulls(look)}` : name);
+  const textOf = ({ name, look }: Row) => (look > 0 ? `${name}, ${page.lookOfPulls(look)}` : name);
   return (
     <Surface
       color={1}
       border="bottom"
       hPadding="m"
       vPadding="s"
-      render={<nav aria-label="Repository" />}
+      render={<nav aria-label={page.repository} />}
     >
       <Stack direction="row" columnGap="m" hAlign="space-between" vAlign="safe center">
         <Stack direction="row" columnGap="s" vAlign="safe center" minWidth="0">
@@ -176,7 +188,7 @@ export function TopBar(props: SidebarProps) {
           {rows.length > 0 && (
             <Grid templateColumns="minmax(0, auto)">
               <Select
-                aria-label="Repository"
+                aria-label={page.repository}
                 value={valueOf(chosen)}
                 items={rows.map((row) => ({ value: valueOf(row.id), label: textOf(row) }))}
                 onValueChange={(value) => {
@@ -192,16 +204,19 @@ export function TopBar(props: SidebarProps) {
             </Grid>
           )}
         </Stack>
-        {rows.length > 0 && (
-          <IconButton
-            ref={add}
-            variant="secondary"
-            icon={<Plus />}
-            aria-label={PAGE.add}
-            autoFocus={addFocused}
-            onClick={onAdd}
-          />
-        )}
+        <Stack direction="row" columnGap="s">
+          <LanguageMenu short />
+          {rows.length > 0 && (
+            <IconButton
+              ref={add}
+              variant="secondary"
+              icon={<Plus />}
+              aria-label={page.add}
+              autoFocus={addFocused}
+              onClick={onAdd}
+            />
+          )}
+        </Stack>
       </Stack>
     </Surface>
   );

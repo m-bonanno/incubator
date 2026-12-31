@@ -47,7 +47,7 @@ The rules it follows: [the flow](./flow.md).
 ## 4. For others
 
 - ⬜ An installer, and a first opening that a person who does not know the project gets through alone
-- ⬜ The page's words in English too: they are Italian for the owner
+- ✅ The app in English and Italian, starting in English ([issue 58](https://github.com/m-bonanno/monster-oven/issues/58))
 - ⬜ A page that presents it, once there is something to show
 
 ## Open for the owner

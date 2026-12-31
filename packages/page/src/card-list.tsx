@@ -3,8 +3,7 @@ import { Button, Dialog, IconButton, Stack, Text, Title } from '@viraui/react';
 import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { CardProps } from './cards.tsx';
-import { newestOf } from './open-words.ts';
-import { PAGE, showRest } from './page-words.ts';
+import { useWords } from './languages/speak.tsx';
 import { inTurn } from './shown-repositories.ts';
 
 export interface Group<T> {
@@ -33,6 +32,7 @@ export function CardList<T extends OpenIssue>({
   readonly order?: (list: readonly T[]) => readonly T[];
   readonly card: (props: CardProps<T>) => ReactNode;
 }) {
+  const { cards, page } = useWords();
   const placed = inTurn(
     groups.map((group) => group.open.list.map((one): Placed<T> => ({ group, one }))),
   );
@@ -65,7 +65,7 @@ export function CardList<T extends OpenIssue>({
             <Dialog.Trigger
               render={
                 <Button size="s" variant="secondary">
-                  {showRest(all.length - first.length)}
+                  {cards.rest(all.length - first.length)}
                 </Button>
               }
             />
@@ -73,7 +73,7 @@ export function CardList<T extends OpenIssue>({
               {/* ViraUI's own has a name in English that cannot be changed. */}
               <Dialog.Close
                 className="panel-close"
-                render={<IconButton variant="flat" icon={<X />} aria-label={PAGE.close} />}
+                render={<IconButton variant="flat" icon={<X />} aria-label={page.close} />}
               />
               <Stack rowGap="xl" hPadding="l" vPadding={[0, 'l']}>
                 {groups
@@ -103,7 +103,7 @@ export function CardList<T extends OpenIssue>({
       )}
       {cut.map(({ id, name, open }) => (
         <Text key={id} size="xs" tone="muted" lineHeight="m">
-          {newestOf(open.list.length, open.total, name)}
+          {cards.newest(open.list.length, open.total, name)}
         </Text>
       ))}
     </Stack>

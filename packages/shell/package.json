@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@monster-oven/core": "*",
     "@monster-oven/engine": "*"
   },
   "devDependencies": {

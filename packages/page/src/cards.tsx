@@ -2,8 +2,8 @@ import type { OpenIssue, OpenPull, PullState } from '@monster-oven/core';
 import { Chip, ClampText, Stack, Surface, Text, type ChipProps } from '@viraui/react';
 import { GitMerge, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useWords } from './languages/speak.tsx';
 import { pullWords } from './open-words.ts';
-import { PAGE } from './page-words.ts';
 
 /** The window opens it in the person's own browser. */
 function Card({
@@ -89,12 +89,13 @@ const VARIANTS = {
 
 export function PullCard({ of, repository, whole }: CardProps<OpenPull>) {
   const { number, author, draft, conflict, state } = of;
-  const { label, why } = pullWords(of);
+  const words = useWords();
+  const { label, why } = pullWords(words, of);
   const red = conflict === 'yes' || state?.is === 'red';
   const line = [
     ...(repository === undefined ? [] : [repository]),
     `PR ${String(number)}`,
-    author === undefined ? 'account cancellato' : `di ${author}`,
+    author === undefined ? words.pull.noAuthor : words.pull.by(author),
   ].join(', ');
   return (
     <Card
@@ -110,7 +111,7 @@ export function PullCard({ of, repository, whole }: CardProps<OpenPull>) {
           >
             {label}
           </Chip>
-          {draft && <Chip variant="outline">{PAGE.draft}</Chip>}
+          {draft && <Chip variant="outline">{words.pull.draft}</Chip>}
         </Stack>
       }
     />

@@ -26,7 +26,7 @@ describe('the page of the real app', () => {
   });
   afterAll(cleanUp);
 
-  it('shows the logo and the six steps, claims nothing of them, and has one control', async () => {
+  it('shows the logo and the six steps, claims nothing of them, and has one control beside the language', async () => {
     expect(await page.getByRole('heading', { level: 1 }).innerText()).toBe(FIRST);
     expect(
       await page.locator('main img').evaluate((image: HTMLImageElement) => image.naturalWidth > 0),
@@ -35,7 +35,10 @@ describe('the page of the real app', () => {
     expect(stations.map((text) => text.split(/\s*\n\s*/)[0])).toEqual(NUMBERED);
     expect(await page.locator('body').innerText()).not.toMatch(/Niente qui|Nessun|Letto/);
     const controls = page.locator('button, a, input, select, textarea, [tabindex]');
-    expect(await controls.allInnerTexts()).toEqual(['Aggiungi un repository']);
+    const names = await controls.evaluateAll((all) =>
+      all.map((one) => one.getAttribute('aria-label') ?? one.textContent),
+    );
+    expect(names).toEqual(['Lingua: Italiano', 'Aggiungi un repository']);
   });
 
   it('is one ordered list of six named items for a screen reader', async () => {
@@ -150,7 +153,7 @@ describe('the page of the real app', () => {
     }
   });
 
-  it('shows every station with the keyboard alone at its smallest size, with one Tab stop', async () => {
+  it('shows every station with the keyboard alone at its smallest size, with two Tab stops', async () => {
     const size = await app.electron.evaluate(({ BrowserWindow }) => {
       const [window] = BrowserWindow.getAllWindows();
       window?.setSize(100, 100);
@@ -176,8 +179,14 @@ describe('the page of the real app', () => {
     }
     expect([...seen].sort()).toEqual([...NUMBERED].sort());
 
-    const focused = () => page.evaluate(() => document.activeElement?.textContent);
-    for (let press = 0; press < 3; press += 1) {
+    const focused = () =>
+      page.evaluate(() => {
+        const now = document.activeElement;
+        return now?.getAttribute('aria-label') ?? now?.textContent;
+      });
+    for (let press = 0; press < 2; press += 1) {
+      await page.keyboard.press('Tab');
+      expect(await focused()).toBe('Lingua: Italiano');
       await page.keyboard.press('Tab');
       expect(await focused()).toBe('Aggiungi un repository');
     }

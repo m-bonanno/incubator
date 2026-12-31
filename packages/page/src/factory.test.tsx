@@ -2,7 +2,7 @@ import type { State } from '@monster-oven/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Factory } from './factory.tsx';
 import { added, AT, issue, open, pull } from './fixtures/open.ts';
-import { shown, textOf } from './fixtures/shown.ts';
+import { shown, textOf } from './fixtures/shown.tsx';
 
 const NAMES = ['Issue', 'Preparazione', 'Lavoro', 'Controlli', 'Il tuo OK', 'Unite e rilasciate'];
 const CONTROLS = /<(button|a|input|select|textarea)[ >]/g;
@@ -59,9 +59,9 @@ const site = added(2, 'acme/site', {
 describe('the factory with no repository', () => {
   const page = factory({ repositories: [] });
 
-  it('asks for the first one, with one control', () => {
+  it('asks for the first one, with one control beside the language', () => {
     expect(page.html).toMatch(/<h1[^>]*>Aggiungi il primo repository<\/h1>/);
-    expect(page.controls).toBe(1);
+    expect(page.controls).toBe(2);
     expect(page.html).not.toMatch(/aria-disabled="true"| disabled/);
   });
 
@@ -77,13 +77,23 @@ describe('the sidebar', () => {
   it('has all, each repository, and how many of its pull requests need a look', () => {
     const page = factory({ repositories: [shop, site] });
     expect(page.nav).toBe(
-      'Monster Oven Tutti 1 , 1 PR da guardare shop site 1 , 1 PR da guardare Aggiungi un repository',
+      'Monster Oven Tutti 1 , 1 PR da guardare shop site 1 , 1 PR da guardare Aggiungi un repository Italiano',
     );
     expect(page.html.match(/aria-current="page"/g)).toHaveLength(1);
   });
 
+  it('has the language, whatever can be read, wide and narrow', () => {
+    for (const wide of [true, false])
+      for (const state of [{ repositories: [shop] }, { repositories: [] }, undefined])
+        expect(factory(state, { wide }).html).toMatch(
+          /<nav.*aria-label="Lingua: Italiano".*<\/nav>/s,
+        );
+  });
+
   it('has no "Tutti" with one repository', () => {
-    expect(factory({ repositories: [shop] }).nav).toBe('Monster Oven shop Aggiungi un repository');
+    expect(factory({ repositories: [shop] }).nav).toBe(
+      'Monster Oven shop Aggiungi un repository Italiano',
+    );
   });
 
   it('is a list to choose from when the window is narrow', () => {
@@ -237,13 +247,13 @@ describe('when something cannot be read', () => {
     expect(page.text).toContain('C:\\made-up\\profiles.json');
     expect(page.text).toContain('non puoi aggiungere repository');
     expect(page.text).not.toMatch(/primo repository|Niente qui|Nessun/);
-    expect(page.controls).toBe(0);
+    expect(page.controls).toBe(1);
   });
 
   it('claims nothing with a state that cannot be read', () => {
     const page = factory(undefined);
     expect(page.text).toContain('Lo stato non si può leggere');
     expect(page.text).not.toMatch(/primo repository|Niente qui|Nessun/);
-    expect(page.controls).toBe(0);
+    expect(page.controls).toBe(1);
   });
 });

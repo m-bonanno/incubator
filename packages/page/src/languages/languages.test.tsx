@@ -1,0 +1,184 @@
+import { LANGUAGES } from '@monster-oven/core';
+import type { ReactElement } from 'react';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { ChooseRepository } from '../choose-repository.tsx';
+import { draftOf } from '../draft.ts';
+import { Factory } from '../factory.tsx';
+import { looked } from '../fixtures/looked.ts';
+import { added, AT, issue, open, pull } from '../fixtures/open.ts';
+import { shown } from '../fixtures/shown.tsx';
+import { ProfileForm } from '../profile-form.tsx';
+import { Stopped } from '../stopped.tsx';
+import { english, type Words } from './english.ts';
+import { italian } from './italian.ts';
+import { WORDS } from './speak.tsx';
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: AT });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+const YESTERDAY = new Date(2026, 11, 30, 9, 5).getTime();
+
+/** Each word with its path, each function called with the arguments that it could have. */
+function leavesOf(value: unknown, path = ''): [path: string, words: string][] {
+  if (typeof value === 'string') return [[path, value]];
+  if (typeof value === 'function') {
+    const say = value as (...given: unknown[]) => string;
+    return [1, 2].map((many) => [`${path}(${String(many)})`, say(many, many + 1)]);
+  }
+  return Object.entries(value as object).flatMap(([key, one]) => leavesOf(one, `${path}.${key}`));
+}
+
+describe('the languages', () => {
+  it('say each thing, with no word left empty', () => {
+    for (const language of LANGUAGES)
+      for (const [path, words] of leavesOf(WORDS[language])) expect(words, path).toMatch(/\S/);
+  });
+
+  it('have no words in common but those that are the same in both', () => {
+    const others = new Map(leavesOf(italian));
+    const same = leavesOf(english).filter(([path, words]) => others.get(path) === words);
+    expect(same.map(([, words]) => words)).toEqual(['Repository', 'No']);
+  });
+});
+
+describe('English', () => {
+  const { page, cards, form } = english;
+
+  it('has the right words for none, one and many', () => {
+    expect(page.open(0, 0)).toBe('No open issues, no open PRs');
+    expect(page.open(1, 1)).toBe('1 open issue, 1 open PR');
+    expect(page.open(1118, 2)).toBe('1,118 open issues, 2 open PRs');
+    expect(page.lookOfPulls(1)).toBe('1 PR to look at');
+    expect(page.lookOfPulls(2)).toBe('2 PRs to look at');
+    expect(form.seeChecks(1)).toBe('See the check');
+    expect(form.seeChecks(3)).toBe('See the 3 checks');
+  });
+
+  it('writes the time in 24 hours, and the month in letters', () => {
+    expect(page.readToday(AT)).toBe('Read at 14:32');
+    expect(page.readOn(YESTERDAY)).toBe('Read on 30 Dec at 09:05');
+    expect(english.limitOver(AT)).toMatch(/ from 14:32\.$/);
+    expect(english.limitOver()).toMatch(/ later\.$/);
+    expect(english.problemLimit(AT)).toMatch(/ from 14:32\.$/);
+    expect(english.problemLimit()).not.toMatch(/\d/);
+  });
+
+  it('says how many of the newest are here, and of which repository', () => {
+    expect(cards.newest(100, 1118)).toBe('Here are the newest 100 of 1,118');
+    expect(cards.newest(100, 1118, 'shop')).toBe('shop: here are the newest 100 of 1,118');
+    expect(cards.newest(0, 3)).toBe('Open but not read: 3');
+  });
+});
+
+/** The same words between two signs, so that what comes from anywhere else is seen. */
+function marked<T>(value: T): T {
+  if (typeof value === 'string') return `⟦${value}⟧` as T;
+  if (typeof value === 'function') {
+    const say = value as unknown as (...given: unknown[]) => string;
+    return ((...given: unknown[]) => `⟦${say(...given)}⟧`) as T;
+  }
+  return Object.fromEntries(
+    Object.entries(value as object).map(([key, one]) => [key, marked(one) as unknown]),
+  ) as T;
+}
+const MARKED: Words = marked(english);
+
+/** The words on a page that are not of a language, with those that only a screen reader says. */
+function strangers(element: ReactElement): string[] {
+  const { html, text } = shown(element, MARKED);
+  const names = [...html.matchAll(/ (?:aria-label|placeholder|title|alt)="([^"]*)"/g)];
+  return [text, ...names.map(([, name = '']) => name)]
+    .flatMap((all) => {
+      let left = all;
+      while (/⟦[^⟦⟧]*⟧/.test(left)) left = left.replace(/⟦[^⟦⟧]*⟧/g, ' ');
+      return left.match(/[\p{L}/]{2,}/gu) ?? [];
+    })
+    .filter((word, at, words) => words.indexOf(word) === at);
+}
+
+const NOTHING = vi.fn();
+const read = open(
+  [issue(5, 'TITLE'), issue(4, 'TITLE'), issue(3, 'TITLE'), issue(2, 'TITLE'), issue(1, 'TITLE')],
+  [
+    pull(9, { title: 'TITLE', draft: true }),
+    pull(8, { title: 'TITLE', conflict: 'yes', author: undefined }),
+    pull(7, { title: 'TITLE', base: 'BRANCH', state: undefined }),
+    pull(6, { title: 'TITLE', state: { is: 'red', failed: [{ name: 'TITLE', word: 'FAILURE' }] } }),
+  ],
+);
+const factory = (state: Parameters<typeof Factory>[0]['state'], wide: boolean) => (
+  <Factory
+    state={state}
+    wide={wide}
+    chosen={undefined}
+    onChoose={NOTHING}
+    onAdd={NOTHING}
+    onProfile={NOTHING}
+    onRemove={NOTHING}
+  />
+);
+const now = looked();
+
+describe('every word of a page is of its language', () => {
+  const some = [
+    added(1, 'acme/shop', { open: read }),
+    added(2, 'acme/site', { failure: { kind: 'not found' } }),
+  ];
+
+  it.each([true, false])('in the factory, wide: %s', (wide) => {
+    expect(
+      new Set(
+        [
+          factory({ repositories: some, restsUntil: AT }, wide),
+          factory({ repositories: some.slice(0, 1) }, wide),
+          factory({ repositories: [] }, wide),
+          factory({ repositories: [], unreadable: 'FILE' }, wide),
+          factory(undefined, wide),
+        ].flatMap(strangers),
+      ),
+    ).toEqual(new Set([...(wide ? ['Monster', 'Oven'] : []), 'shop', 'site', 'TITLE', 'PR']));
+  });
+
+  it('where a repository is chosen', () => {
+    const page = (whole: boolean | undefined, problem?: 'signed out') => (
+      <ChooseRepository
+        mine={whole === undefined ? undefined : { repositories: [], whole }}
+        problem={problem && { kind: problem }}
+        onChoose={NOTHING}
+        onRetry={NOTHING}
+        onBack={NOTHING}
+      />
+    );
+    expect(
+      [page(undefined), page(true), page(false), page(undefined, 'signed out')].flatMap(strangers),
+    ).toEqual([]);
+  });
+
+  it('in the profile', () => {
+    const form = (
+      <ProfileForm
+        looked={now}
+        base={now.facts.base.name}
+        draft={draftOf(now)}
+        reading={false}
+        sending={false}
+        onBase={NOTHING}
+        onDraft={NOTHING}
+        onConfirm={NOTHING}
+        onBack={NOTHING}
+      />
+    );
+    const checks = now.facts.checks.list.map(({ name }) => name);
+    const told = new Set([...checks, ...now.offered, now.facts.base.name]);
+    expect(strangers(form).filter((word) => !told.has(word))).toEqual([]);
+  });
+
+  it('when the engine is not there', () => {
+    for (const why of ['failed', 'lost'] as const)
+      expect(strangers(<Stopped why={why} onStart={NOTHING} />)).toEqual([]);
+  });
+});

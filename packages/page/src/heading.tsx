@@ -2,8 +2,8 @@ import type { RepositoryState } from '@monster-oven/core';
 import { Chip, IconButton, Menu, Stack, Text, Title } from '@viraui/react';
 import { Ellipsis } from 'lucide-react';
 import { useState } from 'react';
-import { openWords, readAt } from './open-words.ts';
-import { actionsFor, lookWords, notReadOf, PAGE } from './page-words.ts';
+import { useWords } from './languages/speak.tsx';
+import { readAt } from './open-words.ts';
 import { countsOf } from './shown-repositories.ts';
 import { TakeOff, type Remove } from './take-off.tsx';
 
@@ -20,6 +20,7 @@ function Actions({
   onProfile,
   onRemove,
 }: Acts & { readonly repository: RepositoryState }) {
+  const { page } = useWords();
   const [takingOff, setTakingOff] = useState(false);
   const { id, name } = repository;
   return (
@@ -30,7 +31,7 @@ function Actions({
             <IconButton
               variant="secondary"
               icon={<Ellipsis />}
-              aria-label={actionsFor(name)}
+              aria-label={page.actionsFor(name)}
               autoFocus={focused}
             />
           }
@@ -41,14 +42,14 @@ function Actions({
               onProfile(repository);
             }}
           >
-            {PAGE.profile}
+            {page.profile}
           </Menu.Item>
           <Menu.Item
             onClick={() => {
               setTakingOff(true);
             }}
           >
-            {PAGE.takeOff}
+            {page.takeOff}
           </Menu.Item>
         </Menu.Popup>
       </Menu>
@@ -67,29 +68,33 @@ export function Heading({
   readonly all: boolean;
   readonly names: ReadonlyMap<number, string>;
 }) {
+  const words = useWords();
+  const { page } = words;
   const [one] = repositories;
   const { issues, pulls, look = 0, readAt: at, notRead } = countsOf(repositories);
   return (
     <Stack direction="row" columnGap="m" hAlign="space-between" vAlign="start" render={<header />}>
       <Stack rowGap="m" minWidth="0">
         <Title size="3" wrap="balance" render={<h1 />}>
-          {all || !one ? PAGE.allTitle : names.get(one.id)}
+          {all || !one ? page.allTitle : names.get(one.id)}
         </Title>
         <Stack direction="row" columnGap="m" rowGap="s" vAlign="safe center" wrap>
           {issues !== undefined && pulls !== undefined && (
             <Text size="s" lineHeight="m">
-              {openWords({ issues, pulls })}
+              {page.open(issues, pulls)}
             </Text>
           )}
-          {look > 0 && <Chip variant="red">{lookWords(look)}</Chip>}
+          {look > 0 && <Chip variant="red">{page.look(look)}</Chip>}
           {at !== undefined && (
             <Text size="s" tone="muted" lineHeight="m">
-              {readAt(at)}
+              {readAt(words, at)}
             </Text>
           )}
           {notRead.length > 0 && (
             <Text size="s" tone="muted" lineHeight="m">
-              {all ? notReadOf(notRead.map((id) => names.get(id) ?? '')) : PAGE.notRead}
+              {all
+                ? page.notReadOf(notRead.map((id) => names.get(id) ?? '').join(', '))
+                : page.notRead}
             </Text>
           )}
         </Stack>

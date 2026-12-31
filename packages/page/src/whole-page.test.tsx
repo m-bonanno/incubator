@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { shown } from './fixtures/shown.ts';
+import { shown } from './fixtures/shown.tsx';
 import { WholePage } from './whole-page.tsx';
 
 describe('a whole page', () => {

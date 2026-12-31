@@ -2,7 +2,8 @@ import type { Draft, Facts, Looked } from '@monster-oven/core';
 import { describe, expect, it, vi } from 'vitest';
 import { draftOf } from './draft.ts';
 import { looked } from './fixtures/looked.ts';
-import { shown, textOf } from './fixtures/shown.ts';
+import { shown, textOf } from './fixtures/shown.tsx';
+import { italian } from './languages/italian.ts';
 import { ProfileForm, workflowsToChoose, type ProfileFormProps } from './profile-form.tsx';
 
 function page(now: Looked, draft: Partial<Draft> = {}, more: Partial<ProfileFormProps> = {}) {
@@ -251,7 +252,7 @@ describe('the release', () => {
     const now = of(facts, { supposed: { base: 'main', release } });
     expect(page(now).text).toContain("Da sola, dopo un'unione");
     expect(page(now).html).toContain('aria-label="Workflow che rilascia"');
-    expect(workflowsToChoose(now.facts)).toEqual([
+    expect(workflowsToChoose(italian, now.facts)).toEqual([
       { value: '.github/workflows/release.yml', label: 'release.yml', disabled: false },
       { value: '.github/workflows/old.yml', label: 'old.yml, spento', disabled: true },
     ]);
