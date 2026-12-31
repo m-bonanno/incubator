@@ -77,6 +77,12 @@ export async function leftAfter(processes: readonly Listed[], ms: number): Promi
   return running(processes);
 }
 
+/** All at once, as when the computer stops. */
+export async function killAtOnce(pids: readonly number[]): Promise<void> {
+  for (const pid of pids) if (runs(pid)) process.kill(pid, 'SIGKILL');
+  while (pids.some(runs)) await wait(20);
+}
+
 export async function endThem(processes: readonly Listed[]): Promise<void> {
   const left = await running(processes);
   for (const { pid } of left) {

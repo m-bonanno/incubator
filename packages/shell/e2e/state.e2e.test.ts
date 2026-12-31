@@ -1,3 +1,4 @@
+import { readdir } from 'node:fs/promises';
 import type { Locator, Page } from 'playwright-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -137,6 +138,8 @@ describe('what is open on GitHub', () => {
     const { app } = await withShop();
     await close(app);
     expect(await filesWith(app.userData, 'made-up-shop')).toEqual(['profiles.json']);
+    // The journal begins with the first act, and the app has none yet.
+    expect((await readdir(app.userData)).filter((name) => name.startsWith('journal'))).toEqual([]);
     for (const title of TITLES) {
       expect(await filesWith(app.userData, title)).toEqual([]);
       expect(app.log()).not.toContain(title);

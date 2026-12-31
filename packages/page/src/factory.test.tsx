@@ -16,9 +16,10 @@ afterEach(() => {
 });
 
 function factory(
-  state: State | undefined,
+  told: Partial<State> | undefined,
   { chosen, wide = true }: { readonly chosen?: number; readonly wide?: boolean } = {},
 ) {
+  const state = told && { repositories: [], journal: 'usable' as const, ...told };
   const { html, text } = shown(
     <Factory
       state={state}
@@ -28,6 +29,7 @@ function factory(
       onAdd={vi.fn()}
       onProfile={vi.fn()}
       onRemove={vi.fn()}
+      onJournal={vi.fn()}
     />,
   );
   const [, list = ''] = /<ol[^>]*>(.*)<\/ol>/s.exec(html) ?? [];
@@ -218,6 +220,40 @@ describe('the stations', () => {
   it('are the same, in the same order, when the window is narrow', () => {
     const state = { repositories: [shop, site] };
     expect(factory(state, { wide: false }).stations).toEqual(factory(state).stations);
+  });
+});
+
+describe('a journal that cannot be used', () => {
+  it.each<[Exclude<State['journal'], 'usable'>, string, string?]>([
+    [
+      'damaged',
+      'Il diario è rovinato e non si legge. Per sicurezza non parte nulla. Puoi metterlo da parte e ricominciare da quello che dice GitHub: il file resta sul computer, ma i tuoi sì andranno ridati.',
+      'Metti da parte',
+    ],
+    [
+      'newer',
+      'Il diario è stato scritto da una versione più nuova di Monster Oven. Per sicurezza non parte nulla. Apri quella versione.',
+    ],
+    [
+      'unavailable',
+      "Il diario non si può aprire o scrivere. Per sicurezza non parte nulla. Controlla che il disco non sia pieno e che la cartella dell'app si possa scrivere.",
+      'Riprova',
+    ],
+    [
+      'led elsewhere',
+      'Un altro motore di Monster Oven sta ancora usando il diario. Per sicurezza non parte nulla. Quando avrà finito, questo andrà avanti da solo.',
+    ],
+  ])('is said above the rest, which stays: %s', (journal, words, button = '') => {
+    for (const rest of [{ repositories: [shop] }, { repositories: [] }, { unreadable: 'FILE' }]) {
+      const page = factory({ ...rest, journal });
+      const usable = factory(rest);
+      expect(page.html).toMatch(/<main[^>]*><div role="alert"/);
+      expect(page.text).toBe(
+        usable.text.replace(/ Italiano /, ` Italiano ${words}${button && ` ${button}`} `),
+      );
+      expect(page.controls).toBe(usable.controls + (button ? 1 : 0));
+      expect(usable.html).not.toMatch(/diario|role="alert"/);
+    }
   });
 });
 

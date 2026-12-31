@@ -1,6 +1,7 @@
 import type { Change } from './changes.ts';
 import type { PullState } from './checks.ts';
 import type { Failure } from './failure.ts';
+import type { JournalState } from './journal.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
 
 export interface OpenIssue {
@@ -55,6 +56,8 @@ export interface State {
   readonly failure?: Failure;
   /** Little is left of GitHub's hourly limit: nothing is read until then, in milliseconds. */
   readonly restsUntil?: number;
+  /** All that the page is told of the journal. */
+  readonly journal: JournalState;
 }
 
 /** What GitHub says of a repository now, to be confirmed as it was seen. */

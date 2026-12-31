@@ -226,3 +226,13 @@ Asked after the drawings of the page were tried with three simulated users, who 
 130. **What the owner decides has to be chosen again when it changed**: the way of merging, and when a version comes out. Recommended over keeping the old choice, which was made for other rules. The other choices stay.
 131. **A repository to confirm again has a padlock in the list and a notice above the stations**, whose button opens its profile with "Prima" and "Adesso". It follows the drawing. The drawing shows the changes alone: here the rest of the profile is under them, on the same page.
 132. **What GitHub said last is kept in the file of the profiles**, beside what was confirmed. So a mark is still there at a start with no network.
+
+## The journal in the app, 31 December 2026
+
+133. **The words that say why the journal cannot be used, and its two buttons, "Metti da parte" and "Riprova", are those that the owner approved in Italian** while [issue 13](https://github.com/m-bonanno/monster-oven/issues/13) was prepared. They are in the page as they were approved.
+
+**The next three are not the owner's answers.** They are the recommended ones, taken with the plan of the second PR of issue 13 while the owner was away. The owner has still to see them, and can change each one.
+
+134. **In English the same notices say the same things**, and the buttons are "Set aside" and "Try again".
+135. **The notice is above the stations, and not on the pages that add a repository or show its profile.** Recommended over showing it everywhere: those pages do not use the journal, and lead back to the stations.
+136. **The app is killed for real at each step of one made-up act, one kill after the other.** Recommended over a new act for each step, and over two ways of killing at each: it proves the same with fewer starts. The rules under it are already proven one by one.

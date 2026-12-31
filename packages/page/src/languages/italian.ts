@@ -354,6 +354,18 @@ export const italian: Words = {
     canRelease: (files) => `C'è qualcosa di nuovo che può rilasciare: ${files}`,
   },
 
+  journal: {
+    damaged:
+      'Il diario è rovinato e non si legge. Per sicurezza non parte nulla. Puoi metterlo da parte e ricominciare da quello che dice GitHub: il file resta sul computer, ma i tuoi sì andranno ridati.',
+    newer:
+      'Il diario è stato scritto da una versione più nuova di Monster Oven. Per sicurezza non parte nulla. Apri quella versione.',
+    unavailable:
+      "Il diario non si può aprire o scrivere. Per sicurezza non parte nulla. Controlla che il disco non sia pieno e che la cartella dell'app si possa scrivere.",
+    'led elsewhere':
+      'Un altro motore di Monster Oven sta ancora usando il diario. Per sicurezza non parte nulla. Quando avrà finito, questo andrà avanti da solo.',
+    setAside: 'Metti da parte',
+  },
+
   stopped: {
     failed: {
       title: 'Il motore non è partito',

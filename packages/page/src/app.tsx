@@ -2,7 +2,7 @@ import { isToConfirm, type State } from '@monster-oven/core';
 import { useBreakpoints } from '@viraui/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AddRepository, ProfilePage, type One } from './add-repository.tsx';
-import { remove } from './ask.ts';
+import { remove, retryJournal, setJournalAside } from './ask.ts';
 import { Factory } from './factory.tsx';
 import { readState } from './read-state.ts';
 
@@ -89,6 +89,11 @@ export function App({ first }: { readonly first: State | undefined }) {
         const answer = await remove(id);
         await refresh();
         return 'problem' in answer ? answer.problem : undefined;
+      }}
+      onJournal={async (act) => {
+        const answer = await (act === 'set aside' ? setJournalAside() : retryJournal());
+        await refresh();
+        return 'value' in answer;
       }}
     />
   );
