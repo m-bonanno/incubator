@@ -19,7 +19,7 @@
 
 **A utility process, not `child_process`.** It ends by itself when the window's process is killed. It gets only the variables it is given, while on Windows `child_process.fork` adds the person's name, folders and `PATH` to any list. One trap: given an empty list, Electron hands it the whole environment, so the list is never empty.
 
-**What the engine gets of the environment**: `MONSTER_OVEN_PAGE`, the folder of the page, and on Windows `SystemRoot`, without which Electron's network code logs an error. On Linux Chromium adds `DBUS_SESSION_BUS_ADDRESS` by itself, with the fixed text `disabled:`, so nothing of the person's reaches the engine through it. The owner chose to keep it and write it down. This engine is therefore not given `ANTHROPIC_API_KEY`. Whether the program may remove it from the Claude Code it will start is still the question of ADR 0001.
+**What the engine gets of the environment** (the list has grown since: [ADR 0004](./0004-github-through-gh.md)): `MONSTER_OVEN_PAGE`, the folder of the page, and on Windows `SystemRoot`, without which Electron's network code logs an error. On Linux Chromium adds `DBUS_SESSION_BUS_ADDRESS` by itself, with the fixed text `disabled:`, so nothing of the person's reaches the engine through it. The owner chose to keep it and write it down. This engine is therefore not given `ANTHROPIC_API_KEY`. Whether the program may remove it from the Claude Code it will start is still the question of ADR 0001.
 
 ### The port and the secret
 
@@ -29,11 +29,11 @@
 - A page's file needs the right Host only: it holds nothing private.
 - The window stops the engine with the same guarded request. One that does not end in 5 seconds is ended by force.
 
-**No web framework**: there are two guarded routes and a page's files, read once at the start, so an address never reaches the disk.
+**No web framework**: there are a few guarded routes ([ADR 0004](./0004-github-through-gh.md) adds the first after the state and the stop) and a page's files, read once at the start, so an address never reaches the disk.
 
 ### The window
 
-It opens only the app's page: every other address and every new window is refused, and the page has no Node. When the engine did not start or has stopped, the window shows a page from the disk that says so, with a button. The engine never starts again by itself.
+It opens only the app's page: every other address and every new window is refused, and the page has no Node. [ADR 0004](./0004-github-through-gh.md) decides one way out, to `https://github.com/`, in the person's own browser. When the engine did not start or has stopped, the window shows a page from the disk that says so, with a button. The engine never starts again by itself.
 
 **The sandbox is never off.** The app refuses to run with `--no-sandbox`. Ubuntu 24.04 and later let only programs with an AppArmor profile make the namespaces that the sandbox needs, so an Electron run from `node_modules` does not start there. The README gives [`scripts/ubuntu-sandbox.sh`](../../scripts/ubuntu-sandbox.sh), which gives a profile to this checkout's Electron only. CI runs the same script, and never lifts the restriction for the whole machine.
 

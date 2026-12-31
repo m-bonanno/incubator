@@ -6,6 +6,7 @@ import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startEngine, type Engine } from './engine.ts';
+import { GhFailure, type Answer as GitHubAnswer, type Gh } from './gh.ts';
 
 interface Answer {
   readonly status: number | undefined;
@@ -51,15 +52,40 @@ function tryToConnect(host: string, port: number): Promise<string> {
 
 let pageDir: string;
 let engines: Engine[];
+const gh = { ask: vi.fn<Gh['ask']>(), close: vi.fn<Gh['close']>() };
+
+const mineOf = (...nodes: object[]): GitHubAnswer => ({
+  status: 200,
+  headers: new Map(),
+  body: {
+    data: {
+      viewer: { repositories: { pageInfo: { hasNextPage: false, endCursor: null }, nodes } },
+    },
+  },
+});
+const listed = {
+  id: 'R_7',
+  databaseId: 7,
+  nameWithOwner: 'acme/made-up-shop',
+  isPrivate: false,
+  isArchived: false,
+  isEmpty: false,
+  hasIssuesEnabled: true,
+  hasPullRequestsEnabled: true,
+  viewerPermission: 'ADMIN',
+  defaultBranchRef: { name: 'main' },
+};
 
 async function start(): Promise<Engine> {
-  const engine = await startEngine({ pageDir });
+  const engine = await startEngine({ pageDir, gh });
   engines.push(engine);
   return engine;
 }
 
 beforeEach(async () => {
   engines = [];
+  gh.ask.mockReset().mockResolvedValue(mineOf(listed));
+  gh.close.mockReset();
   pageDir = await mkdtemp(join(tmpdir(), 'monster-oven-engine-'));
   await writeFile(join(pageDir, 'index.html'), '<p>a made-up page</p>');
 });
@@ -105,6 +131,7 @@ describe('where the engine listens', () => {
 describe.each([
   ['the stop', 'POST', '/api/stop'],
   ['the state', 'GET', '/api/state'],
+  ["the person's repositories", 'GET', '/api/mine'],
 ])('%s, asked wrongly', (_, method, path) => {
   it.each<[string, (engine: Engine) => Record<string, string>]>([
     [
@@ -119,10 +146,90 @@ describe.each([
     const refusal = await ask(engine, method, path, headers(engine));
     expect(refusal.status).toBe(403);
     expect(refusal.body).toBe('');
+    expect(gh.ask).not.toHaveBeenCalled();
 
     const answer = await ask(engine, 'GET', '/api/state', withSecret(engine));
     expect(answer.status).toBe(200);
     expect(JSON.parse(answer.body)).toEqual({ repositories: [] });
+  });
+});
+
+describe("the person's repositories, asked rightly", () => {
+  const mine = async () => {
+    const engine = await start();
+    return ask(engine, 'GET', '/api/mine', withSecret(engine));
+  };
+
+  it('are the names, each with the reason why it cannot be chosen', async () => {
+    gh.ask.mockResolvedValue(
+      mineOf(listed, {
+        ...listed,
+        databaseId: 8,
+        nameWithOwner: 'acme/made-up-old',
+        isArchived: true,
+      }),
+    );
+    const answer = await mine();
+    expect(answer.status).toBe(200);
+    expect(JSON.parse(answer.body)).toEqual({
+      repositories: [
+        { id: 7, name: 'acme/made-up-shop' },
+        { id: 8, name: 'acme/made-up-old', whyNot: 'archived' },
+      ],
+    });
+  });
+
+  it.each([
+    [new GhFailure('signed out'), { kind: 'signed out' }],
+    [new GhFailure('limit', 1_000), { kind: 'limit', until: 1_000 }],
+  ])('say why when gh fails: %s', async (error, failure) => {
+    gh.ask.mockRejectedValue(error);
+    const answer = await mine();
+    expect(answer.status).toBe(502);
+    expect(JSON.parse(answer.body)).toEqual({ failure });
+  });
+
+  it('are an empty 500 for a mistake of ours, and the engine goes on', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    gh.ask.mockRejectedValue(new TypeError('made up'));
+    const engine = await start();
+    const answer = await ask(engine, 'GET', '/api/mine', withSecret(engine));
+    expect(answer).toMatchObject({ status: 500, body: '' });
+    expect(log.mock.calls).toEqual([['The engine could not answer GET /api/mine: TypeError']]);
+    expect((await ask(engine, 'GET', '/api/state', withSecret(engine))).status).toBe(200);
+  });
+});
+
+describe('gh', () => {
+  it('is started by no other route, and is closed at the stop', async () => {
+    const engine = await start();
+    for (const [method, path] of [
+      ['GET', '/'],
+      ['GET', '/api/state'],
+      ['GET', '/not-there'],
+    ] as const) {
+      await ask(engine, method, path, withSecret(engine));
+    }
+    expect(gh.close).not.toHaveBeenCalled();
+    await ask(engine, 'POST', '/api/stop', withSecret(engine));
+    await engine.stopped;
+    expect(gh.ask).not.toHaveBeenCalled();
+    expect(gh.close).toHaveBeenCalledOnce();
+  });
+});
+
+describe('what the engine tells', () => {
+  it.each([
+    ['GET', '/api/state', 200],
+    ['GET', '/api/mine', 200],
+    ['GET', '/api/not-there', 404],
+    ['POST', '/api/stop', 204],
+  ])('is kept by no cache: %s %s', async (method, path, status) => {
+    const engine = await start();
+    expect((await ask(engine, 'GET', '/')).headers['cache-control']).toBeUndefined();
+    const answer = await ask(engine, method, path, withSecret(engine));
+    expect(answer.status).toBe(status);
+    expect(answer.headers['cache-control']).toBe('no-store');
   });
 });
 
@@ -191,6 +298,6 @@ describe('the page', () => {
 
   it('fails the start when it is missing', async () => {
     await rm(join(pageDir, 'index.html'));
-    await expect(startEngine({ pageDir })).rejects.toThrow('index.html');
+    await expect(startEngine({ pageDir, gh })).rejects.toThrow('index.html');
   });
 });

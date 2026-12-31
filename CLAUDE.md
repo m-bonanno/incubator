@@ -2,14 +2,14 @@
 
 **Monster Oven** is a program on the owner's computer that shows and leads the Claude Code sessions at work on several repositories. What it is: [`docs/product/vision.md`](./docs/product/vision.md). What the owner decided: [`docs/product/decisions.md`](./docs/product/decisions.md).
 
-| Piece  | Path              | Stack                                                                                                 |
-| ------ | ----------------- | ----------------------------------------------------------------------------------------------------- |
-| Domain | `packages/core`   | Pure TypeScript: what a session, a change and the queue are, and what follows. No IO                  |
-| Engine | `packages/engine` | Node, no framework: serves the page, the state and the stop on `127.0.0.1`, to whoever has the secret |
-| Page   | `packages/page`   | React and ViraUI, built by Vite                                                                       |
-| Shell  | `packages/shell`  | Electron: the window, and the engine's process. `e2e/` holds the tests of the real app                |
+| Piece  | Path              | Stack                                                                                                                            |
+| ------ | ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Domain | `packages/core`   | Pure TypeScript: what a session, a change and the queue are, and what follows. No IO                                             |
+| Engine | `packages/engine` | Node, no framework: serves the page, the state and the stop on `127.0.0.1`, to whoever has the secret. Reads GitHub through `gh` |
+| Page   | `packages/page`   | React and ViraUI, built by Vite                                                                                                  |
+| Shell  | `packages/shell`  | Electron: the window, and the engine's process. `e2e/` holds the tests of the real app                                           |
 
-`npm start` builds the page and opens the app. How the pieces hold together: [ADR 0003](./docs/adr/0003-the-engine-the-page-and-the-window.md).
+`npm start` builds the page and opens the app. How the pieces hold together: [ADR 0003](./docs/adr/0003-the-engine-the-page-and-the-window.md). How GitHub is read: [ADR 0004](./docs/adr/0004-github-through-gh.md).
 
 ## Principles
 

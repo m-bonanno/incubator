@@ -21,6 +21,17 @@ export default defineConfig({
           hookTimeout: 60_000,
         },
       },
+      {
+        // Outside the gates: it needs a sign-in, and rests on settings that change on GitHub.
+        test: {
+          name: 'github',
+          include: ['packages/shell/e2e/**/*.real.test.ts'],
+          globalSetup: 'packages/shell/e2e/global-setup.ts',
+          fileParallelism: false,
+          testTimeout: 60_000,
+          hookTimeout: 60_000,
+        },
+      },
     ],
     coverage: {
       include: ['packages/*/src/**/*.{ts,tsx}'],

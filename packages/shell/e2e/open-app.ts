@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { _electron, type ElectronApplication, type Page } from 'playwright-core';
 import { endThem, processTree } from './processes.ts';
+import { prepareStandIn, type Scenario, type StandIn } from './stand-in/make.ts';
 
 export const SHELL = join(import.meta.dirname, '..');
 const FIXTURES = join(import.meta.dirname, 'fixtures');
@@ -69,20 +70,42 @@ export interface OpenedApp {
   readonly enginePid: () => Promise<number | undefined>;
   readonly processTree: () => Promise<Tree>;
   readonly closeWindow: () => Promise<void>;
+  /** What was asked of the stand-in, and how to change what it says. */
+  readonly github: StandIn;
 }
 
-/** The real app, or the same app with an engine of `fixtures/`. */
+/** On Windows a variable has one value whatever its case, and `Path` would stay beside `PATH`. */
+function environment(changes: Readonly<Record<string, string>>): Record<string, string> {
+  const same = (name: string) => (process.platform === 'win32' ? name.toUpperCase() : name);
+  const changed = new Set(Object.keys(changes).map(same));
+  const kept = Object.entries(process.env).filter(([name]) => !changed.has(same(name)));
+  return { ...(Object.fromEntries(kept) as Record<string, string>), ...changes };
+}
+
+/**
+ * The real app, or the same app with an engine of `fixtures/`. Its `gh` is a stand-in that says
+ * what `github` holds, or none at all: only `github: 'real'` uses the sign-in of who runs the tests.
+ */
 export async function openApp(
-  options: { readonly engine?: string; readonly env?: Record<string, string> } = {},
+  options: {
+    readonly engine?: string;
+    readonly env?: Record<string, string>;
+    readonly github?: Scenario | 'real';
+    readonly cwd?: string;
+  } = {},
 ): Promise<OpenedApp> {
   const userData = await newFolder();
+  const scenario = typeof options.github === 'object' ? options.github : undefined;
+  const github = await prepareStandIn(await newFolder(), userData, scenario ?? {});
+  const path = process.env[scenario ? 'APP_TESTS_PATH_WITH_GH' : 'APP_TESTS_PATH_WITHOUT_GH'] ?? '';
   const electron = await _electron.launch({
     args: [options.engine === undefined ? SHELL : FIXTURES, `--user-data-dir=${userData}`],
-    env: {
-      ...(process.env as Record<string, string>),
+    env: environment({
+      ...(options.github === 'real' ? {} : { PATH: path }),
       ...options.env,
       ...(options.engine === undefined ? {} : { TEST_ENGINE: options.engine }),
-    },
+    }),
+    ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
     // No `executablePath`: with it Playwright does not hold the app until the log is followed.
     // Without this Playwright turns the sandbox off on Linux.
     chromiumSandbox: true,
@@ -114,6 +137,7 @@ export async function openApp(
         ({ app }) => app.getAppMetrics().find(({ name }) => name === 'Monster Oven engine')?.pid,
       ),
     processTree: tree,
+    github,
     closeWindow: async () => {
       // The answer can be lost: the app may end before it is sent.
       await electron
