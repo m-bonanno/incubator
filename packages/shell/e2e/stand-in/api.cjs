@@ -1,0 +1,80 @@
+// What the stand-in for `gh` does: a copy of Node named `gh`, asked `gh api …`, runs the file
+// `api.js` of the folder it is started in, which the test has made to call this one.
+const { appendFileSync, readFileSync } = require('node:fs');
+const { join } = require('node:path');
+
+const LIMIT = 5000;
+
+/** From the most precise name to the least: a repository, or one of its branches, can have its own. */
+function namesOf(args, input) {
+  if (args[0] !== 'graphql') return [args.at(-1)];
+  const { query, variables } = JSON.parse(input);
+  const [, name] = /^query (\w+)/.exec(query) ?? [];
+  const base = variables.base ?? variables.ref?.replace('refs/heads/', '');
+  return [
+    [name, variables.id, base, variables.after],
+    [name, variables.id, base],
+    [name, variables.id],
+    [name],
+  ].map((parts) => parts.filter(Boolean).join(' '));
+}
+
+function nothing(args) {
+  return args[0] === 'graphql'
+    ? { body: { data: { node: null }, errors: [{ type: 'NOT_FOUND', path: ['node'] }] } }
+    : { status: 404, body: { message: 'Not Found', status: '404' } };
+}
+
+module.exports = function answer(folder) {
+  const args = process.argv.slice(2);
+  const input = args.includes('--input') ? readFileSync(0, 'utf8') : undefined;
+  appendFileSync(
+    join(folder, 'calls.jsonl'),
+    `${JSON.stringify({ args, input, variables: process.env })}\n`,
+  );
+
+  const scenario = JSON.parse(readFileSync(join(folder, 'scenario.json'), 'utf8'));
+  const found = namesOf(args, input).find((name) => Object.hasOwn(scenario, name));
+  const reply = scenario['*'] ?? (found === undefined ? nothing(args) : scenario[found]);
+  if (reply.never) {
+    setInterval(() => undefined, 1_000);
+    return;
+  }
+  if (reply.exit !== undefined) {
+    process.stderr.write(reply.stderr ?? '');
+    process.exitCode = reply.exit;
+    return;
+  }
+
+  const { status = 200, headers = {}, body } = reply;
+  const reset = Math.floor(Date.now() / 1000) + 3600;
+  const whole =
+    args[0] === 'graphql' && body.data
+      ? {
+          ...body,
+          data: {
+            rateLimit: {
+              cost: 1,
+              remaining: LIMIT - 1,
+              limit: LIMIT,
+              resetAt: new Date(reset * 1000).toISOString(),
+            },
+            ...body.data,
+          },
+        }
+      : body;
+  const lines = Object.entries({
+    'Content-Type': 'application/json; charset=utf-8',
+    'X-Ratelimit-Limit': LIMIT,
+    'X-Ratelimit-Remaining': LIMIT - 1,
+    'X-Ratelimit-Reset': reset,
+    ...headers,
+  }).map(([name, value]) => `${name}: ${value}`);
+  process.stdout.write(
+    [`HTTP/2.0 ${status} Made Up`, ...lines, '', JSON.stringify(whole)].join('\r\n'),
+  );
+  if (status >= 400 || body.errors) {
+    process.stderr.write('gh: made up\n');
+    process.exitCode = 1;
+  }
+};

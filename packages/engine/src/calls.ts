@@ -1,0 +1,89 @@
+/** One read of GitHub, as `gh` is asked for it. */
+export interface Call {
+  readonly name: string;
+  readonly args: readonly string[];
+  readonly input?: string;
+}
+
+// The person can have signed in to another host too: only this one is ever asked.
+const ASK = ['api', '--include', '--hostname', 'github.com'];
+
+/** What GitHub and the person write goes in the address encoded, so `gh` replaces nothing in it. */
+function rest(name: string, id: number, rest: string): Call {
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Error('Not the number of a repository');
+  return { name, args: [...ASK, `repositories/${String(id)}/${rest}`] };
+}
+
+export const branch = (id: number, name: string): Call =>
+  rest('branch', id, `branches/${encodeURIComponent(name)}`);
+
+export const protection = (id: number, name: string): Call =>
+  rest('protection', id, `branches/${encodeURIComponent(name)}/protection`);
+
+export const rules = (id: number, name: string, page: number): Call =>
+  rest('rules', id, `rules/branches/${encodeURIComponent(name)}?per_page=100&page=${String(page)}`);
+
+export const workflows = (id: number, page: number): Call =>
+  rest('workflows', id, `actions/workflows?per_page=100&page=${String(page)}`);
+
+/** The query is constant and the values travel beside it, on the standard input. */
+function graphql(name: string, query: string, variables: Readonly<Record<string, unknown>>): Call {
+  return {
+    name,
+    args: ['api', 'graphql', ...ASK.slice(1), '--input', '-'],
+    input: JSON.stringify({ query, variables }),
+  };
+}
+
+const RATE = 'rateLimit{cost remaining limit resetAt}';
+const PAGE = 'pageInfo{hasNextPage endCursor}';
+
+// Without the second filter the repositories of organisations are left out, with no error.
+const MINE = `query mine($after:String){${RATE} viewer{repositories(first:100,after:$after,
+  affiliations:[OWNER,COLLABORATOR,ORGANIZATION_MEMBER],
+  ownerAffiliations:[OWNER,COLLABORATOR,ORGANIZATION_MEMBER],
+  orderBy:{field:PUSHED_AT,direction:DESC}){${PAGE} nodes{
+    id databaseId nameWithOwner isPrivate isArchived isEmpty hasIssuesEnabled
+    hasPullRequestsEnabled viewerPermission defaultBranchRef{name}}}}}`;
+
+export const mine = (after?: string): Call => graphql('mine', MINE, { after: after ?? null });
+
+const PROFILE = `query profile($id:ID!,$ref:String!,$root:String!,$flows:String!){${RATE}
+  node(id:$id){... on Repository{
+    databaseId nameWithOwner viewerPermission
+    squashMergeAllowed mergeCommitAllowed rebaseMergeAllowed
+    defaultBranchRef{name}
+    ref(qualifiedName:$ref){name refUpdateRule{
+      requiredApprovingReviewCount requiresCodeOwnerReviews requiresConversationResolution
+      requiresLinearHistory requiresSignatures requiredStatusCheckContexts}}
+    tags:refs(refPrefix:"refs/tags/"){totalCount}
+    releases{totalCount}
+    root:object(expression:$root){... on Tree{entries{name}}}
+    flows:object(expression:$flows){... on Tree{entries{name object{... on Blob{text isTruncated}}}}}
+  }}}`;
+
+export const profile = (nodeId: string, base: string): Call =>
+  graphql('profile', PROFILE, {
+    id: nodeId,
+    ref: `refs/heads/${base}`,
+    root: `refs/heads/${base}:`,
+    flows: `refs/heads/${base}:.github/workflows`,
+  });
+
+const BRANCHES = `query branches($id:ID!,$after:String){${RATE}
+  node(id:$id){... on Repository{refs(refPrefix:"refs/heads/",first:100,after:$after){
+    ${PAGE} nodes{name}}}}}`;
+
+export const branches = (nodeId: string, after?: string): Call =>
+  graphql('branches', BRANCHES, { id: nodeId, after: after ?? null });
+
+const SEEN_CHECKS = `query seenChecks($id:ID!,$base:String!){${RATE}
+  node(id:$id){... on Repository{
+    pullRequests(first:20,baseRefName:$base,orderBy:{field:CREATED_AT,direction:DESC}){nodes{
+      commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{
+        __typename
+        ... on CheckRun{name checkSuite{app{databaseId name} workflowRun{event}}}
+        ... on StatusContext{context}}}}}}}}}}}}`;
+
+export const seenChecks = (nodeId: string, base: string): Call =>
+  graphql('seen checks', SEEN_CHECKS, { id: nodeId, base });

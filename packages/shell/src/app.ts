@@ -128,7 +128,12 @@ function openWindow(): BrowserWindow {
 
 function forkEngine(entry: string): FollowedEngine {
   const child = utilityProcess.fork(entry, [], {
-    env: engineEnv(PAGE_DIR, process.env.SystemRoot),
+    env: engineEnv({
+      pageDir: PAGE_DIR,
+      dataDir: app.getPath('userData'),
+      from: process.env,
+      platform: process.platform,
+    }),
     // Not 'inherit': on Windows what the engine writes would be lost.
     stdio: 'pipe',
     serviceName: 'Monster Oven engine',

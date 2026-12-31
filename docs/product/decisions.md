@@ -102,26 +102,30 @@ Asked while the states that were missing were drawn.
 52. **The owner may say that what was found in an idea's issues is not private, and go on.** Asked "Se il programma segnala per errore un dato privato, puoi dirgli «Non è privato» e andare avanti?", they answered "Sì, decido io", over having it always taken out. The search is still made every time, and nothing is created before the answer. It was asked for an idea only ([issue 32](https://github.com/m-bonanno/monster-oven/issues/32)): what a session at work finds before it publishes is still [open](./roadmap.md#open-for-the-owner).
 53. **On the page, "repository" is masculine.** Asked "Nella pagina scriviamo sempre «un repository»?", they answered "Sì, «un repository»", over "Una repository".
 
+## Reading GitHub, 31 December 2026
+
+54. **When an organisation's single sign-on hides some repositories, the list shows the others, and says that it is not whole and why.** Asked "What should the list do when an organisation's single sign-on hides some repositories?", they answered "Show part, say so", over "Keep failing". This question was asked in English. The engine tells it since [issue 49](https://github.com/m-bonanno/monster-oven/issues/49), and the page will say it with [issue 50](https://github.com/m-bonanno/monster-oven/issues/50).
+
 ## The journal, 31 December 2026
 
 Asked while [issue 13](https://github.com/m-bonanno/monster-oven/issues/13) was prepared, each with a recommended answer. How it is made: [ADR 0005](../adr/0005-the-journal.md). The answers in English were given to questions asked in English.
 
-54. **The journal knows that a question is open, and never its text or the answer.** "No, solo che c'è", over "Sì, salva i testi". If the computer stops before the answer arrives, it may have to be given again.
-55. **With a damaged journal the program stops and asks.** "Si ferma e chiede", over "Riparte da solo". A button sets the damaged file aside without deleting it, and the yeses have to be given again.
-56. **A last entry that is whole but damaged, or followed by bytes with no meaning, is a damaged journal too.** "Sì, si ferma", over "Va avanti da solo".
-57. **The bytes of an entry cut half way are taken away before the next one is written.** "Sì, toglila", over "Lasciala, con una nota".
-58. **An entry whose writing failed never counts, not even after a new start.** "Sì, aggiungi", over "No, lascia così".
-59. **The journal is made now, proven with made-up acts.** "Sì, diario adesso", over "Aperta fino alla fine" and "Insieme alla 14". The real proofs go to the issues that add the acts.
-60. **It is made in two PRs**, the journal and its rules, then the app. "Sì, due PR", over "Una PR, dopo la 12". The files that issue 12 changes too are written last in the first one: "Shared files last", over "Only list the files" and "All of A after 12".
-61. **An entry may also hold the worktree, the task, the check to run again and the place in the queue, only as numbers or codes.** "Sì, solo codici", over "Solo il worktree" and "No, lascia così".
-62. **The journal also says that a question is closed, and that an attempt has failed.** "Sì, entrambe", over "Solo la domanda" and "No, lascia così".
-63. **When not even GitHub can tell whether an act happened, the owner's answer is written, closes the act and frees its thing.** "Sì, aggiungi", over "Rimanda alla 14" and "No, lascia così".
-64. **After a stop, "it did not happen" is believed after 30 seconds.** "30 secondi", over "60 secondi".
-65. **Meanwhile only the PR or the issue in doubt waits, and the rest goes on.** "Sì, scrivilo", over "No, lascia così".
-66. **An act whose end could not be written is closed as soon as the journal can be written again, with no new start.** "Sì, aggiungi", over "No, lascia così".
-67. **An act that has ended is compared with GitHub whenever GitHub is read.** "Quando si legge GitHub", over "Tutte, a ogni avvio" and "Prima di usarla".
-68. **An act that has ended is never done again by itself**, even if GitHub no longer shows it. "Sì, mai da sola", over "Decide ogni issue".
-69. **When the program cannot find out whether another engine leads the journal, the page still opens and says that the journal cannot be used.** "Open the page", over "Engine does not start".
-70. **One yes can be followed by acts of more than one kind**, such as an update from the base and then the merge. "Fix it now", over "Leave it to issue 18".
-71. **A yes that can never hold again is closed, and not asked about any more.** "Close them now", over "Leave it to issue 18".
-72. **Many acts of one kind after one yes are not covered, and it is written.** "Write the limit", over "Build it now". [Issue 16](https://github.com/m-bonanno/monster-oven/issues/16) needs them, for a commit for each task.
+55. **The journal knows that a question is open, and never its text or the answer.** "No, solo che c'è", over "Sì, salva i testi". If the computer stops before the answer arrives, it may have to be given again.
+56. **With a damaged journal the program stops and asks.** "Si ferma e chiede", over "Riparte da solo". A button sets the damaged file aside without deleting it, and the yeses have to be given again.
+57. **A last entry that is whole but damaged, or followed by bytes with no meaning, is a damaged journal too.** "Sì, si ferma", over "Va avanti da solo".
+58. **The bytes of an entry cut half way are taken away before the next one is written.** "Sì, toglila", over "Lasciala, con una nota".
+59. **An entry whose writing failed never counts, not even after a new start.** "Sì, aggiungi", over "No, lascia così".
+60. **The journal is made now, proven with made-up acts.** "Sì, diario adesso", over "Aperta fino alla fine" and "Insieme alla 14". The real proofs go to the issues that add the acts.
+61. **It is made in two PRs**, the journal and its rules, then the app. "Sì, due PR", over "Una PR, dopo la 12". The files that issue 12 changes too are written last in the first one: "Shared files last", over "Only list the files" and "All of A after 12".
+62. **An entry may also hold the worktree, the task, the check to run again and the place in the queue, only as numbers or codes.** "Sì, solo codici", over "Solo il worktree" and "No, lascia così".
+63. **The journal also says that a question is closed, and that an attempt has failed.** "Sì, entrambe", over "Solo la domanda" and "No, lascia così".
+64. **When not even GitHub can tell whether an act happened, the owner's answer is written, closes the act and frees its thing.** "Sì, aggiungi", over "Rimanda alla 14" and "No, lascia così".
+65. **After a stop, "it did not happen" is believed after 30 seconds.** "30 secondi", over "60 secondi".
+66. **Meanwhile only the PR or the issue in doubt waits, and the rest goes on.** "Sì, scrivilo", over "No, lascia così".
+67. **An act whose end could not be written is closed as soon as the journal can be written again, with no new start.** "Sì, aggiungi", over "No, lascia così".
+68. **An act that has ended is compared with GitHub whenever GitHub is read.** "Quando si legge GitHub", over "Tutte, a ogni avvio" and "Prima di usarla".
+69. **An act that has ended is never done again by itself**, even if GitHub no longer shows it. "Sì, mai da sola", over "Decide ogni issue".
+70. **When the program cannot find out whether another engine leads the journal, the page still opens and says that the journal cannot be used.** "Open the page", over "Engine does not start".
+71. **One yes can be followed by acts of more than one kind**, such as an update from the base and then the merge. "Fix it now", over "Leave it to issue 18".
+72. **A yes that can never hold again is closed, and not asked about any more.** "Close them now", over "Leave it to issue 18".
+73. **Many acts of one kind after one yes are not covered, and it is written.** "Write the limit", over "Build it now". [Issue 16](https://github.com/m-bonanno/monster-oven/issues/16) needs them, for a commit for each task.
