@@ -4,9 +4,12 @@ import { request, type IncomingHttpHeaders } from 'node:http';
 import { connect, Server, type AddressInfo } from 'node:net';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Looked, State } from '@monster-oven/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startEngine, type Engine } from './engine.ts';
 import { GhFailure, type Answer as GitHubAnswer, type Gh } from './gh.ts';
+import { mineOf as mineReply, repository } from './fixtures/made-up-github.ts';
+import { pretendGh } from './fixtures/pretend-gh.ts';
 
 interface Answer {
   readonly status: number | undefined;
@@ -20,18 +23,19 @@ function ask(
   method: string,
   path: string,
   headers: Record<string, string> = {},
+  body?: string,
 ): Promise<Answer> {
   return new Promise((resolve, reject) => {
     request({ host: '127.0.0.1', port: engine.port, method, path, headers }, (response) => {
-      let body = '';
+      let text = '';
       response.setEncoding('utf8');
-      response.on('data', (part: string) => (body += part));
+      response.on('data', (part: string) => (text += part));
       response.on('end', () => {
-        resolve({ status: response.statusCode, headers: response.headers, body });
+        resolve({ status: response.statusCode, headers: response.headers, body: text });
       });
     })
       .on('error', reject)
-      .end();
+      .end(body);
   });
 }
 
@@ -51,6 +55,7 @@ function tryToConnect(host: string, port: number): Promise<string> {
 }
 
 let pageDir: string;
+let dataDir: string;
 let engines: Engine[];
 const gh = { ask: vi.fn<Gh['ask']>(), close: vi.fn<Gh['close']>() };
 
@@ -77,7 +82,7 @@ const listed = {
 };
 
 async function start(): Promise<Engine> {
-  const engine = await startEngine({ pageDir, gh });
+  const engine = await startEngine({ pageDir, dataDir, gh });
   engines.push(engine);
   return engine;
 }
@@ -87,6 +92,7 @@ beforeEach(async () => {
   gh.ask.mockReset().mockResolvedValue(mineOf(listed));
   gh.close.mockReset();
   pageDir = await mkdtemp(join(tmpdir(), 'monster-oven-engine-'));
+  dataDir = await mkdtemp(join(tmpdir(), 'monster-oven-data-'));
   await writeFile(join(pageDir, 'index.html'), '<p>a made-up page</p>');
 });
 
@@ -97,6 +103,7 @@ afterEach(async () => {
     await engine.stopped;
   }
   await rm(pageDir, { recursive: true, force: true });
+  await rm(dataDir, { recursive: true, force: true });
 });
 
 describe('where the engine listens', () => {
@@ -132,6 +139,9 @@ describe.each([
   ['the stop', 'POST', '/api/stop'],
   ['the state', 'GET', '/api/state'],
   ["the person's repositories", 'GET', '/api/mine'],
+  ['a look', 'POST', '/api/look'],
+  ['a confirm', 'POST', '/api/confirm'],
+  ['a removal', 'POST', '/api/remove'],
 ])('%s, asked wrongly', (_, method, path) => {
   it.each<[string, (engine: Engine) => Record<string, string>]>([
     [
@@ -207,6 +217,106 @@ describe("the person's repositories, asked rightly", () => {
     expect(answer).toMatchObject({ status: 500, body: '' });
     expect(log.mock.calls).toEqual([['The engine could not answer GET /api/mine: TypeError']]);
     expect((await ask(engine, 'GET', '/api/state', withSecret(engine))).status).toBe(200);
+  });
+});
+
+describe('a repository, asked rightly', () => {
+  const github = pretendGh({ mine: mineReply({ id: 7 }), ...repository({ id: 7 }) });
+  const CHOICES = { base: 'main', way: 'squash', checks: [], release: { how: 'never' } };
+
+  async function ready() {
+    gh.ask.mockImplementation(github.ask);
+    const engine = await start();
+    const post = (path: string, body: unknown) =>
+      ask(engine, 'POST', path, withSecret(engine), JSON.stringify(body));
+    const state = async () =>
+      JSON.parse((await ask(engine, 'GET', '/api/state', withSecret(engine))).body) as State;
+    await ask(engine, 'GET', '/api/mine', withSecret(engine));
+    return { engine, post, state };
+  }
+
+  it('is looked at, confirmed and taken off', async () => {
+    const { post, state } = await ready();
+    const looked = await post('/api/look', { id: 7, base: 'main' });
+    expect(looked.status).toBe(200);
+    const { seen, facts } = JSON.parse(looked.body) as Looked;
+
+    const confirmed = await post('/api/confirm', { id: 7, seen, choices: CHOICES });
+    expect(confirmed).toMatchObject({ status: 204, body: '' });
+    expect(await state()).toEqual({
+      repositories: [{ id: 7, name: 'acme/made-up-7', profile: { facts, choices: CHOICES } }],
+    });
+
+    expect((await post('/api/remove', { id: 7 })).status).toBe(204);
+    expect(await state()).toEqual({ repositories: [] });
+  });
+
+  it.each([
+    ['/api/look', { id: 404 }, 404, 'not listed'],
+    ['/api/confirm', { id: 7, seen: 'made-up', choices: CHOICES }, 409, 'look again'],
+  ])('is refused by %s with a reason: %o', async (path, body, status, refused) => {
+    const answer = await (await ready()).post(path, body);
+    expect(answer.status).toBe(status);
+    expect(JSON.parse(answer.body)).toEqual({ refused });
+  });
+
+  it('is not added over a file that cannot be read, and the state says where it is', async () => {
+    const path = join(dataDir, 'profiles.json');
+    await writeFile(path, 'made up');
+    const { post, state } = await ready();
+    expect(await state()).toEqual({ repositories: [], unreadable: path });
+    const answer = await post('/api/remove', { id: 7 });
+    expect([answer.status, answer.body]).toEqual([409, '{"refused":"unreadable"}']);
+    await rm(path);
+    expect(await state()).toEqual({ repositories: [] });
+  });
+
+  it.each([
+    ['/api/look', {}],
+    ['/api/look', { id: '7' }],
+    ['/api/look', { id: 7, base: 1 }],
+    ['/api/look', { id: 7, more: 1 }],
+    ['/api/look', null],
+    ['/api/confirm', { id: 7, seen: 'made-up', choices: { ...CHOICES, way: 'other' } }],
+    ['/api/confirm', { id: 7, choices: CHOICES }],
+    ['/api/remove', { id: -7 }],
+  ])('is not asked for with another shape: %s %o', async (path, body) => {
+    const { post } = await ready();
+    gh.ask.mockClear();
+    expect(await post(path, body)).toMatchObject({ status: 400, body: '' });
+    expect(gh.ask).not.toHaveBeenCalled();
+  });
+
+  it('is not asked for with what is not JSON, or is too long, and the engine goes on', async () => {
+    const { engine, state } = await ready();
+    const send = (body: string) => ask(engine, 'POST', '/api/look', withSecret(engine), body);
+    expect((await send('{"id":')).status).toBe(400);
+    const exact = JSON.stringify({ id: 7 }).padEnd(65_536);
+    expect((await send(exact)).status).toBe(200);
+    expect(await send(`${exact} `)).toMatchObject({ status: 413, body: '' });
+    expect(await state()).toEqual({ repositories: [] });
+  });
+
+  it('is not harmed by a request that ends half way', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { engine, state } = await ready();
+    const half = request({
+      host: '127.0.0.1',
+      port: engine.port,
+      method: 'POST',
+      path: '/api/look',
+      headers: { ...withSecret(engine), 'content-length': '100' },
+    });
+    half.on('error', () => undefined);
+    half.write('{');
+    await vi.waitFor(() => {
+      expect(half.socket?.bytesWritten).toBeGreaterThan(0);
+    });
+    half.destroy();
+    await vi.waitFor(() => {
+      expect(log).toHaveBeenCalled();
+    });
+    expect(await state()).toEqual({ repositories: [] });
   });
 });
 
@@ -308,6 +418,6 @@ describe('the page', () => {
 
   it('fails the start when it is missing', async () => {
     await rm(join(pageDir, 'index.html'));
-    await expect(startEngine({ pageDir, gh })).rejects.toThrow('index.html');
+    await expect(startEngine({ pageDir, dataDir, gh })).rejects.toThrow('index.html');
   });
 });

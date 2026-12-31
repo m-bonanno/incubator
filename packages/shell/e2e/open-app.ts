@@ -92,9 +92,11 @@ export async function openApp(
     readonly env?: Record<string, string>;
     readonly github?: Scenario | 'real';
     readonly cwd?: string;
+    /** The data of an app that was open before. */
+    readonly userData?: string;
   } = {},
 ): Promise<OpenedApp> {
-  const userData = await newFolder();
+  const userData = options.userData ?? (await newFolder());
   const scenario = typeof options.github === 'object' ? options.github : undefined;
   const github = await prepareStandIn(await newFolder(), userData, scenario ?? {});
   const path = process.env[scenario ? 'APP_TESTS_PATH_WITH_GH' : 'APP_TESTS_PATH_WITHOUT_GH'] ?? '';

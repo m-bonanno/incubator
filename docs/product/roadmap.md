@@ -21,7 +21,7 @@ The owner chose one delivery with everything in it ([decision 19](./decisions.md
 
 The rules it follows: [the flow](./flow.md).
 
-- ⬜ Add a repository, and check that it has what the flow needs
+- 🟡 Add a repository, and check that it has what the flow needs. Today: it is added with a profile that the owner confirms. Its issues and PRs are not read yet, and a profile that changes on GitHub is not noticed ([issue 12](https://github.com/m-bonanno/monster-oven/issues/12))
 - ⬜ Start, stop and resume a session in a worktree of its own
 - ⬜ An idea becomes one or more issues, through an interview ([issue 32](https://github.com/m-bonanno/monster-oven/issues/32))
 - ⬜ A queue that takes the next marked issue

@@ -20,8 +20,12 @@ function namesOf(args, input) {
 }
 
 function nothing(args) {
-  return args[0] === 'graphql'
-    ? { body: { data: { node: null }, errors: [{ type: 'NOT_FOUND', path: ['node'] }] } }
+  if (args[0] === 'graphql') {
+    return { body: { data: { node: null }, errors: [{ type: 'NOT_FOUND', path: ['node'] }] } };
+  }
+  // Of a branch that is not there GitHub says that no rule holds.
+  return args.at(-1).includes('/rules/')
+    ? { body: [] }
     : { status: 404, body: { message: 'Not Found', status: '404' } };
 }
 

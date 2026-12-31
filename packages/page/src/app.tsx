@@ -1,0 +1,81 @@
+import type { State } from '@monster-oven/core';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AddRepository, ProfilePage, type One } from './add-repository.tsx';
+import { remove } from './ask.ts';
+import { Factory } from './factory.tsx';
+import { readState } from './read-state.ts';
+
+const EVERY_MS = 2_000;
+
+type Shown =
+  | { readonly page: 'stations'; readonly back?: number | 'add' }
+  | { readonly page: 'adding' }
+  | { readonly page: 'profile'; readonly one: One };
+
+export function App({ first }: { readonly first: State | undefined }) {
+  const [state, setState] = useState(first);
+  const [shown, setShown] = useState<Shown>({ page: 'stations' });
+  const latest = useRef(0);
+
+  const refresh = useCallback(async () => {
+    latest.current += 1;
+    const turn = latest.current;
+    const next = await readState();
+    // One that was asked for before an act does not hide what the act did.
+    if (turn !== latest.current) return;
+    setState((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next));
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => void refresh(), EVERY_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [refresh]);
+
+  async function leave(back: number | 'add') {
+    await refresh();
+    setShown({ page: 'stations', back });
+  }
+
+  if (shown.page === 'adding') {
+    return (
+      <AddRepository
+        onLeave={() => {
+          setShown({ page: 'stations', back: 'add' });
+        }}
+        onAdded={() => void leave('add')}
+      />
+    );
+  }
+  if (shown.page === 'profile') {
+    const { one } = shown;
+    return (
+      <ProfilePage
+        one={one}
+        added
+        onBack={() => {
+          setShown({ page: 'stations', back: one.id });
+        }}
+        onConfirmed={() => void leave(one.id)}
+      />
+    );
+  }
+  return (
+    <Factory
+      state={state}
+      back={shown.back}
+      onAdd={() => {
+        setShown({ page: 'adding' });
+      }}
+      onProfile={({ id, name }) => {
+        setShown({ page: 'profile', one: { id, name } });
+      }}
+      onRemove={async (id) => {
+        const answer = await remove(id);
+        await refresh();
+        return 'problem' in answer ? answer.problem : undefined;
+      }}
+    />
+  );
+}

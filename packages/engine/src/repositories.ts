@@ -1,0 +1,188 @@
+import { randomUUID } from 'node:crypto';
+import {
+  supposeRelease,
+  whyNot,
+  whyNotConfirm,
+  type Choices,
+  type Facts,
+  type Looked,
+  type Offered,
+  type Refused,
+  type State,
+} from '@monster-oven/core';
+import type { Gh } from './gh.ts';
+import type { Kept, ProfilesFile } from './profiles-file.ts';
+import { readMine, type Mine } from './read-mine.ts';
+import { readBranches, readProfile, readSeen } from './read-profile.ts';
+
+export class Refusal extends Error {
+  readonly kind: Refused;
+
+  constructor(kind: Refused) {
+    super(kind);
+    this.kind = kind;
+  }
+}
+
+export interface Confirmed {
+  readonly id: number;
+  readonly seen: string;
+  readonly choices: Choices;
+}
+
+export interface Repositories {
+  /** What any part of the engine reads, with no page. */
+  state(): State;
+  /** Looks again at a file that could not be read. */
+  refresh(): Promise<void>;
+  mine(): Promise<{ readonly repositories: readonly Offered[]; readonly whole: boolean }>;
+  look(id: number, base?: string): Promise<Looked>;
+  confirm(what: Confirmed): Promise<void>;
+  remove(id: number): Promise<void>;
+}
+
+/** What was told of a repository, for the person to confirm. */
+interface Seen {
+  readonly kept: Omit<Kept, 'profile'>;
+  readonly facts: Facts;
+  readonly offered: readonly string[];
+}
+
+/** More than a person can have open: the oldest is forgotten, and has to be looked at again. */
+const MOST_SEEN = 50;
+
+export async function createRepositories(options: {
+  readonly gh: Gh;
+  readonly file: ProfilesFile;
+}): Promise<Repositories> {
+  const { gh, file } = options;
+  let kept: readonly Kept[] = [];
+  let unreadable: string | undefined;
+  let choosable: ReadonlyMap<number, Mine> = new Map();
+  const seen = new Map<string, Seen>();
+
+  let last: Promise<unknown> = Promise.resolve();
+  /** What reads or changes the memory and the file waits for the one before. */
+  function inTurn(act: () => Promise<void>): Promise<void> {
+    const done = last.then(act);
+    last = done.catch(() => undefined);
+    return done;
+  }
+
+  async function load(): Promise<void> {
+    const read = await file.read();
+    if (read.readable) kept = read.repositories;
+    unreadable = read.readable ? undefined : read.path;
+  }
+  await load();
+
+  const change = (update: (now: readonly Kept[]) => readonly Kept[]) =>
+    inTurn(async () => {
+      if (unreadable !== undefined) throw new Refusal('unreadable');
+      const next = update(kept);
+      try {
+        await file.write(next);
+      } catch (error) {
+        const { code = 'no code' } = error as NodeJS.ErrnoException;
+        console.error(`The profiles were not written: ${code}`);
+        throw new Refusal('not written');
+      }
+      kept = next;
+    });
+
+  const added = (id: number) => kept.find((one) => one.id === id);
+
+  async function read(ids: { readonly id: number; readonly nodeId: string }, base: string) {
+    const [{ name, facts }, { names, apps }] = await Promise.all([
+      readProfile(gh, ids, base),
+      readSeen(gh, ids, base),
+    ]);
+    return { name, facts, names, apps };
+  }
+
+  return {
+    state: () => ({
+      repositories: kept.map(({ id, name, profile }) => ({ id, name, profile })),
+      ...(unreadable === undefined ? {} : { unreadable }),
+    }),
+
+    refresh: () =>
+      inTurn(async () => {
+        if (unreadable !== undefined) await load();
+      }),
+
+    async mine() {
+      const { list, whole } = await readMine(gh);
+      const ids = new Set(kept.map(({ id }) => id));
+      const all = list.map((one) => ({ one, reason: whyNot(one, ids) }));
+      choosable = new Map(
+        all.filter(({ reason }) => reason === undefined).map(({ one }) => [one.id, one]),
+      );
+      const repositories = all.map(({ one: { id, name }, reason }) => ({
+        id,
+        name,
+        ...(reason === undefined ? {} : { whyNot: reason }),
+      }));
+      return { repositories, whole };
+    },
+
+    async look(id, base) {
+      const before = added(id);
+      const listed = choosable.get(id);
+      const nodeId = (before ?? listed)?.nodeId;
+      const confirmed = before?.profile.choices.base;
+      const asked = base ?? confirmed ?? listed?.defaultBranch;
+      if (nodeId === undefined || asked === undefined) throw new Refusal('not listed');
+
+      const ids = { id, nodeId };
+      const [first, branches] = await Promise.all([read(ids, asked), readBranches(gh, ids)]);
+      const to = first.facts.base.is === 'renamed' ? first.facts.base.to : undefined;
+      const { name, facts, names, apps } = to === undefined ? first : await read(ids, to);
+      if (before && !added(id)) throw new Refusal('look again');
+
+      const own = before && asked === confirmed ? before.profile.choices.checks : [];
+      const offered = [...new Set([...names, ...own])].sort((one, other) =>
+        one.localeCompare(other),
+      );
+      const release = supposeRelease(facts);
+      const key = randomUUID();
+      seen.set(key, { kept: { id, nodeId, name }, facts, offered });
+      const [oldest] = seen.keys();
+      if (seen.size > MOST_SEEN && oldest !== undefined) seen.delete(oldest);
+      return {
+        seen: key,
+        id,
+        name,
+        facts,
+        ...(to === undefined ? {} : { renamed: { from: asked, to } }),
+        supposed: { base: to ?? facts.defaultBranch, ...(release ? { release } : {}) },
+        offered,
+        apps,
+        branches,
+        ...(before ? { choices: before.profile.choices } : {}),
+      };
+    },
+
+    confirm: ({ id, seen: key, choices }) =>
+      change((now) => {
+        const told = seen.get(key);
+        if (
+          told?.kept.id !== id ||
+          told.facts.base.name !== choices.base ||
+          whyNotConfirm(told.facts, choices, told.offered).length > 0
+        ) {
+          throw new Refusal('look again');
+        }
+        const one: Kept = { ...told.kept, profile: { facts: told.facts, choices } };
+        return now.some((other) => other.id === id)
+          ? now.map((other) => (other.id === id ? one : other))
+          : [...now, one];
+      }),
+
+    remove: (id) =>
+      change((now) => {
+        for (const [key, told] of seen) if (told.kept.id === id) seen.delete(key);
+        return now.filter((one) => one.id !== id);
+      }),
+  };
+}
