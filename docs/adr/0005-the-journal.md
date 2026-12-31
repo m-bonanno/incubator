@@ -1,0 +1,96 @@
+# ADR 0005 — The journal
+
+- **Date**: 31 December 2026
+- **Status**: accepted by the owner with the plan of [issue 13](https://github.com/m-bonanno/monster-oven/issues/13) ("Sì, diario adesso")
+
+## Context
+
+The program will open PRs, merge them and create issues. It can be killed at any moment, also between asking GitHub for a merge and hearing that it was done. After that it must neither forget what the owner said yes to, nor do a thing twice. [The flow](../product/flow.md) answers with a journal on the computer, written before each act.
+
+This ADR says how the journal is made. Its rules are built and proven with made-up acts. **The app does not use it yet**, and the real acts come with the later issues.
+
+## Decision
+
+### The words
+
+- **An act** changes something outside the engine, and must not happen twice: a merge, a new PR, a new issue.
+- **A decision** is what the owner chose, such as a yes to a PR at one commit.
+- **The world** is where one looks to know whether an act happened: GitHub, for most.
+- **A thing** is what an act is on: an issue, a PR, a session, a worktree, a task, a group of tasks, a check.
+
+### What is written, and when
+
+1. The beginning of an act is written and flushed to the disk. Only then the act is done. Then its end is written.
+2. A decision is written and flushed. Only then the owner is told that it is taken.
+3. When the writing fails, the act is not done and the decision is not taken. An entry whose writing or flush failed never counts later: its bytes are taken away before anything else is read or written.
+
+While an act on a thing is open, no other begins on that thing. The others go on.
+
+### What an entry holds
+
+Ids, numbers, states, times, commits and fingerprints, each from a fixed list of fields. **Never a text**: no title, question, answer, name, path, branch, error message, command or credential. An id is a number above zero or a UUID, so nothing else can pass for one. The reason of a failure is one of a fixed list. An entry with anything else is refused, not trimmed, and the refusal names the field only.
+
+An open question is known as a fact: there is one, of which session, since when.
+
+### The file
+
+`journal.jsonl`, in the app's data folder, readable by its owner only on Linux. One JSON object a line, in ASCII, with the version `v` first and the sum `crc` last.
+
+**Why a sum.** A changed digit can leave a line that is good JSON and tells something false. And a line that is whole but not understood was written by a newer version, while one that is not whole is damaged: the two need different answers.
+
+| State           | When                                                             | What the program does                                                           |
+| --------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `usable`        | Every entry is whole and makes sense. The file may not exist yet | Acts                                                                            |
+| `damaged`       | An entry is not whole, or makes no sense after those before it   | Stops. The owner can have the file set aside: it gets another name and is kept  |
+| `newer`         | An entry is whole, and this version does not know it             | Stops. The file is not touched                                                  |
+| `unavailable`   | The file cannot be opened or written, or the lead asked for      | Stops, and tries again every 30 seconds. A trial writes 64 KB, for a full disk  |
+| `led elsewhere` | Another engine has the lead                                      | Reads and writes nothing, and asks for the lead again every quarter of a second |
+
+"Stops" means that no act begins and no decision is taken.
+
+**One end is not damage**: a last entry cut half way, with or without zeros after it, is what a stop in the middle of a writing leaves. It was never acknowledged, so its bytes are taken away by the next writing. A whole entry is never touched. The file only grows, and is never made shorter: 50 MB, some 265,000 entries, are read in less than a second on the computer it was made on.
+
+### One engine at a time
+
+Two engines on one journal could each do the same act. So an engine takes the **lead** before it reads the file, by listening on a name made from the data folder: a named pipe on Windows, an abstract socket on Linux. The system lets one process have a name, and frees it when that process ends, however it ends. So there is nothing to clean up after a kill.
+
+This is a **new kind of port**. No network reaches it, and it reads and tells nothing: who connects is closed at once.
+
+### After a stop
+
+At each start, and each time the journal can be used again, every open act is asked about in the world:
+
+| The world says          | What follows                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| It happened             | The act is closed as done                                                                   |
+| It did not happen       | Believed only after 30 seconds of quiet. Then the act is closed as interrupted              |
+| What does it still runs | Asked again. The 30 seconds begin when it has ended                                         |
+| Nothing, or an error    | Asked again after 5 seconds, then after twice as long each time, up to a minute             |
+| It cannot tell          | After the same 30 seconds, the act waits for the owner. Their answer is written, closing it |
+
+**Why 30 seconds.** GitHub can finish a request after the program that sent it was killed. It ends one that takes [more than 10 seconds](https://docs.github.com/en/rest/using-the-rest-api/troubleshooting-the-rest-api#timeouts), and can change that limit: 30 is three times as much.
+
+**A decision is owed one act of each kind that follows it.** An act begins for a decision when none of its kind is open, done or failed, and the world, asked at that moment, says that what was meant still holds. That one rule is both "goes on after a kill" and "can begin again". A decision that can never hold again is closed by an entry of its own, and is asked about no more.
+
+**On what happened, GitHub is right.** When it says something else than the journal about an act that has ended, an entry is added that says so. Nothing is done again because of it: the owner may have deleted on purpose what is no longer there.
+
+## What each kind of act has to say
+
+A kind that does not say its thing, or how the world is asked, is refused before it is ever done. The issue that adds one also settles:
+
+- what the world cannot recognise. GitHub has no way to say "the same request as before" for a new issue;
+- the reasons for which it can fail;
+- whether what does it can still be running after the engine was killed;
+- the time limit of its doing. Without an answer its thing would stay busy until the next start;
+- whether GitHub finishes it in the background, after it has answered. Then 30 seconds are not enough, and it needs a wait of its own;
+- how the world is asked **before the first try** too. After a journal is set aside, the ids of the old acts are lost.
+
+Whoever reads GitHub, for whatever reason, compares what it says with the journal.
+
+## Limits
+
+- **Many acts of one kind after one yes are not covered**, such as a commit for each task after the yes to a plan: the first one done would use up the yes. [Issue 16](https://github.com/m-bonanno/monster-oven/issues/16) says how it finds what is left to do.
+- **One case cannot be excluded.** The disk refuses an entry whose bytes had reached the file, refuses to take them away too, and the program ends before the disk works again. At the next start that entry looks like any other.
+- **A loss of power is not proven.** Killing a process does not lose what the system still had to write. What is checked is that the flush answered before the act began.
+- **Any program on the computer can take the lead's name** and keep the engine waiting. On Linux also one of another account, since an abstract socket has no permissions. It reads and changes nothing of the journal.
+- The app runs on Windows and Linux. On another system the journal is `unavailable`.

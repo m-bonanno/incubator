@@ -112,7 +112,7 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 | A release is cancelled by a newer one             | Nothing: that is normal                                                                                                                                                                                     |
 | Something breaks after a merge                    | One issue, to be triaged, however often it repeats                                                                                                                                                          |
 
-**Two sources of truth.** GitHub says what happened. A journal on the computer, written before each act, says what was meant: the size, the yeses and their commit, the open question, the attempts.
+**Two sources of truth.** GitHub says what happened. A journal on the computer, written before each act, says what was meant: the size, the yeses and their commit, that a question is open and of which session, the attempts. It never holds a text: the question and its answer stay in the session. How it is made: [ADR 0005](../adr/0005-the-journal.md).
 
 ## Safety
 
