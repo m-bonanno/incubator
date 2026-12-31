@@ -151,7 +151,7 @@ Asked while [issue 12](https://github.com/m-bonanno/monster-oven/issues/12) was 
 88. **A release workflow counts as one that starts after a merge only when it starts for the base branch of the profile.** "Sì, guarda i rami", over "No, lascia così".
 89. **Issue 12 is made in four PRs.** Asked "Dividiamo la issue 12 in quattro PR?", they answered "Sì, quattro PR", over "Una PR sola".
 
-## For the issues that follow, 31 December 2026
+## After the profile, 31 December 2026
 
 90. **A repository with no required check can be merged with the owner's yes.** Asked "se un repository non ha controlli obbligatori, la sua PR si può unire con il tuo sì e basta?", they answered "sì, si può unire con il mio sì". Only when it is known that none is required. For [issue 18](https://github.com/m-bonanno/monster-oven/issues/18).
 91. **When GitHub does not say which checks are required, the PR waits.** "No, aspetta", over "Sì, decido io". For [issue 18](https://github.com/m-bonanno/monster-oven/issues/18).
@@ -160,3 +160,5 @@ Asked while [issue 12](https://github.com/m-bonanno/monster-oven/issues/12) was 
 94. **The button that sets a damaged journal aside is "Metti da parte".** "Sì, accorcialo", over "Metti da parte e ricomincia". For [issue 13](https://github.com/m-bonanno/monster-oven/issues/13).
 95. **While the journal cannot be read, three stations say "Non si sa" under the notice.** Asked "Quando il diario non si legge, sotto l'avviso tre stazioni dicono «Non si sa». Ti va bene?", they answered "Sì, va bene". It is built with [issue 20](https://github.com/m-bonanno/monster-oven/issues/20).
 96. **While a repository's rules wait to be confirmed again, a session already at work finishes, and nothing new begins.** "Sì, chi sta già lavorando finisce". Its merge still needs the owner's yes. For [issue 12](https://github.com/m-bonanno/monster-oven/issues/12).
+97. **The words of the pages that add a repository and show its profile stay as they were proposed**, with the notice for a list that is not whole: "Questo elenco non è completo: un'organizzazione chiede di accedere con il suo single sign-on, e finché non lo fai GitHub non mostra i suoi repository." Asked "Le parole nuove della pagina ti vanno bene?", they answered "Sì, vanno bene", over a shorter notice. Built with [issue 50](https://github.com/m-bonanno/monster-oven/issues/50).
+98. **Names of files, code and what a script prints are always in English, in private folders too.** "in inglese sempre nomi e codice [...] scrivilo come regola strict". Asked whether to add it to `CLAUDE.md`, they answered "Sì, aggiungila", over "No, lascia così".
