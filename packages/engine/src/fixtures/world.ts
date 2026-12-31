@@ -13,7 +13,9 @@ export interface World {
   /** How many acts were done for each decision. */
   readonly count: (decision: string) => number;
   readonly asked: () => number;
-  /** Does what it was asked and has not done yet. */
+  /** How many acts it was asked for and has not done yet. */
+  readonly owes: () => number;
+  /** Does them. */
   readonly doLate: () => void;
   readonly close: () => Promise<void>;
 }
@@ -55,6 +57,7 @@ export async function openWorld(): Promise<World> {
     lies: false,
     count: (decision) => done.filter((one) => one.decision === decision).length,
     asked: () => asked,
+    owes: () => late.length,
     doLate: () => {
       for (const doIt of late.splice(0)) doIt();
     },

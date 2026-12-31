@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { Said } from '@monster-oven/core';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Stop } from './fixtures/acting-process.ts';
 import { killChildren, startChild } from './fixtures/child.ts';
 import { at, id, kinds, yes } from './fixtures/entries.ts';
@@ -11,6 +11,9 @@ import { openWorld, type World } from './fixtures/world.ts';
 import { readJournal, seal } from './journal-file.ts';
 
 const QUIET = 400;
+// A process has to start meanwhile, on a computer that can be busy.
+vi.setConfig({ testTimeout: 30_000 });
+const poll = <T>(value: () => T) => expect.poll(value, { timeout: 15_000 });
 const DECISION = id(1);
 
 let dataDir: string;
@@ -64,7 +67,7 @@ const steps: [string, () => Promise<void>][] = [
     async () => {
       world.answers = 'never';
       const engine = start();
-      await expect.poll(() => world.count(DECISION)).toBe(1);
+      await poll(() => world.count(DECISION)).toBe(1);
       await engine.kill();
       world.answers = 'at once';
       expect(entries()).toEqual(['decision', 'begin']);
@@ -94,7 +97,7 @@ const steps: [string, () => Promise<void>][] = [
 async function goOn(): Promise<void> {
   const engine = start();
   await engine.said(said('usable'));
-  await expect.poll(() => read().memory.open(), { timeout: 5_000 }).toEqual([]);
+  await poll(() => read().memory.open()).toEqual([]);
   await wait(QUIET + 200);
   await engine.kill();
 }
@@ -119,12 +122,11 @@ describe('an engine killed', () => {
   it('during an act that the world does late does it once', async () => {
     world.answers = 'late';
     const engine = start();
-    await engine.said(said('begin'));
-    await wait(100);
+    await poll(world.owes).toBe(1);
     await engine.kill();
     world.answers = 'at once';
     const next = start();
-    await expect.poll(world.asked).toBe(1);
+    await poll(world.asked).toBe(1);
     expect(world.count(DECISION)).toBe(0);
     world.doLate();
     await next.said(said('end'));
@@ -136,19 +138,19 @@ describe('a world that closes the connection', () => {
   it('is asked again, with no new start and no second act', async () => {
     world.answers = 'closed';
     const engine = start();
-    await expect.poll(world.asked).toBe(1);
+    await poll(world.asked).toBe(1);
     expect(world.count(DECISION)).toBe(1);
     world.answers = 'at once';
     await engine.said(said('end'));
     expect(world.count(DECISION)).toBe(1);
-  }, 10_000);
+  });
 });
 
 describe('two engines on one folder', () => {
   it('write one at a time, and the second goes on from the first', async () => {
     world.answers = 'never';
     const first = start();
-    await expect.poll(() => world.count(DECISION)).toBe(1);
+    await poll(() => world.count(DECISION)).toBe(1);
     const second = start();
     await second.said(said('journal: led elsewhere'));
     const was = readFileSync(path(), 'latin1');

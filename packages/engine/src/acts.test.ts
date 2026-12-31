@@ -509,6 +509,40 @@ describe('a decision', () => {
     expect(count(id(1))).toBe(1);
   });
 
+  it('is not forgotten when its thing is freed as it is found busy', async () => {
+    const { acts } = await start([firstAfterYes, second]);
+    for (let steps = 0; steps < 12; steps++) {
+      const on = thing(100 + steps);
+      const did = Promise.withResolvers<Did>();
+      const meant = Promise.withResolvers<Meant>();
+      world.doing = (kind) => (kind === 'second' ? did.promise : { outcome: 'done' });
+      world.means = () => meant.promise;
+      const other = acts.run(second, { on });
+      acts.decide(yes(100 + steps, on));
+      await later(0);
+      meant.resolve(true);
+      for (let step = 0; step < steps; step++) await Promise.resolve();
+      did.resolve({ outcome: 'done' });
+      await other;
+      await later(0);
+      expect([steps, count(id(100 + steps))]).toEqual([steps, 1]);
+    }
+  });
+
+  it('that waits for its thing begins nothing once stopped', async () => {
+    const { acts } = await start([firstAfterYes, second]);
+    const answer = Promise.withResolvers<Did>();
+    world.doing = (kind) => (kind === 'second' ? answer.promise : { outcome: 'done' });
+    const other = acts.run(second, { on: thing() });
+    acts.decide(yes(1));
+    await later(0);
+    acts.stop();
+    answer.resolve({ outcome: 'done' });
+    await other;
+    await later(0);
+    expect(count(id(1))).toBe(0);
+  });
+
   it('waits while it cannot be known whether it still holds, also after a new start', async () => {
     world.means = () => 'unreachable';
     const engine = await start([firstAfterYes]);

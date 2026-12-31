@@ -278,14 +278,13 @@ export function createActs(options: {
       lookedAt.delete(pair);
       const input = kind.inputOf?.(decision, journal.memory().actsFor(id));
       const key = thingKey(kind.on(input));
-      const ran = await perform(kind, input, id);
-      if (!ran.begun && ran.why === 'busy' && mine === round) {
+      if (isBusy(key)) {
         const waiting = waitingForThing.get(key) ?? new Map<string, () => void>();
         waitingForThing.set(key, waiting);
         waiting.set(pair, () => {
           alone(kind, follow(decision, kind));
         });
-      }
+      } else await perform(kind, input, id);
       return;
     }
     lookedAt.delete(pair);
@@ -351,6 +350,7 @@ export function createActs(options: {
       stopped = true;
       round++;
       dropTimers();
+      waitingForThing.clear();
     },
   };
 }

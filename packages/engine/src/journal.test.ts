@@ -100,8 +100,8 @@ describe('a journal', () => {
     };
     const journal = await start({ files });
     add(journal, begin(1));
-    // On Linux the folder is flushed too, or a loss of power could take the file's name away.
-    expect(seen).toEqual(['write', 'flush', ...(process.platform === 'win32' ? [] : ['flush'])]);
+    // On Linux the folder is flushed first, or a loss of power could take the file's name away.
+    expect(seen).toEqual([...(process.platform === 'win32' ? [] : ['flush']), 'write', 'flush']);
     expect(journal.memory().open()).toHaveLength(1);
   });
 
