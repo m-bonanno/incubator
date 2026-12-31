@@ -1,1 +1,1 @@
-export * from './guard.ts';
+export { startEngine, type Engine } from './engine.ts';
