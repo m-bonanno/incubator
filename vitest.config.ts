@@ -27,6 +27,8 @@ export default defineConfig({
       exclude: [
         '**/*.test.{ts,tsx}',
         '**/index.ts',
+        // Programs that the tests start: they run in processes of their own.
+        '**/fixtures/**',
         // These run only in a browser or in Electron: the tests of the real app prove them.
         'packages/page/src/bootstrap.ts',
         'packages/page/src/main.tsx',

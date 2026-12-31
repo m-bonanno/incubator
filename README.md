@@ -27,6 +27,7 @@ It runs on your computer, with the Claude Code and the GitHub sign-in you alread
 | [ADR 0001](./docs/adr/0001-a-program-on-the-computer.md)          | Why a program on the computer                             |
 | [ADR 0002](./docs/adr/0002-a-closed-environment-on-windows.md)    | Where a session runs on Windows, closed off from the rest |
 | [ADR 0003](./docs/adr/0003-the-engine-the-page-and-the-window.md) | How the engine, the page and the window hold together     |
+| [ADR 0005](./docs/adr/0005-the-journal.md)                        | How nothing is lost, or done twice, after a stop          |
 | [How we work](./docs/development/git-flow.md)                     | Branches, reviews, releases                               |
 
 ## Develop
