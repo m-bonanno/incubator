@@ -49,10 +49,6 @@ The rules it follows: [the flow](./flow.md).
 
 ## Open for the owner
 
-- **Whether the owner reads the drafts of the issues** that come out of an idea, before they are created on GitHub. Recommended: yes.
-- **Which model for the steps that [decision 24](./decisions.md) does not name**: the interview, the hardening, the split into tasks, trying the change, the review, the PR's text. Recommended: Sonnet to try the change and to write the PR's text, Opus for the others.
-- **Who answers what `self-review` finds.** The skill asks the author about each finding, unless it is told `autoaccept`. Recommended: `autoaccept`, which still asks before a fix that would reshape the change.
-- **Whether a PR can be merged while its issue has a new text that the owner has not read.** Recommended: no.
 - **How many sessions at once.** The owner named three repositories together. On their computer, more than two sessions that run test suites together made the suites fail from the load. Leaning on each repository's CI for the heavy suites may lift that: to be measured.
 - **How the phone reaches the page**: a private network app, free for one person, is the likely way. Not tried.
 - **How a repository receives the shared rules**: copied in by a pull request, or read from here.
