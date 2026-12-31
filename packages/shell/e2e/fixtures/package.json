@@ -1,0 +1,7 @@
+{
+  "name": "monster-oven-with-another-engine",
+  "productName": "Monster Oven",
+  "private": true,
+  "type": "module",
+  "main": "main.ts"
+}

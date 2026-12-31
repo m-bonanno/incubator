@@ -11,6 +11,16 @@ export default defineConfig({
           server: { deps: { inline: [/@viraui/] } },
         },
       },
+      {
+        test: {
+          name: 'app',
+          include: ['packages/shell/e2e/**/*.e2e.test.ts'],
+          globalSetup: 'packages/shell/e2e/global-setup.ts',
+          fileParallelism: false,
+          testTimeout: 60_000,
+          hookTimeout: 60_000,
+        },
+      },
     ],
     coverage: {
       include: ['packages/*/src/**/*.{ts,tsx}'],
