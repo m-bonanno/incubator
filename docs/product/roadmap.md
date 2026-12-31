@@ -37,6 +37,7 @@ The rules it follows: [the flow](./flow.md).
 - 🟡 The factory, still when nothing runs, with the cards that can be moved. Today: its six stations, empty
 - ⬜ One session up close
 - ⬜ What waits for the owner
+- ⬜ "Il tuo account": the sign-ins, the settings and the true numbers in one place ([issue 44](https://github.com/m-bonanno/monster-oven/issues/44))
 - ⬜ The first opening: Claude Code, then GitHub
 
 ## 3. One flow for every repository
