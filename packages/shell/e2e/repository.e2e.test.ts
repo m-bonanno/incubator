@@ -53,6 +53,12 @@ const told = (page: Page, name: string) =>
     .filter({ has: page.getByText(name, { exact: true }) })
     .locator('dd');
 
+/** In the menu beside the name of the repository. */
+async function act(page: Page, name: string): Promise<void> {
+  await page.getByRole('button', { name: 'Azioni per' }).click();
+  await page.getByRole('menuitem', { name }).click();
+}
+
 async function stations(app: OpenedApp): Promise<Page> {
   const page = await app.page();
   await page.getByRole('list', { name: 'Stazioni' }).waitFor();
@@ -127,7 +133,7 @@ describe('adding a repository', () => {
 
     const second = await openApp({ github: github(SHOP), userData });
     page = await stations(second);
-    await page.getByText('Nessun repository ancora').waitFor();
+    await page.getByText('Aggiungi il primo repository').waitFor();
     await openForm(page, 'made-up-shop');
     await pick(page, 'Come si unisce', 'Commit di unione');
     await pick(page, 'Quando esce una versione', 'A mano');
@@ -135,20 +141,22 @@ describe('adding a repository', () => {
     await page.getByRole('checkbox', { name: 'Coverage' }).click();
     await button(page, 'Conferma e aggiungi').click();
     await line(page, 'made-up-shop').waitFor();
-    await page.getByText('Letto alle').nth(1).waitFor();
-    expect(await page.locator('ol[aria-label="Stazioni"] > li').allInnerTexts()).toEqual([
-      expect.stringMatching(/^Issue\s+Vuota\s+Letto alle \d\d:\d\d$/),
-      expect.stringMatching(/^Preparazione\s+Vuota$/),
-      expect.stringMatching(/^Lavoro\s+Vuota$/),
-      expect.stringMatching(/^Controlli\s+Vuota\s+Letto alle \d\d:\d\d$/),
-      expect.stringMatching(/^Il tuo OK\s+Vuota$/),
-      expect.stringMatching(/^Unite e rilasciate\s+Vuota$/),
+    await page.getByText('Letto alle').waitFor();
+    expect(await page.getByRole('heading', { level: 1 }).innerText()).toBe('made-up-shop');
+    const boxes = page.getByRole('list', { name: 'Stazioni' }).getByRole('listitem');
+    expect(await boxes.allInnerTexts()).toEqual([
+      expect.stringMatching(/^Issue\s.*\sNessuna issue aperta$/s),
+      expect.stringMatching(/^Preparazione\s.*\sNiente qui$/s),
+      expect.stringMatching(/^Lavoro\s.*\sNiente qui$/s),
+      expect.stringMatching(/^Controlli\s.*\sNessuna PR aperta$/s),
+      expect.stringMatching(/^Il tuo OK\s.*\sNiente qui$/s),
+      expect.stringMatching(/^Unite e rilasciate\s+La versione la fai uscire tu\s.*ancora$/s),
     ]);
     await close(second);
 
     const third = await openApp({ github: github(SHOP), userData });
     page = await stations(third);
-    await button(page, 'Vedi il profilo').click();
+    await act(page, 'Vedi il profilo');
     await page.getByRole('heading', { name: 'Il profilo di acme/made-up-shop' }).waitFor();
     await page.getByRole('heading', { name: 'Da controllare' }).waitFor();
     const chosen = (name: string) => page.getByRole('combobox', { name });
@@ -235,19 +243,33 @@ describe('adding a repository', () => {
     await expect.poll(focused).toBe(ADD);
 
     await page.reload();
-    await tabTo('button', 'Vedi il profilo');
+    const menu = 'Azioni per acme/made-up-shop';
+    const onMenu = () => page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+    const onItem = (name: string) =>
+      expect
+        .poll(async () => {
+          if ((await focused()) !== name) await press('ArrowDown');
+          return focused();
+        })
+        .toBe(name);
+    await tabTo('button', menu);
+    await press('Enter');
+    await onItem('Vedi il profilo');
     await press('Enter');
     await page.getByRole('heading', { name: 'Il profilo di' }).waitFor();
     await tabTo('button', 'Indietro');
     await press('Enter');
-    await expect.poll(focused).toBe('Vedi il profilo');
-    await press('Tab');
+    await expect.poll(onMenu).toBe(menu);
+    await press('Enter');
+    await onItem('Togli');
     await press('Enter');
     const dialog = page.getByRole('dialog', { name: 'Togliere acme/made-up-shop?' });
     await dialog.waitFor();
     await press('Escape');
     await dialog.waitFor({ state: 'hidden' });
-    await expect.poll(focused).toBe('Togli');
+    await expect.poll(onMenu).toBe(menu);
+    await press('Enter');
+    await onItem('Togli');
     await press('Enter');
     await dialog.waitFor();
     const takeOff = dialog.getByRole('button', { name: 'Togli' });
@@ -256,7 +278,7 @@ describe('adding a repository', () => {
       await press('Tab');
     }
     await press('Enter');
-    await page.getByText('Nessun repository ancora').waitFor();
+    await page.getByText('Aggiungi il primo repository').waitFor();
     await expect.poll(focused).toBe(ADD);
   });
 });
@@ -278,9 +300,9 @@ describe('what is kept on the computer', () => {
 
     const again = await openApp({ github: github(SHOP), userData });
     const opened = await stations(again);
-    await button(opened, 'Togli').click();
+    await act(opened, 'Togli');
     await opened.getByRole('dialog').getByRole('button', { name: 'Togli' }).click();
-    await opened.getByText('Nessun repository ancora').waitFor();
+    await opened.getByText('Aggiungi il primo repository').waitFor();
     await close(again);
     for (const name of names) expect(await filesWith(userData, name)).toEqual([]);
   });
@@ -295,10 +317,12 @@ describe('what is kept on the computer', () => {
     await rename(file, join(userData, 'aside.json'));
     await writeFile(file, '{ "made up');
     const again = await openApp({ github: github(SHOP), userData });
-    const page = await stations(again);
+    const page = await again.page();
     await page.getByText('I profili salvati non si possono leggere').waitFor();
     expect(await page.locator('main').innerText()).toContain(file);
-    expect(await page.locator('body').innerText()).not.toMatch(/Nessun repository|Vuota/);
+    expect(await page.locator('body').innerText()).not.toMatch(
+      /primo repository|Niente qui|Nessun/,
+    );
     expect(await page.locator('button').count()).toBe(0);
     expect(await readFile(file, 'utf8')).toBe('{ "made up');
 

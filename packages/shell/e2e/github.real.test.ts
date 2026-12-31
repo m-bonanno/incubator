@@ -26,7 +26,7 @@ async function gh(...args: string[]): Promise<string[]> {
 async function askMine(env: Record<string, string> = {}) {
   const app = await openApp({ github: 'real', env });
   const page = await app.page();
-  await page.getByText('Nessun repository ancora').waitFor();
+  await page.getByText('Aggiungi il primo repository').waitFor();
   const answer = await page.evaluate(async () => {
     const response = await fetch('/api/mine');
     return (await response.json()) as {
@@ -237,7 +237,14 @@ it('shows the open issues of this repository', async () => {
   await page.getByRole('option', { name: 'Un commit per PR' }).click();
   await page.getByRole('button', { name: 'Conferma e aggiungi' }).click();
   const [open = ''] = await gh('api', 'repos/m-bonanno/monster-oven', '--jq', '.open_issues_count');
-  const lines = page.locator('ol[aria-label="Stazioni"] li li');
   // GitHub counts the issues and the pull requests together.
-  await expect.poll(() => lines.count(), { timeout: 20_000 }).toBe(Number(open));
+  const sum = async () => {
+    const words = await page.locator('header').innerText();
+    const [issues, pulls] = [/(\S+) issue apert/, /(\S+) PR apert/].map(
+      (of) => of.exec(words)?.[1],
+    );
+    const numberOf = (told = '') => (/^nessuna$/i.test(told) ? 0 : Number(told.replace('.', '')));
+    return numberOf(issues) + numberOf(pulls);
+  };
+  await expect.poll(sum, { timeout: 20_000 }).toBe(Number(open));
 });

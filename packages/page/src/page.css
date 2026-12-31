@@ -1,0 +1,26 @@
+/* The frame of the app, which ViraUI does not own, and the font of the titles. */
+:root {
+  --font-family-heading: 'Bricolage Grotesque Variable';
+  --font-heading-weight: 700;
+}
+
+/* The same height with a number beside the name and without. */
+.choice {
+  min-block-size: 2.5rem;
+}
+
+@media (min-width: 64em) {
+  .shell {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    min-block-size: 100dvh;
+  }
+
+  .sidebar {
+    position: sticky;
+    inset-block-start: 0;
+    block-size: 100dvh;
+    box-sizing: border-box;
+    overflow-y: auto;
+  }
+}

@@ -111,7 +111,7 @@ export function AddRepository({
   onAdded,
 }: {
   readonly onLeave: () => void;
-  readonly onAdded: () => void;
+  readonly onAdded: (id: number) => void;
 }) {
   const [mine, setMine] = useState<Mine>();
   const [problem, setProblem] = useState<Problem>();
@@ -136,7 +136,9 @@ export function AddRepository({
         onBack={() => {
           setOne(undefined);
         }}
-        onConfirmed={onAdded}
+        onConfirmed={() => {
+          onAdded(one.id);
+        }}
       />
     );
   }

@@ -12,6 +12,8 @@ import {
 } from './open-app.ts';
 
 const NAMES = ['Issue', 'Preparazione', 'Lavoro', 'Controlli', 'Il tuo OK', 'Unite e rilasciate'];
+const NUMBERED = NAMES.map((name, at) => `${String(at + 1)}. ${name}`);
+const FIRST = 'Aggiungi il primo repository';
 
 describe('the page of the real app', () => {
   let app: OpenedApp;
@@ -20,20 +22,18 @@ describe('the page of the real app', () => {
   beforeAll(async () => {
     app = await openApp();
     page = await app.page();
-    await page.getByText('Nessun repository ancora').waitFor();
+    await page.getByText('Aggiungi il primo repository').waitFor();
   });
   afterAll(cleanUp);
 
-  it('shows the logo, the name and the six stations, empty, with no number and one control', async () => {
-    expect(await page.getByRole('heading', { level: 1 }).innerText()).toBe('Monster Oven');
+  it('shows the logo and the six steps, claims nothing of them, and has one control', async () => {
+    expect(await page.getByRole('heading', { level: 1 }).innerText()).toBe(FIRST);
     expect(
-      await page.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth > 0),
+      await page.locator('main img').evaluate((image: HTMLImageElement) => image.naturalWidth > 0),
     ).toBe(true);
     const stations = await page.locator('ol > li').allInnerTexts();
-    expect(stations.map((text) => text.split(/\s*\n\s*/))).toEqual(
-      NAMES.map((name) => [name, 'Vuota']),
-    );
-    expect(await page.locator('body').innerText()).not.toMatch(/\d/);
+    expect(stations.map((text) => text.split(/\s*\n\s*/)[0])).toEqual(NUMBERED);
+    expect(await page.locator('body').innerText()).not.toMatch(/Niente qui|Nessun|Letto/);
     const controls = page.locator('button, a, input, select, textarea, [tabindex]');
     expect(await controls.allInnerTexts()).toEqual(['Aggiungi un repository']);
   });
@@ -45,16 +45,35 @@ describe('the page of the real app', () => {
     const byId = new Map(nodes.map((node) => [node.nodeId, node]));
     const named = (role: string) =>
       nodes.filter((node) => !node.ignored && node.role?.value === role);
-    const headings = (id: string): unknown[] => {
+    const words = (id: string): unknown[] => {
       const node = byId.get(id);
-      if (node?.role?.value === 'heading') return [node.name?.value];
-      return (node?.childIds ?? []).flatMap(headings);
+      if (node?.role?.value === 'StaticText') return [node.name?.value];
+      return (node?.childIds ?? []).flatMap(words);
     };
 
     expect(named('list').map((node) => node.name?.value as unknown)).toEqual(['Stazioni']);
-    expect(named('listitem').map((node) => headings(node.nodeId))).toEqual(
-      NAMES.map((name) => [name]),
-    );
+    expect(named('listitem').map((node) => words(node.nodeId)[0])).toEqual(NUMBERED);
+  });
+
+  it('has the font of its titles, served by the app itself', async () => {
+    const fonts = await page.evaluate(async () => {
+      await document.fonts.ready;
+      const title = document.querySelector('h1');
+      return {
+        family: title && getComputedStyle(title).fontFamily,
+        loaded: [...document.fonts]
+          .filter(({ status }) => status === 'loaded')
+          .map(({ family }) => family.replaceAll('"', '')),
+        hosts: performance
+          .getEntriesByType('resource')
+          .filter(({ name }) => name.endsWith('.woff2'))
+          .map(({ name }) => new URL(name).host === location.host),
+      };
+    });
+    expect(fonts.family).toContain('Bricolage Grotesque Variable');
+    expect(fonts.loaded).toContain('Bricolage Grotesque Variable');
+    expect(fonts.hosts.length).toBeGreaterThanOrEqual(2);
+    expect(fonts.hosts).not.toContain(false);
   });
 
   it('is light or dark as the computer is set', async () => {
@@ -105,7 +124,7 @@ describe('the page of the real app', () => {
     });
     await page.waitForTimeout(500);
     expect(page.url()).toBe(address);
-    expect(await page.getByText('Nessun repository ancora').isVisible()).toBe(true);
+    expect(await page.getByText('Aggiungi il primo repository').isVisible()).toBe(true);
     expect(
       await app.electron.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length),
     ).toBe(1);
@@ -145,7 +164,7 @@ describe('the page of the real app', () => {
           const { top, bottom, left, right } = item.getBoundingClientRect();
           const inside =
             top >= 0 && left >= 0 && bottom <= innerHeight && right <= document.body.clientWidth;
-          return inside ? [item.querySelector('h2')?.textContent] : [];
+          return inside ? [(item as HTMLElement).innerText.split('\n')[0]] : [];
         }),
       );
     await expect.poll(async () => (await wholly()).length).toBeLessThan(NAMES.length);
@@ -155,7 +174,7 @@ describe('the page of the real app', () => {
       await page.waitForTimeout(100);
       for (const name of await wholly()) seen.add(name);
     }
-    expect([...seen].sort()).toEqual([...NAMES].sort());
+    expect([...seen].sort()).toEqual([...NUMBERED].sort());
 
     const focused = () => page.evaluate(() => document.activeElement?.textContent);
     for (let press = 0; press < 3; press += 1) {
@@ -185,7 +204,7 @@ describe('the page of the real app', () => {
       expect(authorization).toBe(`Bearer ${secret}`);
     }
 
-    await page.getByText('Nessun repository ancora').waitFor();
+    await page.getByText('Aggiungi il primo repository').waitFor();
     const served = await (await fetch(page.url())).text();
     expect(served).toContain('Monster Oven');
     expect(served).not.toContain(secret);
@@ -219,7 +238,7 @@ describe('the start of the real app', () => {
       engine: 'env-engine.ts',
       env: { ANTHROPIC_API_KEY: 'made-up', MADE_UP_VARIABLE: 'made-up' },
     });
-    await (await app.page()).getByText('Nessun repository ancora').waitFor();
+    await (await app.page()).getByText('Aggiungi il primo repository').waitFor();
     expect(await app.electron.evaluate(() => process.env.MADE_UP_VARIABLE)).toBe('made-up');
     const names = /The engine has (\[.*\])\./.exec(app.log())?.[1];
     // The person who runs the tests can have set these.
