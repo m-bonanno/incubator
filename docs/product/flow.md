@@ -26,7 +26,7 @@ The owner writes an idea in Monster Oven, and a session interviews them on it wi
 ## Two sizes
 
 - **Full**: everything, unless the owner says otherwise.
-- **Short**: a small fix. It skips Preparation. If it turns out to be larger, it stops and becomes full. So does one that is sent back, or whose issue brings a change of behaviour: both go through a plan.
+- **Short**: a small fix. It skips Preparation. If it turns out to be larger, it stops and becomes full. So does one that is sent back, or whose issue brings a change of behaviour: both go through a plan, since decisions 28 and 29 make no exception for short work.
 
 The owner sets the size when marking the issue. An issue written by someone else is always full.
 
@@ -48,7 +48,7 @@ The steps of Preparation and Work are the skills of [agent-toolkit](../../.claud
 **Between the gates and the PR**, in this order:
 
 1. When a page or the engine changes, it is tried for real. This comes before the review, so that what it makes change is reviewed too.
-2. The review is `self-review`, with fresh eyes, three rounds at most.
+2. The review is `self-review`, with fresh eyes, three rounds at most. Who answers what it finds is [open](./roadmap.md#open-for-the-owner).
 3. `handover` writes the PR's text.
 
 **A plan that fits in one PR is executed directly**, without splitting it, and that PR closes the issue.
@@ -116,7 +116,7 @@ An issue can be written by anyone, and a session reads it. So:
 1. A session runs in a closed environment, where it reaches its own copy of one repository and nothing else of the computer. Without it, no session starts.
 2. A session has no GitHub credential. It never pushes, approves or merges: the program does.
 3. The program never runs a repository's own scripts outside that environment, its git hooks included.
-4. Marking an issue fixes the text that was read. If the text changes while the issue waits in the queue, it goes back to triage. Once the work has begun, a new text reaches a session only after the owner has read it and said whether it is a detail or a change of behaviour.
+4. Marking an issue fixes the text that was read. If the text changes while the issue waits in the queue, it goes back to triage. Once the work has begun, a new text reaches a session only after the owner has read it and said whether it is a detail or a change of behaviour. Until then the session has only the text that was read.
 5. A change to the rules of the work (`.github`, `.claude`, `CLAUDE.md`, hooks, package scripts, lockfiles) stops before it takes effect, and is shown to the owner alone.
 6. The page answers only to this computer and to the devices the owner paired, never by address alone.
 7. What a session writes for the public is searched for private data before it leaves the computer.
