@@ -8,7 +8,7 @@ import {
   type MadeUp,
 } from '../../engine/src/fixtures/made-up-github.ts';
 import { filesWith } from './files.ts';
-import { cleanUp, openApp, type OpenedApp } from './open-app.ts';
+import { cleanUp, NARROW, openApp, pageOf, type OpenedApp } from './open-app.ts';
 import { leftAfter } from './processes.ts';
 import type { Scenario } from './stand-in/make.ts';
 
@@ -65,7 +65,7 @@ const confirm = (page: Page) => page.getByRole('button', { name: 'Conferma e agg
 
 async function withShop(): Promise<{ readonly app: OpenedApp; readonly page: Page }> {
   const app = await openApp({ github: github(SHOP, SITE) });
-  const page = await app.page();
+  const page = await pageOf(app);
   await openForm(page, 'made-up-shop');
   await confirm(page);
   await page.getByRole('link', { name: 'Made-up title of an issue' }).waitFor();
@@ -164,7 +164,7 @@ describe('when GitHub cannot be read any more', () => {
     await close(app);
 
     const again = await openApp({ github: NO_NETWORK, userData: app.userData });
-    const opened = await again.page();
+    const opened = await pageOf(again);
     await opened.getByText('GitHub non si raggiunge').waitFor();
     for (const name of ['Issue', 'Controlli'])
       expect(await station(opened, name).innerText()).toMatch(/Non ancora letto$/);
@@ -187,7 +187,7 @@ const MANY: MadeUp = {
 describe('the place of the stations', () => {
   it('is three above and three below, and one under the other where there is no room', async () => {
     const app = await openApp({ github: github(MANY) });
-    const page = await app.page();
+    const page = await pageOf(app);
     await openForm(page, 'averylongname');
     await confirm(page);
     await page.getByRole('link').first().waitFor();
@@ -220,9 +220,7 @@ describe('the place of the stations', () => {
     const fits = () =>
       page.evaluate(() => document.documentElement.scrollWidth <= document.body.clientWidth);
     expect(await fits()).toBe(true);
-    await app.electron.evaluate(({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows()[0]?.setSize(480, 600);
-    });
+    await page.setViewportSize(NARROW);
     await page.getByRole('combobox', { name: 'Repository' }).waitFor();
     const narrow = Object.values(await places());
     expect(new Set(narrow.map(({ x }) => x)).size).toBe(1);
@@ -250,7 +248,7 @@ describe('the place of the stations', () => {
   });
 
   it('changes with the repository that is chosen, from the sidebar and from the list', async () => {
-    const { app, page } = await withShop();
+    const { page } = await withShop();
     await openForm(page, 'made-up-site');
     await confirm(page);
     const title = page.getByRole('heading', { level: 1 });
@@ -274,9 +272,7 @@ describe('the place of the stations', () => {
     await expect.poll(() => title.innerText()).toBe('made-up-shop');
     expect(await focused()).toBe('none');
 
-    await app.electron.evaluate(({ BrowserWindow }) => {
-      BrowserWindow.getAllWindows()[0]?.setSize(480, 600);
-    });
+    await page.setViewportSize(NARROW);
     await page.getByRole('combobox', { name: 'Repository' }).click();
     await page.getByRole('option', { name: 'made-up-site' }).click();
     await expect.poll(() => title.innerText()).toBe('made-up-site');

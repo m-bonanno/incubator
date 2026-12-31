@@ -14,3 +14,5 @@ Read before every push. An entry is one or two sentences: the rule, and where it
 - An empty `env` given to Electron's `utilityProcess.fork` hands the process the app's whole environment, keys and tokens included: always give it one variable at least (issue 11, 31 December 2026).
 - Playwright adds `--no-sandbox` to Electron on Linux unless `chromiumSandbox: true` is passed, so a green test can have run without the sandbox (same issue).
 - Playwright's `reducedMotion` does not reach an SVG inside an `<img>`: it moves in the test even where the browser would keep it still. Start Chromium with `--force-prefers-reduced-motion` to test it (issue 45, 31 December 2026).
+- A window is never larger than its screen, and the screen of GitHub's Windows computer is small: a test of the page that rests on the window's first size passes here and fails there. Give the page its size with `pageOf` (issue 59, 31 December 2026).
+- On a ViraUI menu that is still opening, Playwright's click fails, scrolls and tries again, and the scroll closes the menu: turn the movement off with `reducedMotion` (same issue).

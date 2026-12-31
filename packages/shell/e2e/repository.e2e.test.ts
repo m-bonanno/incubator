@@ -11,7 +11,7 @@ import {
   type MadeUp,
 } from '../../engine/src/fixtures/made-up-github.ts';
 import { filesWith } from './files.ts';
-import { cleanUp, openApp, type OpenedApp } from './open-app.ts';
+import { cleanUp, NARROW, openApp, pageOf, type OpenedApp } from './open-app.ts';
 import { leftAfter } from './processes.ts';
 import type { Reply, Scenario } from './stand-in/make.ts';
 
@@ -59,8 +59,8 @@ async function act(page: Page, name: string): Promise<void> {
   await page.getByRole('menuitem', { name }).click();
 }
 
-async function stations(app: OpenedApp): Promise<Page> {
-  const page = await app.page();
+async function stations(app: OpenedApp, size?: typeof NARROW): Promise<Page> {
+  const page = await pageOf(app, size);
   await page.getByRole('list', { name: 'Stazioni' }).waitFor();
   return page;
 }
@@ -283,6 +283,42 @@ describe('adding a repository', () => {
   });
 });
 
+describe('in a narrow page', () => {
+  it('a repository is added, chosen and taken off, with nothing out of sight', async () => {
+    const page = await stations(await openApp({ github: github(SHOP, SITE) }), NARROW);
+    const title = page.getByRole('heading', { level: 1 });
+    const list = page.getByRole('combobox', { name: 'Repository' });
+    const fits = () =>
+      page.evaluate(() => document.documentElement.scrollWidth <= document.body.clientWidth);
+
+    await openForm(page, 'made-up-shop');
+    expect(await fits()).toBe(true);
+    await pick(page, 'Come si unisce', 'Un commit per PR');
+    await button(page, 'Conferma e aggiungi').click();
+    await expect.poll(() => title.innerText()).toBe('made-up-shop');
+    expect(await page.getByRole('list', { name: 'Repository' }).count()).toBe(0);
+    await openForm(page, 'made-up-site');
+    await button(page, 'Conferma e aggiungi').click();
+    await expect.poll(() => title.innerText()).toBe('made-up-site');
+    expect(await fits()).toBe(true);
+
+    for (const [option, words] of [
+      ['Tutti', 'Tutti i repository'],
+      ['made-up-shop', 'made-up-shop'],
+    ] as const) {
+      await list.click();
+      await page.getByRole('option', { name: option }).click();
+      await expect.poll(() => title.innerText()).toBe(words);
+    }
+    for (const left of ['made-up-site', 'Aggiungi il primo repository']) {
+      await act(page, 'Togli');
+      await page.getByRole('dialog').getByRole('button', { name: 'Togli' }).click();
+      await expect.poll(() => title.innerText()).toBe(left);
+    }
+    expect(await fits()).toBe(true);
+  });
+});
+
 describe('what is kept on the computer', () => {
   it('is in one file, and in none after it is taken off', async () => {
     const names = ['made-up-shop', 'Made-up check'];
@@ -317,7 +353,7 @@ describe('what is kept on the computer', () => {
     await rename(file, join(userData, 'aside.json'));
     await writeFile(file, '{ "made up');
     const again = await openApp({ github: github(SHOP), userData });
-    const page = await again.page();
+    const page = await pageOf(again);
     await page.getByText('I profili salvati non si possono leggere').waitFor();
     expect(await page.locator('main').innerText()).toContain(file);
     expect(await page.locator('body').innerText()).not.toMatch(
