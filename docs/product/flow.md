@@ -1,6 +1,6 @@
 # The flow
 
-**Status: proposed on 30 December 2026, for the owner's word.** What the owner already decided is in [decisions](./decisions.md). Nothing here is built yet.
+**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Nothing here is built yet.
 
 One flow for one repository or for several. Each repository has its own line of stations. The places where sessions work are shared.
 
@@ -29,7 +29,7 @@ The owner sets the size when marking the issue. An issue written by someone else
 | **Your OK**             | Nothing. It waits                                                                                                                              | The owner approves, or sends it back                                                       |
 | **Merged and released** | The program merges. The repository's own release follows                                                                                       | A tag holds the commit, or the change is of a type that releases nothing (`docs`, `chore`) |
 
-The steps of Preparation and Work are the skills of [agent-toolkit](../../.claude/skills/README.md), each in a new session. **One departure, for the owner to accept**: `execute-plan-tasks` stops after each task so that a person reviews it. Here the yes to the plan lets the tasks follow one another, each with its own proof; the review comes at the end, with fresh eyes, and the owner's at the merge.
+The steps of Preparation and Work are the skills of [agent-toolkit](../../.claude/skills/README.md), each in a new session. **One departure, which the owner accepted**: `execute-plan-tasks` stops after each task so that a person reviews it. Here the yes to the plan lets the tasks follow one another, each with its own proof; the review comes at the end, with fresh eyes, and the owner's at the merge.
 
 **One issue can give several PRs.** Each group of tasks becomes a sub-issue with a PR of its own, so a merged PR closes its part and never the whole issue. A group starts when the groups it depends on are merged, from the updated base. Independent groups can go side by side.
 
