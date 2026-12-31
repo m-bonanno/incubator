@@ -21,6 +21,8 @@ export const italian: Words = {
     notRead: 'Non ancora letto',
     notReadOf: (names) => `Non ancora letto: ${names}`,
     notReadable: 'non si legge',
+    rulesNotRead:
+      'Le regole su GitHub non si sono potute rileggere: un cambiamento può non vedersi ancora.',
     noState: 'Lo stato non si può leggere',
     noProfiles:
       'I profili salvati non si possono leggere. Finché è così non puoi aggiungere repository.',
@@ -91,7 +93,8 @@ export const italian: Words = {
     draft: 'Bozza',
     by: (author) => `di ${author}`,
     noAuthor: 'account cancellato',
-    rules: 'Secondo le regole che hai confermato: se cambiano su GitHub, qui non si vede ancora.',
+    rules:
+      'Secondo le regole che hai confermato e quelle che GitHub ha adesso, rilette circa ogni cinque minuti.',
     green: 'Verde',
     red: 'Rossa',
     waiting: 'In attesa',
@@ -319,6 +322,36 @@ export const italian: Words = {
     leave: 'Se esci adesso',
     leaveAdded: 'Resta il profilo che hai confermato.',
     leaveNew: 'Non si aggiunge niente. Su GitHub non cambia nulla.',
+  },
+
+  changed: {
+    chip: 'Da riconfermare',
+    mark: 'regole da riconfermare',
+    toConfirm: 'Regole da riconfermare',
+    toConfirmOf: (name) => `${name}: regole da riconfermare`,
+    held: (many) =>
+      `Su GitHub ${many === 1 ? 'è cambiata 1 regola' : `sono cambiate ${String(many)} regole`}. Finché non confermi, qui non parte niente di nuovo e niente si unisce.`,
+    see: 'Leggi cosa è cambiato',
+    title: (name) => `Le regole di ${name} sono cambiate`,
+    sentence: 'Su GitHub non sono più come le avevi confermate.',
+    asBefore: 'Su GitHub è tornato tutto come lo avevi confermato: non devi riconfermare niente.',
+    count: (many) => (many === 1 ? '1 regola cambiata' : `${String(many)} regole cambiate`),
+    before: 'Prima',
+    now: 'Adesso',
+    until:
+      'Finché non confermi, in questo repository non parte niente di nuovo e niente si unisce. Issue e PR si leggono ancora.',
+    goesAway: "Se su GitHub torna tutto come prima, l'avviso si toglie da solo.",
+    confirm: 'Conferma le regole nuove',
+    open: 'Apri su GitHub',
+    defaultBranch: 'Ramo predefinito su GitHub',
+    baseGone: 'Non è più su GitHub: scegli un altro ramo',
+    baseRenamed: (to) => `Ora si chiama «${to}»`,
+    added: (names) => `Nuovi: ${names}`,
+    gone: (names) => `Tolti: ${names}`,
+    otherValue: (names) => `Con un altro valore: ${names}`,
+    workflowGone: 'Il workflow non è più su questo ramo',
+    workflowOff: 'Il workflow è spento',
+    canRelease: (files) => `C'è qualcosa di nuovo che può rilasciare: ${files}`,
   },
 
   stopped: {

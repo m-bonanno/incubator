@@ -3,6 +3,7 @@ import {
   originOf,
   whyNotConfirm,
   workflowsOn,
+  type Change,
   type Draft,
   type Facts,
   type Looked,
@@ -13,6 +14,7 @@ import {
 } from '@monster-oven/core';
 import {
   Button,
+  ButtonLink,
   Checkbox,
   CheckboxGroup,
   Chip,
@@ -27,10 +29,12 @@ import {
   Title,
 } from '@viraui/react';
 import { useId, type ReactNode } from 'react';
+import { BeforeAndNow, UntilConfirmed } from './changed-rules.tsx';
 import type { Words } from './languages/english.ts';
 import { useWords } from './languages/speak.tsx';
 import { WholePage } from './whole-page.tsx';
 import {
+  atLeast,
   fileOf,
   notHandled,
   problem as wordsOf,
@@ -41,6 +45,10 @@ import {
 
 export interface ProfileFormProps {
   readonly looked: Looked;
+  /** Those of the base that was confirmed, also while another one is looked at. */
+  readonly changes?: readonly Change[] | undefined;
+  /** The page was opened to confirm again: GitHub can have gone back meanwhile. */
+  readonly toConfirm?: boolean;
   /** The branch that was asked for: until it is read, `looked` is of the one before. */
   readonly base: string;
   readonly draft: Draft;
@@ -58,8 +66,18 @@ export interface ProfileFormProps {
 const entriesOf = <T extends string>(words: Readonly<Record<T, string>>, only: readonly T[]) =>
   only.map((value) => ({ value, label: words[value] }));
 
-export const titleOf = ({ form }: Words, name: string, added: boolean): string =>
-  added ? form.titleAdded(name) : form.titleNew(name);
+/** The title of the page, and the sentence under it. */
+export function headOf(
+  { form, changed }: Words,
+  name: string,
+  is: { readonly added: boolean; readonly changed: boolean; readonly asBefore?: boolean },
+): { readonly title: string; readonly sentence: string } {
+  if (is.changed) return { title: changed.title(name), sentence: changed.sentence };
+  return {
+    title: is.added ? form.titleAdded(name) : form.titleNew(name),
+    sentence: is.asBefore ? changed.asBefore : form.sentence,
+  };
+}
 
 /** All those of the branch: one that is off is shown, and cannot be chosen. */
 export const workflowsToChoose = ({ form }: Words, { workflows }: Facts) =>
@@ -309,16 +327,6 @@ function Told({ name, children }: { readonly name: string; readonly children: Re
   );
 }
 
-/** A number that GitHub told, or as much of it as is known. */
-function atLeast(
-  form: Words['form'],
-  { count, whole }: { readonly count: number; readonly whole: boolean },
-  none: string,
-) {
-  if (count === 0) return whole ? none : form.unknown;
-  return whole ? String(count) : form.atLeast(count);
-}
-
 function RequiredChecks({ looked: { facts, apps } }: { readonly looked: Looked }) {
   const { form } = useWords();
   const { list, whole } = facts.checks;
@@ -406,9 +414,11 @@ function ToldByGitHub({ looked, draft }: ProfileFormProps) {
   );
 }
 
-function Confirm({ looked, base, draft, reading, sending, problem, ...acts }: ProfileFormProps) {
+function Confirm(props: ProfileFormProps & { readonly changed: boolean }) {
+  const { looked, base, draft, reading, sending, problem, changed, ...acts } = props;
   const words = useWords();
   const { form } = words;
+  const again = changed ? words.changed.confirm : form.confirm;
   const reasonId = useId();
   const [first] = whyNotConfirm(looked.facts, draft, looked.offered);
   const stale = reading || acts.onRetry !== undefined || base !== looked.facts.base.name;
@@ -424,8 +434,18 @@ function Confirm({ looked, base, draft, reading, sending, problem, ...acts }: Pr
         aria-describedby={reasonId}
         onClick={acts.onConfirm}
       >
-        {looked.choices ? form.confirm : form.confirmNew}
+        {looked.choices ? again : form.confirmNew}
       </Button>
+      {changed && (
+        <ButtonLink
+          variant="secondary"
+          href={`https://github.com/${looked.name}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {words.changed.open}
+        </ButtonLink>
+      )}
       {acts.onRetry && !reading && (
         <Button variant="secondary" onClick={acts.onRetry}>
           {words.page.again}
@@ -438,18 +458,22 @@ function Confirm({ looked, base, draft, reading, sending, problem, ...acts }: Pr
   );
 }
 
-function Beside({ added }: { readonly added: boolean }) {
+function Beside({ added, changed }: { readonly added: boolean; readonly changed: boolean }) {
   const { form } = useWords();
   return (
     <Stack rowGap="l">
-      <Stack rowGap="s">
-        <Title size="6" render={<h2 />}>
-          {form.next}
-        </Title>
-        <Text size="s" render={<p />}>
-          {form.nextText}
-        </Text>
-      </Stack>
+      {changed ? (
+        <UntilConfirmed />
+      ) : (
+        <Stack rowGap="s">
+          <Title size="6" render={<h2 />}>
+            {form.next}
+          </Title>
+          <Text size="s" render={<p />}>
+            {form.nextText}
+          </Text>
+        </Stack>
+      )}
       <Stack rowGap="s">
         <Title size="6" render={<h2 />}>
           {form.leave}
@@ -465,19 +489,26 @@ function Beside({ added }: { readonly added: boolean }) {
 export function ProfileForm(props: ProfileFormProps) {
   const words = useWords();
   const { form } = words;
-  const { looked, base, reading, onBack } = props;
+  const { looked, base, reading, toConfirm = false, onBack } = props;
+  const { changes = looked.changes ?? [] } = props;
   const { facts } = looked;
   const added = looked.choices !== undefined;
+  const changed = changes.length > 0;
   // What is of another branch, or of none, is not shown as if it were of this one.
   const known = !reading && facts.base.name === base && facts.base.is === 'there';
   return (
     <WholePage
-      title={titleOf(words, looked.name, added)}
-      sentence={form.sentence}
-      beside={<Beside added={added} />}
+      {...headOf(words, looked.name, { added, changed, asBefore: toConfirm })}
+      beside={<Beside added={added} changed={changed} />}
       onBack={onBack}
     >
       <Stack rowGap="l">
+        {changed && (
+          <>
+            <BeforeAndNow changes={changes} />
+            <Separator />
+          </>
+        )}
         <Group title={form.toCheck}>
           <BaseRow {...props} />
           {known && facts.ways.list.length > 1 && <WayRow {...props} />}
@@ -491,7 +522,7 @@ export function ProfileForm(props: ProfileFormProps) {
             <Separator />
           </>
         )}
-        <Confirm {...props} />
+        <Confirm {...props} changed={changed} />
       </Stack>
     </WholePage>
   );

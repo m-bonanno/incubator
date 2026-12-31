@@ -137,7 +137,7 @@ describe('the stations', () => {
     );
     expect(station(page, 'Controlli')).toBe(
       'Controlli GitHub prova la modifica Verde Change 62 PR 62, di made-up-person ' +
-        'Secondo le regole che hai confermato: se cambiano su GitHub, qui non si vede ancora.',
+        'Secondo le regole che hai confermato e quelle che GitHub ha adesso, rilette circa ogni cinque minuti.',
     );
     expect(page.html).toMatch(/<a[^>]* href="https:\/\/github.com\/acme\/shop\/issues\/25"/);
     expect(page.html.match(/target="_blank"/g)).toHaveLength(3);
@@ -255,5 +255,45 @@ describe('when something cannot be read', () => {
     expect(page.text).toContain('Lo stato non si può leggere');
     expect(page.text).not.toMatch(/primo repository|Niente qui|Nessun/);
     expect(page.controls).toBe(1);
+  });
+});
+
+describe('a repository whose rules are to be confirmed again', () => {
+  const changes = [
+    { point: 'account', before: 'administrator', after: 'write' },
+    { point: 'defaultBranch', before: 'main', after: 'next' },
+  ] as const;
+  const marked = { ...shop, changes };
+
+  it.each([true, false])('says it in its list and above the stations, wide: %s', (wide) => {
+    const page = factory({ repositories: [marked, site] }, { wide, chosen: 1 });
+    expect(page.nav).toMatch(/shop ?, regole da riconfermare/);
+    expect(page.nav).not.toContain('site, regole');
+    expect(page.text).toContain(
+      'Regole da riconfermare Su GitHub sono cambiate 2 regole. Finché non confermi, qui non parte niente di nuovo e niente si unisce. Leggi cosa è cambiato',
+    );
+    expect(page.text.indexOf('Leggi cosa è cambiato')).toBeLessThan(
+      page.text.indexOf("Quello che c'è"),
+    );
+  });
+
+  it('is named when all are shown, and each has its own', () => {
+    const one = { ...site, changes: changes.slice(0, 1) };
+    const { text } = factory({ repositories: [marked, one] });
+    expect(text).toContain('shop: regole da riconfermare Su GitHub sono cambiate 2 regole.');
+    expect(text).toContain('site: regole da riconfermare Su GitHub è cambiata 1 regola.');
+    expect(factory({ repositories: [marked, one] }, { chosen: 2 }).text).not.toContain('2 regole');
+  });
+
+  it('is not said of one with no change', () => {
+    expect(factory({ repositories: [shop] }).text).not.toContain('riconfermare');
+  });
+
+  it('is told apart from one whose rules could not be read again', () => {
+    const { text } = factory({ repositories: [{ ...shop, rulesNotRead: true }, site] });
+    expect(text).toContain(
+      'shop: Le regole su GitHub non si sono potute rileggere: un cambiamento può non vedersi ancora.',
+    );
+    expect(text).not.toContain('riconfermare');
   });
 });

@@ -1,6 +1,7 @@
-import type { RepositoryState, State } from '@monster-oven/core';
+import { isToConfirm, type RepositoryState, type State } from '@monster-oven/core';
 import { Stack, Text } from '@viraui/react';
 import { useEffect, useRef, useState } from 'react';
+import { RulesHeld } from './changed-rules.tsx';
 import { Floor } from './floor.tsx';
 import { Heading } from './heading.tsx';
 import { NoRepository } from './no-repository.tsx';
@@ -37,10 +38,11 @@ function Notices({
   const said = [
     ...(state.failure ? [notReading(words, state.failure)] : []),
     ...(state.restsUntil === undefined ? [] : [words.resting(state.restsUntil)]),
-    ...repositories.flatMap(({ id, failure }) => {
-      if (!failure) return [];
+    ...repositories.flatMap(({ id, failure, rulesNotRead }) => {
       const name = names?.get(id);
-      return [(name === undefined ? '' : `${name}: `) + notReading(words, failure)];
+      // The rules of one that cannot be read at all are not read either: once is enough.
+      const why = failure ? notReading(words, failure) : rulesNotRead && words.page.rulesNotRead;
+      return why === undefined ? [] : [(name === undefined ? '' : `${name}: `) + why];
     }),
   ];
   return said.map((line) => (
@@ -104,6 +106,14 @@ export function Factory(props: FactoryProps) {
                 return problem;
               }}
             />
+            {shown.repositories.filter(isToConfirm).map((repository) => (
+              <RulesHeld
+                key={repository.id}
+                name={onCards?.get(repository.id)}
+                repository={repository}
+                onProfile={onProfile}
+              />
+            ))}
             <Notices state={state} repositories={shown.repositories} names={onCards} />
             <Floor repositories={shown.repositories} names={onCards} wide={wide} />
           </>

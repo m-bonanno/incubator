@@ -1,21 +1,23 @@
-import type { Draft, Looked } from '@monster-oven/core';
+import type { Change, Draft, Looked } from '@monster-oven/core';
 import { Button, Stack, Text } from '@viraui/react';
 import { useEffect, useRef, useState } from 'react';
 import { askMine, confirm, look } from './ask.ts';
 import { ChooseRepository, type Mine } from './choose-repository.tsx';
 import { choicesOf, draftOf, redraft } from './draft.ts';
 import { useWords } from './languages/speak.tsx';
-import { ProfileForm, titleOf } from './profile-form.tsx';
+import { headOf, ProfileForm } from './profile-form.tsx';
 import { WholePage } from './whole-page.tsx';
 import { problem as wordsOf, type Problem } from './words.ts';
 
 export interface One {
   readonly id: number;
   readonly name: string;
+  /** It was so when its profile was opened. */
+  readonly toConfirm?: boolean;
 }
 
 export function ProfilePage({
-  one: { id, name },
+  one: { id, name, toConfirm = false },
   added,
   onBack,
   onConfirmed,
@@ -27,6 +29,7 @@ export function ProfilePage({
 }) {
   const words = useWords();
   const [read, setRead] = useState<{ readonly looked: Looked; readonly draft: Draft }>();
+  const [changes, setChanges] = useState<readonly Change[]>();
   const [base, setBase] = useState<string>();
   const [busy, setBusy] = useState<'reading' | 'sending' | undefined>('reading');
   const [problem, setProblem] = useState<Problem>();
@@ -54,6 +57,8 @@ export function ProfilePage({
       looked,
       draft: before ? redraft(before.draft, before.looked, looked) : draftOf(looked),
     }));
+    // A look at another base says nothing of what was confirmed.
+    if (asked === undefined || asked === looked.choices?.base) setChanges(looked.changes);
     setBase(looked.facts.base.name);
     setProblem(why);
   }
@@ -78,7 +83,7 @@ export function ProfilePage({
   const retry = () => void readRules(base);
   if (!read) {
     return (
-      <WholePage title={titleOf(words, name, added)} sentence={words.form.sentence} onBack={onBack}>
+      <WholePage {...headOf(words, name, { added, changed: toConfirm })} onBack={onBack}>
         <Stack rowGap="m" hAlign="start">
           <Text render={<p role="status" />}>
             {problem ? wordsOf(words, problem) : words.form.readingRepository}
@@ -91,6 +96,8 @@ export function ProfilePage({
   return (
     <ProfileForm
       looked={read.looked}
+      changes={changes}
+      toConfirm={toConfirm}
       draft={read.draft}
       base={base ?? read.looked.facts.base.name}
       reading={busy === 'reading'}

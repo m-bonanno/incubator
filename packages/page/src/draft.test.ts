@@ -43,6 +43,44 @@ describe('the first draft', () => {
   });
 });
 
+describe('the draft of a repository whose rules changed', () => {
+  const choices = {
+    base: 'main',
+    way: 'squash',
+    checks: ['Lint'],
+    release: { how: 'never' },
+  } as const;
+  const { ways } = looked().facts;
+  const release = {
+    point: 'release',
+    before: { how: 'never' },
+    after: { is: 'possible', by: ['a.yml'] },
+  } as const;
+  const more = { list: ['squash', 'rebase'], whole: true } as const;
+
+  it('has nothing chosen for the points that changed, and keeps the others', () => {
+    expect(draftOf(looked({}, { choices, changes: [release] }))).toEqual({
+      base: 'main',
+      way: 'squash',
+      checks: ['Lint'],
+    });
+    const now = looked(
+      { ways: more },
+      { choices, changes: [{ point: 'ways', before: ways, after: more }] },
+    );
+    expect(draftOf(now)).toEqual({ base: 'main', checks: ['Lint'], release: { how: 'never' } });
+  });
+
+  it('keeps what was chosen since, unless they change once more', () => {
+    const before = looked({}, { choices, changes: [release] });
+    const draft = { ...draftOf(before), release: { how: 'by hand' } } as const;
+    expect(redraft(draft, before, before)).toEqual(draft);
+    const after = { is: 'possible', by: ['a.yml', 'b.yml'] } as const;
+    const again = looked({}, { choices, changes: [{ ...release, after }] });
+    expect(redraft(draft, before, again)).not.toHaveProperty('release');
+  });
+});
+
 describe('the draft on another base', () => {
   const before = looked();
   const on = (facts: Parameters<typeof looked>[0], supposed = before.supposed) =>

@@ -167,7 +167,7 @@ Asked while [issue 12](https://github.com/m-bonanno/monster-oven/issues/12) was 
 
 The first two were asked with the plan of [issue 51](https://github.com/m-bonanno/monster-oven/issues/51), each with a recommended answer. The page says what is said here since that issue.
 
-99. **Until [issue 52](https://github.com/m-bonanno/monster-oven/issues/52), a pull request (PR) can be called green by the rules that the owner confirmed, even if they have changed on GitHub since.** Asked "Se le regole di un repository cambiano su GitHub dopo la tua conferma, può restare scritto «Verde» secondo quelle vecchie?", they answered "Sì, vai" to the plan and its recommended answers. The page says which rules it follows.
+99. **Until [issue 52](https://github.com/m-bonanno/monster-oven/issues/52), a pull request (PR) can be called green by the rules that the owner confirmed, even if they have changed on GitHub since.** Asked "Se le regole di un repository cambiano su GitHub dopo la tua conferma, può restare scritto «Verde» secondo quelle vecchie?", they answered "Sì, vai" to the plan and its recommended answers. The page says which rules it follows. This ended with issue 52: a check that GitHub requires now counts at once, beside those confirmed.
 100. **For now a PR whose test merge has checks of its own on GitHub is "Non si sa".** Asked "Avevi scelto di contarli. Per ora posso scrivere «Non si sa» in quei casi?", they answered "Sì, vai" in the same way. It sets aside, for now, an earlier choice of theirs, made while issue 12 was prepared and not logged here before: to count them, "Yes, like GitHub", over "Last commit only". That choice comes back when a PR of their repositories is seen with such checks, and at the latest with [issue 18](https://github.com/m-bonanno/monster-oven/issues/18): before anything is merged, it has to be known how GitHub judges them.
 
 These were asked while [issue 12](https://github.com/m-bonanno/monster-oven/issues/12) was prepared, and are built with [issue 51](https://github.com/m-bonanno/monster-oven/issues/51). The answers in English were given to questions asked in English.
@@ -217,3 +217,12 @@ Asked after the drawings of the page were tried with three simulated users, who 
 126. **The language is chosen at the bottom of the sidebar**, or beside the button that adds where the page is narrow. It moves to the settings with [issue 44](https://github.com/m-bonanno/monster-oven/issues/44). It is not on the pages that add a repository, show its profile, or say that the engine has stopped: they follow what was chosen.
 127. **In English a day is "31 Dec", and the time has 24 hours.** Recommended over "31/12", which is not read in the same way everywhere.
 128. **The stations in English are those of [the flow](./flow.md)**: Issues, Preparation, Work, Checks, Your OK, Merged and released.
+
+## A profile that changes on GitHub, 31 December 2026
+
+**The next four are not the owner's answers.** They are the recommended ones, taken with the plan of [issue 52](https://github.com/m-bonanno/monster-oven/issues/52) while the owner was away. The owner has still to see them, and can change each one.
+
+129. **The rules of each repository are read again at the start, then before five minutes have passed.** Recommended over reading them each minute with the issues and the PRs, which would take four times as many requests.
+130. **What the owner decides has to be chosen again when it changed**: the way of merging, and when a version comes out. Recommended over keeping the old choice, which was made for other rules. The other choices stay.
+131. **A repository to confirm again has a padlock in the list and a notice above the stations**, whose button opens its profile with "Prima" and "Adesso". It follows the drawing. The drawing shows the changes alone: here the rest of the profile is under them, on the same page.
+132. **What GitHub said last is kept in the file of the profiles**, beside what was confirmed. So a mark is still there at a start with no network.

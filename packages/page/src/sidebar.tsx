@@ -1,4 +1,4 @@
-import type { RepositoryState } from '@monster-oven/core';
+import { isToConfirm, type RepositoryState } from '@monster-oven/core';
 import {
   Button,
   Chip,
@@ -11,7 +11,7 @@ import {
   Text,
   Title,
 } from '@viraui/react';
-import { Plus, TriangleAlert } from 'lucide-react';
+import { Lock, Plus, TriangleAlert } from 'lucide-react';
 import type { Ref } from 'react';
 import logo from '../../../docs/brand/logo.svg';
 import { LanguageMenu } from './language-menu.tsx';
@@ -35,6 +35,7 @@ interface Row {
   readonly name: string;
   readonly look: number;
   readonly unreadable: boolean;
+  readonly toConfirm: boolean;
 }
 
 function rowsOf({ page }: Words, { repositories, names }: SidebarProps): readonly Row[] {
@@ -43,9 +44,16 @@ function rowsOf({ page }: Words, { repositories, names }: SidebarProps): readonl
     name: names.get(one.id) ?? one.name,
     look: countsOf([one]).look ?? 0,
     unreadable: one.failure !== undefined,
+    toConfirm: isToConfirm(one),
   }));
-  const all = { id: undefined, name: page.all, look: countsOf(repositories).look ?? 0 };
-  return rows.length > 1 ? [{ ...all, unreadable: false }, ...rows] : rows;
+  const all = {
+    id: undefined,
+    name: page.all,
+    look: countsOf(repositories).look ?? 0,
+    unreadable: false,
+    toConfirm: false,
+  };
+  return rows.length > 1 ? [all, ...rows] : rows;
 }
 
 const Logo = () => (
@@ -55,7 +63,7 @@ const Logo = () => (
 );
 
 function Choice({
-  row: { id, name, look, unreadable },
+  row: { id, name, look, unreadable, toConfirm },
   current,
   onChoose,
 }: {
@@ -63,7 +71,7 @@ function Choice({
   readonly current: boolean;
   readonly onChoose: SidebarProps['onChoose'];
 }) {
-  const { page } = useWords();
+  const { page, changed } = useWords();
   return (
     <Surface
       radius="m"
@@ -94,18 +102,26 @@ function Choice({
       <Text lineHeight="m" align="start" {...(current && { weight: 'semibold' })}>
         {name}
       </Text>
-      {unreadable && (
-        <>
-          <TriangleAlert size={16} aria-hidden="true" />
-          <SROnly>, {page.notReadable}</SROnly>
-        </>
-      )}
-      {look > 0 && (
-        <Chip variant="red">
-          <span aria-hidden="true">{look}</span>
-          <SROnly>, {page.lookOfPulls(look)}</SROnly>
-        </Chip>
-      )}
+      <Stack direction="row" columnGap="s" vAlign="safe center" render={<span />}>
+        {unreadable && (
+          <>
+            <TriangleAlert size={16} aria-hidden="true" />
+            <SROnly>, {page.notReadable}</SROnly>
+          </>
+        )}
+        {toConfirm && (
+          <>
+            <Lock size={16} aria-hidden="true" />
+            <SROnly>, {changed.mark}</SROnly>
+          </>
+        )}
+        {look > 0 && (
+          <Chip variant="red">
+            <span aria-hidden="true">{look}</span>
+            <SROnly>, {page.lookOfPulls(look)}</SROnly>
+          </Chip>
+        )}
+      </Stack>
     </Surface>
   );
 }
@@ -170,10 +186,15 @@ const ALL = 'all';
 export function TopBar(props: SidebarProps) {
   const { chosen, onChoose, onAdd, add, addFocused } = props;
   const words = useWords();
-  const { page } = words;
+  const { page, changed } = words;
   const rows = rowsOf(words, props);
   const valueOf = (id: number | undefined) => (id === undefined ? ALL : String(id));
-  const textOf = ({ name, look }: Row) => (look > 0 ? `${name}, ${page.lookOfPulls(look)}` : name);
+  const textOf = ({ name, look, toConfirm }: Row) =>
+    [
+      name,
+      ...(toConfirm ? [changed.mark] : []),
+      ...(look > 0 ? [page.lookOfPulls(look)] : []),
+    ].join(', ');
   return (
     <Surface
       color={1}

@@ -1,3 +1,4 @@
+import type { Change } from './changes.ts';
 import type { PullState } from './checks.ts';
 import type { Failure } from './failure.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
@@ -35,6 +36,10 @@ export interface RepositoryState {
   readonly id: number;
   readonly name: string;
   readonly profile: Profile;
+  /** How GitHub is not as it was confirmed. Not there when it is: see `isToConfirm`. */
+  readonly changes?: readonly Change[];
+  /** The rules could not be read again: they can have changed. */
+  readonly rulesNotRead?: true;
   /** Not there until it was read once. */
   readonly open?: Open;
   /** Why the last read of this repository failed. What was read before stays. */
@@ -69,6 +74,8 @@ export interface Looked {
   readonly branches: readonly string[];
   /** For a repository that was added already. */
   readonly choices?: Choices;
+  /** And for the base that was confirmed: how it changed, if it did. */
+  readonly changes?: readonly Change[];
 }
 
 /** Why the engine did not do what it was asked. */

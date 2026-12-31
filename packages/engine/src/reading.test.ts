@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Call } from './calls.ts';
 import { GhFailure, type Answer } from './gh.ts';
 import { nodeIdOf, repository } from './fixtures/made-up-github.ts';
+import type { Spent } from './rate.ts';
 import { createReading, type Reading } from './reading.ts';
 
 const START = Date.UTC(2026, 11, 31, 12);
@@ -53,12 +54,14 @@ const some = (count: number) =>
 let github: ReturnType<typeof pretendGitHub>;
 let added: { id: number; nodeId: string }[];
 let reading: Reading;
+const rules = vi.fn<(one: { readonly id: number }) => Promise<Spent>>();
 
 beforeEach(() => {
   vi.useFakeTimers({ now: START });
   github = pretendGitHub();
   added = some(3);
-  reading = createReading(github, () => added);
+  rules.mockReset().mockResolvedValue({});
+  reading = createReading(github, () => added, rules);
 });
 afterEach(() => {
   reading.stop();
@@ -272,4 +275,117 @@ it('has the new name of a repository that was renamed', async () => {
   github.names.set('R_1', 'acme/new-name');
   await pass(MINUTE);
   expect(reading.of(1).open?.name).toBe('acme/new-name');
+});
+
+describe('the rules of each repository', () => {
+  let read: { readonly id: number; readonly at: number }[];
+  const timesOf = (id: number) => read.filter((one) => one.id === id).map(({ at }) => at);
+  /** GitHub's other limit: four points for each read of the rules. */
+  const rest = (remaining = LIMIT): Spent => ({
+    rest: { cost: 4, remaining, limit: LIMIT, resetsAt: START + HOUR },
+  });
+  let says: Spent | Error;
+
+  beforeEach(() => {
+    read = [];
+    says = rest();
+    rules.mockImplementation(async ({ id }) => {
+      read.push({ id, at: Date.now() });
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      if (says instanceof Error) throw says;
+      return says;
+    });
+  });
+
+  it.each([1, 3, 9, 18])('of %i are read at the start, then within five minutes', async (count) => {
+    added = some(count);
+    reading.start();
+    await pass(2 * HOUR);
+    for (const { id } of added) {
+      const times = timesOf(id);
+      expect(times[0]).toBeLessThan(START + MINUTE);
+      const pauses = times.slice(1).map((at, before) => at - (times[before] ?? 0));
+      expect(Math.max(...pauses)).toBeLessThan(5 * MINUTE);
+      expect(times.length).toBeLessThanOrEqual(2 * (count <= 8 ? 15 : 20) + 1);
+    }
+  });
+
+  it('take at most a quarter of their limit in any hour, and each has its turn', async () => {
+    added = some(60);
+    reading.start();
+    await pass(3 * HOUR);
+    const times = read.map(({ at }) => at);
+    const most = Math.max(
+      ...times.map((from) => times.filter((at) => at >= from && at < from + HOUR).length),
+    );
+    expect(most * 4).toBeLessThanOrEqual(LIMIT / 4);
+    const each = added.map(({ id }) => timesOf(id).length);
+    expect(Math.max(...each) - Math.min(...each)).toBeLessThanOrEqual(1);
+    expect(Math.min(...each)).toBeGreaterThan(5);
+  });
+
+  it('rest when less than a fifth of their limit is left, and what is open goes on', async () => {
+    says = rest(LIMIT / 5 - 1);
+    added = some(1);
+    reading.start();
+    await pass(HOUR - MINUTE);
+    expect(read).toHaveLength(1);
+    expect(github.times(1)).toBeGreaterThan(50);
+    expect(reading.restsUntil()).toBeUndefined();
+    expect(reading.of(1).rulesNotRead).toBe(true);
+    says = rest();
+    await pass(3 * MINUTE);
+    expect(read).toHaveLength(2);
+    expect(reading.of(1)).not.toHaveProperty('rulesNotRead');
+  });
+
+  it('rest until the time that GitHub gives with their limit, and what is open goes on', async () => {
+    says = new GhFailure('limit', START + HOUR);
+    added = some(2);
+    reading.start();
+    await pass(HOUR - MINUTE);
+    expect(read).toHaveLength(1);
+    expect(github.times(1)).toBeGreaterThan(50);
+    expect(reading.failure()).toBeUndefined();
+    expect(reading.of(2).rulesNotRead).toBe(true);
+    says = rest();
+    await pass(3 * MINUTE);
+    expect(read).toHaveLength(3);
+    expect(reading.of(2)).not.toHaveProperty('rulesNotRead');
+  });
+
+  it('that cannot be read say so of that repository alone, until they are', async () => {
+    rules.mockImplementation(({ id }) =>
+      id === 1 ? Promise.reject(new GhFailure('unexpected')) : Promise.resolve({}),
+    );
+    reading.start();
+    await pass(10_000);
+    expect(reading.failure()).toBeUndefined();
+    expect(reading.of(1)).toMatchObject({ rulesNotRead: true, open: { name: 'acme/made-up-1' } });
+    expect(reading.of(1)).not.toHaveProperty('failure');
+    expect(reading.of(2)).not.toHaveProperty('rulesNotRead');
+    rules.mockResolvedValue({});
+    await pass(5 * MINUTE);
+    expect(reading.of(1)).not.toHaveProperty('rulesNotRead');
+  });
+
+  it('that find no network are tried again in a minute, like all the rest', async () => {
+    says = new GhFailure('no network');
+    added = some(1);
+    reading.start();
+    await pass(10_000);
+    expect(reading.failure()).toEqual({ kind: 'no network' });
+    says = rest();
+    await pass(MINUTE);
+    expect(reading.failure()).toBeUndefined();
+    expect(read).toHaveLength(2);
+  });
+
+  it('are read no more after the stop', async () => {
+    reading.start();
+    await pass(3_500);
+    reading.stop();
+    await pass(HOUR);
+    expect(read).toHaveLength(1);
+  });
 });

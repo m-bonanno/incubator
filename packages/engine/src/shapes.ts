@@ -79,7 +79,9 @@ export const isChoices = fields(
   { way },
 ) as Shape<Choices>;
 
+export const isFacts = fields(FACTS) as Shape<Facts>;
+
 export const isProfile = fields({
-  facts: fields(FACTS),
+  facts: isFacts,
   choices: isChoices,
 }) as Shape<Profile>;

@@ -2,6 +2,7 @@ import type { CheckAnswer, Newest, OpenIssue, OpenPull, PullChecks } from '@mons
 import * as calls from './calls.ts';
 import { GhFailure, type Gh } from './gh.ts';
 import { nodeOf, type Fault } from './graphql.ts';
+import { graphqlRate, type Rate } from './rate.ts';
 import type { Ids } from './read-profile.ts';
 
 type Context =
@@ -63,14 +64,6 @@ export interface ReadOpen {
   readonly name: string;
   readonly issues: Newest<OpenIssue>;
   readonly pulls: Newest<ReadPull>;
-}
-
-/** GitHub's hourly limit, after a read. */
-export interface Rate {
-  readonly cost: number;
-  readonly remaining: number;
-  readonly limit: number;
-  readonly resetsAt: number;
 }
 
 const CHECKS: Readonly<Record<string, CheckAnswer['result']>> = {
@@ -138,14 +131,6 @@ function placeOf({ path = [] }: Fault): number | undefined {
   return isOfOne && typeof at === 'number' ? at : undefined;
 }
 
-function rateOf(body: unknown): Rate | undefined {
-  const { rateLimit } =
-    (body as { data?: { rateLimit?: Omit<Rate, 'resetsAt'> & { resetAt: string } } }).data ?? {};
-  if (!rateLimit) return undefined;
-  const { cost, remaining, limit, resetAt } = rateLimit;
-  return { cost, remaining, limit, resetsAt: Date.parse(resetAt) };
-}
-
 /** The open issues and pull requests of one repository, in one query. */
 export async function readOpen(
   gh: Gh,
@@ -172,6 +157,6 @@ export async function readOpen(
         list: pullRequests.nodes.flatMap((one, at) => (one ? [pullOf(one, !broken.has(at))] : [])),
       },
     },
-    rate: rateOf(body),
+    rate: graphqlRate(body),
   };
 }

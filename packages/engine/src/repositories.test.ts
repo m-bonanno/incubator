@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Choices } from '@monster-oven/core';
+import { isToConfirm, type Choices } from '@monster-oven/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GhFailure } from './gh.ts';
 import {
@@ -16,7 +16,7 @@ import {
   type Replies,
 } from './fixtures/made-up-github.ts';
 import { pretendGh } from './fixtures/pretend-gh.ts';
-import { openProfilesFile, type ProfilesFile } from './profiles-file.ts';
+import { openProfilesFile, type Kept, type ProfilesFile } from './profiles-file.ts';
 import { createRepositories } from './repositories.ts';
 
 const SHOP: MadeUp = {
@@ -443,4 +443,285 @@ describe('what is open in the repositories that were added', () => {
     again.start();
     return again;
   }
+});
+
+describe('a profile that changes on GitHub', () => {
+  type Repositories = Awaited<ReturnType<typeof open>>;
+  const MINUTE = 60_000;
+  const running: Repositories[] = [];
+  const first = (repositories: Repositories) => {
+    const [one] = repositories.state().repositories;
+    if (!one) throw new Error('No repository');
+    return one;
+  };
+  const main = SHOP.branches?.main ?? {};
+  const shopWith = (change: object, more: Partial<MadeUp> = {}): MadeUp => ({
+    ...SHOP,
+    ...more,
+    branches: { ...SHOP.branches, main: { ...main, ...change } },
+  });
+  const STRICTER = shopWith({ rules: [checksRule(['Build', 'Scan'])] });
+  const scan = [{ name: 'Build', app: 15368 }];
+  const CHECKS = {
+    point: 'checks',
+    before: { list: scan, whole: true },
+    after: { list: [...scan, { name: 'Scan', app: 15368 }], whole: true },
+  };
+
+  /** Opened with what is in the file, and read until the rules are read too. */
+  async function openedAgain() {
+    const repositories = await open();
+    running.push(repositories);
+    repositories.start();
+    await rulesRead();
+    return repositories;
+  }
+  const rulesCalls = () => gh.ask.mock.calls.filter(([{ name }]) => name === 'profile').length;
+  async function rulesRead() {
+    const before = rulesCalls();
+    await vi.waitFor(() => {
+      expect(rulesCalls()).toBeGreaterThan(before);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  afterEach(() => {
+    for (const one of running.splice(0)) one.stop();
+    vi.useRealTimers();
+  });
+
+  it('is to confirm again at the next start, with before and after, and is not touched', async () => {
+    const { profile } = first(await withShop());
+    gh.says(github(STRICTER));
+    const now = first(await openedAgain());
+    expect(now.changes).toEqual([CHECKS]);
+    expect(isToConfirm(now)).toBe(true);
+    expect(now.profile).toEqual(profile);
+  });
+
+  it('is so within five minutes while it runs, and no more once it is set back', async () => {
+    let content: readonly Kept[] = [];
+    const file: ProfilesFile = {
+      read: () => Promise.resolve({ readable: true, repositories: content }),
+      write: (next) => {
+        content = next;
+        return Promise.resolve();
+      },
+    };
+    vi.useFakeTimers();
+    const repositories = await open(file);
+    running.push(repositories);
+    await repositories.mine();
+    const { seen } = await repositories.look(7);
+    await repositories.confirm({ id: 7, seen, choices: choices() });
+    repositories.start();
+    await vi.advanceTimersByTimeAsync(3 * MINUTE);
+    expect(first(repositories)).not.toHaveProperty('changes');
+
+    gh.says(github(STRICTER));
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(first(repositories).changes).toEqual([CHECKS]);
+
+    gh.says(github(SHOP));
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(first(repositories)).not.toHaveProperty('changes');
+
+    // What it costs, for the docs: the rules take one query and four other calls each time.
+    gh.ask.mockClear();
+    await vi.advanceTimersByTimeAsync(60 * MINUTE);
+    const names = gh.ask.mock.calls.map(([{ name }]) => name);
+    const times = (name: string) => names.filter((one) => one === name).length;
+    expect(times('open')).toBe(60);
+    expect(names).toHaveLength(60 + 5 * 15);
+    expect(['profile', 'branch', 'protection', 'rules', 'workflows'].map(times)).toEqual(
+      Array(5).fill(15),
+    );
+  });
+
+  it('counts a new check at once, and one that is required no more until the confirm', async () => {
+    const pulls = (...names: string[]) => ({
+      pulls: [{ title: 'Ready', checks: names.map((name) => answered(name)) }],
+    });
+    const stateOf = (one: Repositories) => first(one).open?.pulls.list[0]?.state;
+    await withShop();
+    gh.says(github({ ...STRICTER, open: pulls('Build', 'Lint') }));
+    const repositories = await openedAgain();
+    expect(stateOf(repositories)).toEqual({ is: 'waiting', running: [], notStarted: ['Scan'] });
+
+    gh.says(github({ ...shopWith({ rules: [] }), open: pulls('Lint') }));
+    const again = await openedAgain();
+    expect(stateOf(again)).toEqual({ is: 'waiting', running: [], notStarted: ['Build'] });
+    const { seen } = await again.look(7);
+    await again.confirm({ id: 7, seen, choices: choices() });
+    expect(stateOf(again)).toEqual({ is: 'green', skipped: [] });
+  });
+
+  it('is never called green while GitHub does not say which checks it requires', async () => {
+    const ready = { pulls: [{ title: 'Ready', checks: [answered('Build'), answered('Lint')] }] };
+    await withShop();
+    const refused = { status: 403, body: { message: 'Made up' } };
+    gh.says(github(shopWith({ rules: refused }, { open: ready })));
+    const now = first(await openedAgain());
+    expect(now).not.toHaveProperty('changes');
+    expect(now.open?.pulls.list[0]?.state).toEqual({ is: 'unknown', why: 'required not told' });
+  });
+
+  it.each([
+    ['no network', new GhFailure('no network')],
+    ['a refused sign-in', new GhFailure('refused')],
+    ['a repository not found', { 'open R_7': NOT_FOUND, 'profile R_7 main': NOT_FOUND }],
+    ['another name', github({ ...SHOP, name: 'acme/another-name' })],
+    ['a new tag and a new release', github({ ...SHOP, tags: 1, releases: 1 })],
+  ])('has no mark for %s', async (_, says) => {
+    await withShop();
+    gh.says(says);
+    const repositories = await open();
+    running.push(repositories);
+    repositories.start();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(first(repositories)).not.toHaveProperty('changes');
+  });
+
+  it.each([
+    ['no network', new GhFailure('no network')],
+    ['a repository not found', { 'open R_7': NOT_FOUND, 'profile R_7 main': NOT_FOUND }],
+  ])('keeps its mark at a start with %s', async (_, says) => {
+    await withShop();
+    gh.says(github(STRICTER));
+    await openedAgain();
+    gh.says(says);
+    const repositories = await open();
+    running.push(repositories);
+    expect(first(repositories).changes).toEqual([CHECKS]);
+    repositories.start();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(first(repositories).changes).toEqual([CHECKS]);
+  });
+
+  it('says that its rules could not be read again', async () => {
+    await withShop();
+    gh.says({ ...github(SHOP), 'profile R_7 main': NOT_FOUND });
+    const repositories = await openedAgain();
+    expect(first(repositories)).toMatchObject({ rulesNotRead: true, open: {} });
+  });
+
+  it('has no mark once it is confirmed, and keeps what was confirmed', async () => {
+    await withShop();
+    gh.says(github(STRICTER));
+    const repositories = await openedAgain();
+    const { seen, facts, changes } = await repositories.look(7);
+    expect(changes).toEqual([CHECKS]);
+    await repositories.confirm({ id: 7, seen, choices: choices() });
+    expect(first(repositories)).not.toHaveProperty('changes');
+    expect(first(repositories).profile.facts).toEqual(facts);
+    expect(first(await open())).not.toHaveProperty('changes');
+  });
+
+  it('stays marked by what was read after the look that is confirmed', async () => {
+    const repositories = await withShop();
+    const { seen } = await repositories.look(7);
+    gh.says(github(STRICTER));
+    await repositories.look(7);
+    await repositories.confirm({ id: 7, seen, choices: choices() });
+    expect(first(repositories).changes).toEqual([CHECKS]);
+    expect(first(await open()).changes).toEqual([CHECKS]);
+  });
+
+  it('is not marked by a read that began before the confirm', async () => {
+    const repositories = await withShop();
+    running.push(repositories);
+    gh.says(github(STRICTER));
+    const { seen } = await repositories.look(7);
+    gh.says(github(SHOP));
+    const { promise: gate, resolve: letGo } = Promise.withResolvers<undefined>();
+    const ask = gh.ask.getMockImplementation();
+    gh.ask.mockImplementation(async (call) => {
+      const answer = await ask?.(call);
+      if (call.name === 'profile') await gate;
+      if (!answer) throw new Error('Never');
+      return answer;
+    });
+    repositories.start();
+    await vi.waitFor(() => {
+      expect(gh.ask.mock.lastCall?.[0].name).toBe('workflows');
+    });
+    await repositories.confirm({ id: 7, seen, choices: choices() });
+    letGo(undefined);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(first(repositories)).not.toHaveProperty('changes');
+  });
+
+  it('is read by a look too, on the base that was confirmed alone', async () => {
+    const repositories = await withShop();
+    gh.says(github(STRICTER));
+    expect(await repositories.look(7, 'next')).not.toHaveProperty('changes');
+    expect(first(repositories)).not.toHaveProperty('changes');
+    await repositories.look(7);
+    expect(first(repositories).changes).toEqual([CHECKS]);
+    gh.says(github(SHOP));
+    expect(await repositories.look(7)).not.toHaveProperty('changes');
+    expect(first(repositories)).not.toHaveProperty('changes');
+  });
+
+  it.each<[string, Partial<MadeUp>, object]>([
+    [
+      'renamed',
+      { defaultBranch: 'trunk', branches: { trunk: main }, renamed: { main: 'trunk' } },
+      { name: 'main', is: 'renamed', to: 'trunk' },
+    ],
+    ['gone', { defaultBranch: 'trunk', branches: { trunk: main } }, { name: 'main', is: 'gone' }],
+  ])('says that its base is %s, and nothing else', async (_, change, after) => {
+    await withShop();
+    gh.says(github({ ...SHOP, ...change }));
+    const repositories = await openedAgain();
+    const changes = [{ point: 'base', before: { name: 'main', is: 'there' }, after }];
+    expect(first(repositories).changes).toEqual(changes);
+    expect((await repositories.look(7)).changes).toEqual(changes);
+    const { seen } = await repositories.look(7, 'trunk');
+    await repositories.confirm({ id: 7, seen, choices: choices({ base: 'trunk' }) });
+    expect(first(repositories)).not.toHaveProperty('changes');
+  });
+
+  it('says what else changed with the name of its base, and counts both reads', async () => {
+    await withShop();
+    const stricter = STRICTER.branches?.main;
+    gh.says(
+      github({
+        ...SHOP,
+        defaultBranch: 'trunk',
+        branches: { trunk: stricter ?? {} },
+        renamed: { main: 'trunk' },
+      }),
+    );
+    const repositories = await openedAgain();
+    const changes = [
+      {
+        point: 'base',
+        before: { name: 'main', is: 'there' },
+        after: { name: 'main', is: 'renamed', to: 'trunk' },
+      },
+      CHECKS,
+    ];
+    expect(first(repositories).changes).toEqual(changes);
+    const looked = await repositories.look(7);
+    expect(looked.changes).toEqual(changes);
+    await repositories.confirm({
+      id: 7,
+      seen: looked.seen,
+      choices: choices({ base: 'trunk' }),
+    });
+    expect(first(repositories)).not.toHaveProperty('changes');
+  });
+
+  it('is marked also when the file cannot be written, and the log has no name', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const kept = first(await withShop());
+    const file = await openProfilesFile(folder);
+    const broken = { ...file, write: () => Promise.reject(new Error('made-up-shop')) };
+    gh.says(github(STRICTER));
+    const repositories = await open(broken);
+    const { changes } = await repositories.look(kept.id);
+    expect(changes).toEqual([CHECKS]);
+    expect(first(repositories).changes).toEqual([CHECKS]);
+    expect(log.mock.calls.flat().join(' ')).not.toContain('made-up-shop');
+  });
 });

@@ -26,7 +26,8 @@ export const protectionMissing = (
   protection: Facts['protection'],
 ): string | undefined => (protection === 'some' ? undefined : words.form.protection[protection]);
 
-export const fileOf = ({ path }: Workflow): string => path.slice(path.lastIndexOf('/') + 1);
+export const fileOf = ({ path }: Pick<Workflow, 'path'>): string =>
+  path.slice(path.lastIndexOf('/') + 1);
 
 /** What the release was supposed from, in the order in which it is supposed. */
 export function signsOf({ form: { signs: say } }: Words, facts: Facts): string {
@@ -51,6 +52,22 @@ export function signsOf({ form: { signs: say } }: Words, facts: Facts): string {
   return `${none}${say.none}`;
 }
 
+/** A number that GitHub told, or as much of it as is known. */
+export function atLeast(
+  form: Words['form'],
+  { count, whole }: { readonly count: number; readonly whole: boolean },
+  none: string,
+): string {
+  if (count === 0) return whole ? none : form.unknown;
+  return whole ? String(count) : form.atLeast(count);
+}
+
+export function ruleName({ form }: Words, { rule, setting }: Unhandled): string {
+  const known: Readonly<Partial<Record<string, string>>> = form.rules;
+  const own = setting ?? rule;
+  return known[own] ?? own;
+}
+
 const NEVER_STOPS_A_MERGE = new Set([
   'creation',
   'deletion',
@@ -59,12 +76,11 @@ const NEVER_STOPS_A_MERGE = new Set([
 ]);
 
 /** One line for each rule or setting, and what follows from them. */
-export function notHandled({ form }: Words, list: readonly Unhandled[]): string[] {
-  const known: Readonly<Partial<Record<string, string>>> = form.rules;
-  const lines = list.map(({ rule, setting }) => {
-    const own = setting ?? rule;
-    const name = known[own] ?? own;
-    return setting === undefined ? form.ruleNotHandled(name) : form.settingNotHandled(name);
+export function notHandled(words: Words, list: readonly Unhandled[]): string[] {
+  const { form } = words;
+  const lines = list.map((one) => {
+    const name = ruleName(words, one);
+    return one.setting === undefined ? form.ruleNotHandled(name) : form.settingNotHandled(name);
   });
   const stops = list.some(({ rule }) => !NEVER_STOPS_A_MERGE.has(rule));
   return [...new Set(lines), ...(stops ? [form.mayRefuse] : [])];

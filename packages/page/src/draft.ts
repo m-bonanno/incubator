@@ -2,10 +2,27 @@ import {
   originOf,
   stillHolds,
   whyNotConfirm,
+  type Change,
   type Choices,
   type Draft,
   type Looked,
 } from '@monster-oven/core';
+
+const POINTS = { way: 'ways', release: 'release' } as const;
+
+/** Without what the person said of rules that have changed since: they choose it again. */
+function withoutChanged(draft: Draft, now: Looked, before?: Looked): Draft {
+  const changeOf = (looked: Looked | undefined, point: Change['point']) =>
+    looked?.changes?.find((one) => one.point === point);
+  const isNew = (point: Change['point']) => {
+    const change = changeOf(now, point);
+    return change && JSON.stringify(change) !== JSON.stringify(changeOf(before, point));
+  };
+  const kept = Object.entries(draft).filter(
+    ([name]) => !(name === 'way' || name === 'release') || !isNew(POINTS[name]),
+  );
+  return Object.fromEntries(kept) as unknown as Draft;
+}
 
 /** Without a base when it is not there: the person has to choose one. */
 function draftOn(
@@ -26,14 +43,15 @@ function draftOn(
 export function draftOf(looked: Looked): Draft {
   const { choices, supposed } = looked;
   return choices
-    ? draftOn(looked, choices, choices.release)
+    ? withoutChanged(draftOn(looked, choices, choices.release), looked)
     : draftOn(looked, { checks: [] }, supposed.release);
 }
 
 /** The same draft on what was read later: what the person had not touched is supposed again. */
 export function redraft(draft: Draft, before: Looked, now: Looked): Draft {
   const touched = originOf(draft.release, before.supposed.release) === 'chosen';
-  return draftOn(now, draft, touched ? draft.release : now.supposed.release);
+  const next = draftOn(now, draft, touched ? draft.release : now.supposed.release);
+  return withoutChanged(next, now, before);
 }
 
 /** Undefined while something has to be chosen. */
