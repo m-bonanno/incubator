@@ -152,6 +152,13 @@ describe('the stations', () => {
     }
   });
 
+  it('never call empty what GitHub counts and does not give', () => {
+    const hidden = open([], [], { issues: { total: 3, list: [] } });
+    const page = factory({ repositories: [added(1, 'acme/shop', { open: hidden })] });
+    expect(station(page, 'Issue')).toMatch(/Aperte ma non lette: 3$/);
+    expect(station(page, 'Controlli')).toMatch(/Nessuna PR aperta$/);
+  });
+
   it('name the repository of each card only when all are shown, and one does not hide another', () => {
     const page = factory({ repositories: [shop, site] });
     expect(station(page, 'Issue')).toContain('Fix <b>it</b> shop #25 Draw it site #3 Add it');

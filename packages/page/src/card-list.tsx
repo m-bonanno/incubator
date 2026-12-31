@@ -44,19 +44,21 @@ export function CardList<T extends OpenIssue>({
 
   return (
     <Stack rowGap="m">
-      <Stack rowGap="s" hPadding={[0, 0]} render={<ul aria-label={title} />}>
-        {first.map((one) => {
-          const group = groupOf.get(one);
-          return (
-            <Card
-              key={`${String(group?.id)}-${String(one.number)}`}
-              of={one}
-              repository={group?.name}
-              whole={false}
-            />
-          );
-        })}
-      </Stack>
+      {first.length > 0 && (
+        <Stack rowGap="s" hPadding={[0, 0]} render={<ul aria-label={title} />}>
+          {first.map((one) => {
+            const group = groupOf.get(one);
+            return (
+              <Card
+                key={`${String(group?.id)}-${String(one.number)}`}
+                of={one}
+                repository={group?.name}
+                whole={false}
+              />
+            );
+          })}
+        </Stack>
+      )}
       {first.length < all.length && (
         <Stack direction="row">
           <Dialog>

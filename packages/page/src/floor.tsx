@@ -26,9 +26,7 @@ function Station({ name, repositories, names }: FloorProps & { readonly name: St
     );
   }
   const reads = name === 'Issue' || name === 'Controlli';
-  const some = groups(name === 'Issue' ? 'issues' : 'pulls').some(
-    ({ open }) => open.list.length > 0,
-  );
+  const some = groups(name === 'Issue' ? 'issues' : 'pulls').some(({ open }) => open.total > 0);
   if (!reads || !some) {
     const known = !reads || repositories.every(({ open }) => open);
     return (

@@ -261,6 +261,19 @@ describe('the place of the stations', () => {
     await page.getByRole('button', { name: /^made-up-shop/ }).click();
     expect(await title.innerText()).toBe('made-up-shop');
 
+    // Back from a profile the focus is on the menu, but not each time after that.
+    const focused = () =>
+      page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? 'none');
+    await page.getByRole('button', { name: 'Azioni per' }).click();
+    await page.getByRole('menuitem', { name: 'Vedi il profilo' }).click();
+    await page.getByRole('button', { name: 'Indietro' }).click();
+    await expect.poll(focused).toBe('Azioni per acme/made-up-shop');
+    await page.getByRole('button', { name: /^made-up-site/ }).press('Enter');
+    await expect.poll(() => title.innerText()).toBe('made-up-site');
+    await page.getByRole('button', { name: /^made-up-shop/ }).press('Enter');
+    await expect.poll(() => title.innerText()).toBe('made-up-shop');
+    expect(await focused()).toBe('none');
+
     await app.electron.evaluate(({ BrowserWindow }) => {
       BrowserWindow.getAllWindows()[0]?.setSize(480, 600);
     });

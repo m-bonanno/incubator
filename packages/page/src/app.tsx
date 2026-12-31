@@ -72,7 +72,11 @@ export function App({ first }: { readonly first: State | undefined }) {
       state={state}
       wide={wide}
       chosen={chosen}
-      onChoose={setChosen}
+      onChoose={(id) => {
+        setChosen(id);
+        // Or the focus would go back to its menu each time it is chosen.
+        setShown({ page: 'stations' });
+      }}
       back={shown.back}
       onAdd={() => {
         setShown({ page: 'adding' });

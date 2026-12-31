@@ -108,6 +108,8 @@ describe('how many are open, in words', () => {
   it('says when only the newest are here, and of which repository', () => {
     expect(newestOf(100, 1118)).toBe('Qui ci sono le 100 più nuove su 1.118');
     expect(newestOf(100, 1118, 'shop')).toBe('Di shop, qui ci sono le 100 più nuove su 1.118');
+    expect(newestOf(0, 3)).toBe('Aperte ma non lette: 3');
+    expect(newestOf(0, 3, 'shop')).toBe('Di shop, aperte ma non lette: 3');
   });
 });
 

@@ -119,8 +119,14 @@ export function openWords({
 }
 
 export const newestOf = (here: number, total: number, repository?: string): string => {
-  const words = `ui ci sono le ${count(here)} più nuove su ${count(total)}`;
-  return repository === undefined ? `Q${words}` : `Di ${repository}, q${words}`;
+  // GitHub can count some that it does not let this account read.
+  const words =
+    here === 0
+      ? `aperte ma non lette: ${count(total)}`
+      : `qui ci sono le ${count(here)} più nuove su ${count(total)}`;
+  return repository === undefined
+    ? words.charAt(0).toUpperCase() + words.slice(1)
+    : `Di ${repository}, ${words}`;
 };
 
 const timeOf = (at: number) =>
