@@ -1,28 +1,9 @@
-import type { Failure, FailureKind, OpenPull, PullState, WhyUnknown } from '@monster-oven/core';
-
-type Words<T extends string> = Readonly<Record<T, string>>;
-
-/** GitHub's words that say why a check did not pass. */
-const FAILED: Readonly<Partial<Record<string, string>>> = {
-  FAILURE: 'fallito',
-  ERROR: 'errore',
-  CANCELLED: 'annullato',
-  TIMED_OUT: 'tempo scaduto',
-  ACTION_REQUIRED: 'aspetta un intervento',
-  STALE: 'abbandonato',
-  STARTUP_FAILURE: 'non è riuscito a partire',
-};
+import type { Failure, OpenPull, PullState, RepositoryState } from '@monster-oven/core';
+import type { Words } from './languages/english.ts';
+import type { StationName } from './stations.ts';
 
 const listed = (names: readonly string[] = []) => names.join(', ');
 const sentences = (all: readonly string[]) => all.join('. ');
-
-const UNKNOWN: Words<Exclude<WhyUnknown, 'app not told' | 'not counted'>> = {
-  'not read': 'GitHub non ha dato i controlli di questa PR',
-  'not whole': 'I controlli sono troppi, e non sono stati letti tutti',
-  'merge has checks': "GitHub ha dei controlli anche sulla prova dell'unione",
-  'merge not ready': "GitHub sta preparando la prova dell'unione",
-  'required not told': 'GitHub non dice tutti i controlli che richiede',
-};
 
 /** What the eye meets first, and what is beside it. */
 export interface PullWords {
@@ -30,136 +11,89 @@ export interface PullWords {
   readonly why?: string;
 }
 
-function stateWords(state: PullState): PullWords {
+function stateWords(say: Words['pull'], state: PullState): PullWords {
+  const failed: Readonly<Partial<Record<string, string>>> = say.failed;
   switch (state.is) {
     case 'green':
       return {
-        label: 'Verde',
-        ...(state.skipped.length > 0 && { why: `Saltati: ${listed(state.skipped)}` }),
+        label: say.green,
+        ...(state.skipped.length > 0 && { why: say.skipped(listed(state.skipped)) }),
       };
     case 'red':
       return {
-        label: 'Rossa',
-        why: listed(state.failed.map(({ name, word }) => `${name} (${FAILED[word] ?? word})`)),
+        label: say.red,
+        why: listed(state.failed.map(({ name, word }) => `${name} (${failed[word] ?? word})`)),
       };
     case 'waiting': {
       const { running, notStarted } = state;
       const why = [
-        ...(running.length > 0 ? [`Non finiti: ${listed(running)}`] : []),
-        ...(notStarted.length > 0 ? [`Non partiti: ${listed(notStarted)}`] : []),
+        ...(running.length > 0 ? [say.notFinished(listed(running))] : []),
+        ...(notStarted.length > 0 ? [say.notStarted(listed(notStarted))] : []),
       ];
-      return { label: 'In attesa', why: sentences(why) };
+      return { label: say.waiting, why: sentences(why) };
     }
     case 'no required check':
-      return { label: 'Nessun controllo richiesto' };
+      return { label: say.noCheck };
     case 'unknown': {
       const names = listed(state.names);
       if (state.why === 'app not told') {
-        return { label: 'Non si sa', why: `GitHub non dice quale app ha risposto a ${names}` };
+        return { label: say.unknown, why: say.appNotTold(names) };
       }
       if (state.why === 'not counted') {
-        return {
-          label: 'Non si sa',
-          why: `GitHub potrebbe non contare la risposta di ${names}`,
-        };
+        return { label: say.unknown, why: say.notCounted(names) };
       }
-      const label = state.why === 'merge not ready' ? 'Non si sa ancora' : 'Non si sa';
-      return { label, why: UNKNOWN[state.why] };
+      const label = state.why === 'merge not ready' ? say.unknownYet : say.unknown;
+      return { label, why: say.whyUnknown[state.why] };
     }
   }
 }
 
 /** The checks of a PR in conflict: none of these words may make it look ready. */
-function checksWords(state: PullState): string {
-  const { label, why } = stateWords(state);
+function checksWords(say: Words['pull'], state: PullState): string {
+  const { label, why } = stateWords(say, state);
   switch (state.is) {
     case 'green':
-      return sentences(['I controlli sono passati', ...(why === undefined ? [] : [why])]);
+      return sentences([say.checksPassed, ...(why === undefined ? [] : [why])]);
     case 'red':
-      return `Controlli rossi: ${why ?? ''}`;
+      return say.checksRed(why ?? '');
     case 'waiting':
-      return `Controlli in attesa. ${why ?? ''}`;
+      return say.checksWaiting(why ?? '');
     case 'no required check':
       return label;
     case 'unknown':
-      return `I controlli non si sanno: ${why ?? ''}`;
+      return say.checksUnknown(why ?? '');
   }
 }
 
-export function pullWords({ conflict, base, state }: OpenPull): PullWords {
-  const other = `Va nel ramo ${base}: i suoi controlli non si guardano`;
+export function pullWords({ pull: say }: Words, { conflict, base, state }: OpenPull): PullWords {
+  const other = say.goesInto(base);
   if (conflict === 'yes') {
-    const checks = state ? checksWords(state) : other;
-    return { label: 'In conflitto', why: sentences(['Così non si può unire', checks]) };
+    const checks = state ? checksWords(say, state) : other;
+    return { label: say.conflict, why: sentences([say.cannotMerge, checks]) };
   }
-  const { label, why } = state ? stateWords(state) : { label: 'Altro ramo', why: other };
+  const { label, why } = state ? stateWords(say, state) : { label: say.otherBranch, why: other };
   const said = state?.is === 'unknown' && state.why === 'merge not ready';
   const all = [
     ...(why === undefined ? [] : [why]),
-    ...(conflict === 'not known yet' && !said ? ['Se è in conflitto non si sa ancora'] : []),
+    ...(conflict === 'not known yet' && !said ? [say.conflictUnknown] : []),
   ];
   return all.length === 0 ? { label } : { label, why: sentences(all) };
 }
 
-export const count = (many: number): string =>
-  many.toLocaleString('it-IT', { useGrouping: 'always' });
+export const readAt = ({ page }: Words, at: number): string =>
+  new Date(at).toDateString() === new Date().toDateString() ? page.readToday(at) : page.readOn(at);
 
-const howMany = (many: number, one: string, more: string) =>
-  many === 0 ? `nessuna ${one}` : `${count(many)} ${many === 1 ? one : more}`;
+export const notReading = (words: Words, { kind, until }: Failure): string =>
+  kind === 'limit' ? words.limitOver(until) : words.notReading[kind];
 
-export function openWords({
-  issues,
-  pulls,
-}: {
-  readonly issues: number;
-  readonly pulls: number;
-}): string {
-  const words = `${howMany(issues, 'issue aperta', 'issue aperte')}, ${howMany(pulls, 'PR aperta', 'PR aperte')}`;
-  return words.charAt(0).toUpperCase() + words.slice(1);
+/** What a station does. The last one depends on the repository, when one is shown. */
+export function doesWords(
+  { does, releasesHere }: Words,
+  name: StationName,
+  repositories: readonly RepositoryState[],
+): string {
+  const [one, ...others] = repositories;
+  return name === 'merged' && one && others.length === 0
+    ? releasesHere[one.profile.choices.release.how]
+    : does[name];
 }
-
-export const newestOf = (here: number, total: number, repository?: string): string => {
-  // GitHub can count some that it does not let this account read.
-  const words =
-    here === 0
-      ? `aperte ma non lette: ${count(total)}`
-      : `qui ci sono le ${count(here)} più nuove su ${count(total)}`;
-  return repository === undefined
-    ? words.charAt(0).toUpperCase() + words.slice(1)
-    : `Di ${repository}, ${words}`;
-};
-
-const timeOf = (at: number) =>
-  new Date(at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-
-export function readAt(at: number): string {
-  const day = new Date(at);
-  if (day.toDateString() === new Date().toDateString()) return `Letto alle ${timeOf(at)}`;
-  const date = day.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit' });
-  return `Letto il ${date} alle ${timeOf(at)}`;
-}
-
-const NOT_READING: Words<Exclude<FailureKind, 'limit'>> = {
-  missing:
-    'gh, il programma con cui Monster Oven legge GitHub, non si trova. Installalo da cli.github.com, poi chiudi e riapri Monster Oven.',
-  'signed out': 'gh non è collegato al tuo account GitHub. Esegui gh auth login in un terminale.',
-  refused: "GitHub non accetta l'accesso di gh. Esegui gh auth login in un terminale.",
-  'bad configuration':
-    'gh non riesce a leggere la sua configurazione. Prova gh auth status in un terminale: ti dice quale file non va.',
-  'no network': 'GitHub non si raggiunge. Monster Oven riprova da solo ogni minuto.',
-  'no answer': 'GitHub non ha risposto in tempo. Monster Oven riprova da solo ogni minuto.',
-  unexpected:
-    "L'ultima lettura di issue e PR non è riuscita, e Monster Oven non sa perché. Riprova da solo ogni minuto.",
-  'not found':
-    'GitHub non trova più questo repository: può essere stato cancellato, o il tuo account non può più vederlo.',
-};
-
-/** No button goes with these: Monster Oven tries again by itself. */
-export function notReading({ kind, until }: Failure): string {
-  if (kind !== 'limit') return NOT_READING[kind];
-  const again = until === undefined ? 'più tardi' : `dalle ${timeOf(until)}`;
-  return `Le letture che GitHub permette sono finite. Monster Oven ricomincia da solo ${again}.`;
-}
-
-export const resting = (until: number): string =>
-  `Restano poche letture di GitHub per quest'ora. Monster Oven ricomincia da solo dalle ${timeOf(until)}.`;

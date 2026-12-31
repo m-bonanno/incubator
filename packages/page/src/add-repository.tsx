@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { askMine, confirm, look } from './ask.ts';
 import { ChooseRepository, type Mine } from './choose-repository.tsx';
 import { choicesOf, draftOf, redraft } from './draft.ts';
-import { ProfileForm, SENTENCE, titleOf } from './profile-form.tsx';
+import { useWords } from './languages/speak.tsx';
+import { ProfileForm, titleOf } from './profile-form.tsx';
 import { WholePage } from './whole-page.tsx';
 import { problem as wordsOf, type Problem } from './words.ts';
 
@@ -24,6 +25,7 @@ export function ProfilePage({
   readonly onBack: () => void;
   readonly onConfirmed: () => void;
 }) {
+  const words = useWords();
   const [read, setRead] = useState<{ readonly looked: Looked; readonly draft: Draft }>();
   const [base, setBase] = useState<string>();
   const [busy, setBusy] = useState<'reading' | 'sending' | undefined>('reading');
@@ -76,12 +78,12 @@ export function ProfilePage({
   const retry = () => void readRules(base);
   if (!read) {
     return (
-      <WholePage title={titleOf(name, added)} sentence={SENTENCE} onBack={onBack}>
+      <WholePage title={titleOf(words, name, added)} sentence={words.form.sentence} onBack={onBack}>
         <Stack rowGap="m" hAlign="start">
           <Text render={<p role="status" />}>
-            {problem ? wordsOf(problem) : 'Leggo le regole di questo repository…'}
+            {problem ? wordsOf(words, problem) : words.form.readingRepository}
           </Text>
-          {again && <Button onClick={retry}>Riprova</Button>}
+          {again && <Button onClick={retry}>{words.page.again}</Button>}
         </Stack>
       </WholePage>
     );

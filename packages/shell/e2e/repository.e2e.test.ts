@@ -359,13 +359,13 @@ describe('what is kept on the computer', () => {
     expect(await page.locator('body').innerText()).not.toMatch(
       /primo repository|Niente qui|Nessun/,
     );
-    expect(await page.locator('button').count()).toBe(0);
+    expect(await page.locator('button').allInnerTexts()).toEqual(['Italiano']);
     expect(await readFile(file, 'utf8')).toBe('{ "made up');
 
     await rm(file);
     await mkdir(file);
     await page.waitForTimeout(2_500);
-    expect(await page.locator('button').count()).toBe(0);
+    expect(await page.locator('button').allInnerTexts()).toEqual(['Italiano']);
 
     await rm(file, { recursive: true });
     await rename(join(userData, 'aside.json'), file);

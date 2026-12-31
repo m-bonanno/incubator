@@ -1,5 +1,6 @@
 import { Button, Grid, Stack, Surface, Text, Title } from '@viraui/react';
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useWords } from './languages/speak.tsx';
 
 /** A page in place of the stations. The narrow part goes under the card where there is no room. */
 export function WholePage({
@@ -15,6 +16,7 @@ export function WholePage({
   readonly onBack: () => void;
   readonly children: ReactNode;
 }) {
+  const { page } = useWords();
   const heading = useRef<HTMLElement>(null);
   useEffect(() => {
     heading.current?.focus();
@@ -24,7 +26,7 @@ export function WholePage({
     <Stack render={<main />} rowGap="l" hPadding="l" vPadding="l">
       <Stack direction="row">
         <Button variant="secondary" onClick={onBack}>
-          Indietro
+          {page.back}
         </Button>
       </Stack>
       <Stack rowGap="s">

@@ -1,7 +1,8 @@
 import type { FailureKind, PullState, WhyUnknown } from '@monster-oven/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AT, pull } from './fixtures/open.ts';
-import { newestOf, notReading, openWords, pullWords, readAt, resting } from './open-words.ts';
+import { italian } from './languages/italian.ts';
+import { notReading, pullWords, readAt } from './open-words.ts';
 
 beforeEach(() => {
   vi.useFakeTimers({ now: AT });
@@ -11,7 +12,7 @@ afterEach(() => {
 });
 
 describe('the state of a pull request, in words', () => {
-  const words = (state: PullState) => pullWords(pull(1, { state }));
+  const words = (state: PullState) => pullWords(italian, pull(1, { state }));
 
   it.each<[PullState, string, string | undefined]>([
     [{ is: 'green', skipped: [] }, 'Verde', undefined],
@@ -67,7 +68,7 @@ describe('the state of a pull request, in words', () => {
       { is: 'no required check' },
       { is: 'unknown', why: 'not read' },
     ];
-    const all = states.map((state) => pullWords(pull(1, { conflict: 'yes', state })));
+    const all = states.map((state) => pullWords(italian, pull(1, { conflict: 'yes', state })));
     for (const { label, why } of all) {
       expect(label).toBe('In conflitto');
       expect(why).toMatch(/^Così non si può unire\. /);
@@ -80,18 +81,18 @@ describe('the state of a pull request, in words', () => {
 
   it('says that the conflict is not known yet, once', () => {
     const conflict = 'not known yet';
-    const red = pullWords(pull(1, { conflict, state: { is: 'red', failed: [] } }));
+    const red = pullWords(italian, pull(1, { conflict, state: { is: 'red', failed: [] } }));
     expect(red.label).toBe('Rossa');
     expect(red.why).toContain('Se è in conflitto non si sa ancora');
     const state = { is: 'unknown', why: 'merge not ready' } as const;
-    expect(pullWords(pull(1, { conflict, state })).why).not.toContain('conflitto');
+    expect(pullWords(italian, pull(1, { conflict, state })).why).not.toContain('conflitto');
   });
 
   it('has none for a change that goes into another branch, but its conflict', () => {
     const next = { base: 'next', state: undefined };
     const why = 'Va nel ramo next: i suoi controlli non si guardano';
-    expect(pullWords(pull(1, next))).toEqual({ label: 'Altro ramo', why });
-    expect(pullWords(pull(1, { ...next, conflict: 'yes' }))).toEqual({
+    expect(pullWords(italian, pull(1, next))).toEqual({ label: 'Altro ramo', why });
+    expect(pullWords(italian, pull(1, { ...next, conflict: 'yes' }))).toEqual({
       label: 'In conflitto',
       why: `Così non si può unire. ${why}`,
     });
@@ -100,23 +101,25 @@ describe('the state of a pull request, in words', () => {
 
 describe('how many are open, in words', () => {
   it('has the right words for none, one and many', () => {
-    expect(openWords({ issues: 0, pulls: 0 })).toBe('Nessuna issue aperta, nessuna PR aperta');
-    expect(openWords({ issues: 1, pulls: 1 })).toBe('1 issue aperta, 1 PR aperta');
-    expect(openWords({ issues: 1118, pulls: 2 })).toBe('1.118 issue aperte, 2 PR aperte');
+    expect(italian.page.open(0, 0)).toBe('Nessuna issue aperta, nessuna PR aperta');
+    expect(italian.page.open(1, 1)).toBe('1 issue aperta, 1 PR aperta');
+    expect(italian.page.open(1118, 2)).toBe('1.118 issue aperte, 2 PR aperte');
   });
 
   it('says when only the newest are here, and of which repository', () => {
-    expect(newestOf(100, 1118)).toBe('Qui ci sono le 100 più nuove su 1.118');
-    expect(newestOf(100, 1118, 'shop')).toBe('Di shop, qui ci sono le 100 più nuove su 1.118');
-    expect(newestOf(0, 3)).toBe('Aperte ma non lette: 3');
-    expect(newestOf(0, 3, 'shop')).toBe('Di shop, aperte ma non lette: 3');
+    expect(italian.cards.newest(100, 1118)).toBe('Qui ci sono le 100 più nuove su 1.118');
+    expect(italian.cards.newest(100, 1118, 'shop')).toBe(
+      'Di shop, qui ci sono le 100 più nuove su 1.118',
+    );
+    expect(italian.cards.newest(0, 3)).toBe('Aperte ma non lette: 3');
+    expect(italian.cards.newest(0, 3, 'shop')).toBe('Di shop, aperte ma non lette: 3');
   });
 });
 
 describe('when it was read', () => {
   it('has the time, and the day too when it is not today', () => {
-    expect(readAt(AT)).toBe('Letto alle 14:32');
-    expect(readAt(AT - 86_400_000)).toBe('Letto il 30/12 alle 14:32');
+    expect(readAt(italian, AT)).toBe('Letto alle 14:32');
+    expect(readAt(italian, AT - 86_400_000)).toBe('Letto il 30/12 alle 14:32');
   });
 });
 
@@ -133,13 +136,13 @@ describe('why nothing is read', () => {
       'unexpected',
       'not found',
     ];
-    const all = kinds.map((kind) => notReading({ kind }));
+    const all = kinds.map((kind) => notReading(italian, { kind }));
     expect(new Set(all).size).toBe(kinds.length);
     for (const words of all) expect(words).not.toMatch(/undefined|«|riprova\b(?! da solo)/i);
   });
 
   it('says until when', () => {
-    expect(notReading({ kind: 'limit', until: AT })).toContain('dalle 14:32');
-    expect(resting(AT)).toContain('14:32');
+    expect(notReading(italian, { kind: 'limit', until: AT })).toContain('dalle 14:32');
+    expect(italian.resting(AT)).toContain('14:32');
   });
 });

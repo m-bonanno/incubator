@@ -1,0 +1,376 @@
+import type {
+  Facts,
+  FailureKind,
+  NotYet,
+  Origin,
+  Refused,
+  Release,
+  Way,
+  WhyNot,
+  WhyUnknown,
+} from '@monster-oven/core';
+import type { StationName } from '../stations.ts';
+import { formatsOf, upperFirst } from './formats.ts';
+
+type Each<T extends string> = Readonly<Record<T, string>>;
+
+// The month in letters: 01/12 is not the same day everywhere.
+const { number, time, day } = formatsOf('en-GB', { day: 'numeric', month: 'short' });
+const none = (many: number, one: string) =>
+  many === 0 ? `no open ${one}s` : `${number(many)} open ${one}${many === 1 ? '' : 's'}`;
+
+/** What a person reads. Its shape is that of every other language: see `italian.ts`. */
+export const english = {
+  /** As those who speak it call it. */
+  name: 'English',
+  language: 'Language',
+
+  page: {
+    all: 'All',
+    allTitle: 'All repositories',
+    repository: 'Repository',
+    stations: 'Stations',
+    add: 'Add a repository',
+    first: 'Add your first repository',
+    firstText:
+      'Its issues and its pull requests (PRs) show up here. For now Monster Oven only reads: nothing changes on GitHub.',
+    notRead: 'Not read yet',
+    notReadOf: (names: string) => `Not read yet: ${names}`,
+    notReadable: 'cannot be read',
+    noState: 'The state cannot be read',
+    noProfiles: 'The saved profiles cannot be read. Until they can, you cannot add repositories.',
+    fileIs: (path: string) => `The file is ${path}`,
+    look: (many: number) => `${String(many)} to look at`,
+    lookOfPulls: (many: number) => `${String(many)} ${many === 1 ? 'PR' : 'PRs'} to look at`,
+    open: (issues: number, pulls: number) =>
+      upperFirst(`${none(issues, 'issue')}, ${none(pulls, 'PR')}`),
+    readToday: (at: number) => `Read at ${time(at)}`,
+    readOn: (at: number) => `Read on ${day(at)} at ${time(at)}`,
+    actionsFor: (name: string) => `Actions for ${name}`,
+    profile: 'See the profile',
+    takeOff: 'Remove',
+    takeOffTitle: (name: string) => `Remove ${name}?`,
+    takeOffText: 'Monster Oven forgets its profile. Nothing changes on GitHub.',
+    cancel: 'Cancel',
+    close: 'Close',
+    back: 'Back',
+    again: 'Try again',
+  },
+
+  station: {
+    issues: 'Issues',
+    preparation: 'Preparation',
+    work: 'Work',
+    checks: 'Checks',
+    'your ok': 'Your OK',
+    merged: 'Merged and released',
+  } satisfies Each<StationName>,
+  does: {
+    issues: 'What there is to do',
+    preparation: 'Claude writes what to do and how',
+    work: 'One step at a time, always tested',
+    checks: 'GitHub tests the change',
+    'your ok': 'Nothing is merged without you',
+    merged: 'Each repository releases in its own way',
+  } satisfies Each<StationName>,
+  /** What the last station does in one repository. */
+  releasesHere: {
+    'by itself': 'The version comes out by itself',
+    'by hand': 'You release the version',
+    never: 'No versions come out here',
+  } satisfies Each<Release['how']>,
+  empty: {
+    issues: 'No open issues',
+    preparation: 'Nothing here',
+    work: 'Nothing here',
+    checks: 'No open PRs',
+    'your ok': 'Nothing here',
+    merged: 'Merged PRs are not read yet',
+  } satisfies Each<StationName>,
+  wayBack: {
+    red: 'if it is red',
+    sentBack: 'if you ask for a change',
+    broken: 'if it breaks',
+  },
+  cards: {
+    issues: 'Open issues',
+    pulls: 'Open PRs',
+    rest: (many: number) => `Show the other ${String(many)}`,
+    newest: (here: number, total: number, repository?: string) => {
+      const words =
+        here === 0
+          ? `open but not read: ${number(total)}`
+          : `here are the newest ${number(here)} of ${number(total)}`;
+      return repository === undefined ? upperFirst(words) : `${repository}: ${words}`;
+    },
+  },
+
+  pull: {
+    draft: 'Draft',
+    by: (author: string) => `by ${author}`,
+    noAuthor: 'deleted account',
+    rules: 'By the rules you confirmed: if they change on GitHub, it does not show here yet.',
+    green: 'Green',
+    red: 'Red',
+    waiting: 'Waiting',
+    noCheck: 'No required check',
+    unknown: 'Not known',
+    unknownYet: 'Not known yet',
+    otherBranch: 'Other branch',
+    conflict: 'In conflict',
+    cannotMerge: 'It cannot be merged like this',
+    conflictUnknown: 'Whether it is in conflict is not known yet',
+    goesInto: (branch: string) => `It goes into the branch ${branch}: its checks are not looked at`,
+    skipped: (names: string) => `Skipped: ${names}`,
+    notFinished: (names: string) => `Not finished: ${names}`,
+    notStarted: (names: string) => `Not started: ${names}`,
+    checksPassed: 'The checks passed',
+    checksRed: (why: string) => `Red checks: ${why}`,
+    checksWaiting: (why: string) => `Checks waiting. ${why}`,
+    checksUnknown: (why: string) => `The checks are not known: ${why}`,
+    appNotTold: (names: string) => `GitHub does not say which app answered ${names}`,
+    notCounted: (names: string) => `GitHub may not count the answer of ${names}`,
+    whyUnknown: {
+      'not read': 'GitHub did not give the checks of this PR',
+      'not whole': 'There are too many checks, and not all of them were read',
+      'merge has checks': 'GitHub has checks on the test merge too',
+      'merge not ready': 'GitHub is preparing the test merge',
+      'required not told': 'GitHub does not tell all the checks it requires',
+    } satisfies Each<Exclude<WhyUnknown, 'app not told' | 'not counted'>>,
+    /** GitHub's words that say why a check did not pass. */
+    failed: {
+      FAILURE: 'failed',
+      ERROR: 'error',
+      CANCELLED: 'cancelled',
+      TIMED_OUT: 'timed out',
+      ACTION_REQUIRED: 'waits for someone to act',
+      STALE: 'abandoned',
+      STARTUP_FAILURE: 'could not start',
+    },
+  },
+
+  /** No button goes with these: Monster Oven tries again by itself. */
+  notReading: {
+    missing:
+      'gh, the program with which Monster Oven reads GitHub, was not found. Install it from cli.github.com, then close and reopen Monster Oven.',
+    'signed out': 'gh is not signed in to your GitHub account. Run gh auth login in a terminal.',
+    refused: 'GitHub does not accept the sign-in of gh. Run gh auth login in a terminal.',
+    'bad configuration':
+      'gh cannot read its own configuration. Try gh auth status in a terminal: it tells you which file is wrong.',
+    'no network': 'GitHub cannot be reached. Monster Oven tries again by itself every minute.',
+    'no answer': 'GitHub did not answer in time. Monster Oven tries again by itself every minute.',
+    unexpected:
+      'The last read of issues and PRs failed, and Monster Oven does not know why. It tries again by itself every minute.',
+    'not found':
+      'GitHub cannot find this repository any more: it may have been deleted, or your account can no longer see it.',
+  } satisfies Each<Exclude<FailureKind, 'limit'>>,
+  limitOver: (until?: number) =>
+    `The reads that GitHub allows are used up. Monster Oven starts again by itself ${until === undefined ? 'later' : `from ${time(until)}`}.`,
+  resting: (until: number) =>
+    `Few reads of GitHub are left for this hour. Monster Oven starts again by itself from ${time(until)}.`,
+
+  /** Why the engine gave no answer, or not the one that was asked for. */
+  problem: {
+    missing:
+      'gh, the program with which Monster Oven reads GitHub, was not found. Install it from cli.github.com. If “Try again” is then not enough, close and reopen Monster Oven.',
+    'signed out':
+      'gh is not signed in to your GitHub account. Run gh auth login in a terminal, then try again.',
+    refused:
+      'GitHub does not accept the sign-in of gh. Run gh auth login in a terminal, then try again.',
+    'bad configuration':
+      'gh cannot read its own configuration. Try gh auth status in a terminal: it tells you which file is wrong.',
+    'no network': 'GitHub cannot be reached. Check the connection, then try again.',
+    'no answer': 'GitHub did not answer in time. Check the connection, then try again.',
+    unexpected:
+      'The read from GitHub failed, and Monster Oven does not know why. Try again in a while.',
+    'not found':
+      'GitHub cannot find this repository any more: it may have been deleted, or your account can no longer see it.',
+    'not listed': 'This repository is no longer in the list. Go back and choose it again.',
+    'look again': 'The rules were read again from GitHub: check them and confirm again.',
+    unreadable:
+      'The saved profiles cannot be read: until they can, none can be added, changed or removed.',
+    'not written':
+      'The profiles could not be written to the disk, and nothing has changed. Try again.',
+    broken: 'The engine did not answer as it should. Try again.',
+  } satisfies Each<Exclude<FailureKind, 'limit'> | Refused | 'broken'>,
+  problemLimit: (until?: number) =>
+    `The reads that GitHub allows are used up. ${until === undefined ? 'Try again later.' : `You can try again from ${time(until)}.`}`,
+
+  choose: {
+    sentence: 'Choose one from your GitHub account.',
+    how: 'Type part of the name, then choose.',
+    search: 'Search by name',
+    noMatch: 'No repository with this name.',
+    reading: 'Reading your repositories…',
+    notWhole:
+      'This list is not complete: an organisation asks you to sign in with its single sign-on, and until you do GitHub does not show its repositories.',
+    none: 'This account has no repositories.',
+    whyNot: {
+      added: 'already added',
+      archived: 'archived',
+      'no issues': 'issues are turned off',
+      'no pull requests': 'pull requests are turned off',
+      empty: 'empty',
+      'cannot write': 'your account cannot write to it',
+    } satisfies Each<WhyNot>,
+  },
+
+  form: {
+    titleNew: (name: string) => `Add ${name}`,
+    titleAdded: (name: string) => `The profile of ${name}`,
+    sentence: 'Check how it works, then confirm it all together.',
+    readingRepository: 'Reading the rules of this repository…',
+    readingBranch: 'Reading the rules of this branch',
+    toCheck: 'To check',
+    toldByGitHub: 'Told by GitHub',
+    origin: {
+      'to choose': 'You choose',
+      supposed: 'Supposed',
+      chosen: 'Chosen by you',
+    } satisfies Each<Origin>,
+    pick: 'Choose',
+    base: 'Base branch',
+    baseDefault: 'It is the default one on GitHub.',
+    baseGone: (name: string) => `The branch “${name}” is no longer on GitHub.`,
+    baseRenamed: (from: string, to: string) => `On GitHub “${from}” is now called “${to}”.`,
+    searchBranch: 'Search for a branch',
+    noBranch: 'No branch with this name.',
+    way: 'How it is merged',
+    ways: {
+      squash: 'One commit per PR',
+      merge: 'Merge commit',
+      rebase: 'All the commits, in a row',
+    } satisfies Each<Way>,
+    waysAllowed: (many: number) => `GitHub allows ${String(many)} ways.`,
+    waysPerhaps: (many: number) =>
+      `The repository allows ${String(many)} ways, but this branch may forbid some.`,
+    wayPerhaps: 'This branch may forbid it: it is not known.',
+    release: 'When a version comes out',
+    releases: {
+      'by itself': 'By itself, after a merge',
+      'by hand': 'By hand',
+      never: 'Never',
+    } satisfies Each<Release['how']>,
+    workflow: 'Workflow that releases',
+    pickWorkflow: 'Choose the workflow',
+    workflowOff: (file: string) => `${file}, off`,
+    signs: {
+      notTold: 'Which workflows there are is not known.',
+      byItself: (file: string) => `There is a release workflow: ${file}.`,
+      notByMerge: (file: string) =>
+        `There is a release workflow that a merge does not start: ${file}.`,
+      off: (file: string) => `There is a release workflow, but it is off: ${file}.`,
+      noWorkflow: 'No workflow on this branch.',
+      tool: (file: string) => `There is the file of a release tool: ${file}.`,
+      released: 'There are tags or releases already.',
+      none: 'No sign of a release.',
+    },
+    otherChecks: 'Other checks',
+    checksThatCount: 'Checks that count',
+    checksCount: 'They count like those of GitHub.',
+    checksNone: 'GitHub requires none. These were seen on the latest PRs.',
+    checksPerhaps: 'GitHub may require others: for now it is not known.',
+    addCheck: 'Add a check',
+    requiredChecks: 'Required checks',
+    seeChecks: (many: number) => (many === 1 ? 'See the check' : `See the ${String(many)} checks`),
+    app: (id: number) => `App number ${String(id)}`,
+    neverGreen: 'No PR of this repository will be called green.',
+    approvals: 'Required approvals',
+    upToDate: 'To be updated before a merge',
+    account: 'What you can do',
+    accounts: {
+      administrator: 'Administrator',
+      write: 'Write',
+      none: 'You cannot write',
+    } satisfies Each<Facts['account']>,
+    yes: 'Yes',
+    no: 'No',
+    noWay: 'None',
+    noChecks: 'None',
+    noApprovals: 'None',
+    unknown: 'Not known',
+    atLeast: (many: number) => `At least ${String(many)}`,
+    protection: {
+      none: 'The branch has no protections.',
+      'not offered':
+        'GitHub offers no protections for this repository: it is private, on a free plan.',
+      'partly hidden':
+        'Your account cannot see all the protections: what is missing below is not known.',
+      unknown:
+        'GitHub gave an answer that Monster Oven does not know: not all the protections are known. Until they are, no PR will be called green.',
+    } satisfies Each<Exclude<Facts['protection'], 'some'>>,
+    notHandled: 'There, but not handled',
+    ruleNotHandled: (name: string) =>
+      `${name}: the rule is there, but Monster Oven does not handle it.`,
+    settingNotHandled: (name: string) =>
+      `${name}: the setting is there, but Monster Oven does not handle it.`,
+    mayRefuse: 'GitHub may refuse the merge.',
+    /** GitHub's names of rules and settings. */
+    rules: {
+      branch_name_pattern: 'Branch names',
+      code_scanning: 'Code scanning',
+      commit_author_email_pattern: 'Email of the commit author',
+      commit_message_pattern: 'Commit message',
+      committer_email_pattern: 'Email of the committer',
+      copilot_code_review: 'Copilot review',
+      creation: 'Creation of the branch limited',
+      deletion: 'Deletion of the branch limited',
+      file_extension_restriction: 'Forbidden file types',
+      file_path_restriction: 'Forbidden file paths',
+      max_file_path_length: 'Length of file paths',
+      max_file_size: 'File size',
+      merge_queue: 'Merge queue',
+      non_fast_forward: 'Force pushes forbidden',
+      required_deployments: 'Required deployments',
+      required_signatures: 'Signed commits',
+      update: 'Updates of the branch limited',
+      workflows: 'Required workflows',
+      enforce_admins: 'Rules for administrators too',
+      lock_branch: 'Read-only branch',
+      required_conversation_resolution: 'Conversations to resolve',
+      restrictions: 'People who can write to the branch',
+      bypass_pull_request_allowances: 'People who can skip the PR',
+      dismiss_stale_reviews: 'Approvals cancelled by a new push',
+      dismiss_stale_reviews_on_push: 'Approvals cancelled by a new push',
+      dismissal_restrictions: 'People who can cancel approvals',
+      require_code_owner_review: 'Approval of the code owners',
+      require_code_owner_reviews: 'Approval of the code owners',
+      require_last_push_approval: 'Approval of the last push',
+      required_review_thread_resolution: 'Conversations to resolve',
+      required_reviewers: 'Required reviewers',
+    },
+    confirm: 'Confirm',
+    confirmNew: 'Confirm and add',
+    notYet: {
+      'no base': 'First choose a branch that exists',
+      'cannot write': 'Your account cannot write to this repository',
+      'no way left': 'GitHub allows no way of merging on this branch',
+      'no way chosen': 'First choose how it is merged',
+      'no release': 'First choose when a version comes out',
+      'no workflow': 'First choose the workflow that releases',
+      // The last two are never held by the form, which offers only what is allowed.
+      'way not allowed': 'First choose how it is merged',
+      'check not offered': 'First choose the checks again',
+    } satisfies Each<NotYet>,
+    next: 'What happens next',
+    nextText: 'For now Monster Oven only reads: it starts nothing and merges nothing.',
+    leave: 'If you leave now',
+    leaveAdded: 'The profile you confirmed stays.',
+    leaveNew: 'Nothing is added. Nothing changes on GitHub.',
+  },
+
+  /** The page shown in place of the others when there is no engine. */
+  stopped: {
+    failed: {
+      title: 'The engine did not start',
+      text: 'Without the engine Monster Oven cannot show anything. Try to start it again. If that is not enough, close the window and reopen the app: the reason is written in the terminal.',
+    },
+    lost: {
+      title: 'The engine has stopped',
+      text: 'What you were seeing is no longer up to date. Start it again to go on.',
+    },
+    start: 'Start again',
+  },
+};
+
+export type Words = typeof english;

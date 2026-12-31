@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { app, BrowserWindow, ipcMain, session, shell, utilityProcess } from 'electron';
 import { engineEnv } from './engine-env.ts';
 import { followEngine, type Ending, type FollowedEngine } from './engine-process.ts';
+import { openLanguage } from './language.ts';
 import { gitHubAddress } from './outside.ts';
 
 const PAGE_DIR = join(import.meta.dirname, '../../page/dist');
@@ -33,6 +34,7 @@ export function startApp(options: { readonly engineEntry: string }): void {
 
 function openApp(options: { readonly engineEntry: string }): void {
   const window = openWindow();
+  const language = openLanguage(app.getPath('userData'));
   let engine: FollowedEngine | undefined;
   let closing = false;
   let stopping = false;
@@ -96,6 +98,11 @@ function openApp(options: { readonly engineEntry: string }): void {
   });
   ipcMain.handle('engine:start', () => {
     void startEngine();
+  });
+
+  ipcMain.handle('language:now', () => language.now());
+  ipcMain.handle('language:choose', (_event, chosen: unknown) => {
+    language.choose(chosen);
   });
 
   void startEngine();

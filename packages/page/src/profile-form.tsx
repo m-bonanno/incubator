@@ -27,17 +27,15 @@ import {
   Title,
 } from '@viraui/react';
 import { useId, type ReactNode } from 'react';
+import type { Words } from './languages/english.ts';
+import { useWords } from './languages/speak.tsx';
 import { WholePage } from './whole-page.tsx';
 import {
-  ACCOUNTS,
   fileOf,
-  NOT_YET,
   notHandled,
   problem as wordsOf,
   protectionMissing,
-  RELEASES,
   signsOf,
-  WAYS,
   type Problem,
 } from './words.ts';
 
@@ -57,25 +55,17 @@ export interface ProfileFormProps {
   readonly onBack: () => void;
 }
 
-const ORIGINS: Readonly<Record<Origin, string>> = {
-  'to choose': 'Scegli tu',
-  supposed: 'Supposto',
-  chosen: 'Scelto da te',
-};
-
 const entriesOf = <T extends string>(words: Readonly<Record<T, string>>, only: readonly T[]) =>
   only.map((value) => ({ value, label: words[value] }));
 
-export const titleOf = (name: string, added: boolean): string =>
-  added ? `Il profilo di ${name}` : `Aggiungi ${name}`;
-
-export const SENTENCE = 'Controlla come funziona, poi confermi tutto insieme.';
+export const titleOf = ({ form }: Words, name: string, added: boolean): string =>
+  added ? form.titleAdded(name) : form.titleNew(name);
 
 /** All those of the branch: one that is off is shown, and cannot be chosen. */
-export const workflowsToChoose = ({ workflows }: Facts) =>
+export const workflowsToChoose = ({ form }: Words, { workflows }: Facts) =>
   (workflows.told ? workflows.value : []).map((one) => ({
     value: one.path,
-    label: one.off ? `${fileOf(one)}, spento` : fileOf(one),
+    label: one.off ? form.workflowOff(fileOf(one)) : fileOf(one),
     disabled: one.off,
   }));
 
@@ -93,6 +83,7 @@ function Row({
   readonly line?: string | undefined;
   readonly children: (nameId: string) => ReactNode;
 }) {
+  const { form } = useWords();
   const nameId = useId();
   return (
     <Grid colMinWidth="220px" columnGap="m" rowGap="s">
@@ -103,7 +94,7 @@ function Row({
               {name}
             </Title>
             <Chip variant={origin === 'to choose' && !optional ? 'yellow' : 'outline'}>
-              {ORIGINS[origin]}
+              {form.origin[origin]}
             </Chip>
           </Stack>
           {line !== undefined && (
@@ -130,15 +121,16 @@ function Group({ title, children }: { readonly title: string; readonly children:
 }
 
 function BaseRow({ looked, base, draft, onBase }: ProfileFormProps) {
+  const { form } = useWords();
   const { facts, renamed, supposed, branches } = looked;
   const read = facts.base.name === base;
   let line: string | undefined;
-  if (base === facts.defaultBranch) line = 'È quello predefinito su GitHub.';
-  if (read && facts.base.is === 'gone') line = `Il ramo «${base}» non è più su GitHub.`;
-  if (read && renamed) line = `Su GitHub «${renamed.from}» ora si chiama «${renamed.to}».`;
+  if (base === facts.defaultBranch) line = form.baseDefault;
+  if (read && facts.base.is === 'gone') line = form.baseGone(base);
+  if (read && renamed) line = form.baseRenamed(renamed.from, renamed.to);
   const value = read ? (draft.base ?? null) : base;
   return (
-    <Row name="Ramo di base" origin={originOf(value ?? undefined, supposed.base)} line={line}>
+    <Row name={form.base} origin={originOf(value ?? undefined, supposed.base)} line={line}>
       {(nameId) => (
         <Combobox
           aria-labelledby={nameId}
@@ -149,9 +141,9 @@ function BaseRow({ looked, base, draft, onBase }: ProfileFormProps) {
             if (name !== null && name !== base) onBase(name);
           }}
         >
-          <Combobox.Input placeholder="Cerca un ramo" />
+          <Combobox.Input placeholder={form.searchBranch} />
           <Combobox.Popup>
-            <Combobox.Empty>Nessun ramo con questo nome.</Combobox.Empty>
+            <Combobox.Empty>{form.noBranch}</Combobox.Empty>
             <Combobox.List>
               {(name: string) => (
                 <Combobox.Item key={name} value={name}>
@@ -167,23 +159,19 @@ function BaseRow({ looked, base, draft, onBase }: ProfileFormProps) {
 }
 
 function WayRow({ looked, draft, onDraft }: ProfileFormProps) {
+  const { form } = useWords();
   const { list, whole } = looked.facts.ways;
-  const count = String(list.length);
-  const items = entriesOf(WAYS, list);
+  const items = entriesOf(form.ways, list);
   return (
     <Row
-      name="Come si unisce"
+      name={form.way}
       origin={originOf(draft.way, undefined)}
-      line={
-        whole
-          ? `GitHub permette ${count} modi.`
-          : `Il repository permette ${count} modi, ma questo ramo potrebbe vietarne qualcuno.`
-      }
+      line={whole ? form.waysAllowed(list.length) : form.waysPerhaps(list.length)}
     >
       {(nameId) => (
         <Select
           aria-labelledby={nameId}
-          placeholder="Scegli"
+          placeholder={form.pick}
           items={items}
           value={draft.way ?? null}
           onValueChange={(way) => {
@@ -202,9 +190,11 @@ function WayRow({ looked, draft, onDraft }: ProfileFormProps) {
 }
 
 function ReleaseRow({ looked: { facts, supposed }, draft, onDraft }: ProfileFormProps) {
+  const words = useWords();
+  const { form } = words;
   const { release } = draft;
-  const flows = workflowsToChoose(facts);
-  const items = entriesOf(RELEASES, ['by itself', 'by hand', 'never']);
+  const flows = workflowsToChoose(words, facts);
+  const items = entriesOf(form.releases, ['by itself', 'by hand', 'never']);
 
   function choose(how: Release['how']) {
     // The one that was supposed comes back; any other is for the person to say.
@@ -214,15 +204,15 @@ function ReleaseRow({ looked: { facts, supposed }, draft, onDraft }: ProfileForm
 
   return (
     <Row
-      name="Quando esce una versione"
+      name={form.release}
       origin={originOf(release, supposed.release)}
-      line={signsOf(facts)}
+      line={signsOf(words, facts)}
     >
       {(nameId) => (
         <Stack rowGap="s">
           <Select
             aria-labelledby={nameId}
-            placeholder="Scegli"
+            placeholder={form.pick}
             items={items}
             value={release?.how ?? null}
             onValueChange={(how) => {
@@ -241,8 +231,8 @@ function ReleaseRow({ looked: { facts, supposed }, draft, onDraft }: ProfileForm
           </Select>
           {release?.how === 'by itself' && (
             <Select
-              aria-label="Workflow che rilascia"
-              placeholder="Scegli il workflow"
+              aria-label={form.workflow}
+              placeholder={form.pickWorkflow}
               items={flows}
               value={'workflow' in release ? release.workflow : null}
               onValueChange={(workflow) => {
@@ -265,25 +255,26 @@ function ReleaseRow({ looked: { facts, supposed }, draft, onDraft }: ProfileForm
 }
 
 function ChecksRow({ looked, draft, onDraft }: ProfileFormProps) {
+  const { form } = useWords();
   const { list, whole } = looked.facts.checks;
   const required = new Set(list.map(({ name }) => name));
   const names = looked.offered.filter((name) => !required.has(name));
   if (names.length === 0) return null;
 
   const none = whole && list.length === 0;
-  let line = 'Contano come quelli di GitHub.';
-  if (none) line = 'GitHub non ne richiede. Questi si sono visti sulle ultime PR.';
-  if (!whole) line = 'GitHub potrebbe richiederne altri: per ora non si sa.';
+  let line = form.checksCount;
+  if (none) line = form.checksNone;
+  if (!whole) line = form.checksPerhaps;
   return (
     <Row
-      name={none ? 'Controlli che contano' : 'Altri controlli'}
+      name={none ? form.checksThatCount : form.otherChecks}
       origin={draft.checks.length === 0 ? 'to choose' : 'chosen'}
       optional
       line={line}
     >
       {(nameId) => (
         <Disclosure defaultOpen={list.length === 0}>
-          <Disclosure.Trigger radius="m">Aggiungi un controllo</Disclosure.Trigger>
+          <Disclosure.Trigger radius="m">{form.addCheck}</Disclosure.Trigger>
           <Disclosure.Panel keepMounted>
             <Field.Root>
               <CheckboxGroup
@@ -320,26 +311,26 @@ function Told({ name, children }: { readonly name: string; readonly children: Re
 
 /** A number that GitHub told, or as much of it as is known. */
 function atLeast(
+  form: Words['form'],
   { count, whole }: { readonly count: number; readonly whole: boolean },
   none: string,
 ) {
-  if (count === 0) return whole ? none : 'Non si sa';
-  return whole ? String(count) : `Almeno ${String(count)}`;
+  if (count === 0) return whole ? none : form.unknown;
+  return whole ? String(count) : form.atLeast(count);
 }
 
 function RequiredChecks({ looked: { facts, apps } }: { readonly looked: Looked }) {
+  const { form } = useWords();
   const { list, whole } = facts.checks;
   const count = list.length;
   const appOf = ({ app }: RequiredCheck) =>
-    app === undefined ? undefined : (apps[app] ?? `App numero ${String(app)}`);
+    app === undefined ? undefined : (apps[app] ?? form.app(app));
   return (
-    <Told name="Controlli richiesti">
-      <Text>{atLeast({ count, whole }, 'Nessuno')}</Text>
+    <Told name={form.requiredChecks}>
+      <Text>{atLeast(form, { count, whole }, form.noChecks)}</Text>
       {count > 0 && (
         <Disclosure>
-          <Disclosure.Trigger radius="m">
-            {count === 1 ? 'Vedi il controllo' : `Vedi i ${String(count)} controlli`}
-          </Disclosure.Trigger>
+          <Disclosure.Trigger radius="m">{form.seeChecks(count)}</Disclosure.Trigger>
           <Disclosure.Panel keepMounted>
             <Stack rowGap="s" hPadding="m" vPadding="m" render={<ul />}>
               {list.map((check) => (
@@ -359,49 +350,49 @@ function RequiredChecks({ looked: { facts, apps } }: { readonly looked: Looked }
 }
 
 function ToldByGitHub({ looked, draft }: ProfileFormProps) {
+  const words = useWords();
+  const { form } = words;
   const { facts } = looked;
   const { ways, checks, approvals, upToDate, account, unhandled } = facts;
-  const missing = protectionMissing(facts.protection);
+  const missing = protectionMissing(words, facts.protection);
   const neverGreen = checks.whole && checks.list.length + draft.checks.length === 0;
   const [only] = ways.list;
-  const lines = notHandled(unhandled.list);
+  const lines = notHandled(words, unhandled.list);
   return (
-    <Group title="Dette da GitHub">
+    <Group title={form.toldByGitHub}>
       {(missing !== undefined || neverGreen) && (
         <Stack rowGap="s">
           {missing !== undefined && <Text render={<p />}>{missing}</Text>}
-          {neverGreen && (
-            <Text render={<p />}>Nessuna PR di questo repository sarà detta verde.</Text>
-          )}
+          {neverGreen && <Text render={<p />}>{form.neverGreen}</Text>}
         </Stack>
       )}
       <Stack rowGap="m" render={<dl />}>
         {ways.list.length < 2 && (
-          <Told name="Come si unisce">
-            <Text>{only === undefined ? 'Nessuno' : WAYS[only]}</Text>
+          <Told name={form.way}>
+            <Text>{only === undefined ? form.noWay : form.ways[only]}</Text>
             {only !== undefined && !ways.whole && (
               <Text size="s" tone="muted">
-                Questo ramo potrebbe vietarlo: non si sa.
+                {form.wayPerhaps}
               </Text>
             )}
           </Told>
         )}
         <RequiredChecks looked={looked} />
-        <Told name="Approvazioni richieste">
-          <Text>{atLeast(approvals, 'Nessuna')}</Text>
+        <Told name={form.approvals}>
+          <Text>{atLeast(form, approvals, form.noApprovals)}</Text>
         </Told>
-        <Told name="Da aggiornare prima di unire">
-          <Text>{upToDate.told ? (upToDate.value ? 'Sì' : 'No') : 'Non si sa'}</Text>
+        <Told name={form.upToDate}>
+          <Text>{upToDate.told ? (upToDate.value ? form.yes : form.no) : form.unknown}</Text>
         </Told>
-        <Told name="Cosa puoi fare tu">
-          <Text>{ACCOUNTS[account]}</Text>
+        <Told name={form.account}>
+          <Text>{form.accounts[account]}</Text>
         </Told>
       </Stack>
       {lines.length > 0 && (
         <Surface color={2} radius="m" hPadding="m" vPadding="m">
           <Stack rowGap="s">
             <Title size="6" render={<h3 />}>
-              Presente, ma non gestito
+              {form.notHandled}
             </Title>
             {lines.map((line) => (
               <Text key={line} size="s" render={<p />}>
@@ -416,13 +407,15 @@ function ToldByGitHub({ looked, draft }: ProfileFormProps) {
 }
 
 function Confirm({ looked, base, draft, reading, sending, problem, ...acts }: ProfileFormProps) {
+  const words = useWords();
+  const { form } = words;
   const reasonId = useId();
   const [first] = whyNotConfirm(looked.facts, draft, looked.offered);
   const stale = reading || acts.onRetry !== undefined || base !== looked.facts.base.name;
   let reason: string | undefined;
-  if (first !== undefined) reason = NOT_YET[first];
-  if (problem) reason = wordsOf(problem);
-  if (reading) reason = 'Leggo le regole di questo ramo';
+  if (first !== undefined) reason = form.notYet[first];
+  if (problem) reason = wordsOf(words, problem);
+  if (reading) reason = form.readingBranch;
   return (
     <Stack direction="row" columnGap="m" rowGap="m" vAlign="safe center" wrap>
       <Button
@@ -431,11 +424,11 @@ function Confirm({ looked, base, draft, reading, sending, problem, ...acts }: Pr
         aria-describedby={reasonId}
         onClick={acts.onConfirm}
       >
-        {looked.choices ? 'Conferma' : 'Conferma e aggiungi'}
+        {looked.choices ? form.confirm : form.confirmNew}
       </Button>
       {acts.onRetry && !reading && (
         <Button variant="secondary" onClick={acts.onRetry}>
-          Riprova
+          {words.page.again}
         </Button>
       )}
       <Text size="s" tone="muted" render={<p id={reasonId} role="status" />}>
@@ -446,24 +439,23 @@ function Confirm({ looked, base, draft, reading, sending, problem, ...acts }: Pr
 }
 
 function Beside({ added }: { readonly added: boolean }) {
+  const { form } = useWords();
   return (
     <Stack rowGap="l">
       <Stack rowGap="s">
         <Title size="6" render={<h2 />}>
-          Cosa succede dopo
+          {form.next}
         </Title>
         <Text size="s" render={<p />}>
-          Monster Oven per ora legge soltanto: non avvia e non unisce niente.
+          {form.nextText}
         </Text>
       </Stack>
       <Stack rowGap="s">
         <Title size="6" render={<h2 />}>
-          Se esci adesso
+          {form.leave}
         </Title>
         <Text size="s" render={<p />}>
-          {added
-            ? 'Resta il profilo che hai confermato.'
-            : 'Non si aggiunge niente. Su GitHub non cambia nulla.'}
+          {added ? form.leaveAdded : form.leaveNew}
         </Text>
       </Stack>
     </Stack>
@@ -471,6 +463,8 @@ function Beside({ added }: { readonly added: boolean }) {
 }
 
 export function ProfileForm(props: ProfileFormProps) {
+  const words = useWords();
+  const { form } = words;
   const { looked, base, reading, onBack } = props;
   const { facts } = looked;
   const added = looked.choices !== undefined;
@@ -478,13 +472,13 @@ export function ProfileForm(props: ProfileFormProps) {
   const known = !reading && facts.base.name === base && facts.base.is === 'there';
   return (
     <WholePage
-      title={titleOf(looked.name, added)}
-      sentence={SENTENCE}
+      title={titleOf(words, looked.name, added)}
+      sentence={form.sentence}
       beside={<Beside added={added} />}
       onBack={onBack}
     >
       <Stack rowGap="l">
-        <Group title="Da controllare">
+        <Group title={form.toCheck}>
           <BaseRow {...props} />
           {known && facts.ways.list.length > 1 && <WayRow {...props} />}
           {known && <ReleaseRow {...props} />}

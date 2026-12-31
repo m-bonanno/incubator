@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ChooseRepository, type Mine } from './choose-repository.tsx';
-import { shown } from './fixtures/shown.ts';
+import { shown } from './fixtures/shown.tsx';
 import type { Problem } from './words.ts';
 
 const page = (mine?: Mine, problem?: Problem) =>

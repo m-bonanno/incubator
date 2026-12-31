@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { _electron, type ElectronApplication, type Page } from 'playwright-core';
@@ -98,6 +98,7 @@ function environment(changes: Readonly<Record<string, string>>): Record<string, 
 /**
  * The real app, or the same app with an engine of `fixtures/`. Its `gh` is a stand-in that says
  * what `github` holds, or none at all: only `github: 'real'` uses the sign-in of who runs the tests.
+ * It speaks Italian, whose words the owner approved, unless it is asked otherwise.
  */
 export async function openApp(
   options: {
@@ -105,11 +106,15 @@ export async function openApp(
     readonly env?: Record<string, string>;
     readonly github?: Scenario | 'real';
     readonly cwd?: string;
+    /** What a new person has chosen: none is as the app starts. */
+    readonly language?: 'it' | 'none';
     /** The data of an app that was open before. */
     readonly userData?: string;
   } = {},
 ): Promise<OpenedApp> {
   const userData = options.userData ?? (await newFolder());
+  if (options.userData === undefined && options.language !== 'none')
+    await writeFile(join(userData, 'settings.json'), JSON.stringify({ language: 'it' }));
   const scenario = typeof options.github === 'object' ? options.github : undefined;
   const github = await prepareStandIn(await newFolder(), userData, scenario ?? {});
   const path = process.env[scenario ? 'APP_TESTS_PATH_WITH_GH' : 'APP_TESTS_PATH_WITHOUT_GH'] ?? '';

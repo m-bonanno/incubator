@@ -8,6 +8,7 @@ import { leftAfter } from './processes.ts';
 
 const ROOT = join(SHELL, '../..');
 const READY = 'Aggiungi il primo repository';
+const READY_IN_ENGLISH = 'Add your first repository';
 
 afterEach(cleanUp);
 
@@ -35,12 +36,12 @@ it('starts with the command of the README, once, and ends when its window is clo
   const browser = await chromium.connectOverCDP(address);
   const page = browser.contexts()[0]?.pages()[0];
   if (!page) throw new Error('No page');
-  await shows(page, READY);
+  await shows(page, READY_IN_ENGLISH);
 
   const second = start();
   expect(await second.exit).toBe(0);
   expect(second.log()).not.toContain('The engine');
-  expect(await page.getByText(READY).isVisible()).toBe(true);
+  expect(await page.getByText(READY_IN_ENGLISH).isVisible()).toBe(true);
 
   await page.close();
   expect(await first.exit).toBe(0);
