@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from 'playwright-core';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -10,6 +10,7 @@ import {
   repository,
   type MadeUp,
 } from '../../engine/src/fixtures/made-up-github.ts';
+import { filesWith } from './files.ts';
 import { cleanUp, openApp, type OpenedApp } from './open-app.ts';
 import { leftAfter } from './processes.ts';
 import type { Reply, Scenario } from './stand-in/make.ts';
@@ -83,21 +84,6 @@ async function close(app: OpenedApp): Promise<void> {
   expect(await leftAfter(tree, 10_000)).toEqual([]);
 }
 
-/** The files of the app's data that hold the text, as Chromium may write it too. */
-async function filesWith(folder: string, text: string): Promise<string[]> {
-  const files = await readdir(folder, { recursive: true, withFileTypes: true });
-  const found = await Promise.all(
-    files
-      .filter((one) => one.isFile())
-      .map(async (one) => {
-        const bytes = await readFile(join(one.parentPath, one.name));
-        const has = bytes.includes(text) || bytes.includes(Buffer.from(text, 'utf16le'));
-        return has ? [one.name] : [];
-      }),
-  );
-  return found.flat();
-}
-
 describe('adding a repository', () => {
   it('shows each one that cannot be chosen, with the reason', async () => {
     const reasons: [string, Partial<MadeUp>, string][] = [
@@ -149,11 +135,12 @@ describe('adding a repository', () => {
     await page.getByRole('checkbox', { name: 'Coverage' }).click();
     await button(page, 'Conferma e aggiungi').click();
     await line(page, 'made-up-shop').waitFor();
-    expect(await page.locator('ol > li').allInnerTexts()).toEqual([
-      expect.stringMatching(/^Issue\s+Non ancora letti$/),
+    await page.getByText('Letto alle').nth(1).waitFor();
+    expect(await page.locator('ol[aria-label="Stazioni"] > li').allInnerTexts()).toEqual([
+      expect.stringMatching(/^Issue\s+Vuota\s+Letto alle \d\d:\d\d$/),
       expect.stringMatching(/^Preparazione\s+Vuota$/),
       expect.stringMatching(/^Lavoro\s+Vuota$/),
-      expect.stringMatching(/^Controlli\s+Non ancora letti$/),
+      expect.stringMatching(/^Controlli\s+Vuota\s+Letto alle \d\d:\d\d$/),
       expect.stringMatching(/^Il tuo OK\s+Vuota$/),
       expect.stringMatching(/^Unite e rilasciate\s+Vuota$/),
     ]);

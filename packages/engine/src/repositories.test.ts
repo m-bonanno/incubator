@@ -5,6 +5,7 @@ import type { Choices } from '@monster-oven/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GhFailure } from './gh.ts';
 import {
+  answered,
   checkRun,
   checksRule,
   mineOf,
@@ -361,4 +362,85 @@ describe('with a file that cannot be read', () => {
     await repositories.refresh();
     expect(repositories.state().repositories).toHaveLength(1);
   });
+});
+
+describe('what is open in the repositories that were added', () => {
+  const pulls = [
+    { title: 'Ready', checks: [answered('Build'), answered('Lint')] },
+    { title: 'Broken', checks: [answered('Build', 'FAILURE'), answered('Lint')] },
+    { title: 'Elsewhere', base: 'next', checks: [answered('Build')] },
+  ];
+  const open = { issues: ['A made-up issue'], totalIssues: 3, pulls };
+  const stateOf = (repositories: Awaited<ReturnType<typeof withShop>>) =>
+    repositories.state().repositories[0];
+
+  it('is read once started, with the state of each pull request by the profile', async () => {
+    gh.says(github({ ...SHOP, open }));
+    const repositories = await withShop();
+    expect(stateOf(repositories)).not.toHaveProperty('open');
+
+    repositories.start();
+    await vi.waitFor(() => {
+      expect(stateOf(repositories)).toHaveProperty('open');
+    });
+    const { issues, pulls: read, readAt } = stateOf(repositories)?.open ?? {};
+    expect(issues).toMatchObject({ total: 3, list: [{ title: 'A made-up issue' }] });
+    expect(Date.now() - (readAt ?? 0)).toBeLessThan(10_000);
+    expect(read?.list.map(({ title, state }) => [title, state?.is])).toEqual([
+      ['Ready', 'green'],
+      ['Broken', 'red'],
+      ['Elsewhere', undefined],
+    ]);
+    expect(JSON.stringify(read)).not.toContain('checks');
+    repositories.stop();
+  });
+
+  it('follows the profile as soon as it is confirmed again', async () => {
+    const lint = [{ title: 'No lint yet', checks: [answered('Build')] }];
+    gh.says(github({ ...SHOP, open: { pulls: lint } }));
+    const repositories = await withShop();
+    repositories.start();
+    const first = () => stateOf(repositories)?.open?.pulls.list[0]?.state;
+    await vi.waitFor(() => {
+      expect(first()).toEqual({ is: 'waiting', running: [], notStarted: ['Lint'] });
+    });
+    const { seen } = await repositories.look(7);
+    await repositories.confirm({ id: 7, seen, choices: choices({ checks: [] }) });
+    expect(first()).toEqual({ is: 'green', skipped: [] });
+    repositories.stop();
+  });
+
+  it('has the new name of one that was renamed', async () => {
+    const repositories = await withShop();
+    gh.says(github({ ...SHOP, name: 'acme/new-name' }));
+    repositories.start();
+    await vi.waitFor(() => {
+      expect(stateOf(repositories)?.name).toBe('acme/new-name');
+    });
+    repositories.stop();
+  });
+
+  it('says why GitHub cannot be read, and what is wrong with one repository', async () => {
+    const repositories = await withShop();
+    gh.says(new GhFailure('signed out'));
+    repositories.start();
+    await vi.waitFor(() => {
+      expect(repositories.state().failure).toEqual({ kind: 'signed out' });
+    });
+    repositories.stop();
+
+    const other = await openedAgain(new GhFailure('not found'));
+    await vi.waitFor(() => {
+      expect(other.state().repositories[0]?.failure).toEqual({ kind: 'not found' });
+    });
+    other.stop();
+  });
+
+  /** Opened again with the file that is there, and GitHub that says this. */
+  async function openedAgain(says: GhFailure) {
+    gh.says(says);
+    const again = await createRepositories({ gh, file: await openProfilesFile(folder) });
+    again.start();
+    return again;
+  }
 });

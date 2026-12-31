@@ -38,7 +38,7 @@ Settled in an interview on 30 December 2026, one question at a time; what came l
 16. **For others too, with donations.** "questa cosa deve essere open source e possiamo anche pubblicizzarla per essere usata da altri e ottenere donations." Each person runs it on their own computer, with their own Claude Code and GitHub. Nothing of it is paid for.
 17. **A program on the computer.** "Se è più facile possiamo fare anche il locale sul computer con Tauri, ad esempio, così creiamo proprio un eseguibile [...] la cosa più solida scegli." The choice is [ADR 0001](../adr/0001-a-program-on-the-computer.md).
 18. **Sign in, then work.** "appena apri questo incubator, tu fai l'accesso con Claude, fai l'accesso con GitHub e fai l'accesso con quello che serve e cominci a lavorare."
-19. **One delivery with everything in it.** "Tutto insieme". A trial of what is uncertain comes before it.
+19. **One delivery with everything in it.** "Tutto insieme". A trial of what is uncertain comes before it. Decision 114 narrows it: the cards are dragged later.
 20. **The standards of the other projects.** "semantic release, analisi statica, tutto quanto, tutti gli standard possibili che ti vengono in mente anche sulla CI/CD e sul workflow".
 21. **Its name is Monster Oven, and it is a game of making monsters.** "trova un modo per disegnare un logo e dare un nome al nostro progetto, che faccia capire che in qualche modo sia proprio questo il gioco, creare dei mostri." In English: "vorrei comunque sponsorizzare in tutto il mondo". "quando hai scelto il nome che me l'hai proposto, fai tutti i cambiamenti."
 22. **The logo is approved by designers.** "fanne ovviamente più versioni e falle rivedere da dei designer che l'approvano o no." Five versions, two rounds, three reviewers with the role of designer: [`logo.svg`](https://github.com/m-bonanno/monster-oven/blob/8a125e7ea07b7fbba19cf442be899eeddc1032d8/docs/brand/logo.svg) was the one all three approved, with [`logo-small.svg`](https://github.com/m-bonanno/monster-oven/blob/8a125e7ea07b7fbba19cf442be899eeddc1032d8/docs/brand/logo-small.svg) at 32 pixels and below. That logo is replaced: the one of decision 46 holds now, and it is not final until the search among the registered trademarks ([issue 26](https://github.com/m-bonanno/monster-oven/issues/26)).
@@ -53,12 +53,12 @@ The owner compared the flow with a way of working they already use, and six chan
 26. **The review before a PR is `self-review`, three rounds at most.** Then `handover` writes the PR's text.
 27. **When a page or the engine changes, it is tried for real before the review**, so that what the trial makes change is reviewed too.
 28. **An issue that changes once the work has begun**: a detail is checked at the end; a change of behaviour stops the work, and the plan is seen again. The owner reads the new text first, and says which of the two it is.
-29. **What the owner writes when sending a PR back becomes requirements**, and goes through plan and work again.
+29. **What the owner writes when sending a PR back becomes requirements**, and goes through plan and work again. Since decision 112 a small correction can skip the plan.
 30. **An idea can come before an issue.** The owner writes it in Monster Oven, is interviewed with `grill-me`, answers from there, and one or more issues come out.
 
 The same day the owner answered the four points that these changes had left open.
 
-31. **The issues that come out of an idea are created at once.** Asked "Dopo il grill, vuoi leggere le bozze delle issue prima che vadano su GitHub?", they answered "No, creale subito". They wait in "to triage", and none starts by itself. The search for private data still comes before.
+31. **The issues that come out of an idea are created at once.** Asked "Dopo il grill, vuoi leggere le bozze delle issue prima che vadano su GitHub?", they answered "No, creale subito". They wait in "to triage", and none starts by itself. The search for private data still comes before. That answer is replaced: decision 113 holds now.
 32. **The model of the other steps**: Sonnet to try the change and to write the PR's text; Opus for the interview, the hardening, the split into tasks and the review. Asked "Uso Sonnet per prova dal vivo e testo della PR, e Opus per gli altri passi?", they answered "Sì, così".
 33. **`self-review` fixes what it finds by itself**, and asks the owner only before a fix that would reshape the change. Asked "Lascio che self-review corregga da sola, e ti chieda solo per i cambi grossi?", they answered "Sì, da sola".
 34. **A PR cannot be merged while its issue has a text the owner has not read**, in "accept all" either. Asked "Blocco l'unione di una PR finché non hai letto il testo nuovo della sua issue?", they answered "No, avvisami solo", then at once "scusa blocca". The last answer holds.
@@ -162,3 +162,32 @@ Asked while [issue 12](https://github.com/m-bonanno/monster-oven/issues/12) was 
 96. **While a repository's rules wait to be confirmed again, a session already at work finishes, and nothing new begins.** "Sì, chi sta già lavorando finisce", over "No, si ferma". Its merge still needs the owner's yes. For [issue 12](https://github.com/m-bonanno/monster-oven/issues/12).
 97. **The words of the pages that add a repository and show its profile stay as they were proposed**, with the notice for a list that is not whole: "Questo elenco non è completo: un'organizzazione chiede di accedere con il suo single sign-on, e finché non lo fai GitHub non mostra i suoi repository." Asked "Le parole nuove della pagina ti vanno bene?", they answered "Sì, vanno bene", over a shorter notice. Built with [issue 50](https://github.com/m-bonanno/monster-oven/issues/50).
 98. **Names of files, code and what a script prints are always in English, in private folders too.** "in inglese sempre nomi e codice [...] scrivilo come regola strict". Asked whether to add it to `CLAUDE.md`, they answered "Sì, aggiungila", over "No, lascia così".
+
+## The issues and the pull requests, 31 December 2026
+
+The first two were asked with the plan of [issue 51](https://github.com/m-bonanno/monster-oven/issues/51), each with a recommended answer. The page says what is said here since that issue.
+
+99. **Until [issue 52](https://github.com/m-bonanno/monster-oven/issues/52), a pull request (PR) can be called green by the rules that the owner confirmed, even if they have changed on GitHub since.** Asked "Se le regole di un repository cambiano su GitHub dopo la tua conferma, può restare scritto «Verde» secondo quelle vecchie?", they answered "Sì, vai" to the plan and its recommended answers. The page says which rules it follows.
+100. **For now a PR whose test merge has checks of its own on GitHub is "Non si sa".** Asked "Avevi scelto di contarli. Per ora posso scrivere «Non si sa» in quei casi?", they answered "Sì, vai" in the same way. Counting them, "Yes, like GitHub" over "Last commit only", is put off.
+
+These were asked while [issue 12](https://github.com/m-bonanno/monster-oven/issues/12) was prepared, and are built with [issue 51](https://github.com/m-bonanno/monster-oven/issues/51). The answers in English were given to questions asked in English.
+
+101. **The two stations have plain lists, only to be read**: the titles of the open issues, and the open PRs with the state of their checks. "Elenchi semplici", over "Solo i numeri" and "Solo il profilo".
+102. **When a workflow runs twice on one commit, its latest run counts.** "Only the latest run", over "All runs must pass".
+103. **When a push and its PR each start the same workflow, both runs must pass.** "Yes, both must pass", over "Only the latest".
+104. **A required check that ends as "action required", "stale" or "startup failure" makes the PR red.** "Yes, red", over "A state of its own".
+105. **A PR whose required check has not started waits, and the check is named.** "Waiting, for now", over "Blocked, at once". "Blocked" comes with [issue 17](https://github.com/m-bonanno/monster-oven/issues/17).
+106. **While GitHub is still making the test merge of a PR, it is not called green.** "Non si sa ancora", over "Vale l'ultimo commit".
+107. **When GitHub requires a check that only one of its own setups has answered, such as CodeQL's, the state is not known.** "Non si sa", over "Resta 'in attesa'".
+108. **When it is not known which checks GitHub requires, a PR is never green.** It is red if a known one failed, it waits if a known one has not answered, and otherwise it is "Non si sa". "Non si sa", over "Contano quelli scelti da te".
+109. **A repository that is renamed or moved keeps its profile.** "Yes, keep it", over "Confirm it again".
+110. **An issue or a PR opens on GitHub, in the person's own browser.** "Sì, tienilo", over "No, toglilo".
+111. **The page has no button to read again: it reads by itself about every minute.** Part of the plan that they answered with "Sì, vai".
+
+## A lighter flow, 31 December 2026
+
+Asked after the drawings of the page were tried with three simulated users, who are not real people.
+
+112. **When sending a PR back, the owner chooses each time between a small correction and a full round.** Asked "Una correzione piccola a una PR può saltare il piano nuovo, se lo scegli tu?", they answered "Sì, scelgo io", over "No, resta così". It changes decision 29. A small correction goes straight back to Work, with no new plan. The proof, the review, the checks and a new yes to the merge stay. If it turns out to be larger, the session stops and a plan is proposed. For [issue 18](https://github.com/m-bonanno/monster-oven/issues/18).
+113. **The owner reads the issues that come out of an idea before they go to GitHub.** Asked "Vuoi leggere le issue nate da un'idea prima che vadano su GitHub?", they answered "Sì, prima le leggo", over "No, creale subito". It replaces decision 31. At the end of the interview the page shows the title and the text of each one, and the owner creates them with one button or says what to change. The search for private data stays, and none starts by itself. For [issue 32](https://github.com/m-bonanno/monster-oven/issues/32).
+114. **The first page has every move in the card's menu, and dragging comes after it.** Asked "Facciamo la prima pagina con il solo menu, e il trascinamento dopo?", they answered "Sì, prima il menu", over "No, tutti e due". It narrows decision 19 for this part only. The cards still move by themselves as the work goes on. For [issue 20](https://github.com/m-bonanno/monster-oven/issues/20), then [issue 57](https://github.com/m-bonanno/monster-oven/issues/57).

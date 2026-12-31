@@ -1,0 +1,240 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Call } from './calls.ts';
+import { GhFailure, type Answer } from './gh.ts';
+import { nodeIdOf, repository } from './fixtures/made-up-github.ts';
+import { createReading, type Reading } from './reading.ts';
+
+const START = Date.UTC(2026, 11, 31, 12);
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const LIMIT = 5000;
+
+/** GitHub with a clock and a limit: each read takes a second and costs two points. */
+function pretendGitHub() {
+  const asked: { readonly id: string; readonly at: number }[] = [];
+  const github = {
+    asked,
+    remaining: LIMIT,
+    resetsAt: START + HOUR,
+    failure: undefined as Error | undefined,
+    /** Those that GitHub does not find. */
+    gone: new Set<string>(),
+    names: new Map<string, string>(),
+    times: (id: number) => asked.filter((one) => one.id === nodeIdOf(id)).length,
+    close: vi.fn(),
+    async ask(call: Call): Promise<Answer> {
+      const { variables } = JSON.parse(call.input ?? '') as { variables: { id: string } };
+      const { id } = variables;
+      asked.push({ id, at: Date.now() });
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      if (github.failure) throw github.failure;
+      if (github.gone.has(id)) throw new GhFailure('not found');
+      while (Date.now() >= github.resetsAt) {
+        github.resetsAt += HOUR;
+        github.remaining = LIMIT;
+      }
+      github.remaining -= 2;
+      const number = Number(id.slice(2));
+      const name = github.names.get(id) ?? `acme/made-up-${String(number)}`;
+      const reply = repository({ id: number, name, open: { issues: ['An issue'] } })[`open ${id}`];
+      const { data } = structuredClone(reply?.body) as { data: object };
+      const { remaining, resetsAt } = github;
+      const resetAt = new Date(resetsAt).toISOString();
+      const rateLimit = { cost: 2, remaining, limit: LIMIT, resetAt };
+      return { status: 200, headers: new Map(), body: { data: { ...data, rateLimit } } };
+    },
+  };
+  return github;
+}
+
+const some = (count: number) =>
+  Array.from({ length: count }, (_, at) => ({ id: at + 1, nodeId: nodeIdOf(at + 1) }));
+
+let github: ReturnType<typeof pretendGitHub>;
+let added: { id: number; nodeId: string }[];
+let reading: Reading;
+
+beforeEach(() => {
+  vi.useFakeTimers({ now: START });
+  github = pretendGitHub();
+  added = some(3);
+  reading = createReading(github, () => added);
+});
+afterEach(() => {
+  reading.stop();
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+const pass = (time: number) => vi.advanceTimersByTimeAsync(time);
+const readAt = (id: number) => reading.of(id).open?.readAt;
+
+describe('the rhythm of the reads', () => {
+  it('reads nothing before it is started', async () => {
+    reading.wake();
+    await pass(5 * MINUTE);
+    expect(github.asked).toEqual([]);
+  });
+
+  it('reads every repository at once, then each minute, one at a time', async () => {
+    reading.start();
+    await pass(3_000);
+    expect(github.asked.map(({ at }) => at - START)).toEqual([0, 1_000, 2_000]);
+    expect(readAt(1)).toBe(START + 1_000);
+    await pass(10 * MINUTE - 4_000);
+    expect([1, 2, 3].map((id) => github.times(id))).toEqual([10, 10, 10]);
+  });
+
+  it.each([1, 3, 10, 40])(
+    'takes at most a quarter of the limit in any hour, with %i repositories',
+    async (count) => {
+      added = some(count);
+      reading.start();
+      await pass(3 * HOUR);
+      const times = github.asked.map(({ at }) => at);
+      const most = Math.max(
+        ...times.map((from) => times.filter((at) => at >= from && at < from + HOUR).length),
+      );
+      expect(most * 2).toBeLessThanOrEqual(LIMIT / 4);
+      const each = added.map(({ id }) => github.times(id));
+      expect(Math.max(...each) - Math.min(...each)).toBeLessThanOrEqual(1);
+      expect(Math.min(...each)).toBeGreaterThan(count <= 3 ? 175 : 30);
+    },
+  );
+
+  it('rests when less than a fifth is left, whoever used it, and begins again after', async () => {
+    reading.start();
+    await pass(10_000);
+    github.remaining = LIMIT / 5;
+    await pass(MINUTE);
+    const before = github.asked.length;
+    expect(reading.restsUntil()).toBe(START + HOUR);
+    await pass(HOUR - 2 * MINUTE);
+    expect(github.asked).toHaveLength(before);
+    expect(readAt(1)).toBeGreaterThan(START);
+    await pass(2 * MINUTE);
+    expect(github.asked.length).toBeGreaterThan(before);
+    expect(reading.restsUntil()).toBeUndefined();
+  });
+
+  it('asks nothing before the time that GitHub gives with a limit', async () => {
+    reading.start();
+    await pass(10_000);
+    const until = START + 20 * MINUTE;
+    github.failure = new GhFailure('limit', until);
+    await pass(MINUTE);
+    const before = github.asked.length;
+    expect(reading.failure()).toEqual({ kind: 'limit', until });
+    github.failure = undefined;
+    await pass(until - Date.now() - 1);
+    expect(github.asked).toHaveLength(before);
+    await pass(5_000);
+    expect(github.asked.length).toBeGreaterThan(before);
+    expect(reading.failure()).toBeUndefined();
+  });
+
+  it('ends when it is stopped, during a read too', async () => {
+    reading.start();
+    await pass(500);
+    reading.stop();
+    await pass(5 * MINUTE);
+    expect(github.asked).toHaveLength(1);
+  });
+});
+
+describe('a repository that is added or taken off', () => {
+  it('is read at once, and the others at their time', async () => {
+    added = some(1);
+    reading.start();
+    await pass(10_000);
+    added = some(2);
+    reading.wake();
+    await pass(1_000);
+    expect(readAt(2)).toBe(START + 11_000);
+    expect(github.times(1)).toBe(1);
+    await pass(MINUTE);
+    expect(github.times(1)).toBe(2);
+  });
+
+  it('is read after the others when they are being read', async () => {
+    reading.start();
+    await pass(500);
+    added = some(4);
+    reading.wake();
+    await pass(4_000);
+    expect(github.asked.map(({ id }) => id)).toEqual(['R_1', 'R_2', 'R_3', 'R_4']);
+  });
+
+  it('is forgotten, also when it is taken off while it is read', async () => {
+    reading.start();
+    await pass(1_500);
+    added = [];
+    reading.wake();
+    await pass(MINUTE);
+    expect(reading.of(1)).toEqual({});
+    expect(reading.of(2)).toEqual({});
+  });
+});
+
+describe('a read that fails', () => {
+  it('keeps the last values with their time when there is no network, then goes on', async () => {
+    reading.start();
+    await pass(10_000);
+    const before = readAt(1);
+    github.failure = new GhFailure('no network');
+    await pass(5 * MINUTE);
+    expect(reading.failure()).toEqual({ kind: 'no network' });
+    expect(readAt(1)).toBe(before);
+    expect(reading.of(1).open?.issues.total).toBe(1);
+    // One try a minute, not one for each repository.
+    expect(github.asked).toHaveLength(3 + 5);
+
+    github.failure = undefined;
+    await pass(MINUTE + 5_000);
+    expect(reading.failure()).toBeUndefined();
+    expect(readAt(1)).toBeGreaterThan(before ?? 0);
+  });
+
+  it('knows nothing of a repository that was never read', async () => {
+    github.failure = new GhFailure('no network');
+    reading.start();
+    await pass(5_000);
+    expect(reading.of(1)).toEqual({});
+  });
+
+  it('tells it of one repository alone, and reads the others', async () => {
+    reading.start();
+    await pass(10_000);
+    github.gone.add('R_2');
+    await pass(MINUTE);
+    expect(reading.of(2)).toMatchObject({ failure: { kind: 'not found' }, open: { issues: {} } });
+    expect(reading.of(1).failure).toBeUndefined();
+    expect(readAt(3)).toBeGreaterThan(START + MINUTE);
+    expect(reading.failure()).toBeUndefined();
+
+    github.gone.clear();
+    await pass(MINUTE);
+    expect(reading.of(2).failure).toBeUndefined();
+  });
+
+  it('is not the end of the reads when an answer has another shape, and logs no word of it', async () => {
+    const log = vi.spyOn(console, 'error').mockReturnValue(undefined);
+    github.failure = new TypeError('A private title');
+    reading.start();
+    await pass(5_000);
+    expect(reading.of(1)).toEqual({ failure: { kind: 'unexpected' } });
+    expect(log.mock.calls.flat().join()).toContain('TypeError');
+    expect(log.mock.calls.flat().join()).not.toContain('private');
+    github.failure = undefined;
+    await pass(MINUTE);
+    expect(reading.of(1).open).toBeDefined();
+  });
+});
+
+it('has the new name of a repository that was renamed', async () => {
+  reading.start();
+  await pass(5_000);
+  github.names.set('R_1', 'acme/new-name');
+  await pass(MINUTE);
+  expect(reading.of(1).open?.name).toBe('acme/new-name');
+});

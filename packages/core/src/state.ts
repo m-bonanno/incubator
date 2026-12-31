@@ -1,9 +1,44 @@
+import type { PullState } from './checks.ts';
+import type { Failure } from './failure.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
+
+export interface OpenIssue {
+  readonly number: number;
+  readonly title: string;
+  readonly url: string;
+}
+
+export interface OpenPull extends OpenIssue {
+  /** Not there when the account was deleted. */
+  readonly author?: string;
+  readonly draft: boolean;
+  readonly conflict: 'yes' | 'no' | 'not known yet';
+  readonly base: string;
+  /** Only for the base branch of the profile: of another one the rules are not known. */
+  readonly state?: PullState;
+}
+
+/** The newest first. `total` is GitHub's own count: the list can hold fewer. */
+export interface Newest<T> {
+  readonly total: number;
+  readonly list: readonly T[];
+}
+
+/** What is open in a repository, as it was at `readAt`, in milliseconds. */
+export interface Open {
+  readonly readAt: number;
+  readonly issues: Newest<OpenIssue>;
+  readonly pulls: Newest<OpenPull>;
+}
 
 export interface RepositoryState {
   readonly id: number;
   readonly name: string;
   readonly profile: Profile;
+  /** Not there until it was read once. */
+  readonly open?: Open;
+  /** Why the last read of this repository failed. What was read before stays. */
+  readonly failure?: Failure;
 }
 
 /** What the page shows. */
@@ -11,6 +46,10 @@ export interface State {
   readonly repositories: readonly RepositoryState[];
   /** The path of the file of the profiles, when it cannot be read: then nothing is known of them. */
   readonly unreadable?: string;
+  /** Why no repository can be read now. */
+  readonly failure?: Failure;
+  /** Little is left of GitHub's hourly limit: nothing is read until then, in milliseconds. */
+  readonly restsUntil?: number;
 }
 
 /** What GitHub says of a repository now, to be confirmed as it was seen. */

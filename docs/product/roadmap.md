@@ -21,7 +21,7 @@ The owner chose one delivery with everything in it ([decision 19](./decisions.md
 
 The rules it follows: [the flow](./flow.md).
 
-- 🟡 Add a repository, and check that it has what the flow needs. Today: it is added with a profile that the owner confirms. Its issues and PRs are not read yet, and a profile that changes on GitHub is not noticed ([issue 12](https://github.com/m-bonanno/monster-oven/issues/12))
+- 🟡 Add a repository, and check that it has what the flow needs. Today: it is added with a profile that the owner confirms. Its open issues and PRs are read about every minute. A profile that changes on GitHub is not noticed yet ([issue 12](https://github.com/m-bonanno/monster-oven/issues/12))
 - ⬜ Start, stop and resume a session in a worktree of its own
 - ⬜ An idea becomes one or more issues, through an interview ([issue 32](https://github.com/m-bonanno/monster-oven/issues/32))
 - ⬜ A queue that takes the next marked issue
@@ -34,7 +34,7 @@ The rules it follows: [the flow](./flow.md).
 
 - ✅ The app that opens: one command, the engine, the page and the window ([ADR 0003](../adr/0003-the-engine-the-page-and-the-window.md))
 - 🟡 The bar: steps and checks (`packages/core`, `progressOf`)
-- 🟡 The factory, still when nothing runs, with the cards that can be moved. Today: its six stations, empty
+- 🟡 The factory, still when nothing runs, with the cards that can be moved, from their menu first and by dragging after ([issue 57](https://github.com/m-bonanno/monster-oven/issues/57)). Today: its six stations, with plain lists of the open issues and PRs, and nothing to move
 - ⬜ One session up close
 - ⬜ What waits for the owner
 - ⬜ "Il tuo account": the sign-ins, the settings and the true numbers in one place ([issue 44](https://github.com/m-bonanno/monster-oven/issues/44))

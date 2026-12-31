@@ -2,11 +2,25 @@ import type { RepositoryState, State } from '@monster-oven/core';
 import { Button, Grid, Stack, Surface, Text, Title } from '@viraui/react';
 import { useRef } from 'react';
 import logo from '../../../docs/brand/logo.svg';
+import { OpenIssues, OpenPulls } from './open-lists.tsx';
+import { notReading, resting } from './open-words.ts';
 import { RepositoryList, type Remove } from './repository-list.tsx';
 import { STATIONS } from './stations.ts';
 
-/** What no part of the program reads yet: with a repository they are not known to be empty. */
-const NOT_READ: ReadonlySet<string> = new Set(['Issue', 'Controlli']);
+const LISTS: Readonly<Partial<Record<string, typeof OpenIssues>>> = {
+  Issue: OpenIssues,
+  Controlli: OpenPulls,
+};
+
+function Station({ name, state }: { readonly name: string; readonly state: State }) {
+  const List = LISTS[name];
+  // With no repository there is nothing to read, so nothing that is not known.
+  return List && state.repositories.length > 0 ? (
+    <List repositories={state.repositories} />
+  ) : (
+    <Text tone="muted">Vuota</Text>
+  );
+}
 
 function Repositories({
   state,
@@ -56,7 +70,6 @@ export interface FactoryProps {
 export function Factory(props: FactoryProps) {
   const { state } = props;
   const known = state !== undefined && state.unreadable === undefined;
-  const some = state !== undefined && state.repositories.length > 0;
   return (
     <Stack render={<main />} rowGap="l" hPadding="l" vPadding="l">
       <Stack render={<header />} direction="row" columnGap="m" vAlign="safe center">
@@ -79,6 +92,12 @@ export function Factory(props: FactoryProps) {
         </Stack>
       )}
       {known && <Repositories {...props} state={state} />}
+      {known && state.failure && (
+        <Text render={<p role="status" />}>{notReading(state.failure)}</Text>
+      )}
+      {known && state.restsUntil !== undefined && (
+        <Text render={<p role="status" />}>{resting(state.restsUntil)}</Text>
+      )}
       <Grid
         render={<ol aria-label="Stazioni" />}
         colMinWidth="180px"
@@ -95,11 +114,7 @@ export function Factory(props: FactoryProps) {
               <Title size="6" render={<h2 />}>
                 {name}
               </Title>
-              {known && (
-                <Text tone="muted">
-                  {some && NOT_READ.has(name) ? 'Non ancora letti' : 'Vuota'}
-                </Text>
-              )}
+              {known && <Station name={name} state={state} />}
             </Stack>
           </Grid.Item>
         ))}

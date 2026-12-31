@@ -57,9 +57,16 @@ Every answer under `/api/` has `cache-control: no-store`. Without it Chromium wr
 - **They are kept in a file of their own**, `profiles.json`, in the app's data folder, apart from the journal of [issue 13](https://github.com/m-bonanno/monster-oven/issues/13): a journal only grows, and a profile has to be forgotten when its repository is taken off. It is written whole beside the old one, then takes its place. One that cannot be read is never written over: the page says where it is, and nothing can be added until it is put right.
 - **A new dependency, `yaml`**: it reads the workflow files, to see which ones make a release. It is ISC and has no dependency of its own.
 
-### Decided, and not built yet
+### What is open, over and over
 
-**One way out of the window**, with a next part of issue 12: an address of `https://github.com/`, and of no other site, opens in the person's own browser. The window still goes nowhere.
+- **One query for each repository gives its open issues, its open pull requests and their checks.** It costs 2 points of GitHub's 5,000 an hour, measured on four public repositories. It has the 100 newest issues and the 50 newest pull requests, with GitHub's own count of all of them.
+- **All are read one after the other, once a minute at most.** The pause grows with what a round cost, so that it stays at a fifth of the hourly limit: from about nine repositories on, each is read less often. With less than a fifth left, whoever used it, nothing is read until the limit starts again.
+- **What was read stays in the memory of the engine.** No title is on the disk or in the log. When a read fails the last values stay, with their time.
+- **What GitHub gives in part is not taken for the whole**: a pull request whose checks are not all told is never called green (`packages/core/src/checks.ts`).
+
+### The way out of the window
+
+An address of `https://github.com/`, and of no other site, opens in the person's own browser. The window itself goes nowhere.
 
 ## Consequences
 

@@ -5,8 +5,9 @@ export interface Page<T> {
   readonly nodes: readonly T[];
 }
 
-interface Fault {
+export interface Fault {
   readonly type?: string;
+  readonly path?: readonly (string | number)[];
   readonly extensions?: { readonly saml_failure?: unknown };
 }
 

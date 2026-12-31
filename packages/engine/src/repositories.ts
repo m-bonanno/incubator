@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
+  pullState,
+  requiredOf,
   supposeRelease,
   whyNot,
   whyNotConfirm,
@@ -7,13 +9,17 @@ import {
   type Facts,
   type Looked,
   type Offered,
+  type Open,
+  type Profile,
   type Refused,
+  type RepositoryState,
   type State,
 } from '@monster-oven/core';
 import type { Gh } from './gh.ts';
 import type { Kept, ProfilesFile } from './profiles-file.ts';
 import { readMine, type Mine } from './read-mine.ts';
 import { readBranches, readProfile, readSeen } from './read-profile.ts';
+import { createReading, type Known } from './reading.ts';
 
 export class Refusal extends Error {
   readonly kind: Refused;
@@ -31,6 +37,9 @@ export interface Confirmed {
 }
 
 export interface Repositories {
+  /** From now on what is open in each is read, over and over, until the stop. */
+  start(): void;
+  stop(): void;
   /** What any part of the engine reads, with no page. */
   state(): State;
   /** Looks again at a file that could not be read. */
@@ -48,6 +57,16 @@ interface Seen {
   readonly offered: readonly string[];
 }
 
+/** The state of a pull request is worked out here, not kept: it follows the profile. */
+function openOf({ issues, pulls, readAt }: NonNullable<Known['open']>, profile: Profile): Open {
+  const required = requiredOf(profile);
+  const list = pulls.list.map(({ checks, ...pull }) => ({
+    ...pull,
+    ...(pull.base === profile.choices.base ? { state: pullState(required, checks) } : {}),
+  }));
+  return { readAt, issues, pulls: { total: pulls.total, list } };
+}
+
 /** More than a person can have open: the oldest is forgotten, and has to be looked at again. */
 const MOST_SEEN = 50;
 
@@ -61,6 +80,8 @@ export async function createRepositories(options: {
   let choosable: ReadonlyMap<number, Mine> = new Map();
   const seen = new Map<string, Seen>();
 
+  const reading = createReading(gh, () => kept);
+
   let last: Promise<unknown> = Promise.resolve();
   /** What reads or changes the memory and the file waits for the one before. */
   function inTurn(act: () => Promise<void>): Promise<void> {
@@ -73,6 +94,7 @@ export async function createRepositories(options: {
     const read = await file.read();
     if (read.readable) kept = read.repositories;
     unreadable = read.readable ? undefined : read.path;
+    reading.wake();
   }
   await load();
 
@@ -88,6 +110,7 @@ export async function createRepositories(options: {
         throw new Refusal('not written');
       }
       kept = next;
+      reading.wake();
     });
 
   const added = (id: number) => kept.find((one) => one.id === id);
@@ -100,11 +123,34 @@ export async function createRepositories(options: {
     return { name, facts, names, apps };
   }
 
+  function stateOf({ id, name, profile }: Kept): RepositoryState {
+    const { open, failure } = reading.of(id);
+    return {
+      id,
+      name: open?.name ?? name,
+      profile,
+      ...(open ? { open: openOf(open, profile) } : {}),
+      ...(failure ? { failure } : {}),
+    };
+  }
+
   return {
-    state: () => ({
-      repositories: kept.map(({ id, name, profile }) => ({ id, name, profile })),
-      ...(unreadable === undefined ? {} : { unreadable }),
-    }),
+    start: () => {
+      reading.start();
+    },
+    stop: () => {
+      reading.stop();
+    },
+
+    state() {
+      const [failure, restsUntil] = [reading.failure(), reading.restsUntil()];
+      return {
+        repositories: kept.map(stateOf),
+        ...(unreadable === undefined ? {} : { unreadable }),
+        ...(failure ? { failure } : {}),
+        ...(restsUntil === undefined ? {} : { restsUntil }),
+      };
+    },
 
     refresh: () =>
       inTurn(async () => {

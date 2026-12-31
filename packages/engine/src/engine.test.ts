@@ -243,8 +243,13 @@ describe('a repository, asked rightly', () => {
 
     const confirmed = await post('/api/confirm', { id: 7, seen, choices: CHOICES });
     expect(confirmed).toMatchObject({ status: 204, body: '' });
-    expect(await state()).toEqual({
-      repositories: [{ id: 7, name: 'acme/made-up-7', profile: { facts, choices: CHOICES } }],
+    const profile = { facts, choices: CHOICES };
+    const none = { total: 0, list: [] };
+    const open = { readAt: expect.any(Number) as number, issues: none, pulls: none };
+    await vi.waitFor(async () => {
+      expect(await state()).toEqual({
+        repositories: [{ id: 7, name: 'acme/made-up-7', profile, open }],
+      });
     });
 
     expect((await post('/api/remove', { id: 7 })).status).toBe(204);

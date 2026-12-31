@@ -4,10 +4,12 @@ import { createServer } from 'node:http';
 import { connect, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import type { Facts } from '@monster-oven/core';
+import { pullState, type Facts } from '@monster-oven/core';
 import { createGh, ghEnv } from '@monster-oven/engine';
 import { afterEach, expect, it } from 'vitest';
-import { readProfile } from '../../engine/src/read-profile.ts';
+import type { Gh } from '../../engine/src/gh.ts';
+import { readOpen } from '../../engine/src/read-open.ts';
+import { readProfile, type Ids } from '../../engine/src/read-profile.ts';
 import { cleanUp, newFolder, openApp } from './open-app.ts';
 
 // With the real gh and the sign-in of who runs it. Numbers and kinds only: no name is ever printed.
@@ -129,16 +131,19 @@ it('goes through a proxy that asks for a password, and never tells it', async ()
 });
 
 /** One that need not be the person's: read as the engine reads it, and never added. */
-async function profileOf(name: string, base: string): Promise<Facts> {
+async function readOf<T>(name: string, read: (gh: Gh, ids: Ids) => Promise<T>): Promise<T> {
   const [id = '', nodeId = ''] = await gh('api', `repos/${name}`, '--jq', '.id, .node_id');
   const { env, platform } = process;
-  const read = createGh({ env: ghEnv(env, platform), cwd: await newFolder(), platform });
+  const real = createGh({ env: ghEnv(env, platform), cwd: await newFolder(), platform });
   try {
-    return (await readProfile(read, { id: Number(id), nodeId }, base)).facts;
+    return await read(real, { id: Number(id), nodeId });
   } finally {
-    read.close();
+    real.close();
   }
 }
+
+const profileOf = (name: string, base: string): Promise<Facts> =>
+  readOf(name, async (real, ids) => (await readProfile(real, ids, base)).facts);
 
 // These rest on settings of 31 December 2026. When one fails, read what GitHub says now.
 
@@ -197,4 +202,42 @@ it('tells what an account that is no administrator cannot see from what is not t
   expect(none).toMatchObject({ protection: 'none', upToDate: { told: true, value: false } });
   expect(ruled).toMatchObject({ protection: 'some', upToDate: { told: true } });
   expect(ruled.unhandled.whole).toBe(true);
+});
+
+it('reads what is open in one query of two points, and calls green only what passed', async () => {
+  const [{ answer, rate }, { checks }] = await Promise.all([
+    readOf('cli/cli', readOpen),
+    profileOf('cli/cli', 'trunk'),
+  ]);
+  expect(rate?.cost).toBeLessThanOrEqual(2);
+  expect(answer.issues.list).toHaveLength(100);
+  expect(answer.issues.total).toBeGreaterThan(100);
+  expect(answer.pulls.list.length).toBeGreaterThan(0);
+  expect(checks.list.length).toBeGreaterThan(0);
+
+  const states = answer.pulls.list.map((pull) => ({
+    is: pullState(checks, pull.checks).is,
+    names: new Set(
+      pull.checks?.list.filter(({ result }) => result === 'passed').map(({ name }) => name),
+    ),
+  }));
+  expect(states.some(({ is }) => is === 'green')).toBe(true);
+  for (const { is, names } of states) {
+    if (is === 'green') expect(checks.list.filter(({ name }) => !names.has(name))).toEqual([]);
+  }
+});
+
+it('shows the open issues of this repository', async () => {
+  const app = await openApp({ github: 'real' });
+  const page = await app.page();
+  await page.getByRole('button', { name: 'Aggiungi un repository' }).click();
+  await page.getByRole('combobox', { name: 'Repository' }).fill('monster-ov');
+  await page.getByRole('option', { name: 'm-bonanno/monster-oven', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Come si unisce' }).click();
+  await page.getByRole('option', { name: 'Un commit per PR' }).click();
+  await page.getByRole('button', { name: 'Conferma e aggiungi' }).click();
+  const [open = ''] = await gh('api', 'repos/m-bonanno/monster-oven', '--jq', '.open_issues_count');
+  const lines = page.locator('ol[aria-label="Stazioni"] li li');
+  // GitHub counts the issues and the pull requests together.
+  await expect.poll(() => lines.count(), { timeout: 20_000 }).toBe(Number(open));
 });

@@ -124,6 +124,20 @@ describe('the protection of a branch', () => {
     expect(facts.checks.whole).toBe(true);
   });
 
+  it('has once a check that a ruleset asks of one App, when GitHub names it again', async () => {
+    const facts = await read({
+      classic: HIDDEN,
+      rules: [checksRule(['Rule'])],
+      own,
+      updateRule: { requiredStatusCheckContexts: ['Rule', 'Own', 'Other'] },
+    });
+    expect(facts.checks.list).toEqual([
+      { name: 'Rule', app: 15368 },
+      expect.objectContaining({ name: 'Own' }),
+      { name: 'Other' },
+    ]);
+  });
+
   it('is unknown when a second page of rules cannot be read, and whole when it can', async () => {
     const at = 'repositories/7/rules/branches/main?per_page=100&page=';
     const first = Array.from({ length: 100 }, () => rule('deletion'));
