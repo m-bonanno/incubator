@@ -63,7 +63,10 @@ async function running(processes: readonly Listed[]): Promise<Listed[]> {
   if (possible.length === 0) return [];
   const all = await listProcesses();
   return possible.filter((one) =>
-    all.some(({ pid, started }) => pid === one.pid && started === one.started),
+    all.some(
+      // `ps` gives whole seconds, and can move by one between two calls.
+      ({ pid, started }) => pid === one.pid && Math.abs(started - one.started) <= 2_000,
+    ),
   );
 }
 

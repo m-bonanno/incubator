@@ -50,6 +50,6 @@ It opens only the app's page: every other address and every new window is refuse
 
 - A page of the engine opened in an ordinary browser says that the state cannot be read: it has no secret. That is by design. The phone will need a way of its own ([issue 24](https://github.com/m-bonanno/monster-oven/issues/24)).
 - What the engine will need later, such as `PATH` to find a program, is added to its list by name.
-- `npm run gates` opens real windows for about two minutes. In CI, Linux gives them a virtual screen and a window manager.
+- `npm run gates` opens real windows, for half a minute to two minutes on the computer it was made on. In CI, Linux gives them a virtual screen and a window manager.
 - Closing the window ends everything. That has to be asked again once sessions run, in [issue 14](https://github.com/m-bonanno/monster-oven/issues/14).
 - After a kill, Electron on Windows was seen to tell that the engine had ended up to 5.5 seconds later. So the app waits 10 seconds at most, then closes anyway.
