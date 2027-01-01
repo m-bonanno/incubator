@@ -1,4 +1,4 @@
 import { join } from 'node:path';
 import { startApp } from './app.ts';
 
-startApp({ engineEntry: join(import.meta.dirname, 'engine-entry.ts') });
+await startApp({ engineEntry: join(import.meta.dirname, 'engine-entry.ts') });
