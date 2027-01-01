@@ -3,11 +3,11 @@
 const { createHash } = require('node:crypto');
 const { blobOf, filesOf } = require('./made-up-objects.cjs');
 
-/** With one branch, `main`, and these files. */
-function remoteWith({ id, files }) {
+/** With one branch, `main`, and these files. `issue`: its number, and its text. */
+function remoteWith({ id, files, issue }) {
   const commit = 'a'.repeat(40);
   return {
-    ...{ id, nodeId: `R_${id}`, refs: { main: commit }, pulls: [] },
+    ...{ id, nodeId: `R_${id}`, refs: { main: commit }, pulls: [], ...(issue && { issue }) },
     commits: { [commit]: { parents: [], files: filesOf(files) } },
   };
 }
@@ -106,12 +106,18 @@ function sent(state, { id, ref: qualified, branch }) {
   };
 }
 
+function issueOf({ id, nodeId, issue }, asked) {
+  if (asked.id !== nodeId || asked.number !== issue?.number) return undefined;
+  return { body: { data: { node: { databaseId: id, issue: { state: 'OPEN', ...issue } } } } };
+}
+
 /** Undefined when it is asked for something else. What is written is written in `state`. */
 function answerOf(state, args, input) {
   const sentBody = input === undefined ? undefined : JSON.parse(input);
   if (args.includes('graphql')) {
     const { query, variables } = sentBody;
     if (/^query sent\b/.test(query)) return sent(state, variables);
+    if (/^query issue\b/.test(query)) return issueOf(state, variables);
     return /^mutation createCommit\b/.test(query) ? createCommit(state, variables) : undefined;
   }
   const [, id, path = ''] = /^repositories\/(\d+)\/(.*)$/.exec(args.at(-1)) ?? [];

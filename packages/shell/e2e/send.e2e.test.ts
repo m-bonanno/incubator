@@ -52,7 +52,7 @@ function shop(...pulls: readonly MadeUpPull[]): Scenario {
 /** A change that is ready, as the app keeps it. */
 const ready = (body: string) => ({
   ...{ id: RUN, repository: 7, number: 100, title: TITLE, name: 'acme/made-up-shop' },
-  ...{ url: 'https://github.com/acme/made-up-shop/issues/100', body: 'Made-up words.' },
+  ...{ url: 'https://github.com/acme/made-up-shop/issues/100', body: 'Made-up words of the door.' },
   ...{ base: 'main', commit: SHA, checks: ['lint', 'test'], at: 'ready' },
   steps: [
     ...['copy', 'packages', 'before lint', 'before test', 'test', 'fails', 'change'],

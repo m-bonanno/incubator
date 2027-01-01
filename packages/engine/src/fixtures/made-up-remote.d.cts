@@ -1,6 +1,11 @@
 import type { Files } from './made-up-objects.cjs';
 import type { Reply } from './made-up-github.ts';
 
+interface Issue {
+  readonly number: number;
+  readonly title: string;
+  readonly body: string;
+}
 export interface Remote {
   readonly id: number;
   readonly nodeId: string;
@@ -22,8 +27,13 @@ export interface Remote {
     readonly base: string;
     state: 'open' | 'closed';
   }[];
+  readonly issue?: Issue;
 }
-export function remoteWith(what: { readonly id: number; readonly files: Files }): Remote;
+export function remoteWith(what: {
+  readonly id: number;
+  readonly files: Files;
+  readonly issue?: Issue;
+}): Remote;
 export function answerOf(
   state: Remote,
   args: readonly string[],

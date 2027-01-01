@@ -16,6 +16,7 @@ import { GhFailure, type Answer, type Gh } from './gh.ts';
 import { nodeOf } from './graphql.ts';
 import { failureOf, NOT_DONE } from './issues.ts';
 import { proven, type Outgoing } from './outgoing.ts';
+import { readIssue } from './read-issue.ts';
 import type { Ids } from './read-profile.ts';
 import { fields, id, text } from './shapes.ts';
 import type { IssueBox } from './trial-box.ts';
@@ -63,6 +64,8 @@ export interface Weighed {
 /** What the acts ask of the works, which are made after them. */
 export interface ToSend extends Omit<Ready, 'files'>, Weighed {
   readonly repository: Ids;
+  /** As it was read for this work. */
+  readonly issue: { readonly title: string; readonly body: string };
   /** Whether it is still to be sent. Its repository can have been taken off meanwhile. */
   readonly isWanted: boolean | 'unreachable';
 }
@@ -271,6 +274,12 @@ export function sendKinds({ gh, box, sendings }: SendOptions): readonly ActKind<
     );
   }
 
+  /** What was read of it here can be a minute old. One that was closed has no other text. */
+  async function hasOtherText({ repository, number, issue }: ToSend): Promise<boolean> {
+    const now = await readIssue(gh, repository, number);
+    return now !== undefined && (now.title !== issue.title || now.body !== issue.body);
+  }
+
   /** How many answers of each act said neither yes nor no. */
   const unclear = new Map<string, number>();
 
@@ -350,6 +359,9 @@ export function sendKinds({ gh, box, sendings }: SendOptions): readonly ActKind<
       if (there) return there;
       const asked = await step.call(first, seen.there);
       if ('trouble' in asked) return failed(asked.trouble);
+      if (of === 'branch' && (await hasOtherText(first))) {
+        return failed({ why: 'other now', than: 'text' });
+      }
       call = asked;
     } catch (error) {
       if (!(error instanceof GhFailure)) return failed({ why: 'unexpected' });

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Call } from './calls.ts';
 import { toldOf } from './fixtures/made-up-objects.cjs';
 import { answerOf, remoteWith, type Remote } from './fixtures/made-up-remote.cjs';
+import { issueReply, type MadeUpIssue } from './fixtures/made-up-github.ts';
 import { changed, ISSUE, onGitHub, openRuns, type Now } from './fixtures/made-up-run.ts';
 import { pretendBox } from './fixtures/pretend-box.ts';
 import { pretendGh } from './fixtures/pretend-gh.ts';
@@ -257,6 +258,28 @@ describe('a change that does not go out', () => {
     expect(await held()).toEqual({ why: 'other now', than: 'base' });
     expect(remote.pulls).toEqual([]);
     await expect(send()).rejects.toThrow('moved on');
+  });
+
+  it.each<[string, MadeUpIssue, boolean]>([
+    ['another text', { body: 'Made-up before' }, false],
+    ['another title', { title: 'Made-up before' }, false],
+    ['the same text with other ends of its lines', { body: 'Made-up\r\ntext' }, true],
+  ])('is written only when its issue has the text that was read: %s', async (_, now, goes) => {
+    await opened.close();
+    kept({ ...READY, body: goes ? 'Made-up\ntext' : READY.body });
+    await open();
+    first = ({ name }) => {
+      if (name !== 'issue') return undefined;
+      const body: unknown = Object.values(issueReply(7, 12, now))[0]?.body;
+      return { status: 200, headers: new Map(), body };
+    };
+    await send();
+    if (goes) {
+      await until('opened');
+      return;
+    }
+    expect(await held()).toEqual({ why: 'other now', than: 'text' });
+    expect(Object.keys(remote.refs)).toEqual(['main']);
   });
 
   it('tells the files that GitHub has otherwise', async () => {

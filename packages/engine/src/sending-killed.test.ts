@@ -21,14 +21,15 @@ let remote: Remote;
 
 beforeEach(async () => {
   dataDir = mkdtempSync(join(tmpdir(), 'monster-oven-sent-'));
-  remote = remoteWith({ id: 7, files: BEFORE });
+  const issue = { title: 'Made-up issue', body: 'Made-up text' };
+  remote = remoteWith({ id: 7, files: BEFORE, issue: { number: 12, ...issue } });
   const { told, tree } = toldOf(BEFORE, AFTER);
   const files = filesOf(AFTER);
   const what = {
     ...{ id: '3f9a1c2b-0000-4000-8000-000000000001', number: 12, name: 'acme/made-up' },
     ...{ base: 'main', commit: BASE, tree, branch: BRANCH, found: [] },
     ...{ title: 'fix: made up', body: 'Made up\n\nCloses #12\n' },
-    repository: { id: 7, nodeId: 'R_7' },
+    ...{ issue, repository: { id: 7, nodeId: 'R_7' } },
     files: ['a.ts', 'b.ts', 'c.ts'].map((path) => ({ path, blob: files[path]?.sha })),
   };
   writeFileSync(join(dataDir, 'change.json'), JSON.stringify({ what, told }));
@@ -66,8 +67,9 @@ function expectOnce(): void {
   expect(remote.pulls.map(({ head, base }) => [head, base])).toEqual([[BRANCH, 'main']]);
 }
 
-// For each of the three a look, the act and another look, with the files before the commit.
-const STEPS = 25;
+// For each of the three a look, the act and another look, with the issue before the branch and the
+// files before the commit.
+const STEPS = 27;
 const steps = Array.from({ length: STEPS }, (_, at) => at + 1);
 
 it('has as many steps as those that are tried here', async () => {

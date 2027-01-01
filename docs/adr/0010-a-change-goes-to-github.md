@@ -36,6 +36,7 @@ They follow one yes of the person, `send change`, which has in the journal the f
 - **The name of the branch ends with the id of the work.** So what has that name is the program's, or nobody's. It is kept from the first try: a change of the profile does not make a second one.
 - **Before each act the world is asked**, and so after each answer, also a good one. What is there is not made again. With anything else in the branch it stops, and writes over nothing. GitHub refuses a branch that is there already, and a commit on a branch that has moved.
 - **Just before each call the program asks itself whether it is still wanted**: not stopped, its repository still there and with its rules confirmed.
+- **Before the first one it also reads the issue again.** With another text than the one that the work was made from, nothing leaves.
 - **An answer that is lost is unclear**, and the world is asked ([ADR 0005](./0005-the-journal.md)).
 - **With GraphQL a refusal has the status 200**, with `errors` and no data. One that does not say whether it was done is asked about again, three times at the most.
 - **GitHub's own words are shown**, up to 300 characters, as text. They are in no log and not in the journal.
@@ -50,7 +51,7 @@ The card of the work goes from Work to Checks, with a link. When the pull reques
 
 With a made-up GitHub, which refuses as the schema of the real one says:
 
-- The program was killed at each of its 25 steps, which are its calls, before and after, and the reading of the files. Each time there was one branch, one commit and one pull request at the end. With the repository taken off meanwhile, nothing more was made.
+- The program was killed at each of its 27 steps, which are its calls, before and after, and the reading of the files. Each time there was one branch, one commit and one pull request at the end. With the repository taken off meanwhile, nothing more was made.
 - The same with the answer of each of the three lost, and with the journal lost.
 - A branch with the commit of somebody else, with one file more, or with a commit after ours: nothing was written.
 

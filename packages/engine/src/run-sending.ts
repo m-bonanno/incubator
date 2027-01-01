@@ -136,6 +136,7 @@ export function createRunSending(options: {
     const { branch, files, found } = run.out;
     return {
       ...{ ...ready, branch, files, found },
+      issue: { title: run.title, body: run.body },
       repository:
         isUnknown || !repositoryOf(run.repository)
           ? { id: run.repository, nodeId: '' }

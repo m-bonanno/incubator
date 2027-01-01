@@ -14,6 +14,7 @@ import { createWork, type Work } from './work.ts';
 
 const RUN = '3f9a1c2b-0000-4000-8000-000000000001';
 const BASE = 'a'.repeat(40);
+const ISSUE = { title: 'Made-up issue', body: 'Made-up text' };
 const BRANCH = 'fix/12-round-the-total-3f9a1c2b';
 const BEFORE: Files = { 'src/a.ts': 'one\n', 'src/b.ts': 'two\n', 'README.md': 'Made up\n' };
 const AFTER: Files = { 'src/a.ts': '1\n', 'src/c.ts': 'three\n', 'README.md': 'Made up\n' };
@@ -48,7 +49,7 @@ const gh = { ask, fetch: vi.fn(), close: vi.fn() };
 const answer = (body: object, status = 200): Answer => ({ status, headers: new Map(), body });
 
 beforeEach(() => {
-  remote = remoteWith({ id: 7, files: BEFORE });
+  remote = remoteWith({ id: 7, files: BEFORE, issue: { number: 12, ...ISSUE } });
   on = () => undefined;
   asked.length = 0;
 });
@@ -212,7 +213,13 @@ describe('a change that the person sends', () => {
       ...{ repository: 7, branch: BRANCH },
     });
     if ('trouble' in weighed) throw new Error('made up');
-    what = { ...ready, ...weighed, repository: { id: 7, nodeId: 'R_7' }, isWanted: true };
+    what = {
+      ...ready,
+      ...weighed,
+      issue: ISSUE,
+      repository: { id: 7, nodeId: 'R_7' },
+      isWanted: true,
+    };
     asked.length = 0;
     await open();
   });
