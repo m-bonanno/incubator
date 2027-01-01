@@ -114,8 +114,8 @@ it('confirms the checks of a repository once, and shows which one is red and why
 
   // The choice is there also at the next start, and in the profile.
   await close(app);
-  expect(await filesWith(userData, 'mistake in')).toEqual([]);
-  expect(app.log()).not.toContain('mistake in');
+  expect(await filesWith(userData, 'made-up mistake')).toEqual([]);
+  expect(app.log()).not.toContain('made-up mistake');
   const again = await pageOf(await openApp({ github: shop(), userData }));
   await button(again, 'Azioni per acme/made-up-shop').click();
   await again.getByRole('menuitem', { name: 'Vedi il profilo' }).click();
@@ -140,7 +140,7 @@ it('shows what runs now, and stops it when it is asked to', async () => {
   // It goes on while the person is elsewhere, and the stations say so.
   await button(page, 'Indietro').click();
   await page.getByText('In corso. Adesso: lint').waitFor();
-  await button(page, 'Vedili: I controlli di acme/made-up-shop').click();
+  await button(page, 'Vedili: I controlli di made-up-shop').click();
   await button(page, 'Ferma').click();
   await heading(page, 'Fermati');
   expect(await now()).toEqual([expect.stringMatching(/^lint .* Fermato$/), 'test Non partito']);
