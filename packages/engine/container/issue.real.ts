@@ -36,7 +36,7 @@ const asSession = (session: string, ...command: string[]) =>
 const asClaude = (...command: string[]) => asSession(ISSUE, ...command);
 const shell = (script: string) => asClaude('sh', '-c', script);
 
-async function archive(): Promise<Buffer> {
+async function archive(settings?: string): Promise<Buffer> {
   const folder = join(real.folder, 'made-up-issue');
   await mkdir(join(folder, 'src'), { recursive: true });
   const dependencies = { ms: '2.1.3' };
@@ -67,6 +67,7 @@ async function archive(): Promise<Buffer> {
   await writeFile(join(folder, '.gitattributes'), '*.js filter=evil diff=evil\n');
   await writeFile(join(folder, 'src/add.js'), 'export const add = (a, b) => a - b;\n');
   await cp(join(FIXTURES, 'roads.mjs'), join(folder, 'roads.mjs'));
+  if (settings !== undefined) await writeFile(join(folder, '.npmrc'), settings);
   const args = ['-czf', 'issue.tgz', 'made-up-issue'];
   await promisify(execFile)('tar', args, { cwd: real.folder });
   return readFile(join(real.folder, 'issue.tgz'));
@@ -232,6 +233,24 @@ it('gives each run of the checks its packages as installed, whatever the one bef
   );
   expect(all).not.toMatch(/^\.git$|\.cache|src:\n(?:.*\n)*node_modules/m);
   expect(await check('packages')).toBe('red');
+});
+
+it('has its packages in both copies, and its settings, when they ask for links', async () => {
+  const own = 'install-strategy=linked\n';
+  const linked = id(9);
+  expect(await box.copy(linked, await archive(own), on())).toBe('copied');
+  await box.keep(linked, 'files');
+  expect(await box.packages(linked, on())).toMatchObject({ is: 'green' });
+  await box.keep(linked, 'packages');
+  expect(await real.box.fill(linked, { issue: linked, plan: [PLAN] })).toBe(true);
+  const script = 'ls -A node_modules && cat .npmrc && npm run --silent runner && echo runs';
+  const said = await asSession(linked, 'sh', '-c', script);
+  expect(said).toContain('.store');
+  expect(said).toContain(`${own}runs\n`);
+  const { tree, files } = await box.read(linked, linked);
+  expect(files).toEqual([]);
+  await box.put(linked, tree);
+  expect(await box.check(linked, 'runner', on())).toMatchObject({ is: 'green' });
 });
 
 it('keeps the files as they came where the code of the repository does not reach', async () => {
