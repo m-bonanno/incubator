@@ -9,7 +9,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AddRepository, ProfilePage, type One } from './add-repository.tsx';
 import {
   beginIdea,
+  confirmChecks,
   issueToTriage,
+  lookAtChecks,
   keepNewIdea,
   keepUnsent,
   markIssue,
@@ -18,8 +20,10 @@ import {
   remove,
   retryJournal,
   setJournalAside,
+  stopChecks,
   toEnvironment,
   toIdea,
+  tryChecks,
   type Answer,
   type EnvironmentAct,
 } from './ask.ts';
@@ -31,14 +35,16 @@ import { createKeeper } from './keeper.ts';
 import { draftFor, NewIdea } from './new-idea.tsx';
 import { readState } from './read-state.ts';
 import { namesOf } from './shown-repositories.ts';
+import { TrialReader } from './trial-page.tsx';
 import type { Problem } from './words.ts';
 
 const EVERY_MS = 2_000;
 
 type Shown =
-  | { readonly page: 'stations'; readonly back?: number | 'add' | 'idea' | IssueRef }
+  | { readonly page: 'stations'; readonly back?: number | 'add' | 'idea' | 'trial' | IssueRef }
   | { readonly page: 'adding' }
   | { readonly page: 'profile'; readonly one: One }
+  | { readonly page: 'checks'; readonly id: number; readonly from: Shown }
   | { readonly page: 'new idea' }
   | { readonly page: 'issue'; readonly issue: Issue }
   | { readonly page: 'idea'; readonly id: string };
@@ -49,6 +55,7 @@ export function App({ first }: { readonly first: State | undefined }) {
   const [state, setState] = useState(first);
   const [shown, setShown] = useState<Shown>({ page: 'stations' });
   const [chosen, setChosen] = useState<number>();
+  const [trialSeen, setTrialSeen] = useState<number>();
   // Here, so that it is still there when the person leaves its page and comes back. Undefined
   // until its page is opened: it can be one that was written before the app was closed.
   const [draft, setDraft] = useState<IdeaDraft>();
@@ -173,6 +180,30 @@ export function App({ first }: { readonly first: State | undefined }) {
     );
   }
 
+  const tried = shown.page === 'checks' && state?.repositories.find(({ id }) => id === shown.id);
+  if (tried && state) {
+    const { id } = tried;
+    return (
+      <TrialReader
+        repository={tried}
+        name={namesOf(state.repositories).get(id) ?? tried.name}
+        trial={state.trial}
+        cut={state.cutTrial}
+        environment={state.environment}
+        onLook={() => lookAtChecks(id)}
+        onConfirm={(names) => done(confirmChecks(id, names))}
+        onTry={() => done(tryChecks(id))}
+        onStop={() => done(stopChecks())}
+        onEnvironment={onEnvironment}
+        onBack={() => {
+          const { trial } = state;
+          if (trial?.repository === id && trial.is === 'over') setTrialSeen(trial.at);
+          setShown(shown.from);
+        }}
+      />
+    );
+  }
+
   if (shown.page === 'adding') {
     return (
       <AddRepository
@@ -188,10 +219,17 @@ export function App({ first }: { readonly first: State | undefined }) {
   }
   if (shown.page === 'profile') {
     const { one } = shown;
+    const own = state?.repositories.find(({ id }) => id === one.id)?.ownChecks;
     return (
       <ProfilePage
         one={one}
         added
+        own={{
+          names: own ?? [],
+          onOpen() {
+            setShown({ page: 'checks', id: one.id, from: shown });
+          },
+        }}
         onBack={() => {
           setShown({ page: 'stations', back: one.id });
         }}
@@ -232,6 +270,13 @@ export function App({ first }: { readonly first: State | undefined }) {
       onProfile={(repository) => {
         const { id, name } = repository;
         setShown({ page: 'profile', one: { id, name, toConfirm: isToConfirm(repository) } });
+      }}
+      onChecks={(id) => {
+        setShown({ page: 'checks', id, from: { page: 'stations', back: id } });
+      }}
+      trialSeen={trialSeen}
+      onTrial={(id) => {
+        setShown({ page: 'checks', id, from: { page: 'stations', back: 'trial' } });
       }}
       onRemove={(id) => done(remove(id))}
       onJournal={async (act) => {

@@ -9,47 +9,25 @@ import { promisify } from 'node:util';
 import type { FromLead } from '@monster-oven/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createBox, type Box } from '../src/box.ts';
-import { killChildren, startChild } from '../src/fixtures/child.ts';
+import { startChild } from '../src/fixtures/child.ts';
 import { id } from '../src/fixtures/entries.ts';
+import { openRealBox, PREFIX, wslc, type RealBox } from '../src/fixtures/real-box.ts';
 
 // With the real containers of Windows, and no sign-in: nothing here uses a Claude plan.
 
-const PREFIX = 'monster-oven-try';
 const FIXTURES = join(import.meta.dirname, '../src/fixtures');
 const run = promisify(execFile);
-const wslc = async (...args: string[]) =>
-  (await run('wslc', args, { timeout: 50_000 })).stdout.replaceAll('\0', '');
 
+let real: RealBox;
 let folder: string;
 let box: Box;
 let image: string;
 
-async function takeAllAway(): Promise<void> {
-  for (const { session } of await box.list()) await box.forget(session);
-  const volumes = await wslc('volume', 'list', '--format', 'json');
-  for (const name of new Set(volumes.match(new RegExp(`${PREFIX}-[0-9a-z-]+`, 'g')))) {
-    await wslc('volume', 'remove', name);
-  }
-}
-
 beforeAll(async () => {
-  folder = await mkdtemp(join(tmpdir(), 'monster-oven-container-'));
-  box = createBox({ env: process.env as Record<string, string>, cwd: folder, prefix: PREFIX });
-  expect(await box.canRun()).toBe(true);
-  await takeAllAway();
-  expect(await box.prepare()).toBe(true);
-  expect(await box.isPrepared()).toBe(true);
-  const [name] =
-    /monster-oven-try-session[^"]*"[^\n]*/.exec(await wslc('images', '--format', 'json')) ?? [];
-  const [, tag] = /"Tag":"([0-9a-f]{12})"/.exec(name ?? '') ?? [];
-  image = `${PREFIX}-session:${tag ?? ''}`;
+  real = await openRealBox();
+  ({ folder, box, image } = real);
 });
-afterAll(async () => {
-  await killChildren();
-  await takeAllAway();
-  box.close();
-  await rm(folder, { recursive: true, force: true });
-});
+afterAll(() => real.end());
 
 /** A program in the place of the session, behind the same closed doors. */
 const inPlaceOfASession = (...command: string[]) =>
@@ -78,6 +56,8 @@ it('has each road out of it closed, but the one to Claude', async () => {
     names: false,
     github: false,
     claude: true,
+    itself: false,
+    npmByTheDoor: false,
     githubByTheDoor: false,
     windowsByTheDoor: false,
     givenByWindows: ['/fixtures'],

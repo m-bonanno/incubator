@@ -62,8 +62,9 @@ function answer(folder) {
     case 'list':
       for (const name of readdirSync(containers)) {
         const Labels = readFileSync(join(containers, name), 'utf8');
-        const [label = ''] = valuesOf(args, '--filter').map((one) => one.replace('label=', ''));
-        if (Labels.includes(label)) console.log(JSON.stringify({ Labels, Names: name }));
+        const [label] = valuesOf(args, '--filter').map((one) => one.replace('label=', ''));
+        if (label === undefined || Labels.split(',').includes(label))
+          console.log(JSON.stringify({ Labels, Names: name }));
       }
       return;
     case 'remove':
@@ -80,6 +81,10 @@ function answer(folder) {
   }
 
   const [mounted] = valuesOf(args, '-v').slice(-1);
+  if (args.some((arg) => arg.startsWith('monster-oven.trial='))) {
+    trial({ args, says, containers, volume: join(volumes, mounted.split(':')[0]) });
+    return;
+  }
   if (args.at(-1) === 'sign-in') {
     writeFileSync(join(containers, valuesOf(args, '--name')[0]), '');
     setInterval(() => undefined, 1_000);
@@ -99,6 +104,34 @@ function answer(folder) {
     const sent = readFileSync(0);
     writeFileSync(join(volumes, mounted.split(':')[0]), String(sent.length));
   }
+}
+
+/**
+ * One container of a trial, taken away as it ends. `says.trial` has, by the name of a step, its
+ * `code`, what it `prints`, `waits` for one that has no end, or `silent` for one that ends with
+ * no word. `says.trialMs` is how long each takes.
+ */
+function trial({ args, says, containers, volume }) {
+  const [name] = valuesOf(args, '--name');
+  const step = args.includes('/opt/monster-oven/copy.sh') ? 'copy' : args.at(-1);
+  const { code = 0, prints = '', waits = false, silent = false } = says.trial?.[step] ?? {};
+  writeFileSync(join(containers, name), valuesOf(args, '-l').join(','));
+  writeFileSync(volume, '');
+  const end = (exit, word) => {
+    rmSync(join(containers, name), { force: true });
+    process.stdout.write(prints, () => {
+      process.stderr.write(word, () => process.exit(exit));
+    });
+  };
+  if (step === 'copy') {
+    readFileSync(0);
+    setTimeout(() => end(code, ''), says.trialMs ?? 0);
+    return;
+  }
+  // As the real one: with nobody at the other end it ends, with no word.
+  process.stdin.on('end', () => end(1, '')).resume();
+  const word = silent ? '' : `ended ${String(code)}\n`;
+  if (!waits) setTimeout(() => end(0, word), says.trialMs ?? 0);
 }
 
 module.exports = { prepare, answer };

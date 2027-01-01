@@ -1,6 +1,7 @@
 import type { FromLead, ToLead } from '@monster-oven/core';
 import { vi } from 'vitest';
 import type { Box, Boxed, Led } from '../box.ts';
+import type { TrialBox } from '../trial-box.ts';
 
 /** One container of the made-up box. */
 export interface PretendRun {
@@ -11,6 +12,8 @@ export interface PretendRun {
   readonly ends: () => void;
   readonly runs: () => boolean;
 }
+
+const GREEN = { is: 'green', printed: 'made-up' } as const;
 
 /** A closed environment for the tests of the engine, with nothing in it. */
 export function pretendBox() {
@@ -81,6 +84,13 @@ export function pretendBox() {
       return Promise.resolve();
     }),
     forget: vi.fn<Box['forget']>(() => Promise.resolve()),
+    trials: {
+      copy: vi.fn<TrialBox['copy']>(() => Promise.resolve('copied')),
+      packages: vi.fn<TrialBox['packages']>(() => Promise.resolve(GREEN)),
+      check: vi.fn<TrialBox['check']>(() => Promise.resolve(GREEN)),
+      left: vi.fn<TrialBox['left']>(() => Promise.resolve([])),
+      takeAway: vi.fn<TrialBox['takeAway']>(() => Promise.resolve()),
+    },
     close: vi.fn<Box['close']>(() => {
       for (const run of runs) run.ends();
     }),

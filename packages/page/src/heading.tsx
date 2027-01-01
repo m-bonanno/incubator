@@ -13,6 +13,7 @@ export type Remove = (id: number) => Promise<Problem | undefined>;
 
 interface Acts {
   readonly onProfile: (repository: RepositoryState) => void;
+  readonly onChecks: (id: number) => void;
   readonly onRemove: Remove;
   /** All those that wait: with a repository go its own. */
   readonly next: readonly IssueRef[];
@@ -28,9 +29,10 @@ function Actions({
   ideas,
   focused,
   onProfile,
+  onChecks,
   onRemove,
 }: Acts & { readonly repository: RepositoryState }) {
-  const { page, idea, next: say } = useWords();
+  const { page, idea, next: say, trial } = useWords();
   const [takingOff, setTakingOff] = useState(false);
   const { id, name } = repository;
   const waiting = next.filter((one) => one.repository === id).length;
@@ -55,6 +57,13 @@ function Actions({
             }}
           >
             {page.profile}
+          </Menu.Item>
+          <Menu.Item
+            onClick={() => {
+              onChecks(id);
+            }}
+          >
+            {trial.open}
           </Menu.Item>
           <Menu.Item
             onClick={() => {

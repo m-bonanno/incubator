@@ -1,8 +1,13 @@
 import { createServer, type Server } from 'node:http';
 import { connect, type Socket } from 'node:net';
 
-/** What Claude Code needs to sign in and to answer (its docs on network access). */
-export const HOSTS = ['api.anthropic.com', 'platform.claude.com', 'claude.ai', 'claude.com'];
+/** Where each kind of container goes. */
+const HOSTS = {
+  /** What Claude Code needs to sign in and to answer (its docs on network access). */
+  claude: ['api.anthropic.com', 'platform.claude.com', 'claude.ai', 'claude.com'],
+  /** From where the packages of a repository are downloaded. */
+  npm: ['registry.npmjs.org'],
+};
 const PORT = 3128;
 
 /**
@@ -10,7 +15,7 @@ const PORT = 3128;
  * name, and to no other. It reads nothing of what goes through.
  */
 export function createDoor(
-  hosts: readonly string[] = HOSTS,
+  hosts: readonly string[],
   dial: (host: string, port: number) => Socket = (host, port) => connect(port, host),
 ): Server {
   const open = new Set(hosts.map((host) => `${host}:443`));
@@ -37,4 +42,7 @@ export function createDoor(
   return server;
 }
 
-if (import.meta.main) createDoor().listen(PORT, '127.0.0.1');
+if (import.meta.main) {
+  const [, , to] = process.argv;
+  createDoor(HOSTS[to === 'npm' ? 'npm' : 'claude']).listen(PORT, '127.0.0.1');
+}
