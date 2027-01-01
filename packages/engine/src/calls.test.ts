@@ -19,14 +19,19 @@ const every = (text: string): Call[] => [
   calls.issue(text, 7),
   calls.seenChecks(text, text),
   calls.manifest(text, text),
+  calls.pull(text, 7),
+  calls.pullEnd(7, 8),
+  calls.merged(text, text),
+  calls.compare(7, text, text),
+  calls.mergeResult(7, 8, text),
 ];
 
 describe('the closed list of calls', () => {
   it('has all of them in this test', () => {
     const made = Object.values(calls).filter((value) => typeof value === 'function');
-    // All but the one that writes, which has a test of its own.
-    expect(every('made-up')).toHaveLength(made.length - 1);
-    expect(new Set(every('made-up').map(({ name }) => name)).size).toBe(made.length - 1);
+    // All but the two that write, which have a test of their own.
+    expect(every('made-up')).toHaveLength(made.length - 2);
+    expect(new Set(every('made-up').map(({ name }) => name)).size).toBe(made.length - 2);
   });
 
   it.each(NAMES)('only reads, and gives gh nothing of %s as an argument', (text) => {
@@ -64,6 +69,18 @@ describe('the closed list of calls', () => {
       ...['--method', 'POST', '--input', '-', 'repositories/7/issues'],
     ]);
     expect(JSON.parse(input ?? '')).toEqual({ title: text, body: `${text} and more` });
+  });
+
+  it('merges only the commit that it is given, and goes round a rule only when it is told', () => {
+    const asked = (round: boolean) => calls.mergePull(7, 8, { commit: 'a', way: 'squash', round });
+    expect(asked(false).args).toEqual([
+      ...['api', '--include', '--hostname', 'github.com'],
+      ...['--method', 'PUT', '--input', '-', 'repositories/7/pulls/8/merge-async'],
+    ]);
+    const input = { sha: 'a', merge_method: 'squash', merge_action: 'direct_merge' };
+    expect(JSON.parse(asked(false).input ?? '')).toEqual({ ...input, bypass_rules: false });
+    expect(JSON.parse(asked(true).input ?? '')).toEqual({ ...input, bypass_rules: true });
+    expect(() => calls.mergePull(7, 0, { commit: 'a', way: 'merge', round: false })).toThrow();
   });
 
   it('asks for what changed since a time', () => {
