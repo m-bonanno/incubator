@@ -7,7 +7,7 @@
 
 The program will open PRs, merge them and create issues. It can be killed at any moment, also between asking GitHub for a merge and hearing that it was done. After that it must neither forget what the owner said yes to, nor do a thing twice. [The flow](../product/flow.md) answers with a journal on the computer, written before each act.
 
-This ADR says how the journal is made. The app starts with it since the second PR of issue 13. Its rules are proven with made-up acts. The real ones come one issue at a time: today [the start and the stop of a session](./0006-a-session-in-its-container.md#the-start-and-the-stop-are-acts-of-the-journal) and [a new issue](#a-new-issue). The yes to the start of an issue is a decision of it too ([ADR 0008](./0008-an-issue-done-by-claude.md#when-it-stops)).
+This ADR says how the journal is made. The app starts with it since the second PR of issue 13. Its rules are proven with made-up acts. The real ones come one issue at a time: today [the start and the stop of a session](./0006-a-session-in-its-container.md#the-start-and-the-stop-are-acts-of-the-journal), [a new issue](#a-new-issue) and [a merge](#a-merge). The yes to the start of an issue is a decision of it too ([ADR 0008](./0008-an-issue-done-by-claude.md#when-it-stops)).
 
 ## Decision
 
@@ -112,6 +112,20 @@ It is on an issue that has no number yet, by the id that Monster Oven gave to it
 - **One at a time, in order.** An issue that comes after another has its number in the text, so it waits for it. When one is refused, those after it wait for the person.
 
 What stays open: a person who takes the comment out of the issue within those seconds, while the program is killed, would see a second one.
+
+### A merge
+
+It is on a pull request, by its number, and follows the person's yes, which holds the commit that they were shown. `packages/engine/src/merging.ts` is the only place that does it.
+
+- **GitHub itself refuses another commit**: the request has the one of the yes.
+- **Just before the request all is read again**, the pull request and the rules. It goes on only if the pull request is open at that commit, its checks are green and nothing is missing but the person. What is not known is a no. The reason is shown, and the journal has only `moved` or `refused`.
+- **The approval alone can be gone round, and only when the page said so before the press.** GitHub is asked to go past the rules in that case alone, so never with a check that is red, missing or not known.
+- **One yes is one request at most**, in the same life of the program. After a kill GitHub is asked whether it was merged, and nothing is asked for again: the page says that it was cut, and the person presses again on what they see then.
+- **It happened when GitHub says that the pull request is merged, with that commit as its last one.** Merged with another is not this act.
+- **GitHub does it in the background.** Of the two ways that it has, this is the one that goes past no rule unless it is asked to. It gives a name for the request, by which the engine asks how it goes, for a minute at most. After that the act is unclear, and for as long as GitHub says that it is at work the 30 seconds do not begin.
+- **After a kill that name is lost.** If GitHub took more than the 30 seconds, the page would say that it was not merged, until the next read of the repository says that it was. No second request would leave by itself.
+- **One at a time**, for all the repositories.
+- **No session and no container has a way to it**: it starts from a request of the page, which needs the secret of [ADR 0003](./0003-the-engine-the-page-and-the-window.md).
 
 ## Limits
 
