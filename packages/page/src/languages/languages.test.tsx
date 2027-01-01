@@ -1,15 +1,24 @@
 import { LANGUAGES, type IdeaNow, type IdeaTrouble, type State } from '@monster-oven/core';
-import type { ReactElement } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { ChooseRepository } from '../choose-repository.tsx';
 import { draftOf } from '../draft.ts';
 import { Factory } from '../factory.tsx';
 import { looked } from '../fixtures/looked.ts';
-import { added, AT, issue, NOTHING as EMPTY, open, pull } from '../fixtures/open.ts';
+import {
+  added,
+  AT,
+  issue,
+  marked as waiting,
+  NOTHING as EMPTY,
+  open,
+  pull,
+} from '../fixtures/open.ts';
 import { allCreated, ideaIn, proposal, question } from '../fixtures/idea.ts';
 import { shown } from '../fixtures/shown.tsx';
 import { IdeaList } from '../idea-list.tsx';
 import { IdeaPage } from '../idea-page.tsx';
+import { IssuePage } from '../issue-page.tsx';
 import { NewIdea } from '../new-idea.tsx';
 import { ProfileForm } from '../profile-form.tsx';
 import { Stopped } from '../stopped.tsx';
@@ -126,6 +135,7 @@ const factory = (told: Partial<State> | undefined, wide: boolean) => (
     onJournal={NOTHING}
     onNewIdea={NOTHING}
     onIdea={NOTHING}
+    issues={{ onRead: NOTHING, onMove: NOTHING, onTriage: NOTHING }}
   />
 );
 const now = looked();
@@ -147,6 +157,15 @@ describe('every word of a page is of its language', () => {
         [
           factory({ repositories: some, restsUntil: AT }, wide),
           factory({ repositories: some.slice(0, 1) }, wide),
+          factory(
+            {
+              repositories: some,
+              next: [waiting(5, { title: 'TITLE' }), waiting(4, { title: 'TITLE', size: 'short' })],
+              changedIssues: [{ repository: 1, ...issue(3, 'TITLE') }],
+            },
+            wide,
+          ),
+          factory({ repositories: some, unreadableNext: 'FILE' }, wide),
           factory({ repositories: [] }, wide),
           factory({ repositories: [], unreadable: 'FILE' }, wide),
           factory(undefined, wide),
@@ -245,6 +264,30 @@ describe('every word of a page is of its language', () => {
     const words = pages.flatMap(strangers).filter((word) => word !== word.toUpperCase());
     // Of the made-up text, which is there to be seen as text.
     expect(new Set(words)).toEqual(new Set(['now', '/b', 'script', '/script', 'lt', 'gt']));
+  });
+
+  it('where an issue is read', () => {
+    const here = { ...issue(5, 'TITLE'), repository: 1 };
+    const read = { ...here, seen: 'made-up', body: 'TEXT', mine: true };
+    const page = (told: ComponentProps<typeof IssuePage>['told']) => (
+      <IssuePage
+        issue={here}
+        told={told}
+        next={[waiting(4, { title: 'TITLE' })]}
+        names={new Map([[1, 'NAME']])}
+        onChoose={NOTHING}
+        onAgain={NOTHING}
+        onBack={NOTHING}
+      />
+    );
+    const pages = [
+      page(undefined),
+      page({ problem: { kind: 'not open' } }),
+      page({ value: read }),
+      page({ value: { ...read, body: '', mine: false } }),
+      page({ value: { ...read, mine: false, author: 'AUTHOR' } }),
+    ];
+    expect(new Set(pages.flatMap(strangers))).toEqual(new Set(['TITLE', 'TEXT', 'NAME']));
   });
 
   it('when the engine is not there', () => {

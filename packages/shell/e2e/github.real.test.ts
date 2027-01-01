@@ -9,6 +9,7 @@ import { createGh, ghEnv } from '@monster-oven/engine';
 import { afterEach, expect, it } from 'vitest';
 import * as calls from '../../engine/src/calls.ts';
 import type { Gh } from '../../engine/src/gh.ts';
+import { readIssue } from '../../engine/src/read-issue.ts';
 import { readOpen } from '../../engine/src/read-open.ts';
 import { readProfile, type Ids } from '../../engine/src/read-profile.ts';
 import { cleanUp, newFolder, openApp } from './open-app.ts';
@@ -253,6 +254,28 @@ it('reads what is open in one query of two points, and calls green only what pas
   for (const { is, names } of states) {
     if (is === 'green') expect(checks.list.filter(({ name }) => !names.has(name))).toEqual([]);
   }
+});
+
+it('reads one issue, and follows those that wait in the same query as what is open', async () => {
+  const name = 'm-bonanno/monster-oven';
+  const first = 'map(select(.pull_request | not))[0].number';
+  const [open = ''] = await gh('api', `repos/${name}/issues?state=open`, '--jq', first);
+  await readOf(name, async (real, ids) => {
+    const one = await readIssue(real, ids, Number(open));
+    if (!one) throw new Error('It is closed');
+    expect(one.number).toBe(Number(open));
+    expect(one.body.length).toBeGreaterThan(0);
+    expect(one.body).not.toContain('\r');
+    // The number of a pull request.
+    expect(await readIssue(real, ids, 68)).toBeUndefined();
+
+    const { next, rate } = await readOpen(real, ids, [one.nodeId, 'I_made_up']);
+    expect(next).toEqual([
+      { nodeId: one.nodeId, is: 'open', title: one.title, body: one.body },
+      { nodeId: 'I_made_up', is: 'gone' },
+    ]);
+    expect(rate?.cost).toBeLessThanOrEqual(2);
+  });
 });
 
 it('shows the open issues of this repository', async () => {

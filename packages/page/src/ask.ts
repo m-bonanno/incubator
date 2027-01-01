@@ -1,4 +1,14 @@
-import type { Choices, Failure, Looked, NewIdea, Refused, Unsent } from '@monster-oven/core';
+import type {
+  Choices,
+  Failure,
+  IssueRef,
+  IssueToRead,
+  Looked,
+  NewIdea,
+  Refused,
+  Size,
+  Unsent,
+} from '@monster-oven/core';
 import type { Mine } from './choose-repository.tsx';
 import type { Problem } from './words.ts';
 
@@ -56,6 +66,24 @@ export const toIdea = (idea: string, { act, ...what }: IdeaAct) =>
 export const keepUnsent = (idea: string, unsent: Unsent) =>
   ask<undefined>('/api/idea/keep', { idea, ...unsent });
 export const keepNewIdea = (idea: NewIdea) => ask<undefined>('/api/idea/keep-new', idea);
+
+export const readIssue = ({ repository, number }: IssueRef) =>
+  ask<IssueToRead>('/api/issue/read', { repository, number });
+
+const refOf = (one: IssueRef | null) => one && { repository: one.repository, number: one.number };
+
+/** After no other is first. */
+export const markIssue = (what: {
+  readonly seen: string;
+  readonly size: Size;
+  readonly after: IssueRef | null;
+}) => ask<undefined>('/api/issue/mark', { ...what, after: refOf(what.after) });
+
+export const moveIssue = (issue: IssueRef, after: IssueRef | null) =>
+  ask<undefined>('/api/issue/move', { ...refOf(issue), after: refOf(after) });
+
+export const issueToTriage = (issue: IssueRef) =>
+  ask<undefined>('/api/issue/to-triage', { ...refOf(issue) });
 
 export const setJournalAside = () => ask<undefined>('/api/journal/set-aside', {});
 

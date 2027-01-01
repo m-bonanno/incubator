@@ -61,6 +61,8 @@ The steps of Preparation and Work are the skills of [agent-toolkit](../../.claud
 
 ## What a person can move
 
+**Today** the first three moves of this table are there. An issue is read in the app, its size and its place are chosen, and nothing starts yet: the page says so. "Next" is one list, with one order for all the repositories.
+
 Each move is in the card's menu, for the mouse, the keyboard and the phone. Dragging, for the mouse, comes after it, with [issue 57](https://github.com/m-bonanno/monster-oven/issues/57): while a card is held, the stations that accept it say what the drop does; the others say why not. The cards move by themselves too, as the work goes on.
 
 | From                    | To                                   | What it does                                                                                 |
@@ -105,7 +107,7 @@ Questions can arrive in between. A session that waits for an answer holds no pla
   - what the owner confirms or changes: the base branch, the way of merging, what makes a release, and the checks that count beside those that GitHub requires;
   - what GitHub alone tells: the required checks, the approvals, whether a PR has to be up to date with the base, what the owner's account can do, and the rules that are there and that Monster Oven does not handle.
 - Each value says whether it comes from GitHub, is supposed, or was chosen. What GitHub does not tell is said not to be known.
-- A profile that is no longer as GitHub has it is **to confirm again**. Nothing new starts in that repository and nothing is merged, until the owner reads what changed and confirms. A session already at work finishes. If GitHub goes back, the notice goes away by itself. A check that GitHub requires from now on counts at once.
+- A profile that is no longer as GitHub has it is **to confirm again**. Nothing new starts in that repository and nothing is merged, until the owner reads what changed and confirms. A session at work ends the step it is doing, and the next step waits. If GitHub goes back, the notice goes away by itself. A check that GitHub requires from now on counts at once.
 - The profiles stay on the computer, in one file. Taking a repository off Monster Oven deletes its profile, and changes nothing on GitHub.
 
 ## When something goes wrong
@@ -123,7 +125,7 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 | A release is cancelled by a newer one             | Nothing: that is normal                                                                                                                                                                                     |
 | Something breaks after a merge                    | One issue, to be triaged, however often it repeats                                                                                                                                                          |
 
-**Two sources of truth.** GitHub says what happened. A journal on the computer, written before each act, says what was meant: the size, the yeses and their commit, that a question is open and of which session, the attempts. It never holds a text: the question and its answer stay in the session. How it is made: [ADR 0005](../adr/0005-the-journal.md).
+**Two sources of truth.** GitHub says what happened. A journal on the computer, written before each act, says what was meant: the size, the yeses and their commit, that a question is open and of which session, the attempts. It never holds a text: the question and its answer stay in the session, and the text of an issue that waits in "next" is in a file of its own, with its size and its place. They enter the journal with the first act that follows them. How it is made: [ADR 0005](../adr/0005-the-journal.md).
 
 ## Safety
 
@@ -132,7 +134,7 @@ An issue can be written by anyone, and a session reads it. So:
 1. A session runs in a closed environment, where it reaches its own copy of one repository and nothing else of the computer. Without it, no session starts.
 2. A session has no GitHub credential. It never pushes, approves or merges: the program does.
 3. The program never runs a repository's own scripts outside that environment, its git hooks included.
-4. Marking an issue fixes the text that was read. If the text changes while the issue waits in the queue, it goes back to triage. Once the work has begun, a new text reaches a session only after the owner has read it and said whether it is a detail or a change of behaviour. Until then the session has only the text that was read.
+4. Marking an issue fixes the text that was read. The text is the title and the description, not the comments. If it changes while the issue waits in the queue, it goes back to triage, and the page says why. Once the work has begun, a new text reaches a session only after the owner has read it and said whether it is a detail or a change of behaviour. Until then the session has only the text that was read.
 5. A change to the rules of the work (`.github`, `.claude`, `CLAUDE.md`, hooks, package scripts, lockfiles) stops before it takes effect, and is shown to the owner alone.
 6. The page answers only to this computer and to the devices the owner paired, never by address alone.
 7. What a session writes for the public is searched for private data before it leaves the computer.

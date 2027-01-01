@@ -1,4 +1,11 @@
-import type { Open, OpenIssue, OpenPull, RepositoryState, State } from '@monster-oven/core';
+import type {
+  NextIssue,
+  Open,
+  OpenIssue,
+  OpenPull,
+  RepositoryState,
+  State,
+} from '@monster-oven/core';
 import { facts } from '../../../core/src/fixtures/facts.ts';
 
 /** At 14:32 of the computer's own time. */
@@ -10,12 +17,20 @@ export const NOTHING: State = {
   journal: 'usable',
   ideas: [],
   environment: 'ready',
+  next: [],
+  changedIssues: [],
 };
 
 export const issue = (number: number, title: string): OpenIssue => ({
   number,
   title,
   url: `https://github.com/acme/shop/issues/${String(number)}`,
+});
+
+/** One that waits, of the first repository. */
+export const marked = (number: number, change: Partial<NextIssue> = {}): NextIssue => ({
+  ...issue(number, `Title ${String(number)}`),
+  ...{ repository: 1, size: 'full', ...change },
 });
 
 /** With `undefined`, a point that GitHub does not tell is not there. */

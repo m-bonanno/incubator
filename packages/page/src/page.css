@@ -9,6 +9,11 @@
   min-block-size: 2.5rem;
 }
 
+/* The layers of what is drawn in it stay in it. */
+.panels {
+  isolation: isolate;
+}
+
 /* Where ViraUI puts its own. */
 .panel-close {
   position: absolute;

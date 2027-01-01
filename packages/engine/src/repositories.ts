@@ -18,10 +18,11 @@ import {
   type State,
 } from '@monster-oven/core';
 import type { Gh } from './gh.ts';
+import type { Watch } from './next.ts';
 import type { Kept, ProfilesFile } from './profiles-file.ts';
 import { bothOf } from './rate.ts';
 import { readMine, type Mine } from './read-mine.ts';
-import { readBranches, readProfile, readSeen } from './read-profile.ts';
+import { readBranches, readProfile, readSeen, type Ids } from './read-profile.ts';
 import { createReading, type Known } from './reading.ts';
 
 export class Refusal extends Error {
@@ -45,6 +46,8 @@ export interface Repositories {
   stop(): void;
   /** What any part of the engine reads, with no page. */
   state(): Pick<State, 'repositories' | 'unreadable' | 'failure' | 'restsUntil'>;
+  /** How GitHub is asked about one that was added. */
+  idsOf(id: number): Ids;
   /** Looks again at a file that could not be read. */
   refresh(): Promise<void>;
   mine(): Promise<{ readonly repositories: readonly Offered[]; readonly whole: boolean }>;
@@ -87,8 +90,9 @@ const MOST_SEEN = 50;
 export async function createRepositories(options: {
   readonly gh: Gh;
   readonly file: ProfilesFile;
+  readonly watch: Watch;
 }): Promise<Repositories> {
-  const { gh, file } = options;
+  const { gh, file, watch } = options;
   let kept: readonly Kept[] = [];
   let unreadable: string | undefined;
   let choosable: ReadonlyMap<number, Mine> = new Map();
@@ -113,6 +117,7 @@ export async function createRepositories(options: {
       await noteRules(one, { facts: { ...renamed.facts, base }, turn });
       return bothOf(first.spent, renamed.spent);
     },
+    watch,
   );
 
   let last: Promise<unknown> = Promise.resolve();
@@ -143,7 +148,10 @@ export async function createRepositories(options: {
 
   async function load(): Promise<void> {
     const read = await file.read();
-    if (read.readable) kept = read.repositories;
+    if (read.readable) {
+      kept = read.repositories;
+      await watch.only(kept.map(({ id }) => id));
+    }
     unreadable = read.readable ? undefined : read.path;
     reading.wake();
   }
@@ -160,6 +168,7 @@ export async function createRepositories(options: {
         throw new Refusal('not written');
       }
       kept = next;
+      await watch.only(kept.map(({ id }) => id));
       reading.wake();
     });
 
@@ -203,6 +212,12 @@ export async function createRepositories(options: {
         ...(failure ? { failure } : {}),
         ...(restsUntil === undefined ? {} : { restsUntil }),
       };
+    },
+
+    idsOf(id) {
+      const one = added(id);
+      if (!one) throw new Refusal('not listed');
+      return one;
     },
 
     refresh: () =>

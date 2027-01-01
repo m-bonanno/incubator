@@ -10,6 +10,7 @@ function namesOf(args, input) {
   if (args[0] !== 'graphql') return [args.at(-1), args.at(-1).split('?')[0]];
   const { query, variables } = JSON.parse(input);
   const [, name] = /^query (\w+)/.exec(query) ?? [];
+  if (variables.number !== undefined) return [`${name} ${variables.id} ${variables.number}`];
   const base = variables.base ?? variables.ref?.replace('refs/heads/', '');
   return [
     [name, variables.id, base, variables.after],
@@ -27,6 +28,16 @@ function nothing(args) {
   return args.at(-1).includes('/rules/')
     ? { body: [] }
     : { status: 404, body: { message: 'Not Found', status: '404' } };
+}
+
+/** Those that were asked for, in their order, and an error for each that is not there. */
+function withAsked({ data, errors = [] }, { next = [] }) {
+  const nodes = next.map((id) => data.nodes.find((one) => one.id === id) ?? null);
+  const missing = nodes.flatMap((one, at) =>
+    one ? [] : [{ type: 'NOT_FOUND', path: ['nodes', at] }],
+  );
+  const all = [...errors, ...missing];
+  return { data: { ...data, nodes }, ...(all.length > 0 && { errors: all }) };
 }
 
 /** The issues that were created, as GitHub would give them. */
@@ -63,7 +74,10 @@ module.exports = function answer(folder) {
     return;
   }
 
-  const { status = 200, headers = {}, body } = reply;
+  const { status = 200, headers = {} } = reply;
+  const body = reply.body.data?.nodes
+    ? withAsked(reply.body, JSON.parse(input).variables)
+    : reply.body;
   const reset = Math.floor(Date.now() / 1000) + 3600;
   const whole =
     args[0] === 'graphql' && body.data

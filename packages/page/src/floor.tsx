@@ -1,9 +1,10 @@
-import type { Open, OpenPull, RepositoryState } from '@monster-oven/core';
+import type { OpenPull, RepositoryState } from '@monster-oven/core';
 import { Grid, Stack, Surface, Text, Title } from '@viraui/react';
 import { Fragment, type ReactNode } from 'react';
-import { CardList, type Group } from './card-list.tsx';
-import { IssueCard, PullCard } from './cards.tsx';
+import { CardList } from './card-list.tsx';
+import { PullCard } from './cards.tsx';
 import { Back, Diamond, Forward } from './drawn.tsx';
+import { IssueLists, type Waiting } from './issue-lists.tsx';
 import { useWords } from './languages/speak.tsx';
 import { doesWords } from './open-words.ts';
 import { byAttention } from './shown-repositories.ts';
@@ -13,23 +14,28 @@ export interface FloorProps {
   readonly repositories: readonly RepositoryState[];
   /** The names to put on the cards: none when only one repository is shown. */
   readonly names: ReadonlyMap<number, string> | undefined;
+  readonly waiting: Waiting;
 }
 
-/** Few issues, so that the pull requests under them are seen without scrolling. */
-const MOST = { issues: 3, pulls: 5 };
+const MOST_PULLS = 5;
 
 const attention = (list: readonly OpenPull[]) => byAttention(list, (pull) => pull);
 
-function Station({ name, repositories, names }: FloorProps & { readonly name: StationName }) {
+function Station({
+  name,
+  repositories,
+  names,
+  waiting,
+}: FloorProps & { readonly name: StationName }) {
   const { page, cards, pull, empty } = useWords();
-  function groups<K extends 'issues' | 'pulls'>(of: K): Group<Open[K]['list'][number]>[] {
-    return repositories.flatMap(({ id, open }) =>
-      open ? [{ id, name: names?.get(id), open: open[of] }] : [],
-    );
+  if (name === 'issues') {
+    return <IssueLists repositories={repositories} names={names} waiting={waiting} />;
   }
-  const reads = name === 'issues' || name === 'checks';
-  const some = groups(name === 'issues' ? 'issues' : 'pulls').some(({ open }) => open.total > 0);
-  if (!reads || !some) {
+  const groups = repositories.flatMap(({ id, open }) =>
+    open ? [{ id, name: names?.get(id), open: open.pulls }] : [],
+  );
+  const reads = name === 'checks';
+  if (!reads || !groups.some(({ open }) => open.total > 0)) {
     const known = !reads || repositories.every(({ open }) => open);
     return (
       <Text size="s" tone="muted" lineHeight="m">
@@ -37,24 +43,14 @@ function Station({ name, repositories, names }: FloorProps & { readonly name: St
       </Text>
     );
   }
-  if (name === 'issues') {
-    return (
-      <CardList
-        title={cards.issues}
-        most={MOST.issues}
-        groups={groups('issues')}
-        card={IssueCard}
-      />
-    );
-  }
   return (
     <Stack rowGap="m">
       <CardList
         title={cards.pulls}
-        most={MOST.pulls}
-        groups={groups('pulls')}
+        most={MOST_PULLS}
+        groups={groups}
         order={attention}
-        card={PullCard}
+        card={(card) => <PullCard {...card} />}
       />
       {repositories.some(({ open }) => open?.pulls.list.some(({ state }) => state)) && (
         <Text size="xs" tone="muted" lineHeight="m">

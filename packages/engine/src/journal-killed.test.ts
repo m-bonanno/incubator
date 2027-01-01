@@ -41,5 +41,5 @@ describe('a process that is killed while it writes', () => {
     for (let batch = 0; batch < 20; batch += 5) {
       await Promise.all([0, 1, 2, 3, 4].map((one) => kill(batch + one)));
     }
-  }, 60_000);
+  });
 });

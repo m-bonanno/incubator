@@ -15,7 +15,9 @@ import {
   type MadeUp,
   type Replies,
 } from './fixtures/made-up-github.ts';
+import { noWatch } from './fixtures/no-watch.ts';
 import { pretendGh } from './fixtures/pretend-gh.ts';
+import { waitFor } from './fixtures/wait-for.ts';
 import { openProfilesFile, type Kept, type ProfilesFile } from './profiles-file.ts';
 import { createRepositories } from './repositories.ts';
 
@@ -61,7 +63,11 @@ let gh: ReturnType<typeof pretendGh>;
 const path = () => join(folder, 'profiles.json');
 
 async function open(file?: ProfilesFile) {
-  return createRepositories({ gh, file: file ?? (await openProfilesFile(folder)) });
+  return createRepositories({
+    gh,
+    file: file ?? (await openProfilesFile(folder)),
+    watch: noWatch,
+  });
 }
 
 /** With the shop added, on `base`. */
@@ -380,7 +386,7 @@ describe('what is open in the repositories that were added', () => {
     expect(stateOf(repositories)).not.toHaveProperty('open');
 
     repositories.start();
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(stateOf(repositories)).toHaveProperty('open');
     });
     const { issues, pulls: read, readAt } = stateOf(repositories)?.open ?? {};
@@ -401,7 +407,7 @@ describe('what is open in the repositories that were added', () => {
     const repositories = await withShop();
     repositories.start();
     const first = () => stateOf(repositories)?.open?.pulls.list[0]?.state;
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(first()).toEqual({ is: 'waiting', running: [], notStarted: ['Lint'] });
     });
     const { seen } = await repositories.look(7);
@@ -414,7 +420,7 @@ describe('what is open in the repositories that were added', () => {
     const repositories = await withShop();
     gh.says(github({ ...SHOP, name: 'acme/new-name' }));
     repositories.start();
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(stateOf(repositories)?.name).toBe('acme/new-name');
     });
     repositories.stop();
@@ -424,13 +430,13 @@ describe('what is open in the repositories that were added', () => {
     const repositories = await withShop();
     gh.says(new GhFailure('signed out'));
     repositories.start();
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(repositories.state().failure).toEqual({ kind: 'signed out' });
     });
     repositories.stop();
 
     const other = await openedAgain(new GhFailure('not found'));
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(other.state().repositories[0]?.failure).toEqual({ kind: 'not found' });
     });
     other.stop();
@@ -439,7 +445,11 @@ describe('what is open in the repositories that were added', () => {
   /** Opened again with the file that is there, and GitHub that says this. */
   async function openedAgain(says: GhFailure) {
     gh.says(says);
-    const again = await createRepositories({ gh, file: await openProfilesFile(folder) });
+    const again = await createRepositories({
+      gh,
+      file: await openProfilesFile(folder),
+      watch: noWatch,
+    });
     again.start();
     return again;
   }
@@ -474,12 +484,14 @@ describe('a profile that changes on GitHub', () => {
     running.push(repositories);
     repositories.start();
     await rulesRead();
+    // Takes its turn after what was read, which is then in the file.
+    await repositories.refresh();
     return repositories;
   }
   const rulesCalls = () => gh.ask.mock.calls.filter(([{ name }]) => name === 'profile').length;
   async function rulesRead() {
     const before = rulesCalls();
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(rulesCalls()).toBeGreaterThan(before);
     });
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -641,7 +653,7 @@ describe('a profile that changes on GitHub', () => {
       return answer;
     });
     repositories.start();
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(gh.ask.mock.lastCall?.[0].name).toBe('workflows');
     });
     await repositories.confirm({ id: 7, seen, choices: choices() });

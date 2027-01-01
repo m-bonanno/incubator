@@ -1,6 +1,7 @@
 import type { Words } from './english.ts';
 import { formatsOf, upperFirst } from './formats.ts';
 import { ideaItalian } from './idea-italian.ts';
+import { nextItalian } from './next-italian.ts';
 
 const { number, time, day } = formatsOf('it-IT', { day: '2-digit', month: '2-digit' });
 const howMany = (many: number, one: string, more: string) =>
@@ -78,7 +79,6 @@ export const italian: Words = {
   },
   wayBack: { red: 'se è rosso', sentBack: 'se chiedi una modifica', broken: 'se si rompe' },
   cards: {
-    issues: 'Issue aperte',
     pulls: 'PR aperte',
     rest: (many) => `Mostra le altre ${String(many)}`,
     newest: (here, total, repository) => {
@@ -182,6 +182,11 @@ export const italian: Words = {
     'moved on': "Questa idea intanto è andata avanti: eccola com'è adesso.",
     private: "Nelle issue c'è un dato privato: prima decidi cosa farne.",
     'not saved': 'Non si è potuto scrivere sul disco, e niente è cambiato. Riprova.',
+    'not open': 'Su GitHub questa issue non è più aperta: è stata chiusa, cancellata o spostata.',
+    'read again': "Questo testo va riletto prima di scegliere. Torna indietro e riapri l'issue.",
+    'other order': "L'ordine intanto è cambiato: guarda com'è adesso, poi riprova.",
+    'too many': 'Di questo repository ce ne sono già cento: prima togline qualcuna.',
+    'unreadable next': "L'ordine salvato non si può leggere: finché è così non si può cambiare.",
     broken: 'Il motore non ha risposto come doveva. Riprova.',
   },
   problemLimit: (until) =>
@@ -377,6 +382,7 @@ export const italian: Words = {
   },
 
   idea: ideaItalian,
+  next: nextItalian,
 
   stopped: {
     failed: {

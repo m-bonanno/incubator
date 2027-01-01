@@ -1,32 +1,46 @@
-import { isToConfirm, type NewIdea as IdeaDraft, type State } from '@monster-oven/core';
+import {
+  isToConfirm,
+  type IssueRef,
+  type NewIdea as IdeaDraft,
+  type State,
+} from '@monster-oven/core';
 import { useBreakpoints } from '@viraui/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AddRepository, ProfilePage, type One } from './add-repository.tsx';
 import {
   beginIdea,
+  issueToTriage,
   keepNewIdea,
   keepUnsent,
+  markIssue,
+  moveIssue,
+  readIssue,
   remove,
   retryJournal,
   setJournalAside,
   toEnvironment,
   toIdea,
+  type Answer,
   type EnvironmentAct,
 } from './ask.ts';
 import { Factory } from './factory.tsx';
 import { IdeaPage } from './idea-page.tsx';
+import type { Issue } from './issue-lists.tsx';
+import { IssueReader } from './issue-page.tsx';
 import { createKeeper } from './keeper.ts';
 import { draftFor, NewIdea } from './new-idea.tsx';
 import { readState } from './read-state.ts';
 import { namesOf } from './shown-repositories.ts';
+import type { Problem } from './words.ts';
 
 const EVERY_MS = 2_000;
 
 type Shown =
-  | { readonly page: 'stations'; readonly back?: number | 'add' | 'idea' }
+  | { readonly page: 'stations'; readonly back?: number | 'add' | 'idea' | IssueRef }
   | { readonly page: 'adding' }
   | { readonly page: 'profile'; readonly one: One }
   | { readonly page: 'new idea' }
+  | { readonly page: 'issue'; readonly issue: Issue }
   | { readonly page: 'idea'; readonly id: string };
 
 const emptyDraft = (): IdeaDraft => ({ id: crypto.randomUUID(), text: '' });
@@ -62,6 +76,13 @@ export function App({ first }: { readonly first: State | undefined }) {
   async function leave(back: number | 'add') {
     await refresh();
     setShown({ page: 'stations', back });
+  }
+
+  /** The state says what it did. */
+  async function done(act: Promise<Answer<undefined>>): Promise<Problem | undefined> {
+    const answer = await act;
+    await refresh();
+    return 'problem' in answer ? answer.problem : undefined;
   }
 
   const onEnvironment = (act: EnvironmentAct) => {
@@ -116,14 +137,38 @@ export function App({ first }: { readonly first: State | undefined }) {
         onAdd={() => {
           setShown({ page: 'adding' });
         }}
-        onAct={async (act) => {
-          const answer = await toIdea(idea.id, act);
-          await refresh();
-          return 'problem' in answer ? answer.problem : undefined;
-        }}
+        onAct={(act) => done(toIdea(idea.id, act))}
         onBack={() => {
           toStations('idea');
         }}
+      />
+    );
+  }
+
+  if (shown.page === 'issue' && state) {
+    const { issue } = shown;
+    const leaveIssue = () => {
+      setShown({ page: 'stations', back: issue });
+    };
+    return (
+      <IssueReader
+        issue={issue}
+        next={state.next}
+        names={namesOf(state.repositories)}
+        onLook={async () => {
+          const answer = await readIssue(issue);
+          // A text that changed has sent it back to triage.
+          await refresh();
+          return answer;
+        }}
+        onChoose={async (what) => {
+          const answer = await markIssue(what);
+          await refresh();
+          if ('problem' in answer) return answer.problem;
+          leaveIssue();
+          return undefined;
+        }}
+        onBack={leaveIssue}
       />
     );
   }
@@ -177,15 +222,18 @@ export function App({ first }: { readonly first: State | undefined }) {
       onAdd={() => {
         setShown({ page: 'adding' });
       }}
+      issues={{
+        onRead(issue) {
+          setShown({ page: 'issue', issue });
+        },
+        onMove: (issue, after) => done(moveIssue(issue, after)),
+        onTriage: (issue) => done(issueToTriage(issue)),
+      }}
       onProfile={(repository) => {
         const { id, name } = repository;
         setShown({ page: 'profile', one: { id, name, toConfirm: isToConfirm(repository) } });
       }}
-      onRemove={async (id) => {
-        const answer = await remove(id);
-        await refresh();
-        return 'problem' in answer ? answer.problem : undefined;
-      }}
+      onRemove={(id) => done(remove(id))}
       onJournal={async (act) => {
         await (act === 'set aside' ? setJournalAside() : retryJournal());
         // Not the answer: it can have been well before the press.

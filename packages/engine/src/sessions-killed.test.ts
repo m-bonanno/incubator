@@ -2,12 +2,11 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { killChildren, startChild } from './fixtures/child.ts';
 import { id } from './fixtures/entries.ts';
 import { readJournal } from './journal-file.ts';
 
-vi.setConfig({ testTimeout: 30_000 });
 const poll = <T>(value: () => T) => expect.poll(value, { timeout: 15_000 });
 const { prepare } = createRequire(import.meta.url)('./fixtures/pretend-wslc.cjs') as {
   prepare: (folder: string, cwd: string) => void;

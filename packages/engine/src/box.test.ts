@@ -7,8 +7,8 @@ import type { FromLead } from '@monster-oven/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBox, type Box } from './box.ts';
 import { id } from './fixtures/entries.ts';
+import { waitFor } from './fixtures/wait-for.ts';
 
-vi.setConfig({ testTimeout: 20_000 });
 const SESSION = join(import.meta.dirname, 'fixtures/pretend-session.cjs');
 const { prepare } = createRequire(import.meta.url)('./fixtures/pretend-wslc.cjs') as {
   prepare: (folder: string, cwd: string) => void;
@@ -75,19 +75,16 @@ describe('a container', () => {
     const led = box.start(what, (one) => said.push(one));
     const made = { model: 'made-up', skill: 'made-up', material: '' };
     led.tell({ do: 'begin', session: id(1), resume: false, ...made });
-    await vi.waitFor(
-      () => {
-        expect(said).toEqual([{ is: 'ready' }]);
-      },
-      { timeout: 10_000 },
-    );
+    await waitFor(() => {
+      expect(said).toEqual([{ is: 'ready' }]);
+    });
     return { said, led };
   }
 
   it('is led by its lines, and is in the list until it is taken away', async () => {
     const { said, led } = await started();
     led.tell({ do: 'say', text: 'made-up' });
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(said).toHaveLength(2);
     });
     expect(await box.list()).toEqual([what]);
@@ -155,12 +152,9 @@ describe('the window of the sign-in', () => {
     });
   const there = () => readdirSync(join(folder, 'containers'));
   const isOpen = () =>
-    vi.waitFor(
-      () => {
-        expect(there()).toHaveLength(1);
-      },
-      { timeout: 10_000 },
-    );
+    waitFor(() => {
+      expect(there()).toHaveLength(1);
+    });
   afterEach(() => open?.kill('SIGKILL'));
 
   it('has its container ended when it is closed', async () => {
@@ -185,19 +179,13 @@ describe('the window of the sign-in', () => {
     open?.kill('SIGKILL');
     await signedIn;
     const again = box.signIn().catch(() => undefined);
-    await vi.waitFor(
-      () => {
-        expect(there()).toHaveLength(2);
-      },
-      { timeout: 10_000 },
-    );
+    await waitFor(() => {
+      expect(there()).toHaveLength(2);
+    });
     box.close();
-    await vi.waitFor(
-      () => {
-        expect(there()).toEqual(['monster-oven-sign-in-of-another']);
-      },
-      { timeout: 10_000 },
-    );
+    await waitFor(() => {
+      expect(there()).toEqual(['monster-oven-sign-in-of-another']);
+    });
     open?.kill('SIGKILL');
     await again;
   });

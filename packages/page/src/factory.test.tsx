@@ -2,7 +2,7 @@ import type { State } from '@monster-oven/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Factory } from './factory.tsx';
 import { ideaIn, question } from './fixtures/idea.ts';
-import { added, AT, issue, NOTHING, open, pull } from './fixtures/open.ts';
+import { added, AT, issue, marked, NOTHING, open, pull } from './fixtures/open.ts';
 import { shown, textOf } from './fixtures/shown.tsx';
 
 const NAMES = ['Issue', 'Preparazione', 'Lavoro', 'Controlli', 'Il tuo OK', 'Unite e rilasciate'];
@@ -33,6 +33,7 @@ function factory(
       onJournal={vi.fn()}
       onNewIdea={vi.fn()}
       onIdea={vi.fn()}
+      issues={{ onRead: vi.fn(), onMove: vi.fn(), onTriage: vi.fn() }}
     />,
   );
   const [, list = ''] = /<ol[^>]*>(.*)<\/ol>/s.exec(html) ?? [];
@@ -142,7 +143,7 @@ describe('the stations', () => {
       NAMES.map((name) => name.split(' ')[0]),
     );
     expect(station(page, 'Issue')).toBe(
-      "Issue Quello che c'è da fare Fix <b>it</b> #25 Add it #24",
+      "Issue Quello che c'è da fare Prossime Ancora nessuna. Apri il menu di un'issue, leggila e mettila qui. Da valutare Fix <b>it</b> #25 Add it #24",
     );
     expect(station(page, 'Controlli')).toBe(
       'Controlli GitHub prova la modifica Verde Change 62 PR 62, di made-up-person ' +
@@ -203,23 +204,23 @@ describe('the stations', () => {
     expect(page.text.match(/Bozza/g)).toHaveLength(1);
   });
 
-  it('show three of a hundred, how many are left, and how many GitHub has', () => {
+  it('show two of a hundred, how many are left, and how many GitHub has', () => {
     const list = Array.from({ length: 100 }, (_, at) => issue(200 - at, `Title ${String(at)}`));
     const many = open(list, [], { issues: { total: 1118, list } });
     const text = station(
       factory({ repositories: [added(1, 'acme/shop', { open: many })] }),
       'Issue',
     );
-    expect(text.match(/Title/g)).toHaveLength(3);
-    expect(text).toContain('Mostra le altre 97');
+    expect(text.match(/Title/g)).toHaveLength(2);
+    expect(text).toContain('Mostra le altre 98');
     expect(text).toContain('Qui ci sono le 100 più nuove su 1.118');
   });
 
   it('show one more when it is the only one left, with no button for it', () => {
-    const issues = [4, 3, 2, 1].map((number) => issue(number, `Title ${String(number)}`));
+    const issues = [3, 2, 1].map((number) => issue(number, `Title ${String(number)}`));
     const pulls = [6, 5, 4, 3, 2, 1].map((number) => pull(number));
     const page = factory({ repositories: [added(1, 'acme/shop', { open: open(issues, pulls) })] });
-    expect(station(page, 'Issue').match(/Title/g)).toHaveLength(4);
+    expect(station(page, 'Issue').match(/Title/g)).toHaveLength(3);
     expect(station(page, 'Controlli').match(/Change/g)).toHaveLength(6);
     expect(page.text).not.toContain('Mostra');
   });
@@ -227,6 +228,95 @@ describe('the stations', () => {
   it('are the same, in the same order, when the window is narrow', () => {
     const state = { repositories: [shop, site] };
     expect(factory(state, { wide: false }).stations).toEqual(factory(state).stations);
+  });
+});
+
+describe('the issues that come next', () => {
+  const ORDER = [
+    marked(3, { repository: 2, title: 'Draw it', size: 'short' }),
+    marked(25, { title: 'Fix <b>it</b>' }),
+  ];
+  const state = { repositories: [shop, site], next: ORDER };
+  const SHARED =
+    "L'ordine è uno solo per tutti i repository. Per vederlo e cambiarlo intero, scegli «Tutti».";
+
+  it('are first, with their place, and nothing is said to start', () => {
+    expect(station(factory(state), 'Issue')).toBe(
+      "Issue Quello che c'è da fare Prossime Per ora qui c'è solo il tuo ordine. Non parte niente: la Preparazione non c'è ancora. " +
+        'Breve Draw it Posto 1, site #3 Completa Fix <b>it</b> Posto 2, shop #25 Da valutare Add it shop #24',
+    );
+  });
+
+  it('keep their place among all when one repository is shown', () => {
+    const text = station(factory(state, { chosen: 1 }), 'Issue');
+    expect(text).toContain('Posto 2, #25 Da valutare Add it #24');
+    // Or its place, and a step that is off, would have no reason.
+    expect(text).toContain(SHARED);
+    expect(station(factory(state), 'Issue')).not.toContain(SHARED);
+    const alone = { repositories: [shop, site], next: ORDER.slice(1) };
+    expect(station(factory(alone, { chosen: 1 }), 'Issue')).not.toContain(SHARED);
+    expect(text).not.toContain('Draw it');
+  });
+
+  it('have a menu each, with its name and its place', () => {
+    const { html } = factory(state);
+    for (const name of ['Draw it», posto 1', 'Add it»'])
+      expect(html).toContain(`aria-label="Cosa fare di «${name}"`);
+    expect(html.match(/aria-label="Cosa fare di/g)).toHaveLength(3);
+  });
+
+  it('leave "to triage" empty, and are there before GitHub is read', () => {
+    const [, one] = ORDER;
+    const all = { repositories: [added(1, 'acme/shop', { open: open([issue(25, 'Fix it')]) })] };
+    const next = one ? [one] : [];
+    expect(station(factory({ ...all, next }), 'Issue')).toMatch(/Da valutare Niente da valutare$/);
+    const text = station(factory({ repositories: [added(1, 'acme/shop')], next }), 'Issue');
+    expect(text).toMatch(/Posto 1, #25 Da valutare Non ancora letto$/);
+  });
+
+  it('are taken from how many are left', () => {
+    const list = [issue(25, 'Fix it'), issue(24, 'Add it')];
+    const many = open(list, [], { issues: { total: 118, list } });
+    const repositories = [added(1, 'acme/shop', { open: many })];
+    expect(station(factory({ repositories, next: ORDER.slice(1) }), 'Issue')).toMatch(
+      /Qui ci sono le 1 più nuove su 117$/,
+    );
+  });
+
+  it('say why one is back in "to triage"', () => {
+    const text = station(
+      factory({ repositories: [shop], changedIssues: [{ repository: 1, ...issue(24, 'Add it') }] }),
+      'Issue',
+    );
+    expect(text).toMatch(
+      /Testo cambiato Add it #24 Era in «Prossime», poi il suo testo è cambiato su GitHub\. Rileggila\. Fix/,
+    );
+    expect(text.match(/Testo cambiato/g)).toHaveLength(1);
+  });
+
+  it('put the changed ones first, also one that is older than all that GitHub gave', () => {
+    const list = Array.from({ length: 100 }, (_, at) => issue(200 - at, `Title ${String(at)}`));
+    const many = open(list, [], { issues: { total: 1118, list } });
+    const changedIssues = [
+      { repository: 1, ...issue(101, 'The last') },
+      { repository: 1, ...issue(7, 'An old one') },
+    ];
+    const text = station(
+      factory({ repositories: [added(1, 'acme/shop', { open: many })], changedIssues }),
+      'Issue',
+    );
+    expect(text.match(/Testo cambiato/g)).toHaveLength(2);
+    expect(text).toContain('Testo cambiato An old one #7');
+    expect(text).toContain('Mostra le altre 99');
+    const unread = { repositories: [added(1, 'acme/shop')], changedIssues };
+    expect(station(factory(unread), 'Issue')).toContain('Testo cambiato The last #101');
+  });
+
+  it('are not said to be none when their file cannot be read', () => {
+    const text = station(factory({ repositories: [shop], unreadableNext: '/made-up' }), 'Issue');
+    expect(text).toContain("L'ordine salvato non si può leggere");
+    expect(text).toContain('Il file è /made-up');
+    expect(text).not.toContain('Ancora nessuna');
   });
 });
 

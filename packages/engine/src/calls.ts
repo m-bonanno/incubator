@@ -109,7 +109,7 @@ const CONTEXTS = `contexts(first:100){totalCount nodes{
     checkSuite{app{databaseId} workflowRun{runNumber event workflow{databaseId}}}}
   ... on StatusContext{context state}}}`;
 
-const OPEN = `query open($id:ID!){${RATE}
+const OPEN = `query open($id:ID!,$next:[ID!]!){${RATE}
   node(id:$id){... on Repository{
     databaseId nameWithOwner
     issues(states:OPEN,first:100,orderBy:{field:CREATED_AT,direction:DESC}){
@@ -117,9 +117,22 @@ const OPEN = `query open($id:ID!){${RATE}
     pullRequests(states:OPEN,first:50,orderBy:{field:CREATED_AT,direction:DESC}){
       totalCount nodes{number title url isDraft mergeable baseRefName author{login}
         commits(last:1){nodes{commit{statusCheckRollup{${CONTEXTS}}}}}
-        potentialMergeCommit{statusCheckRollup{state}}}}}}}`;
+        potentialMergeCommit{statusCheckRollup{state}}}}}}
+  nodes(ids:$next){... on Issue{id title body state repository{databaseId}}}}`;
 
-export const open = (nodeId: string): Call => graphql('open', OPEN, { id: nodeId });
+/** As many as GitHub gives by their `node_id` in one query. */
+export const MOST_NEXT = 100;
+
+/** What is open, and how the issues of `next` are now: a closed one too, or one that is gone. */
+export const open = (nodeId: string, next: readonly string[]): Call =>
+  graphql('open', OPEN, { id: nodeId, next });
+
+const ISSUE = `query issue($id:ID!,$number:Int!){${RATE}
+  node(id:$id){... on Repository{databaseId issue(number:$number){
+    id number title body url state viewerDidAuthor author{login}}}}}`;
+
+export const issue = (nodeId: string, number: number): Call =>
+  graphql('issue', ISSUE, { id: nodeId, number });
 
 const SEEN_CHECKS = `query seenChecks($id:ID!,$base:String!){${RATE}
   node(id:$id){... on Repository{
