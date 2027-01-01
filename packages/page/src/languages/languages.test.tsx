@@ -391,6 +391,7 @@ describe('every word of a page is of its language', () => {
       { is: 'out', version, hadFailed: true },
       { is: 'at work', url: 'https://made.up', since: AT },
       { is: 'failed', url: 'https://made.up', at: AT },
+      { is: 'failed', url: 'https://made.up', at: AT, version },
       { is: 'cancelled', url: 'https://made.up' },
       { is: 'nothing', url: 'https://made.up' },
       ...(['not started', 'by hand', 'never', 'not known'] as const).map((is) => ({ is })),

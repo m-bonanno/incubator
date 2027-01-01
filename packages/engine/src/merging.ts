@@ -3,6 +3,8 @@ import { setTimeout as wait } from 'node:timers/promises';
 import {
   comesOut,
   goesRound,
+  holdsBack,
+  makesOf,
   thingKey,
   wayOf,
   whyNotMerge,
@@ -285,19 +287,12 @@ export function createMerges(options: {
     );
   }
 
+  const mergedIn = (repository: number) =>
+    repositories.state().repositories.find(({ id }) => id === repository)?.merged ?? [];
+
   /** Whether the list of those that are merged has it. */
   const isTold = ({ repository, number }: { repository: number; number: number }) =>
-    repositories
-      .state()
-      .repositories.find(({ id }) => id === repository)
-      ?.merged?.some((pull) => pull.number === number) ?? false;
-
-  const lastVersion = (repository: number) =>
-    repositories
-      .state()
-      .repositories.find(({ id }) => id === repository)
-      ?.merged?.map(({ release }) => (release.is === 'out' ? release.version.name : undefined))
-      .find((name) => name !== undefined);
+    mergedIn(repository).some((pull) => pull.number === number);
 
   function states(): readonly MergeState[] {
     const now = underWay().map(({ on, commit, since }): MergeState => {
@@ -342,7 +337,7 @@ export function createMerges(options: {
           releaseFiles: facts.releaseFiles,
           // With the other ways the commits of the branch tell it, and not the title.
           title: way === 'squash' ? headline : undefined,
-          last: lastVersion(repository),
+          makes: makesOf(mergedIn(repository)),
         }),
         ...(whyNot ? { whyNot } : {}),
       };
@@ -352,7 +347,7 @@ export function createMerges(options: {
       const on = thingOf({ repository, number });
       if (!isListed(on)) throw new Refusal('not listed');
       if (journal.state() !== 'usable') throw new Refusal('no journal');
-      if (underWay().length > 0) throw new Refusal('merging');
+      if (states().some((one) => holdsBack(one, repository))) throw new Refusal('merging');
       const decision = randomUUID();
       const key = thingKey(on);
       for (const before of [merging.troubles, merging.merged, merging.requests]) before.delete(key);

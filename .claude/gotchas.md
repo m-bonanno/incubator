@@ -40,3 +40,5 @@ Read before every push. An entry is one or two sentences: the rule, and where it
 - A type that lets `undefined` in any field deletes one that has to be there, and only the next reading of the file says so. Let it only in the fields that can be missing (same issue).
 - A `role` on a heading takes the heading away: with `<h2 role="alert">` a screen reader has no title there, and `getByRole('heading')` finds none. Put the role on an element around it (issue 92, 1 January 2027).
 - When GitHub refuses a merge through `merge-async`, its reason is in `details.message`, and the usual `message` can be missing. A made-up answer had it in the wrong place, and only the real one told (same issue).
+- semantic-release pushes the tag before the rest: a run that fails after it leaves a tag with no whole release. That a tag is there does not say that the release went well (issue 92, 2 January 2027).
+- `vitest run --project app` alone opens the page that was built last, not the one in the source: give the file to `npm run test:app -- <file>`, which builds it first (same issue).

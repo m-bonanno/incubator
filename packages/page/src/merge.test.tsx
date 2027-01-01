@@ -144,6 +144,21 @@ describe('a pull request, before the yes', () => {
     expect(html).toContain(`href="${RUN}"`);
   });
 
+  it('says what the last release left half done, and not that its change is in no version', () => {
+    const half = { is: 'failed', url: RUN, at: AT, version: version('v1.5.0-beta.3') } as const;
+    const { text } = page({}, { repository: orto({ merged: [merged(61, half)] }) });
+    expect(text).toContain("L'ultimo rilascio di orto è fallito a metà.");
+    expect(text).not.toContain('in nessuna versione');
+  });
+
+  it('does not say that no version is for everybody, when that is not known', () => {
+    const beta = version('v1.5.0-beta.2');
+    const none = page({}, { repository: orto({ versions: { beta } }) });
+    expect(none.text).toContain('Una versione per tutti non è ancora uscita');
+    const notKnown = page({}, { repository: orto({ versions: { beta, allNotKnown: true } }) });
+    expect(notKnown.text).toContain('Una beta è per chi vuole provarla. Per darla a tutti serve');
+  });
+
   it('says before the press which account merges it', () => {
     expect(page().text).toContain("La unisce l'account di GitHub «made-up-person».");
   });
@@ -167,7 +182,7 @@ describe('a pull request, before the yes', () => {
     const red: PullState = { is: 'red', failed: [{ name: 'Tests', word: 'FAILURE' }] };
     const waiting: PullState = { is: 'waiting', running: ['Tests'], notStarted: [] };
     const unknown: PullState = { is: 'unknown', why: 'not read' };
-    const listed = (state: PullState, conflict: 'yes' | 'no' = 'no') =>
+    const listed = (state: PullState, conflict: 'yes' | 'no' | 'not known yet' = 'no') =>
       orto({ open: open([], [pull(62, { state, conflict, base: 'develop' })]) });
     const green: PullState = { is: 'green', skipped: [] };
 
@@ -182,6 +197,12 @@ describe('a pull request, before the yes', () => {
       [{ why: 'its state' }, 'I controlli non si sanno', listed(unknown)],
       [{ why: 'its state' }, "È in conflitto con un'altra modifica", listed(green, 'yes')],
       [{ why: 'its state' }, 'Non era più pronta', listed(green)],
+      [
+        { why: 'its state' },
+        'GitHub non dice ancora se si può unire',
+        listed(green, 'not known yet'),
+      ],
+      [{ why: 'its state' }, 'I controlli non sono finiti', listed(waiting, 'not known yet')],
       [{ why: 'its state' }, 'Non era più pronta', orto()],
       [{ why: 'an update' }, 'Prima va aggiornata', orto()],
       [{ why: 'closed' }, 'È stata chiusa', orto()],
@@ -211,6 +232,12 @@ describe('a pull request, before the yes', () => {
       expect(text).toContain('Non ho unito niente.');
       expect(text).toContain(words);
       expect(text).not.toContain('Una volta unita');
+    });
+
+    it('does not say that a rule refused it, when only GitHub knows why', () => {
+      const { text } = page({}, { trouble: { why: 'refused', said: 'Made up' } });
+      expect(text).toContain('Non ho unito niente. GitHub risponde, in inglese: «Made up».');
+      expect(text).not.toContain('Una regola di orto');
     });
 
     it('says it also of one that was read like this, by what was read', () => {
@@ -249,14 +276,23 @@ describe('a pull request, before the yes', () => {
 });
 
 describe('the release of one that is merged', () => {
-  const betaOut: ReleaseState = { is: 'out', version: version('v1.5.0-beta.2') };
+  const betaOut: ReleaseState = {
+    ...{ is: 'out', version: version('v1.5.0-beta.2'), byItsRun: true },
+  };
   const release = (
     is: ReleaseState,
-    { more = [], ...change }: Partial<MergedPull> & { readonly more?: readonly MergedPull[] } = {},
+    {
+      more = [],
+      versions,
+      ...change
+    }: Partial<MergedPull> & {
+      readonly more?: readonly MergedPull[];
+      readonly versions?: RepositoryState['versions'];
+    } = {},
   ) => {
     const one = merged(62, is, { mine: true, title: 'feat: made up', ...change });
     const older = merged(50, betaOut, { at: AT - 4 * MINUTE });
-    const repository = orto({ merged: [...more, one, older] });
+    const repository = orto({ merged: [...more, one, older], ...(versions && { versions }) });
     const props = { name: 'orto', onIdea: vi.fn(), onBack: vi.fn() };
     const { text } = shown(<ReleasePage {...{ ...props, repository, pull: one, merged: one }} />);
     const card = shown(
@@ -348,6 +384,17 @@ describe('the release of one that is merged', () => {
       'Beta non uscita feat: made up PR 62, tua È unita, ma il rilascio è fallito alle 14:32 Vedi che cosa fare',
     ],
     [
+      'failed half way',
+      () => release({ is: 'failed', url: RUN, at: AT, version: version('v1.5.0-beta.3') }),
+      [
+        'Il suo rilascio è fallito a metà La 1.5.0-beta.3 è già su GitHub, ma può mancare qualcosa',
+        'Rilascio alle 14:32 Fallito Beta fuori 1.5.0-beta.3 A metà',
+        'Rifarlo partire può non bastare',
+        'Nuova idea',
+      ],
+      'Rilascio fallito a metà feat: made up PR 62, tua È unita, ma il rilascio è fallito alle 14:32 Vedi che cosa fare',
+    ],
+    [
       'replaced',
       () =>
         release(
@@ -415,6 +462,13 @@ describe('the release of one that is merged', () => {
     expect(card).toContain(line);
   });
 
+  it('does not say that no version is for everybody, when that is not known', () => {
+    const out: ReleaseState = { is: 'out', version: version('v1.5.0-beta.3') };
+    const { text } = release(out, { versions: { allNotKnown: true } });
+    expect(text).toContain('per chi vuole provarla. Per darla a tutti serve un altro tuo sì');
+    expect(release(out, { versions: {} }).text).toContain('non è ancora uscita');
+  });
+
   it('has nothing to wait for when it did not start', () => {
     expect(release({ is: 'not started' }).text).toContain('Non serve aspettare qui');
     const late = release({ is: 'not started' }, { at: AT - 90 * MINUTE });
@@ -424,13 +478,21 @@ describe('the release of one that is merged', () => {
   it.each<[Partial<MergeState>, readonly string[]]>([
     [{ since: AT }, ['Si sta unendo Hai detto sì alle 14:32', 'Unita In «develop» In corso']],
     [{}, ['Si sta unendo Hai detto sì Unita']],
-    [{ unanswered: { kind: 'no network' } }, ['Unione: non si sa', 'così non si unisce due volte']],
-    [{ is: 'merged' }, ['Unita In «develop» Fatto Rilascio Non ancora']],
+    [
+      { unanswered: { kind: 'no network' } },
+      [
+        'Unione: non si sa',
+        'così non si unisce due volte',
+        'in orto non si uniscono altre PR da qui',
+        'togli orto da Monster Oven',
+      ],
+    ],
+    [{ is: 'merged' }, ['tua Unita Hai detto sì', 'Unita In «develop» Fatto Rilascio Non ancora']],
   ])('is waited for while it is merged: %o', (change, lines) => {
     const merge = { ...MERGE, ...change } as MergeState;
     const props = { name: 'orto', onIdea: vi.fn(), onBack: vi.fn(), merged: undefined };
     const { text } = shown(
-      <ReleasePage {...props} repository={orto()} pull={pull(62)} merge={merge} />,
+      <ReleasePage {...props} repository={orto()} pull={pull(62, { mine: true })} merge={merge} />,
     );
     for (const words of lines) expect(text).toContain(words);
   });
@@ -505,6 +567,19 @@ describe('the stations', () => {
     expect(checks(text)).not.toContain('Change 62');
   });
 
+  it('open the page of one that is being merged, and have the focus on it at the return', () => {
+    const repository = orto({ open: one() });
+    const state = { ...NOTHING, repositories: [repository], merges: [MERGE] };
+    const at = (number: number) => {
+      const back = { pull: { repository: 1, number } };
+      const { html } = shown(<Factory {...FACTORY} state={state} back={back} />);
+      return /<button[^>]*aria-label="A che punto è: PR 62"[^>]*>/.exec(html)?.[0];
+    };
+    expect(at(62)).toContain('autofocus');
+    expect(at(63)).toBeDefined();
+    expect(at(63)).not.toContain('autofocus');
+  });
+
   it('say why the last yes merged nothing, and let the person read it again', () => {
     const merges = [{ ...MERGE, is: 'not merged', trouble: { why: 'other commit' } } as MergeState];
     const { text } = page(orto({ open: one() }), { merges });
@@ -548,6 +623,13 @@ describe('the stations', () => {
       'failed',
       { is: 'failed', url: RUN, at: AT },
       ['di orto non è uscita La PR 62, «Change 62», è unita ma non è ancora in nessuna versione.'],
+    ],
+    [
+      'failed half way',
+      { is: 'failed', url: RUN, at: AT, version: version('v1.5.0-beta.3') },
+      [
+        'Il rilascio di orto è fallito a metà La PR 62, «Change 62», è nella 1.5.0-beta.3, ma può mancare qualcosa. Vedi che cosa fare',
+      ],
     ],
   ])('tell above them of a release: %s', (_, release, lines) => {
     const { text } = page(orto({ open: open(), merged: [merged(62, release)] }));

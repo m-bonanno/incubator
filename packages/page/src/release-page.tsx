@@ -15,7 +15,15 @@ import { pullLine } from './cards.tsx';
 import type { Words } from './languages/english.ts';
 import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
-import { expectedOf, isLate, lastMinutes, makesBetas, replacedBy, shortOf } from './releases.ts';
+import {
+  expectedOf,
+  forAllOf,
+  isLate,
+  lastMinutes,
+  makesBetas,
+  replacedBy,
+  shortOf,
+} from './releases.ts';
 import { WholePage } from './whole-page.tsx';
 
 interface Step {
@@ -99,14 +107,24 @@ function toldOf(words: Words, repository: RepositoryState, pull: MergedPull): To
       };
     }
     case 'failed': {
+      const { version } = release;
+      const run: Step = {
+        ...{ name: say.release, time: say.at(release.at) },
+        ...{ is: say.failed, chip: 'red' },
+      };
+      if (version) {
+        const about = shortOf(version.name);
+        const name = isBeta(version.name) ? say.beta : say.version;
+        return {
+          ...{ title: say.half, lines: [say.halfText(about)], beside: 'repair' },
+          steps: [run, { name, about, is: say.isHalf, chip: 'outline' }],
+        };
+      }
       const stays = say.stays(all, beta);
       return {
         title: betas ? say.betaNotOut : say.versionNotOut,
         lines: [[...(stays === '' ? [] : [stays]), say.notLost].join(' ')],
-        steps: [
-          { name: say.release, time: say.at(release.at), is: say.failed, chip: 'red' },
-          { name: outName, is: say.notOut, chip: 'outline' },
-        ],
+        steps: [run, { name: outName, is: say.notOut, chip: 'outline' }],
         beside: 'repair',
       };
     }
@@ -124,7 +142,7 @@ function toldOf(words: Words, repository: RepositoryState, pull: MergedPull): To
             one.release.version.name === version.name &&
             !one.release.hadFailed,
         );
-      const text = isOne ? say.betaText(name, all) : say.versionText(name);
+      const text = isOne ? say.betaText(name, forAllOf(repository)) : say.versionText(name);
       return {
         title: isOne ? say.betaIsOut : say.versionIsOut,
         lines: [hadFailed ? say.hadFailed(name) : text],
@@ -159,18 +177,21 @@ function toldOf(words: Words, repository: RepositoryState, pull: MergedPull): To
   }
 }
 
-/** While GitHub merges it. */
-function mergingOf(words: Words, repository: RepositoryState, merge: MergeState | undefined): Told {
+/** While GitHub merges it, and until its list says so. */
+function mergingOf(
+  words: Words,
+  { repository, name, merge }: Pick<ReleasePageProps, 'repository' | 'name' | 'merge'>,
+): Told {
   const { release: say, card } = words.merge;
   const isAsked = merge?.is === 'merging' && merge.unanswered !== undefined;
   const since = merge?.is === 'merging' ? merge.since : undefined;
   const { how } = repository.profile.choices.release;
   const notYet = { is: say.notYet, chip: 'outline' } as const;
   return {
-    title: isAsked ? card.notKnown : say.merging,
+    title: merge?.is === 'merged' ? card.merged : isAsked ? card.notKnown : say.merging,
     lines: [
       since === undefined ? card.yes : card.yesAt(since),
-      ...(isAsked ? [card.askedAgain] : []),
+      ...(isAsked ? [card.askedAgain, say.freeIt(name)] : []),
     ],
     steps:
       how === 'by itself'
@@ -248,9 +269,9 @@ function Beside({
       return [
         say.youCan,
         <>
-          <Line>{say.runAgain}</Line>
+          <Line>{release.version ? say.afterHalf : say.runAgain}</Line>
           <Link href={release.url}>{say.openRun}</Link>
-          <Line>{say.thenIdea}</Line>
+          {!release.version && <Line>{say.thenIdea}</Line>}
           <Stack direction="row">
             <Button
               variant="secondary"
@@ -320,7 +341,7 @@ export function ReleasePage(props: ReleasePageProps) {
   const { merge: all } = words;
   const say = all.release;
   const isMerged = merged !== undefined || merge?.is === 'merged';
-  const told = merged ? toldOf(words, repository, merged) : mergingOf(words, repository, merge);
+  const told = merged ? toldOf(words, repository, merged) : mergingOf(words, props);
   const first: Step = {
     ...{ name: say.merged, about: say.into(repository.profile.choices.base) },
     time: merged && say.at(merged.at),

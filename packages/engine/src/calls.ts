@@ -194,7 +194,7 @@ const MERGED = `query merged($id:ID!,$base:String!){${RATE}
       mergeCommit{oid committedDate checkSuites(first:30){totalCount nodes{
         status conclusion createdAt updatedAt workflowRun{url event runNumber file{path}}}}}}}
     releases(first:20,orderBy:{field:CREATED_AT,direction:DESC}){nodes{tagName publishedAt}}
-    refs(refPrefix:"refs/tags/",first:20,orderBy:{field:TAG_COMMIT_DATE,direction:DESC}){nodes{
+    refs(refPrefix:"refs/tags/",first:20,orderBy:{field:TAG_COMMIT_DATE,direction:DESC}){totalCount nodes{
       name target{oid ... on Commit{committedDate}
         ... on Tag{target{oid ... on Commit{committedDate}}}}}}}}}`;
 

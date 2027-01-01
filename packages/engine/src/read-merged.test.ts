@@ -20,8 +20,14 @@ const one = (number: number, letter: string, hour: number, more: Partial<MadeUpM
 const holds = (commit: string, later: string, status: string): Replies => ({
   [`repositories/7/compare/${sha(commit)}...${sha(later)}?per_page=1&page=2`]: { body: { status } },
 });
-function from(all: readonly MadeUpMerged[], tags: readonly MadeUpTag[] = [], more: Replies = {}) {
-  const gh = pretendGh({ ...mergedReply({ id: 7, name: 'acme/shop' }, 'dev', all, tags), ...more });
+function from(
+  all: readonly MadeUpMerged[],
+  tags: readonly MadeUpTag[] = [],
+  more: Replies = {},
+  allTags?: number,
+) {
+  const reply = mergedReply({ id: 7, name: 'acme/shop' }, 'dev', all, tags, allTags);
+  const gh = pretendGh({ ...reply, ...more });
   const read = createReadMerged(gh);
   return {
     ...{ gh, read: async () => (await read(IDS, 'dev')).list },
@@ -35,7 +41,8 @@ it('has the last ones, the newest first, with their commit and what ran on it', 
   expect(list.map(({ number }) => number)).toEqual([3, 2, 1]);
   expect(list[0]).toEqual({
     ...{ number: 3, title: 'made up', url: 'https://github.com/acme/shop/pull/3' },
-    ...{ commit: sha('c'), at: Date.parse(at(11)), whole: true, author: 'made-up-person' },
+    ...{ commit: sha('c'), at: Date.parse(at(11)), author: 'made-up-person' },
+    ...{ whole: true, versionKnown: true },
     runs: [
       {
         ...{ path: RELEASE, is: 'ended', url: 'https://github.com/acme/shop/actions/runs/1' },
@@ -45,9 +52,9 @@ it('has the last ones, the newest first, with their commit and what ran on it', 
   });
 });
 
-it('has five at most', async () => {
-  const { read } = from(Array.from({ length: 8 }, (_, hour) => one(hour + 1, 'a', hour)));
-  expect((await read()).map(({ number }) => number)).toEqual([8, 7, 6, 5, 4]);
+it('has ten at most', async () => {
+  const { read } = from(Array.from({ length: 12 }, (_, hour) => one(hour + 1, 'a', hour)));
+  expect((await read()).map(({ number }) => number)).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3]);
 });
 
 it.each([
@@ -84,10 +91,27 @@ it('has one that began after another workflow', async () => {
   expect(unnamed?.whole).toBe(false);
 });
 
+it('leaves out one that was skipped after another workflow: it can be of another change', async () => {
+  const failed = { path: RELEASE, event: 'workflow_run', word: 'FAILURE', number: 4 };
+  const skipped = { path: RELEASE, event: 'workflow_run', word: 'SKIPPED', number: 5 };
+  for (const [runs, is] of [
+    [[failed, skipped], 'failed'],
+    [[skipped, failed], 'failed'],
+    [[{ ...skipped, number: 3 }, failed], 'failed'],
+    [[skipped], 'skipped'],
+  ] as const) {
+    const [first] = await from([one(1, 'a', 9, { runs })]).read();
+    expect(first?.runs).toMatchObject([{ path: RELEASE, is }]);
+  }
+});
+
 it('is not whole when GitHub left a run out, or does not say of which file it is', async () => {
   const [more] = await from([one(1, 'a', 9, { totalRuns: 31 })]).read();
   const [unnamed] = await from([one(1, 'a', 9, { runs: [{}] })]).read();
-  expect([more?.whole, unnamed?.whole]).toEqual([false, false]);
+  expect([more, unnamed]).toMatchObject([
+    { whole: false, versionKnown: true },
+    { whole: false, versionKnown: true },
+  ]);
 });
 
 it('has the version whose tag is on its commit, with no other question', async () => {
@@ -131,14 +155,41 @@ it('has none when the later ones do not hold it, and looks past a tag that is no
     holds('a', 'e', 'diverged'),
   );
   const [first] = await read();
-  expect(first).toMatchObject({ whole: true });
+  expect(first).toMatchObject({ versionKnown: true });
   expect(first).not.toHaveProperty('version');
 });
 
-it('is not whole when GitHub does not say what a version holds', async () => {
+it('looks at five tags each time, and goes on from there', async () => {
+  const letters = ['2', '3', '4', '5', '6', '7', '8'];
+  const tags = letters.map((letter, hour) => ({
+    ...{ name: `v0.0.${letter}`, commit: sha(letter), at: at(10 + hour) },
+  }));
+  const answers = letters.map((letter) =>
+    holds('a', letter, letter === '8' ? 'ahead' : 'diverged'),
+  );
+  const { gh, read } = from([one(1, 'a', 9)], tags, Object.assign({}, ...answers) as Replies);
+  const [first] = await read();
+  expect(first).toMatchObject({ versionKnown: false });
+  expect(first).not.toHaveProperty('version');
+  expect(gh.ask).toHaveBeenCalledTimes(1 + 5);
+  expect((await read())[0]).toMatchObject({ versionKnown: true, version: { name: 'v0.0.8' } });
+});
+
+it('does not know the version when older tags than those were not read', async () => {
+  const tags = [{ name: 'v0.9.9', commit: sha('e'), at: at(11) }];
+  const answer = holds('a', 'e', 'diverged');
+  const known = async (hour: number, allTags: number) =>
+    (await from([one(1, 'a', hour)], tags, answer, allTags).read())[0]?.versionKnown;
+  expect(await known(9, 2)).toBe(false);
+  expect(await known(9, 1)).toBe(true);
+  // All those that were not read are from before it.
+  expect(await known(12, 2)).toBe(true);
+});
+
+it('does not know the version when GitHub does not say what one holds', async () => {
   const tags = [{ name: 'v1.0.0', commit: sha('e'), at: at(11) }];
   const [first] = await from([one(1, 'a', 9)], tags).read();
-  expect(first).toMatchObject({ whole: false });
+  expect(first).toMatchObject({ whole: true, versionKnown: false });
 });
 
 it('is nothing of another repository', async () => {
@@ -183,5 +234,13 @@ describe('the last versions', () => {
     const { all, beta } = await from([], tags).versions();
     const told = { ...(all && { all: all.name }), ...(beta && { beta: beta.name }) };
     expect(told).toEqual(names);
+  });
+
+  it('do not say that none is for everybody, when older ones were not read', async () => {
+    const beta = [tag('v1.0.0-beta.9', 9)];
+    expect(await from([], beta, {}, 2).versions()).toMatchObject({ allNotKnown: true });
+    expect(await from([], beta, {}, 1).versions()).not.toHaveProperty('allNotKnown');
+    const both = [...beta, tag('v0.9.0', 8)];
+    expect(await from([], both, {}, 3).versions()).not.toHaveProperty('allNotKnown');
   });
 });

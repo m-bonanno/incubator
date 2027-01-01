@@ -121,12 +121,14 @@ It is on a pull request, by its number, and follows the person's yes, which hold
 - **Just before the request all is read again**, the pull request and the rules. It goes on only if the pull request is open at that commit, its checks are green and nothing is missing but the person. What is not known is a no. The reason is shown, and the journal has only `moved` or `refused`.
 - **The approval alone can be gone round, and only when the page said so before the press.** GitHub is asked to go past the rules in that case alone, so never with a check that is red, missing or not known.
 - **GitHub goes round all its rules together, so the engine looks at the others first.** Where the rules want the pull request up to date, GitHub is asked whether the commit holds the base. Where there is a rule about more than approvals that the engine does not handle, or not all the rules are told, the merge is left to GitHub.
+- **What changes at the last moment is not seen when the approval is gone round.** One or two seconds pass between the last read and GitHub's own call. In them the base can move, or a check can become red, and GitHub was asked to go past its rules. It cannot be closed from here: GitHub has no way to go past the approval alone.
 - **The yes holds for the account that the page named.** The same answer of GitHub that has the last commit says who is signed in to `gh`: another one merges nothing. Between that answer and the request there is still a moment in which the person could sign in as somebody else.
 - **One yes is one request at most**, in the same life of the program. After a kill GitHub is asked whether it was merged, and nothing is asked for again: the page says that it was cut, and the person presses again on what they see then.
 - **It happened when GitHub says that the pull request is merged, with that commit as its last one.** Merged with another is not this act.
 - **GitHub does it in the background.** Of the two ways that it has, this is the one that goes past no rule unless it is asked to. It gives a name for the request, by which the engine asks how it goes, for a minute at most. After that the act is unclear, and for as long as GitHub says that it is at work the 30 seconds do not begin.
 - **After a kill that name is lost.** If GitHub took more than the 30 seconds, the page would say that it was not merged, until the next read of the repository says that it was. No second request would leave by itself.
-- **One at a time**, for all the repositories.
+- **One at a time**, for all the repositories. One that GitHub tells nothing of (the repository is gone, or the account cannot open it any more) can stay so for ever: it holds back its own repository alone. Taking that repository off the app frees it, and the page says so.
+- **While GitHub says that it is at work it is asked less and less**: after one second, then two, four, and so on up to a minute.
 - **No session and no container has a way to it**: it starts from a request of the page, which needs the secret of [ADR 0003](./0003-the-engine-the-page-and-the-window.md).
 
 ## Limits

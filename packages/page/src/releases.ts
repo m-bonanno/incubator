@@ -1,9 +1,13 @@
 import {
   comesOut,
-  isBeta,
+  holdsBack,
+  isSameIssue,
+  makesOf,
   wayOf,
   type ComesOut,
+  type IssueRef,
   type MergedPull,
+  type MergeState,
   type RepositoryState,
 } from '@monster-oven/core';
 
@@ -12,24 +16,22 @@ export const shortOf = (name: string): string => name.replace(/^v(?=\d)/, '');
 
 const mergedOf = ({ merged = [] }: RepositoryState) => merged;
 
-const lastOut = (repository: RepositoryState) =>
-  mergedOf(repository).find(({ release }) => release.is === 'out');
-
 export function expectedOf(repository: RepositoryState, { title }: MergedPull): ComesOut {
   const { profile } = repository;
-  const release = lastOut(repository)?.release;
   return comesOut(profile.choices.release, {
     releaseFiles: profile.facts.releaseFiles,
     title: wayOf(profile) === 'squash' ? title : undefined,
-    last: release?.is === 'out' ? release.version.name : undefined,
+    makes: makesOf(mergedOf(repository)),
   });
 }
 
+/** The merge that this pull request has to wait for. */
+export const otherMerge = (merges: readonly MergeState[], own: IssueRef): MergeState | undefined =>
+  merges.find((one) => !isSameIssue(one, own) && holdsBack(one, own.repository));
+
 /** What its releases are called, when nothing says otherwise. */
-export const makesBetas = (repository: RepositoryState): boolean => {
-  const release = lastOut(repository)?.release;
-  return release?.is === 'out' && isBeta(release.version.name);
-};
+export const makesBetas = (repository: RepositoryState): boolean =>
+  makesOf(mergedOf(repository)) === 'beta';
 
 /** The newer one whose release holds the change of one that was cancelled. */
 export const replacedBy = (
@@ -49,14 +51,18 @@ export function lastFailed(repository: RepositoryState) {
   return last?.release.is === 'failed' ? { ...last, release: last.release } : undefined;
 }
 
-/** From the last merge that the last version holds. */
+/** From a merge to the version that its own release brought out. */
 export function lastMinutes(repository: RepositoryState): number | undefined {
-  const last = lastOut(repository);
-  if (last?.release.is !== 'out') return undefined;
-  const { version, hadFailed } = last.release;
-  if (version.at === undefined || hadFailed) return undefined;
-  return Math.max(1, Math.round((version.at - last.at) / 60_000));
+  for (const { at, release } of mergedOf(repository)) {
+    if (release.is !== 'out' || !release.byItsRun || release.version.at === undefined) continue;
+    return Math.max(1, Math.round((release.version.at - at) / 60_000));
+  }
+  return undefined;
 }
+
+/** What everybody has. */
+export const forAllOf = ({ versions = {} }: RepositoryState): string | undefined =>
+  versions.all ? shortOf(versions.all.name) : versions.allNotKnown && 'not known';
 
 /** After this one that has not started is not waited for any more. */
 const LATE_MS = 60 * 60_000;

@@ -105,3 +105,10 @@ export type MergeState = IssueRef & { readonly commit: string } & (
     | { readonly is: 'merged' }
     | { readonly is: 'not merged'; readonly trouble: MergeTrouble }
   );
+
+/**
+ * Whether it makes a merge in that repository wait: one goes at a time. One that GitHub tells
+ * nothing of can stay so for ever, and holds back its own repository alone.
+ */
+export const holdsBack = (one: MergeState, repository: number): boolean =>
+  one.is === 'merging' && (one.repository === repository || one.unanswered === undefined);

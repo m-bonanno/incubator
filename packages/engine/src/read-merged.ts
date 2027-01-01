@@ -15,7 +15,7 @@ type Run = NonNullable<ToldRelease['run']> & { readonly path: string };
 
 /** A pull request that was merged, and what GitHub tells of its commit since. */
 export interface ReadMerged
-  extends Omit<MergedPull, 'release'>, Pick<ToldRelease, 'version' | 'whole'> {
+  extends Omit<MergedPull, 'release'>, Pick<ToldRelease, 'version' | 'whole' | 'versionKnown'> {
   /** The one that its merge made, or the last of them. */
   readonly commit: string;
   /** The last run of each workflow that the merge began. */
@@ -63,6 +63,7 @@ interface MergedNode {
     readonly nodes: readonly { readonly tagName: string; readonly publishedAt: string | null }[];
   } | null;
   readonly refs: {
+    readonly totalCount: number;
     readonly nodes: readonly {
       readonly name: string;
       readonly target: Commit & { readonly target?: Commit };
@@ -70,11 +71,11 @@ interface MergedNode {
   } | null;
 }
 
-const MOST = 5;
-/** Past these it is said that it is not known: each is a question to GitHub. */
+const MOST = 10;
+/** For each change in one reading: each is a question to GitHub. The next reading goes on. */
 const MOST_TAGS = 5;
 /** Not `latest`, nor a `v1` that moves. */
-const IS_VERSION = /\d+\.\d+/;
+const IS_VERSION = /\d\.\d/;
 
 /** What a merge begins: a push, or a workflow that waits for another one. */
 const AFTER_MERGE: ReadonlySet<string | undefined> = new Set(['push', 'workflow_run']);
@@ -86,16 +87,24 @@ const ENDS: Readonly<Record<string, Run['is']>> = {
   CANCELLED: 'cancelled',
 };
 
+/** GitHub puts it on the last commit of the branch, whatever change the other workflow ran for. */
+const isSkipped = ({ conclusion, workflowRun: run }: Suite) =>
+  run?.event === 'workflow_run' && conclusion === 'SKIPPED';
+
 function runsOf(suites: readonly Suite[]): readonly Run[] {
   const last = new Map<string, Run & { readonly number: number }>();
-  for (const { status, conclusion, createdAt, updatedAt, workflowRun: run } of suites) {
+  for (const suite of suites) {
+    const { status, conclusion, createdAt, updatedAt, workflowRun: run } = suite;
     if (!run?.file || !AFTER_MERGE.has(run.event)) continue;
     const { path } = run.file;
-    if ((last.get(path)?.number ?? 0) > run.runNumber) continue;
+    const before = last.get(path);
+    const skipped = isSkipped(suite);
+    if (before && (skipped || (before.is !== 'skipped' && before.number > run.runNumber))) continue;
     const isOver = status === 'COMPLETED' && conclusion !== null;
-    const is = isOver ? (ENDS[conclusion] ?? 'failed') : 'running';
-    const [began, ended] = [Date.parse(createdAt), Date.parse(updatedAt)];
-    last.set(path, { path, is, url: run.url, began, ended, number: run.runNumber });
+    const ended = isOver ? (ENDS[conclusion] ?? 'failed') : 'running';
+    const is = skipped ? 'skipped' : ended;
+    const times = { began: Date.parse(createdAt), ended: Date.parse(updatedAt) };
+    last.set(path, { path, is, url: run.url, ...times, number: run.runNumber });
   }
   return [...last.values()].map(({ number: _, ...run }) => run);
 }
@@ -118,16 +127,6 @@ export function createReadMerged(gh: Pick<Gh, 'ask'>) {
   /** What a commit holds never changes. */
   const known = new Map<string, boolean>();
 
-  async function isIn(id: number, commit: string, later: string): Promise<boolean> {
-    if (commit === later) return true;
-    const key = `${commit} ${later}`;
-    const before = known.get(key);
-    if (before !== undefined) return before;
-    const answer = await holds(gh, id, commit, later);
-    known.set(key, answer);
-    return answer;
-  }
-
   return async (
     { id, nodeId }: Ids,
     base: string,
@@ -139,11 +138,12 @@ export function createReadMerged(gh: Pick<Gh, 'ask'>) {
     const answer = await gh.ask(calls.merged(nodeId, base));
     const node = nodeOf(answer) as MergedNode;
     if (node.databaseId !== id) throw new GhFailure('not found');
-    const tags = (node.refs?.nodes ?? [])
-      .filter(({ name }) => IS_VERSION.test(name))
+    const read = (node.refs?.nodes ?? [])
       .map(({ name, target }) => ({ name, ...(target.target ?? target) }))
       .map(({ name, oid, committedDate = '' }) => ({ name, oid, at: Date.parse(committedDate) }))
       .sort((one, other) => one.at - other.at);
+    const tags = read.filter(({ name }) => IS_VERSION.test(name));
+    const olderNotRead = (node.refs?.totalCount ?? 0) > read.length;
 
     const outAt = new Map(
       node.releases?.nodes.map(({ tagName, publishedAt }) => [tagName, publishedAt]),
@@ -159,11 +159,19 @@ export function createReadMerged(gh: Pick<Gh, 'ask'>) {
       const later = tags.filter(({ at }) => at >= since);
       // The one on the commit itself needs no question.
       const own = later.find(({ oid }) => oid === commit.oid);
-      for (const { name, oid } of own ? [own] : later.slice(0, MOST_TAGS)) {
-        if (!(await isIn(id, commit.oid, oid))) continue;
-        return version(name);
+      if (own) return version(own.name);
+      let asked = 0;
+      for (const { name, oid } of later) {
+        const key = `${commit.oid} ${oid}`;
+        let isIn = known.get(key);
+        if (isIn === undefined) {
+          if ((asked += 1) > MOST_TAGS) return 'unknown';
+          isIn = await holds(gh, id, commit.oid, oid);
+          known.set(key, isIn);
+        }
+        if (isIn) return version(name);
       }
-      return later.length > MOST_TAGS ? 'unknown' : undefined;
+      return olderNotRead && (read[0]?.at ?? 0) >= since ? 'unknown' : undefined;
     }
 
     const last = node.pullRequests.nodes
@@ -196,7 +204,8 @@ export function createReadMerged(gh: Pick<Gh, 'ask'>) {
         commit: mergeCommit.oid,
         runs: runsOf(suites),
         ...(typeof first === 'object' ? { version: first } : {}),
-        whole: first !== 'unknown' && suites.length === totalCount && isNamed,
+        versionKnown: first !== 'unknown',
+        whole: suites.length === totalCount && isNamed,
       });
     }
 
@@ -205,6 +214,7 @@ export function createReadMerged(gh: Pick<Gh, 'ask'>) {
     const isNewer = beta && (!all || beta.at > all.at);
     const versions = {
       ...(all && { all: version(all.name) }),
+      ...(!all && olderNotRead && { allNotKnown: true as const }),
       ...(isNewer && { beta: version(beta.name) }),
     };
     return { list, versions, rate: graphqlRate(answer.body) };

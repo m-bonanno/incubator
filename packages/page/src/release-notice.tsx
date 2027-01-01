@@ -32,10 +32,15 @@ function newsWords(
     return { title: head, line: lines.join(' '), see: say.seeOut, icon: <PackageCheck /> };
   }
   if (release.is === 'failed') {
+    const failed = { see: card.seeFailed, icon: <TriangleAlert /> };
+    if (release.version) {
+      const line = say.isInHalf(number, title, shortOf(release.version.name));
+      return { title: say.half(name), line, ...failed };
+    }
     return {
       title: makesBetas(repository) ? say.betaNotOut(name) : say.versionNotOut(name),
       line: [say.notIn(number, title), ...stays].join(' '),
-      ...{ see: card.seeFailed, icon: <TriangleAlert /> },
+      ...failed,
     };
   }
   return { title: say.atWork(name), line: say.brings(number, title), see: card.seeAtWork };

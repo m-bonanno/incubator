@@ -235,7 +235,7 @@ describe('a repository that is added or taken off', () => {
 describe('what was merged', () => {
   const one: ReadMerged = {
     ...{ number: 1, title: 'made up', url: 'made-up', commit: 'a', at: START },
-    ...{ runs: [], whole: true },
+    ...{ runs: [], whole: true, versionKnown: true },
   };
 
   it('is told together with what is open, so that no pull request is in neither', async () => {

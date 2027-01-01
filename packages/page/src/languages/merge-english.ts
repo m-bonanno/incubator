@@ -5,6 +5,9 @@ const when = (at: number) => (isToday(at) ? `at ${time(at)}` : `on ${day(at)} at
 const checks = (many: number) =>
   many === 1 ? '1 required check' : `${number(many)} required checks`;
 
+/** The version for everybody, short, or `not known`. Undefined when there is none. */
+type ForAll = string | undefined;
+
 /** The words of a pull request from the person's yes to the version that holds it. */
 export const mergeEnglish = {
   yours: 'yours',
@@ -66,10 +69,14 @@ export const mergeEnglish = {
 
   out: {
     beta: 'If you merge it, a beta usually comes out',
-    betaFor: (all: string | undefined) =>
-      all === undefined
+    betaFor: (all: ForAll) => {
+      if (all === 'not known') {
+        return 'A beta is for those who want to try it. To give it to everybody, another yes of yours is needed, later.';
+      }
+      return all === undefined
         ? 'A beta is for those who want to try it. No version for everybody has come out yet: to make one, another yes of yours is needed, later.'
-        : `A beta is for those who want to try it. Everybody else stays on ${all}. To give it to everybody, another yes of yours is needed, later.`,
+        : `A beta is for those who want to try it. Everybody else stays on ${all}. To give it to everybody, another yes of yours is needed, later.`;
+    },
     byGitHub: (last: string | undefined) =>
       `GitHub makes it, by itself. Its number is known when it is out${last === undefined ? '.' : `: the last one is ${last}.`}`,
     usually: (repository: string) => `“Usually”, because ${repository} may have rules of its own.`,
@@ -89,6 +96,8 @@ export const mergeEnglish = {
     neverFor: (repository: string) => `No versions come out in ${repository}.`,
     lastFailed: (repository: string, pull: number) =>
       `The last release of ${repository} failed, and PR ${String(pull)} is in no version yet. If this one succeeds, it brings that one too. If what broke is still broken, this one can fail too.`,
+    lastHalf: (repository: string) =>
+      `The last release of ${repository} failed half way. If what broke is still broken, this one can fail too.`,
     seeFailed: 'See the release that failed',
     yourYes: 'Your yes is enough',
     yourYesText:
@@ -172,7 +181,6 @@ export const mergeEnglish = {
     cannotWriteText: (repository: string) =>
       `It waits for somebody who can write in ${repository}.`,
     refused: 'GitHub did not merge it',
-    refusedText: (repository: string) => `A rule of ${repository} does not allow it from here.`,
     refusedSaid: (said: string) => `GitHub answers: “${said}”.`,
     refusedThen:
       'Open it on GitHub: if it can be merged there, the button is at the bottom of its page.',
@@ -220,6 +228,7 @@ export const mergeEnglish = {
     never: 'Over: no versions come out here',
     betaFailed: 'Beta not out',
     versionFailed: 'Version not out',
+    half: 'Release failed half way',
     failedText: (at: number) => `It is merged, but the release failed ${when(at)}`,
     seeFailed: 'See what to do',
     toRelease: 'To release',
@@ -231,6 +240,8 @@ export const mergeEnglish = {
 
   release: {
     merging: 'It is being merged',
+    freeIt: (repository: string) =>
+      `Until it is known, no other PR of ${repository} can be merged from here. Those of the other repositories can. If it stays like this, for example because ${repository} is gone or your account cannot open it any more, take ${repository} off Monster Oven: nothing changes on GitHub.`,
     steps: 'The steps',
     merged: 'Merged',
     into: (branch: string) => `Into “${branch}”`,
@@ -245,6 +256,7 @@ export const mergeEnglish = {
     replaced: 'Replaced',
     cancelled: 'Cancelled',
     notOut: 'Not out',
+    isHalf: 'Half done',
     notStarted: 'Not started',
     notKnown: 'Not known',
     at: when,
@@ -264,8 +276,8 @@ export const mergeEnglish = {
       'The change is merged, and is not lost: the next release that succeeds brings it.',
     betaIsOut: 'The beta is out',
     versionIsOut: 'The version is out',
-    betaText: (version: string, all: string | undefined) =>
-      `It is ${version}, for those who want to try it. ${all === undefined ? 'No version for everybody has come out yet.' : `Everybody else stays on ${all}.`} To give it to everybody, another yes of yours is needed, later.`,
+    betaText: (version: string, all: ForAll) =>
+      `It is ${version}, for those who want to try it. ${all === 'not known' ? '' : all === undefined ? 'No version for everybody has come out yet. ' : `Everybody else stays on ${all}. `}To give it to everybody, another yes of yours is needed, later.`,
     versionText: (version: string) => `It is ${version}, and it is for everybody.`,
     hadFailed: (version: string) =>
       `Its own release had failed, but the change came out with a later one: it is in ${version}. There is nothing else to do.`,
@@ -276,6 +288,9 @@ export const mergeEnglish = {
         ...(all === undefined ? [] : [`For everybody it stays ${all}.`]),
         ...(beta === undefined ? [] : [`To try, it stays ${beta}.`]),
       ].join(' '),
+    half: 'Its release failed half way',
+    halfText: (version: string) =>
+      `${version} is on GitHub already, but something can be missing, as the files to download.`,
     notLost: 'The change is merged and is not lost: you can take your time.',
     over: 'It is merged, and there is nothing else to wait for',
     nothingText: 'The release is over, and no version came out of this change.',
@@ -295,6 +310,8 @@ export const mergeEnglish = {
     openRun: 'Open the release on GitHub',
     thenIdea:
       'If it fails again a repair is needed. “New idea” opens with the link to the release that failed: it becomes an issue for Claude.',
+    afterHalf:
+      'See on GitHub what was left out. To start it again may not be enough, since the version is there already. “New idea” opens with the link to the release that failed: it becomes an issue for Claude.',
     idea: 'New idea',
     ideaText: (pull: number, url: string) => `The release of PR ${String(pull)} failed: ${url}`,
     whatIsOut: 'What came out',
@@ -319,6 +336,9 @@ export const mergeEnglish = {
     seeOut: 'See what came out',
     betaNotOut: (repository: string) => `The beta of ${repository} is not out`,
     versionNotOut: (repository: string) => `The version of ${repository} is not out`,
+    half: (repository: string) => `The release of ${repository} failed half way`,
+    isInHalf: (pull: number, title: string, version: string) =>
+      `PR ${String(pull)}, “${title}”, is in ${version}, but something can be missing.`,
     notIn: (pull: number, title: string) =>
       `PR ${String(pull)}, “${title}”, is merged but is in no version yet.`,
   },

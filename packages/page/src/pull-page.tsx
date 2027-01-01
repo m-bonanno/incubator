@@ -15,7 +15,7 @@ import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
 import { stateWords } from './open-words.ts';
 import { ReleasePage } from './release-page.tsx';
-import { lastFailed, shortOf } from './releases.ts';
+import { forAllOf, lastFailed, otherMerge, shortOf } from './releases.ts';
 import { stopOf, type Stop } from './stop-words.ts';
 import { WholePage } from './whole-page.tsx';
 import { fileOf, problem as wordsOf, type Problem } from './words.ts';
@@ -190,15 +190,20 @@ function Checks({ look }: { readonly look: PullLook }) {
 function outWords(
   say: ReturnType<typeof useWords>['merge']['out'],
   { comesOut }: PullLook,
-  { profile, versions = {} }: RepositoryState,
+  repository: RepositoryState,
   name: string,
 ): { readonly title: string; readonly lines: readonly string[]; readonly isUsual: boolean } {
+  const { versions = {} } = repository;
   const all = versions.all && shortOf(versions.all.name);
   const beta = versions.beta && shortOf(versions.beta.name);
-  const { release } = profile.choices;
+  const { release } = repository.profile.choices;
   switch (comesOut) {
     case 'beta':
-      return { title: say.beta, lines: [say.betaFor(all), say.byGitHub(beta)], isUsual: true };
+      return {
+        title: say.beta,
+        lines: [say.betaFor(forAllOf(repository)), say.byGitHub(beta)],
+        isUsual: true,
+      };
     case 'version':
       return {
         title: say.version,
@@ -266,7 +271,9 @@ function Yes({
       ))}
       {failed && (
         <>
-          <Line>{say.lastFailed(name, failed.number)}</Line>
+          <Line>
+            {failed.release.version ? say.lastHalf(name) : say.lastFailed(name, failed.number)}
+          </Line>
           <Stack direction="row">
             <ButtonLink
               size="s"
@@ -432,7 +439,7 @@ export function PullReader({
   const look = useRef(onLook);
   const own = { repository: repository.id, number };
   const merge = merges.find((one) => isSameIssue(one, own));
-  const other = merges.find((one) => one.is === 'merging' && one !== merge);
+  const other = otherMerge(merges, own);
   const merged = repository.merged?.find((one) => one.number === number);
   const isOver = merged !== undefined || merge?.is === 'merging' || merge?.is === 'merged';
   const isBusy = other !== undefined;

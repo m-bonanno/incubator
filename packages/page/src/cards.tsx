@@ -201,6 +201,7 @@ export function PullCard({
   const words = useWords();
   const { card: say } = words.merge;
   const line = pullLine(words, repository, of);
+  const named = (act: string) => `${act}: ${pullName(of.number)}`;
   if (merge && merge.is !== 'not merged') {
     const { label, why } = mergeWords(words, merge);
     return (
@@ -209,6 +210,19 @@ export function PullCard({
         above={
           <Stack direction="row">
             <Chip variant="secondary">{label}</Chip>
+          </Stack>
+        }
+        act={
+          <Stack direction="row">
+            <Button
+              size="s"
+              variant="secondary"
+              aria-label={named(words.merge.merged.seeAtWork)}
+              autoFocus={focused}
+              onClick={onRead}
+            >
+              {words.merge.merged.seeAtWork}
+            </Button>
           </Stack>
         }
       />
@@ -223,7 +237,6 @@ export function PullCard({
       ? yoursOf(words, of, why)
       : { why };
   const red = conflict === 'yes' || state?.is === 'red';
-  const named = (act: string) => `${act}: ${pullName(of.number)}`;
 
   function act() {
     if (of.waits === 'your approval' && !toConfirm) {

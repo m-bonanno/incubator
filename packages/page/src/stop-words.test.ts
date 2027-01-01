@@ -16,6 +16,7 @@ describe('what the person can do about one that is not merged', () => {
       ['its state', undefined, `${url}/checks`, { state: red }],
       ['its state', 'again', undefined, { state: waiting }],
       ['its state', undefined, url, { conflict: 'yes' }],
+      ['its state', 'again', undefined, { conflict: 'not known yet' }],
       ['an update', undefined, url],
       ['to confirm', 'rules', undefined],
       ['not told', 'again', undefined],

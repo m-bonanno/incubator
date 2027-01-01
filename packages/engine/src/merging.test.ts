@@ -245,6 +245,7 @@ describe('the press of the person', () => {
   let open: { number: number }[];
   let merged: object[];
   let listed: number;
+  let others: object[];
   let choices: object;
   let dataDir: string;
   let work: ReturnType<typeof createWork>;
@@ -265,6 +266,7 @@ describe('the press of the person', () => {
     open = [listedPull];
     merged = [];
     listed = 7;
+    others = [];
     choices = { way: 'squash', release: { how: 'by itself', workflow: 'release.yml' } };
     dataDir = await mkdtemp(join(tmpdir(), 'monster-oven-merging-'));
     const box = createBox({ env: {}, cwd: dataDir, program: 'made-up-and-not-there' });
@@ -274,7 +276,9 @@ describe('the press of the person', () => {
       ...work,
       repositories: {
         state: () =>
-          ({ repositories: [{ id: listed, open: { pulls: { list: open } }, merged }] }) as never,
+          ({
+            repositories: [{ id: listed, open: { pulls: { list: open } }, merged }, ...others],
+          }) as never,
         readSoon,
         pullNow: () =>
           Promise.resolve({
@@ -358,6 +362,22 @@ describe('the press of the person', () => {
     });
   });
 
+  it('holds back only its own repository, when GitHub tells nothing of it', async () => {
+    others = [{ id: 9 }];
+    gh.says('merge pull', new GhFailure('no answer'));
+    gh.says('pull end', { status: 404, body: {} });
+    await merges.merge(pressed);
+    expect(() => merges.merge({ ...pressed, repository: 9 })).toThrow('merging');
+    await waitFor(() => {
+      expect(last()).toMatchObject({ is: 'merging', unanswered: { kind: 'not found' } });
+    });
+    expect(() => merges.merge({ ...pressed, number: 13 })).toThrow('merging');
+    await merges.merge({ ...pressed, repository: 9 });
+    await waitFor(() => {
+      expect(sent()).toHaveLength(2);
+    });
+  });
+
   it('asks nothing of a repository that is not there, or with no journal', () => {
     expect(() => merges.merge({ ...pressed, repository: 8 })).toThrow('not listed');
     vi.spyOn(work.journal, 'state').mockReturnValue('damaged');
@@ -371,11 +391,15 @@ describe('the press of the person', () => {
       ...{ pull: shown, way: 'squash', round: false, comesOut: 'not known' },
       ...{ toRead, required: ['Tests'], account: ME },
     });
-    for (const [name, comesOut] of [
-      ['v1.0.0', 'version'],
-      ['v1.0.0-beta.1', 'beta'],
-    ]) {
-      merged = [{ release: { is: 'nothing' } }, { release: { is: 'out', version: { name } } }];
+    const stable = { is: 'out', version: { name: 'v1.0.0' } };
+    const beta = { is: 'out', version: { name: 'v1.0.0-beta.1' } };
+    for (const [releases, comesOut] of [
+      [[{ is: 'nothing' }, { ...stable, byItsRun: true }], 'version'],
+      // It was made from another branch, and is the first that holds the last change.
+      [[stable, beta], 'beta'],
+      [[stable], 'not known'],
+    ] as const) {
+      merged = releases.map((release) => ({ release }));
       expect(await merges.look(pressed)).toMatchObject({ comesOut });
     }
     now = { ...now, waits: 'your ok, with no approval' };

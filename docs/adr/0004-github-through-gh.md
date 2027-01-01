@@ -68,10 +68,13 @@ Every answer under `/api/` has `cache-control: no-store`. Without it Chromium wr
 ### What was merged
 
 - **One more query for each repository, of 1 point, gives the last that were merged in the base branch**, what ran on each, and the 20 newest tags. It is read after what is open, and its cost lengthens the pause in the same way.
-- **A change is out when a tag holds its commit**, and not when its own run is green: a later release can hold one whose run failed. Only a name with a version in it counts. Whether a tag holds a commit is asked once for the two, since it never changes.
+- **A change is out when a tag holds its commit**, and not when its own run is green: a later release can hold one whose run failed. Only a name with a version in it counts. Whether a tag holds a commit is asked once for the two, since it never changes. For each change five tags are asked about in one reading, and the next one goes on from there.
+- **A tag alone does not say that the release went well**: it is pushed before the rest. When the run of a change failed, a later version brought it out only if it came out after that run. Otherwise the release failed half way, and the page says both things.
+- **That no version holds a change is said only when it is known**: every tag after it was asked about, and none was left out. In the same way, that no version is for everybody is said only when all the tags were read.
+- **A skipped run that began after another workflow is left out**: GitHub puts it on the last commit of the branch, whatever change it ran for.
 - **What became of a release follows from the workflow that the person chose in the profile** (`packages/core/src/release.ts`). When GitHub leaves something out, it is said not to be known.
 - **Nothing of it is on the disk**: GitHub has it all, also of what was merged elsewhere.
-- **What a merge will bring out is told before only with semantic-release**, by the type in the title, and only when the way is a squash. With the other ways the commits of the branch decide. The page says "usually", since a repository can have rules of its own.
+- **What a merge will bring out is told before only with semantic-release**, by the type in the title, and only when the way is a squash. With the other ways the commits of the branch decide. Whether it is a beta follows from what came out of the last ones merged there: a beta, if one of them is in a beta. A version for everybody can be made from another branch and hold them too, so it counts only when the run of one of them made it. The page says "usually", since a repository can have rules of its own.
 
 ### What comes next
 

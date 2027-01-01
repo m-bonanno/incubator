@@ -54,6 +54,8 @@ export interface MergedPull extends OpenIssue, Pick<OpenPull, 'author' | 'mine'>
 export interface LastVersions {
   readonly all?: Version;
   readonly beta?: Version;
+  /** None for everybody is among the newest, and older ones were not read. */
+  readonly allNotKnown?: true;
 }
 
 export interface RepositoryState {

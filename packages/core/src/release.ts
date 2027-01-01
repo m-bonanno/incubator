@@ -35,7 +35,7 @@ export interface Version {
 }
 
 /** As semantic versions have it: only those who ask for it get it. Before the numbers is a name. */
-export const isBeta = (name: string): boolean => /\d+\.\d+-/.test(name);
+export const isBeta = (name: string): boolean => /\d\.\d+-/.test(name);
 
 /** What GitHub tells of the release of one commit. */
 export interface ToldRelease {
@@ -44,7 +44,8 @@ export interface ToldRelease {
   /** The one that the merge started, of the workflow in the profile. */
   readonly run?:
     | {
-        readonly is: 'running' | 'ended' | 'failed' | 'cancelled';
+        /** `skipped`: it can be that of another change, which began on the same commit. */
+        readonly is: 'running' | 'ended' | 'failed' | 'cancelled' | 'skipped';
         readonly url: string;
         /** In milliseconds. */
         readonly began: number;
@@ -52,28 +53,72 @@ export interface ToldRelease {
         readonly ended: number;
       }
     | undefined;
-  /** Nothing was left out: what is not there is not there. */
+  /** No run was left out: one that is not there is not there. */
   readonly whole: boolean;
+  /** Without it, that no version holds it is not known. */
+  readonly versionKnown: boolean;
 }
 
 export type ReleaseState =
-  /** `hadFailed`: its own release failed, and a later one brought it out. */
-  | { readonly is: 'out'; readonly version: Version; readonly hadFailed?: true }
+  | {
+      readonly is: 'out';
+      readonly version: Version;
+      /** Its own release failed, and a later one brought it out. */
+      readonly hadFailed?: true;
+      /** It came out while its own release was at work. */
+      readonly byItsRun?: true;
+    }
   | { readonly is: 'at work'; readonly url: string; readonly since: number }
-  | { readonly is: 'failed'; readonly url: string; readonly at: number }
+  /** `version`: its tag was there already, and what had to follow is not known to have been done. */
+  | {
+      readonly is: 'failed';
+      readonly url: string;
+      readonly at: number;
+      readonly version?: Version;
+    }
   /** `nothing`: it ended, and no version holds the change. */
   | { readonly is: 'cancelled' | 'nothing'; readonly url: string }
   | { readonly is: 'not started' | 'by hand' | 'never' | 'not known' };
 
 /** A tag says it, and not the run of the change: a later release can hold one that failed. */
-export function releaseOf(release: Release, { version, run, whole }: ToldRelease): ReleaseState {
-  if (version) return { is: 'out', version, ...(run?.is === 'failed' && { hadFailed: true }) };
-  if (release.how !== 'by itself') return { is: release.how };
+export function releaseOf(
+  release: Release,
+  { version, run, whole, versionKnown }: ToldRelease,
+): ReleaseState {
+  if (version) {
+    const { at } = version;
+    const isLater = run !== undefined && at !== undefined && at > run.ended;
+    if (run?.is === 'failed') {
+      if (isLater) return { is: 'out', version, hadFailed: true };
+      return { is: 'failed', url: run.url, at: run.ended, version };
+    }
+    const byItsRun =
+      run !== undefined &&
+      at !== undefined &&
+      at >= run.began &&
+      (run.is === 'running' || !isLater);
+    return { is: 'out', version, ...(byItsRun && { byItsRun }) };
+  }
   if (run?.is === 'running') return { is: 'at work', url: run.url, since: run.began };
+  if (!versionKnown) return { is: 'not known' };
+  if (release.how !== 'by itself') return { is: release.how };
   if (run?.is === 'failed') return { is: 'failed', url: run.url, at: run.ended };
   if (run?.is === 'cancelled') return { is: 'cancelled', url: run.url };
-  if (!whole) return { is: 'not known' };
+  if (!whole || run?.is === 'skipped') return { is: 'not known' };
   return run ? { is: 'nothing', url: run.url } : { is: 'not started' };
+}
+
+/**
+ * What comes out of the branch of these. A version for everybody that holds one of them can be of
+ * another branch: only one that the own release of a change made says it of this one.
+ */
+export function makesOf(
+  merged: readonly { readonly release: ReleaseState }[],
+): 'beta' | 'version' | undefined {
+  const isOfBeta = ({ release }: { readonly release: ReleaseState }) =>
+    (release.is === 'out' || release.is === 'failed') && isBeta(release.version?.name ?? '');
+  if (merged.some(isOfBeta)) return 'beta';
+  return merged.some(({ release }) => 'byItsRun' in release) ? 'version' : undefined;
 }
 
 const SEMANTIC_RELEASE = /^(?:\.releaserc(?:\..+)?|release\.config\..+)$/;
@@ -92,13 +137,13 @@ export function comesOut(
   {
     releaseFiles,
     title,
-    last,
+    makes,
   }: {
     readonly releaseFiles: readonly string[];
     /** Not there when the merge keeps the commits as they are. */
     readonly title: string | undefined;
-    /** The name of the last version that came out of the same branch. */
-    readonly last: string | undefined;
+    /** What comes out of the branch, by `makesOf`. */
+    readonly makes: 'beta' | 'version' | undefined;
   },
 ): ComesOut {
   if (release.how !== 'by itself') return release.how;
@@ -107,6 +152,5 @@ export function comesOut(
     return 'not known';
   }
   if (breaking === undefined && !RELEASES.has(type)) return 'nothing';
-  if (last === undefined) return 'not known';
-  return isBeta(last) ? 'beta' : 'version';
+  return makes ?? 'not known';
 }

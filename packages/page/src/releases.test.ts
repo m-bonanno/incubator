@@ -2,13 +2,22 @@ import type { MergedPull, ReleaseState } from '@monster-oven/core';
 import { describe, expect, it } from 'vitest';
 import { facts } from '../../core/src/fixtures/facts.ts';
 import { added, AT, merged } from './fixtures/open.ts';
-import { expectedOf, lastFailed, lastMinutes, newsOf, replacedBy, shortOf } from './releases.ts';
+import {
+  expectedOf,
+  lastFailed,
+  lastMinutes,
+  newsOf,
+  otherMerge,
+  replacedBy,
+  shortOf,
+} from './releases.ts';
 
 const MINUTE = 60_000;
 const url = 'https://github.com/acme/shop/actions/runs/1';
-const out = (name: string, at = AT): ReleaseState => ({
+const out = (name: string, at = AT, byItsRun = true): ReleaseState => ({
   is: 'out',
   version: { name, url: `https://github.com/acme/shop/releases/tag/${name}`, at },
+  ...(byItsRun && { byItsRun }),
 });
 const atWork: ReleaseState = { is: 'at work', url, since: AT };
 const failed: ReleaseState = { is: 'failed', url, at: AT };
@@ -39,6 +48,18 @@ describe('what usually comes out of one that is merged', () => {
     ['a version', 'fix: a', [atWork, out('v1.0.0')], 'version'],
     ['nothing', 'docs: a', [atWork, out('v1.0.0')], 'nothing'],
     ['not known', 'fix: a', [atWork], 'not known'],
+    [
+      'a beta, also when a version of another branch holds the last one',
+      'fix: a',
+      [atWork, out('v1.0.0', AT, false), out('v1.0.0-beta.1')],
+      'beta',
+    ],
+    [
+      'not known, with a version of another branch alone',
+      'fix: a',
+      [out('v1.0.0', AT, false)],
+      'not known',
+    ],
   ])('is %s', (_, title, releases, what) => {
     const list = releases.map((release, at) => merged(9 - at, release, { title }));
     expect(expectedOf(shop(list), merged(9, atWork, { title }))).toBe(what);
@@ -90,10 +111,12 @@ describe('the last release', () => {
     expect(lastMinutes(shop([merged(9, atWork)]))).toBeUndefined();
   });
 
-  it('took at least a minute, and one that had failed does not count', () => {
+  it('took at least a minute, and only its own release counts', () => {
     expect(lastMinutes(shop([merged(8, out('v1.0.0', AT + 9), { at: AT })]))).toBe(1);
-    const late = { ...out('v1.0.0', AT + 90 * MINUTE), hadFailed: true } as ReleaseState;
+    const late = out('v1.0.0', AT + 90 * MINUTE, false);
     expect(lastMinutes(shop([merged(8, late, { at: AT })]))).toBeUndefined();
+    const own = merged(7, out('v1.0.0-beta.1', AT), { at: AT - 3 * MINUTE });
+    expect(lastMinutes(shop([merged(8, late, { at: AT }), own]))).toBe(3);
   });
 });
 
@@ -117,4 +140,16 @@ describe('the news of a repository', () => {
     expect(number([])).toBeUndefined();
     expect(newsOf(added(1, 'acme/shop'), AT, new Set())).toBeUndefined();
   });
+});
+
+it('waits for another merge of its repository, and for one elsewhere that GitHub tells of', () => {
+  const own = { repository: 1, number: 62 };
+  const merging = { is: 'merging', commit: 'made-up' } as const;
+  const lost = { ...merging, unanswered: { kind: 'not found' } } as const;
+  const same = { ...lost, repository: 1, number: 61 };
+  const elsewhere = { ...merging, repository: 2, number: 62 };
+  expect(otherMerge([{ ...merging, ...own }], own)).toBeUndefined();
+  expect(otherMerge([{ ...lost, repository: 2, number: 62 }], own)).toBeUndefined();
+  expect(otherMerge([same], own)).toBe(same);
+  expect(otherMerge([elsewhere], own)).toBe(elsewhere);
 });

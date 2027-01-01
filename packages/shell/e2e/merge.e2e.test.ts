@@ -1,4 +1,4 @@
-import type { Page } from 'playwright-core';
+import type { Locator, Page } from 'playwright-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   answered,
@@ -95,6 +95,8 @@ const station = (page: Page, name: string) =>
   page.getByRole('list', { name: 'Stazioni' }).getByRole('listitem', { name, exact: true });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const read = (page: Page) => button(page, 'Leggi, poi unisci: PR 200');
+const hasFocus = (one: Locator) =>
+  expect.poll(() => one.evaluate((its) => its === document.activeElement)).toBe(true);
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
 
 async function withShop(says: Scenario): Promise<{ app: OpenedApp; page: Page }> {
@@ -161,8 +163,7 @@ describe('the yes to a green pull request', () => {
       },
     ]);
     await button(page, 'Indietro').press('Enter');
-    const see = button(page, 'A che punto è: PR 200');
-    await expect.poll(() => see.evaluate((one) => one === document.activeElement)).toBe(true);
+    await hasFocus(button(page, 'A che punto è: PR 200'));
     expect(await station(page, 'Il tuo OK').innerText()).toContain('Nessuna PR aspetta te');
     await close(app);
 
@@ -182,7 +183,42 @@ describe('the yes to a green pull request', () => {
     await button(next, 'Indietro').press('Enter');
     await station(next, 'Unite e rilasciate').waitFor();
     expect(await heading(next, title).count()).toBe(0);
+    // Its card has nothing to press.
+    await hasFocus(heading(next, 'made-up-shop'));
     expect(await merges(again)).toEqual([]);
+  });
+
+  it('leaves the focus where the person is, when the release begins', async () => {
+    const pending = { status: 'pending', details: { uuid: 'made-up' } };
+    const open = { merged: false, head: { sha: commitOf('a') }, merge_commit_sha: null };
+    const { app, page } = await withShop(
+      github({
+        pulls: [pull()],
+        more: {
+          [MERGE]: { status: 202, body: pending },
+          [`${MERGE}/made-up`]: { body: pending },
+          [END]: { body: open },
+        },
+      }),
+    );
+    await read(page).press('Enter');
+    await button(page, 'Unisci senza approvazione').press('Enter');
+    await heading(page, 'Si sta unendo').waitFor();
+    await button(page, 'Indietro').press('Enter');
+    const see = (name: string) =>
+      station(page, name).getByRole('button', { name: 'A che punto è: PR 200', exact: true });
+    await hasFocus(see('Il tuo OK'));
+    await button(page, 'Nuova idea').focus();
+    await app.github.says(
+      github({
+        merged: [ours('IN_PROGRESS')],
+        more: { ...isMerged, [`${MERGE}/made-up`]: { body: { status: 'merged' } } },
+      }),
+    );
+    await see('Unite e rilasciate').waitFor();
+    await hasFocus(button(page, 'Nuova idea'));
+    expect(await merges(app)).toHaveLength(1);
+    await close(app);
   });
 
   it('says what GitHub answers when it does not merge it, and offers a repair of a release', async () => {

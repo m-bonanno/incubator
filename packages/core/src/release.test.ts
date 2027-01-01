@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { facts, workflow } from './fixtures/facts.ts';
 import type { Facts, Workflow } from './profile.ts';
-import { canRelease, comesOut, isBeta, releaseOf, supposeRelease } from './release.ts';
+import {
+  canRelease,
+  comesOut,
+  isBeta,
+  makesOf,
+  releaseOf,
+  supposeRelease,
+  type ReleaseState,
+} from './release.ts';
 
 const having = (workflows: Workflow[], change: Partial<Facts> = {}) =>
   facts({ workflows: { told: true, value: workflows }, ...change });
@@ -65,58 +73,131 @@ it.each([
   expect(isBeta(name)).toBe(is);
 });
 
+it('looks at a name of many numbers in no time', () => {
+  const before = Date.now();
+  expect(isBeta('9'.repeat(200_000))).toBe(false);
+  expect(Date.now() - before).toBeLessThan(500);
+});
+
 describe('the release of a change that was merged', () => {
   const byItself = { how: 'by itself', workflow: release.path } as const;
   const url = 'https://github.com/acme/made-up/actions/runs/1';
-  const run = (is: 'running' | 'ended' | 'failed' | 'cancelled') => ({
-    is,
-    url,
-    began: 1,
-    ended: 2,
+  const run = (is: 'running' | 'ended' | 'failed' | 'cancelled' | 'skipped') => ({
+    ...{ is, url, began: 10, ended: 20 },
   });
+  const all = { whole: true, versionKnown: true };
   const version = { name: 'v1.2.0-beta.3', url: 'https://github.com/acme/made-up/releases' };
 
   it('is out when a version has it, whatever its own run says', () => {
     for (const one of [run('running'), run('cancelled'), undefined]) {
-      expect(releaseOf(byItself, { version, run: one, whole: true })).toEqual({
+      expect(releaseOf(byItself, { version, run: one, ...all })).toEqual({
         is: 'out',
         version,
       });
     }
-    expect(releaseOf(byItself, { version, run: run('failed'), whole: true })).toEqual({
-      ...{ is: 'out', version, hadFailed: true },
+    expect(releaseOf({ how: 'never' }, { version, ...all })).toEqual({ is: 'out', version });
+  });
+
+  it('came out with a later one, when its own run failed before that version', () => {
+    const later = { ...version, at: 21 };
+    expect(releaseOf(byItself, { version: later, run: run('failed'), ...all })).toEqual({
+      ...{ is: 'out', version: later, hadFailed: true },
     });
-    expect(releaseOf({ how: 'never' }, { version, whole: true })).toEqual({ is: 'out', version });
+  });
+
+  it.each([undefined, 15, 20])(
+    'failed, when nothing says that the version is a later one: %s',
+    (at) => {
+      // The tag is pushed before the rest of a release, which can still fail.
+      const half = { ...version, ...(at !== undefined && { at }) };
+      expect(releaseOf(byItself, { version: half, run: run('failed'), ...all })).toEqual({
+        ...{ is: 'failed', url, at: 20, version: half },
+      });
+    },
+  );
+
+  it.each([
+    ['during it', 'ended', 15, true],
+    ['at its end', 'ended', 20, true],
+    ['while it is still at work', 'running', 99, true],
+    ['before it', 'ended', 9, undefined],
+    ['after it', 'ended', 21, undefined],
+    ['after it, when it was cancelled', 'cancelled', 21, undefined],
+  ] as const)('is of its own run when the version came out %s', (_, is, at, byItsRun) => {
+    const told = releaseOf(byItself, { version: { ...version, at }, run: run(is), ...all });
+    expect(told).toEqual({
+      ...{ is: 'out', version: { ...version, at } },
+      ...(byItsRun && { byItsRun }),
+    });
   });
 
   it('is what its run says, when no version has it', () => {
-    const is = (one: ReturnType<typeof run> | undefined, whole = true) =>
-      releaseOf(byItself, { run: one, whole });
-    expect(is(run('running'))).toEqual({ is: 'at work', url, since: 1 });
-    expect(is(run('failed'))).toEqual({ is: 'failed', url, at: 2 });
+    const is = (one: ReturnType<typeof run> | undefined) =>
+      releaseOf(byItself, { run: one, ...all });
+    expect(is(run('running'))).toEqual({ is: 'at work', url, since: 10 });
+    expect(is(run('failed'))).toEqual({ is: 'failed', url, at: 20 });
     expect(is(run('cancelled'))).toEqual({ is: 'cancelled', url });
     expect(is(run('ended'))).toEqual({ is: 'nothing', url });
     expect(is(undefined)).toEqual({ is: 'not started' });
   });
 
   it('is not known when GitHub did not tell all', () => {
-    expect(releaseOf(byItself, { whole: false })).toEqual({ is: 'not known' });
-    expect(releaseOf(byItself, { run: run('ended'), whole: false })).toEqual({ is: 'not known' });
-    expect(releaseOf(byItself, { run: run('failed'), whole: false })).toEqual({
-      ...{ is: 'failed', url, at: 2 },
-    });
+    const some = { ...all, whole: false };
+    expect(releaseOf(byItself, some)).toEqual({ is: 'not known' });
+    expect(releaseOf(byItself, { run: run('ended'), ...some })).toEqual({ is: 'not known' });
+    expect(releaseOf(byItself, { run: run('failed'), ...some })).toMatchObject({ is: 'failed' });
+  });
+
+  it('is not known when the version is not, unless it is still at work', () => {
+    const some = { ...all, versionKnown: false };
+    for (const one of [run('failed'), run('cancelled'), run('ended'), undefined]) {
+      expect(releaseOf(byItself, { run: one, ...some })).toEqual({ is: 'not known' });
+    }
+    for (const how of ['by hand', 'never'] as const) {
+      expect(releaseOf({ how }, some)).toEqual({ is: 'not known' });
+    }
+    expect(releaseOf(byItself, { run: run('running'), ...some })).toMatchObject({ is: 'at work' });
+  });
+
+  it('is not known when its only run was skipped', () => {
+    expect(releaseOf(byItself, { run: run('skipped'), ...all })).toEqual({ is: 'not known' });
   });
 
   it('is made by hand, or is none, as the profile says', () => {
-    expect(releaseOf({ how: 'by hand' }, { whole: true })).toEqual({ is: 'by hand' });
-    expect(releaseOf({ how: 'never' }, { whole: true })).toEqual({ is: 'never' });
+    expect(releaseOf({ how: 'by hand' }, all)).toEqual({ is: 'by hand' });
+    expect(releaseOf({ how: 'never' }, all)).toEqual({ is: 'never' });
+  });
+});
+
+describe('what a branch makes', () => {
+  const out = (name: string, more: object = {}): ReleaseState => ({
+    ...{ is: 'out', version: { name, url: 'https://made.up' }, ...more },
+  });
+  const own = { byItsRun: true } as const;
+  const failed = (name: string): ReleaseState => ({
+    ...{ is: 'failed', url: 'https://made.up', at: 1, version: { name, url: 'https://made.up' } },
+  });
+
+  it.each<[string, readonly ReleaseState[], string | undefined]>([
+    ['betas, when one of them is', [out('v1.0.0', own), out('v1.0.0-beta.3')], 'beta'],
+    ['betas, when one was half done', [out('v1.0.0', own), failed('v1.1.0-beta.1')], 'beta'],
+    ['versions, when a run of its own made one', [out('v1.1.0'), out('v1.0.0', own)], 'version'],
+    // One of another branch can hold it too.
+    [
+      'not known, when no run of its own did',
+      [out('v1.0.0'), { is: 'nothing', url: '' }],
+      undefined,
+    ],
+    ['not known, with nothing out', [{ is: 'not known' }], undefined],
+  ])('is %s', (_, releases, makes) => {
+    expect(makesOf(releases.map((release) => ({ release })))).toBe(makes);
   });
 });
 
 describe('what comes out of a merge, before it', () => {
   const byItself = { how: 'by itself', workflow: release.path } as const;
   const told = (title: string | undefined, releaseFiles = ['.releaserc.json']) =>
-    comesOut(byItself, { releaseFiles, title, last: 'v1.0.0-beta.2' });
+    comesOut(byItself, { releaseFiles, title, makes: 'beta' });
 
   it.each([
     ['feat: made up', 'beta'],
@@ -130,11 +211,11 @@ describe('what comes out of a merge, before it', () => {
   });
 
   it.each([
-    ['a version', 'v1.0.0', 'fix: a', 'version'],
+    ['a version', 'version', 'fix: a', 'version'],
     ['not known', undefined, 'fix: a', 'not known'],
     ['nothing', undefined, 'docs: a', 'nothing'],
-  ])('is %s when the last one was %s, for %s', (_, last, title, what) => {
-    expect(comesOut(byItself, { releaseFiles: ['.releaserc'], title, last })).toBe(what);
+  ] as const)('is %s when the branch makes: %s, for %s', (_, makes, title, what) => {
+    expect(comesOut(byItself, { releaseFiles: ['.releaserc'], title, makes })).toBe(what);
   });
 
   it('is not known when nothing says how the title is read', () => {
@@ -145,7 +226,7 @@ describe('what comes out of a merge, before it', () => {
   });
 
   it('is by hand, or never, as the profile says', () => {
-    const any = { releaseFiles: [], title: 'fix: a', last: undefined };
+    const any = { releaseFiles: [], title: 'fix: a', makes: undefined };
     expect(comesOut({ how: 'by hand' }, any)).toBe('by hand');
     expect(comesOut({ how: 'never' }, any)).toBe('never');
   });

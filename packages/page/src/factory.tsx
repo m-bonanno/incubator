@@ -101,6 +101,11 @@ export function Factory(props: FactoryProps) {
   useEffect(() => {
     if (gone > 0) add.current?.focus();
   }, [gone]);
+  // A card that gets its button later would take the focus from where the person is by then.
+  const [came, setCame] = useState<'now' | 'to a card' | 'to none'>('now');
+  useEffect(() => {
+    setCame(document.activeElement === document.body ? 'to none' : 'to a card');
+  }, []);
   const known = state !== undefined && state.unreadable === undefined;
   const all = known ? state.repositories : [];
   const names = namesOf(all);
@@ -117,6 +122,7 @@ export function Factory(props: FactoryProps) {
   );
   const backTo = typeof back === 'object' ? back : undefined;
   const ofPull = backTo && 'pull' in backTo ? backTo.pull : undefined;
+  const ofGone = ofPull && came === 'to none';
   const ofIssue = backTo && !('pull' in backTo) ? backTo : undefined;
   const running = {
     runs,
@@ -189,7 +195,7 @@ export function Factory(props: FactoryProps) {
               // The notice that the person came from can be gone.
               focused={back === one.id || (back === 'trial' && !tried)}
               ideaFocused={back === 'idea'}
-              titleFocused={back === 'added'}
+              titleFocused={back === 'added' || ofGone === true}
               onIdea={props.onNewIdea}
               onProfile={onProfile}
               onChecks={onChecks}
@@ -239,7 +245,7 @@ export function Factory(props: FactoryProps) {
               wide={wide}
               running={running}
               merging={{
-                ...{ merges: state.merges, focused: ofPull },
+                ...{ merges: state.merges, focused: came === 'now' ? ofPull : undefined },
                 ...{ onOpen: props.onPull, onRules: onProfile },
               }}
               waiting={{

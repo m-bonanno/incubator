@@ -23,6 +23,11 @@ interface Of {
 const namesOf = (state: Extract<PullState, { is: 'red' }>) =>
   state.failed.map(({ name }) => name).join(', ');
 
+const noAnswer = ({ merge: { stop: say } }: Words): Stop => ({
+  ...{ title: say.noAnswer, lines: [say.noAnswerText] },
+  button: { label: say.again, does: 'again' },
+});
+
 function stateStop(words: Words, { url, base, pull }: Of): Stop {
   const { stop: say, seeGitHub } = words.merge;
   const again = { label: say.checksAgain, does: 'again' } as const;
@@ -45,6 +50,7 @@ function stateStop(words: Words, { url, base, pull }: Of): Stop {
     case 'unknown':
       return { title: say.notKnown, lines: [say.notKnownText(why ?? '')], button: again };
     default:
+      if (conflict === 'not known yet') return noAnswer(words);
       return { title: say.otherState, lines: [say.otherStateText], button: again };
   }
 }
@@ -105,13 +111,13 @@ export function stopOf(words: Words, trouble: MergeTrouble, of: Of): Stop {
     case 'GitHub':
       return { title: say.blocked, lines: [say.blockedText], link: onGitHub };
     case 'an answer of GitHub':
-      return { title: say.noAnswer, lines: [say.noAnswerText], button: again };
+      return noAnswer(words);
     case 'who can write':
       return { title: say.cannotWrite, lines: [say.cannotWriteText(repository)] };
     case 'refused': {
       const said = trouble.said === undefined ? [] : [say.refusedSaid(trouble.said)];
       return {
-        ...{ title: say.refused, lines: [say.refusedText(repository), ...said, say.refusedThen] },
+        ...{ title: say.refused, lines: [...said, say.refusedThen] },
         link: onGitHub,
       };
     }

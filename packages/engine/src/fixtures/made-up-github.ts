@@ -316,6 +316,7 @@ export function mergedReply(
   base: string,
   all: readonly MadeUpMerged[],
   tags: readonly MadeUpTag[] = [],
+  allTags = tags.length,
 ): Replies {
   const url = `https://github.com/${nameOf(one)}`;
   return {
@@ -365,6 +366,7 @@ export function mergedReply(
               ),
             },
             refs: {
+              totalCount: allTags,
               nodes: tags.map(({ name, commit, at, annotated }) => {
                 const target = { oid: commit, committedDate: at };
                 return { name, target: annotated ? { oid: 'f'.repeat(40), target } : target };

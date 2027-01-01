@@ -65,10 +65,14 @@ export const mergeItalian: MergeWords = {
 
   out: {
     beta: 'Se la unisci, di solito esce una beta',
-    betaFor: (all) =>
-      all === undefined
+    betaFor: (all) => {
+      if (all === 'not known') {
+        return 'Una beta è per chi vuole provarla. Per darla a tutti serve un altro tuo sì, dopo.';
+      }
+      return all === undefined
         ? 'Una beta è per chi vuole provarla. Una versione per tutti non è ancora uscita: per farla serve un altro tuo sì, dopo.'
-        : `Una beta è per chi vuole provarla. Tutti gli altri restano sulla ${all}. Per darla a tutti serve un altro tuo sì, dopo.`,
+        : `Una beta è per chi vuole provarla. Tutti gli altri restano sulla ${all}. Per darla a tutti serve un altro tuo sì, dopo.`;
+    },
     byGitHub: (last) =>
       `La fa GitHub, da sola. Il numero si sa quando esce${last === undefined ? '.' : `: l'ultima è la ${last}.`}`,
     usually: (repository) => `«Di solito», perché ${repository} può avere regole sue.`,
@@ -88,6 +92,8 @@ export const mergeItalian: MergeWords = {
     neverFor: (repository) => `In ${repository} non escono versioni.`,
     lastFailed: (repository, pull) =>
       `L'ultimo rilascio di ${repository} è fallito, e la PR ${String(pull)} non è ancora in nessuna versione. Se questo riesce, porta anche quella. Se il guasto c'è ancora, può fallire anche questo.`,
+    lastHalf: (repository) =>
+      `L'ultimo rilascio di ${repository} è fallito a metà. Se il guasto c'è ancora, può fallire anche questo.`,
     seeFailed: 'Vedi il rilascio fallito',
     yourYes: 'Basta il tuo sì',
     yourYesText:
@@ -169,7 +175,6 @@ export const mergeItalian: MergeWords = {
     cannotWrite: 'Il tuo account non può unirla',
     cannotWriteText: (repository) => `Aspetta qualcuno che può scrivere in ${repository}.`,
     refused: "GitHub non l'ha unita",
-    refusedText: (repository) => `Una regola di ${repository} non lo permette da qui.`,
     refusedSaid: (said) => `GitHub risponde, in inglese: «${said}».`,
     refusedThen: 'Aprila su GitHub: se lì si può unire, il pulsante è in fondo alla pagina.',
     unreachable: 'GitHub non si raggiunge',
@@ -214,6 +219,7 @@ export const mergeItalian: MergeWords = {
     never: 'Finita: qui non escono versioni',
     betaFailed: 'Beta non uscita',
     versionFailed: 'Versione non uscita',
+    half: 'Rilascio fallito a metà',
     failedText: (at) => `È unita, ma il rilascio è fallito ${when(at)}`,
     seeFailed: 'Vedi che cosa fare',
     toRelease: 'Da rilasciare',
@@ -226,6 +232,8 @@ export const mergeItalian: MergeWords = {
 
   release: {
     merging: 'Si sta unendo',
+    freeIt: (repository) =>
+      `Finché non si sa, in ${repository} non si uniscono altre PR da qui. Negli altri repository sì. Se resta così, per esempio perché ${repository} non c'è più o il tuo account non ci entra più, togli ${repository} da Monster Oven: su GitHub non cambia niente.`,
     steps: 'I passi',
     merged: 'Unita',
     into: (branch) => `In «${branch}»`,
@@ -240,6 +248,7 @@ export const mergeItalian: MergeWords = {
     replaced: 'Sostituito',
     cancelled: 'Annullato',
     notOut: 'Non uscita',
+    isHalf: 'A metà',
     notStarted: 'Non partito',
     notKnown: 'Non si sa',
     at: when,
@@ -259,7 +268,7 @@ export const mergeItalian: MergeWords = {
     betaIsOut: 'La beta è fuori',
     versionIsOut: 'La versione è fuori',
     betaText: (version, all) =>
-      `È la ${version}, per chi vuole provarla. ${all === undefined ? 'Una versione per tutti non è ancora uscita.' : `Tutti gli altri restano sulla ${all}.`} Per darla a tutti serve un altro tuo sì, dopo.`,
+      `È la ${version}, per chi vuole provarla. ${all === 'not known' ? '' : all === undefined ? 'Una versione per tutti non è ancora uscita. ' : `Tutti gli altri restano sulla ${all}. `}Per darla a tutti serve un altro tuo sì, dopo.`,
     versionText: (version) => `È la ${version}, ed è per tutti.`,
     hadFailed: (version) =>
       `Il suo rilascio era fallito, ma la modifica è uscita con uno dopo: è nella ${version}. Non c'è altro da fare.`,
@@ -269,6 +278,9 @@ export const mergeItalian: MergeWords = {
       if (all === undefined) return beta === undefined ? '' : `In prova resta la ${beta}.`;
       return `Per tutti resta la ${all}${beta === undefined ? '.' : `, in prova resta la ${beta}.`}`;
     },
+    half: 'Il suo rilascio è fallito a metà',
+    halfText: (version) =>
+      `La ${version} è già su GitHub, ma può mancare qualcosa, come i file da scaricare.`,
     notLost: 'La modifica è unita e non si perde: puoi occupartene con calma.',
     over: "È unita, e non c'è altro da aspettare",
     nothingText: 'Il rilascio è finito, e da questa modifica non è uscita nessuna versione.',
@@ -289,6 +301,8 @@ export const mergeItalian: MergeWords = {
     openRun: 'Apri il rilascio su GitHub',
     thenIdea:
       'Se fallisce di nuovo serve una correzione. «Nuova idea» si apre con il collegamento al rilascio fallito: diventa una issue per Claude.',
+    afterHalf:
+      'Guarda su GitHub che cosa è mancato. Rifarlo partire può non bastare, perché la versione c’è già. «Nuova idea» si apre con il collegamento al rilascio fallito: diventa una issue per Claude.',
     idea: 'Nuova idea',
     ideaText: (pull, url) => `Il rilascio della PR ${String(pull)} è fallito: ${url}`,
     whatIsOut: 'Che cosa è uscito',
@@ -310,6 +324,9 @@ export const mergeItalian: MergeWords = {
     seeOut: 'Vedi che cosa è uscito',
     betaNotOut: (repository) => `La beta di ${repository} non è uscita`,
     versionNotOut: (repository) => `La versione di ${repository} non è uscita`,
+    half: (repository) => `Il rilascio di ${repository} è fallito a metà`,
+    isInHalf: (pull, title, version) =>
+      `La PR ${String(pull)}, «${title}», è nella ${version}, ma può mancare qualcosa.`,
     notIn: (pull, title) =>
       `La PR ${String(pull)}, «${title}», è unita ma non è ancora in nessuna versione.`,
   },

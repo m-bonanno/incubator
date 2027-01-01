@@ -39,7 +39,11 @@ export function mergedWords(words: Words, pull: Merged): Said {
     }
     case 'failed':
       return {
-        label: makesBetas(repository) ? say.betaFailed : say.versionFailed,
+        label: release.version
+          ? say.half
+          : makesBetas(repository)
+            ? say.betaFailed
+            : say.versionFailed,
         why: say.failedText(release.at),
         ...{ chip: 'red', see: say.seeFailed, isBad: true },
       };
