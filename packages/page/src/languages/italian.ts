@@ -106,6 +106,8 @@ export const italian: Words = {
     onGitHub: 'Apri su GitHub',
     whenRed:
       'Se una è rossa, aprila su GitHub: lì vedi cosa ha stampato il controllo, e puoi farlo ripartire, correggerla o chiuderla. Per ora Monster Oven non la corregge da solo.',
+    whenNotStarted:
+      'Se un controllo non parte entro qualche minuto, guarda perché su GitHub: da solo potrebbe non partire mai.',
     mergeThere: 'Per ora le unisci tu, su GitHub.',
     waits: {
       'its author': 'È una bozza: aspetta chi la scrive',

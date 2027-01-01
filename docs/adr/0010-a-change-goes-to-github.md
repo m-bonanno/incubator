@@ -48,22 +48,26 @@ The card of the work goes from Work to Checks, with a link. When the pull reques
 
 ## What was tried
 
-**Only with a made-up GitHub**, which refuses as the schema of the real one says. Nothing was written on the real one.
+With a made-up GitHub, which refuses as the schema of the real one says:
 
 - The program was killed at each of its 25 steps, which are its calls, before and after, and the reading of the files. Each time there was one branch, one commit and one pull request at the end. With the repository taken off meanwhile, nothing more was made.
 - The same with the answer of each of the three lost, and with the journal lost.
 - A branch with the commit of somebody else, with one file more, or with a commit after ours: nothing was written.
-- On the real one, read only: the tree and the files of a commit, and a branch with its pull requests, closed ones too.
+
+With the real one, in a private trial repository, with the three acts of this program and a made-up change:
+
+- The program was killed after the branch, before the commit, after the commit and after the pull request. At the end there was one of each.
+- The author of the commit is the account of `gh`. GitHub is its committer, and signs it: "Verified".
+- The tree of the commit is the one that was worked out here, to the last byte.
+- Each act asked twice was refused the second time. A refused commit answers with status 200, no commit and `errors`: `STALE_DATA` when the branch has moved.
+- A write took from 4 to 20 seconds. After 30 there is no answer, and GitHub is asked what it has.
 
 ## To see in the first real run
 
-These can be known only by writing. The owner is there for them.
-
-- Who is the author of the commit, and whether GitHub signs it.
-- That the files of the commit have the fingerprints that were worked out here.
-- The words and the `type` of a refusal: a rule of the branch, a branch that has moved, an account that cannot write.
+- The whole way in the window, with a real turn of Claude.
+- That the checks start for a pull request that is opened this way. In the trial repository no workflow has ever started, not for a push either.
+- The words of a refusal for a rule of the branch, or for an account that cannot write.
 - How large a commit GitHub takes in one call. A small issue is at most 10 files and 400 lines.
-- That the checks start for a pull request that is opened this way.
 
 ## Consequences
 

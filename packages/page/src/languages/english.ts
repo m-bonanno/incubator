@@ -128,6 +128,8 @@ export const english = {
     onGitHub: 'Open on GitHub',
     whenRed:
       'When one is red, open it on GitHub: there you see what the check printed, and can run it again, put it right or close it. For now Monster Oven does not put it right by itself.',
+    whenNotStarted:
+      'When a check has not started after a few minutes, look at why on GitHub: it may never start by itself.',
     mergeThere: 'For now you merge them yourself, on GitHub.',
     /** What is still missing when its checks are over. */
     waits: {

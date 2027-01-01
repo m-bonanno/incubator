@@ -143,4 +143,14 @@ describe('the stations', () => {
     expect(withPulls(red(1), red(2)).match(/Se una è rossa, aprila su GitHub/g)).toHaveLength(1);
     expect(withPulls(pull(1))).not.toContain('Se una è rossa');
   });
+
+  it('say what to do when a check never starts, once and only then', () => {
+    const waiting = (n: number, running: string[], notStarted: string[]) =>
+      pull(n, { state: { is: 'waiting', running, notStarted } });
+    const withPulls = (...pulls: ReturnType<typeof waiting>[]) =>
+      factory({ repositories: [added(1, 'acme/shop', { open: open([], pulls) })] }).checks;
+    const two = withPulls(waiting(1, [], ['test']), waiting(2, ['lint'], ['test']));
+    expect(two.match(/Se un controllo non parte/g)).toHaveLength(1);
+    expect(withPulls(waiting(1, ['test'], []))).not.toContain('Se un controllo non parte');
+  });
 });
