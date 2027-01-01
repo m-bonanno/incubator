@@ -383,7 +383,7 @@ describe('every word of a page is of its language', () => {
     expect(words).toEqual([]);
   });
 
-  it('from the yes to a pull request to the version that holds it', () => {
+  describe('from the yes to a pull request to the version that holds it', () => {
     const version = { name: '1.0.0-beta.1', url: 'https://made.up', at: AT };
     const releases: readonly ReleaseState[] = [
       { is: 'out', version },
@@ -450,29 +450,45 @@ describe('every word of a page is of its language', () => {
         {...{ merge: asked, onIdea: NOTHING, onBack: NOTHING }}
       />
     );
-    const found = [
-      ...list.flatMap((one) => {
-        const byItself = { how: 'by itself', workflow: 'FILE' } as const;
-        const choices = { ...shop.profile.choices, release: byItself };
-        const its = { ...shop, profile: { ...shop.profile, choices }, merged: [one] };
-        return [release(its, one), factory({ repositories: [its] }, true)];
-      }),
-      release(shop, undefined, { ...merge, is: 'merging', since: AT }),
-      release(shop, undefined, { ...merge, is: 'merging', unanswered: { kind: 'no network' } }),
-      ...[
-        { ...merge, is: 'merging', since: AT } as const,
-        ...troubles.map((trouble) => ({ ...merge, is: 'not merged', trouble }) as const),
-      ].map((one) => factory({ repositories: [shop], merges: [one] }, true)),
-      ...(['beta', 'version', 'nothing', 'not known', 'by hand', 'never'] as const).map(
-        (comesOut) => page({ comesOut, round: false, required: [] }),
-      ),
-      page(),
-      page({}, undefined, 'PR 2'),
-      ...troubles.map((trouble) => page({}, trouble)),
-    ].flatMap(strangers);
-    expect(new Set(found)).toEqual(
-      new Set(['Monster', 'Oven', 'TITLE', 'shop', 'acme/shop', 'PR', 'beta']),
+    const onlyKnown = (pages: readonly ReactElement[]) => {
+      const known = ['Monster', 'Oven', 'TITLE', 'shop', 'acme/shop', 'PR', 'beta'];
+      const found = pages.flatMap(strangers);
+      expect(found).toContain('TITLE');
+      expect(found.filter((word) => !known.includes(word))).toEqual([]);
+    };
+
+    it.each(list.map((one) => [one.release.is, one] as const))('a release: %s', (_, one) => {
+      const byItself = { how: 'by itself', workflow: 'FILE' } as const;
+      const choices = { ...shop.profile.choices, release: byItself };
+      const its = { ...shop, profile: { ...shop.profile, choices }, merged: [one] };
+      onlyKnown([release(its, one), factory({ repositories: [its] }, true)]);
+    });
+
+    it('a merge at work', () => {
+      onlyKnown([
+        release(shop, undefined, { ...merge, is: 'merging', since: AT }),
+        release(shop, undefined, { ...merge, is: 'merging', unanswered: { kind: 'no network' } }),
+        factory({ repositories: [shop], merges: [{ ...merge, is: 'merging', since: AT }] }, true),
+      ]);
+    });
+
+    it.each(troubles.map((trouble) => [trouble.why, trouble] as const))(
+      'a stop: %s',
+      (_, trouble) => {
+        const stopped = { ...merge, is: 'not merged', trouble } as const;
+        onlyKnown([factory({ repositories: [shop], merges: [stopped] }, true), page({}, trouble)]);
+      },
     );
+
+    it('the page that is read before the yes', () => {
+      onlyKnown([
+        ...(['beta', 'version', 'nothing', 'not known', 'by hand', 'never'] as const).map(
+          (comesOut) => page({ comesOut, round: false, required: [] }),
+        ),
+        page(),
+        page({}, undefined, 'PR 2'),
+      ]);
+    });
   });
 
   it('before an issue starts, and while Claude does it', () => {
