@@ -29,7 +29,11 @@ function pretend(
       body: pages[variables.after ?? 'first'],
     });
   });
-  const gh: Gh = { ask, close: () => undefined };
+  const gh: Gh = {
+    ask,
+    fetch: () => Promise.reject(new Error('not asked')),
+    close: () => undefined,
+  };
   return { gh, ask };
 }
 

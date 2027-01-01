@@ -29,6 +29,7 @@ It runs on your computer, with the Claude Code and the GitHub sign-in you alread
 | [ADR 0003](./docs/adr/0003-the-engine-the-page-and-the-window.md) | How the engine, the page and the window hold together     |
 | [ADR 0004](./docs/adr/0004-github-through-gh.md)                  | How GitHub is read, through `gh`                          |
 | [ADR 0005](./docs/adr/0005-the-journal.md)                        | How nothing is lost, or done twice, after a stop          |
+| [ADR 0006](./docs/adr/0006-a-session-in-its-container.md)         | How a session is kept in its container                    |
 | [How we work](./docs/development/git-flow.md)                     | Branches, reviews, releases                               |
 
 ## Develop
@@ -40,7 +41,7 @@ npm ci
 npm start
 ```
 
-The first start downloads Electron. `npm run gates` runs every check; its last tests open and close real windows by themselves. They use a stand-in for `gh`: only `npm run test:github` reads the real GitHub, with your sign-in.
+The first start downloads Electron. `npm run gates` runs every check; its last tests open and close real windows by themselves. They use a stand-in for `gh`: only `npm run test:github` reads the real GitHub, with your sign-in. `npm run test:container` tries the real container of a session, on Windows with an up to date WSL, and nobody signed in.
 
 ### Ubuntu 24.04 and later
 

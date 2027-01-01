@@ -1,0 +1,24 @@
+# What a session runs in: docs/adr/0006-a-session-in-its-container.md.
+# Each version is fixed, and is raised once what changed has been read.
+FROM docker.io/library/node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6
+
+RUN apt-get update -qq \
+  && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ca-certificates git nftables \
+  && rm -rf /var/lib/apt/lists/* \
+  && useradd --system --no-create-home --shell /usr/sbin/nologin door
+
+RUN npm install --global --no-fund --no-audit --loglevel=error @anthropic-ai/claude-code@2.1.358
+
+# As its authors install it. Its own updates stay off: they would change what a session follows.
+RUN git clone --quiet https://github.com/eai-org/agent-toolkit.git /opt/agent-toolkit \
+  && git -C /opt/agent-toolkit checkout --quiet 03361312b6c7b2e65e82ea04149956648260cd03 \
+  && HOME=/opt/person /opt/agent-toolkit/install.sh --no-auto-update \
+  && test -f /opt/person/.claude/skills/grill-me/SKILL.md \
+  && chmod -R a+rX /opt/person
+
+WORKDIR /opt/monster-oven
+RUN npm install --omit=optional --no-fund --no-audit --loglevel=error \
+  @anthropic-ai/claude-agent-sdk@0.3.358 zod@4.6.7
+COPY . .
+
+ENTRYPOINT ["/bin/sh", "/opt/monster-oven/begin.sh"]

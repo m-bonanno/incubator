@@ -12,7 +12,11 @@ export async function startActingEngine(options: Omit<Acting, 'dataDir'>): Promi
   const { port, secret, stopped } = await startEngine({
     pageDir,
     dataDir,
-    gh: { ask: () => Promise.reject(new Error('made up')), close: () => undefined },
+    gh: {
+      ask: () => Promise.reject(new Error('made up')),
+      fetch: () => Promise.reject(new Error('made up')),
+      close: () => undefined,
+    },
     journal,
   });
   process.parentPort.postMessage({ port, secret });

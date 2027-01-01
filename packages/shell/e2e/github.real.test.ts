@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { pullState, type Facts } from '@monster-oven/core';
 import { createGh, ghEnv } from '@monster-oven/engine';
 import { afterEach, expect, it } from 'vitest';
+import * as calls from '../../engine/src/calls.ts';
 import type { Gh } from '../../engine/src/gh.ts';
 import { readOpen } from '../../engine/src/read-open.ts';
 import { readProfile, type Ids } from '../../engine/src/read-profile.ts';
@@ -62,6 +63,25 @@ it('lists every repository of the account, those of its organisations too', asyn
   expect(mine.size).toBe(ids?.length);
   expect(ofOrganisations?.length).toBeGreaterThan(0);
   expect(ofOrganisations?.filter((id) => !mine.has(Number(id))).length).toBe(0);
+});
+
+it('gives the files of a repository, as a session reads them', async () => {
+  const gh = createGh({
+    env: ghEnv(process.env, process.platform),
+    cwd: await newFolder(),
+    platform: process.platform,
+  });
+  const { body } = await gh.ask({
+    name: 'this',
+    args: ['api', '--include', 'repos/m-bonanno/monster-oven'],
+  });
+  const files = await gh.fetch(calls.files((body as { id: number }).id, 'develop'));
+  expect([files[0], files[1]]).toEqual([0x1f, 0x8b]);
+  expect(files.length).toBeGreaterThan(100_000);
+  await expect(gh.fetch(calls.files((body as { id: number }).id, 'not-there'))).rejects.toThrow(
+    'not found',
+  );
+  gh.close();
 });
 
 it('is signed out with an empty configuration', async () => {

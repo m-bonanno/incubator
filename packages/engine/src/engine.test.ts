@@ -61,7 +61,7 @@ function tryToConnect(host: string, port: number): Promise<string> {
 let pageDir: string;
 let dataDir: string;
 let engines: Engine[];
-const gh = { ask: vi.fn<Gh['ask']>(), close: vi.fn<Gh['close']>() };
+const gh = { ask: vi.fn<Gh['ask']>(), fetch: vi.fn<Gh['fetch']>(), close: vi.fn<Gh['close']>() };
 
 const mineOf = (...nodes: object[]): GitHubAnswer => ({
   status: 200,

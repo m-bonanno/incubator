@@ -22,6 +22,7 @@
     "test:coverage": "vitest run --project unit --coverage",
     "test:app": "npm run build && vitest run --project app",
     "test:github": "npm run build && vitest run --project github",
+    "test:container": "vitest run --project container",
     "gates": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run test:app"
   },
   "lint-staged": {

@@ -22,11 +22,11 @@ The owner chose one delivery with everything in it ([decision 19](./decisions.md
 The rules it follows: [the flow](./flow.md).
 
 - 🟡 Add a repository, and check that it has what the flow needs. Today: it is added with a profile that the owner confirms. Its open issues and PRs are read about every minute. Its rules are read again within five minutes, and when they have changed the owner is asked to confirm them again ([issue 12](https://github.com/m-bonanno/monster-oven/issues/12)). What the flow needs is not checked yet ([issue 22](https://github.com/m-bonanno/monster-oven/issues/22))
-- ⬜ Start, stop and resume a session in a worktree of its own
+- 🟡 Start, stop and resume a session in a worktree of its own. Today: a session starts, stops and is taken up again in a closed container of its own, where it can only read its repository ([ADR 0006](../adr/0006-a-session-in-its-container.md)). Nothing in the app starts one yet, and a whole turn with Claude in there was not seen: it needs the owner's sign-in
 - ⬜ An idea becomes one or more issues, through an interview ([issue 32](https://github.com/m-bonanno/monster-oven/issues/32))
 - ⬜ A queue that takes the next marked issue
 - ⬜ Questions and answers
-- 🟡 A journal, so that nothing is lost when the program or the computer stops: the app starts with it, and says so when it cannot be used. It is proven with made-up acts only: the first real one comes with [issue 14](https://github.com/m-bonanno/monster-oven/issues/14) ([ADR 0005](../adr/0005-the-journal.md))
+- 🟡 A journal, so that nothing is lost when the program or the computer stops: the app starts with it, and says so when it cannot be used. Its first real acts are the start and the stop of a session, which the app does not use yet ([ADR 0005](../adr/0005-the-journal.md))
 - ⬜ Merge what the owner approved, one or several
 - ⬜ An issue for what breaks after a merge
 
@@ -55,7 +55,6 @@ The rules it follows: [the flow](./flow.md).
 - **How many sessions at once.** The owner named three repositories together. On their computer, more than two sessions that run test suites together made the suites fail from the load. Leaning on each repository's CI for the heavy suites may lift that: to be measured.
 - **How the phone reaches the page**: a private network app, free for one person, is the likely way. Not tried.
 - **Whether it can be given to others as it is**, each with their own Claude plan: Anthropic's page can be read both ways ([ADR 0001](../adr/0001-a-program-on-the-computer.md#consequences)). To be asked of Anthropic before section 4.
-- **What closing the window does once sessions run.** Today it ends everything. To be settled in [issue 14](https://github.com/m-bonanno/monster-oven/issues/14), the first where work starts by itself.
 - **Whether the owner can say "it is not private" of what a session at work writes for the public**, as they can for an idea ([decision 52](./decisions.md)). To be settled in [issue 16](https://github.com/m-bonanno/monster-oven/issues/16), before a session's work is published.
 - **How a repository receives the shared rules**: copied in by a pull request, or read from here.
-- **How a session keeps its own Claude Code state in the closed environment**, so sessions do not share one `/root/.claude` (settings, hooks, skills, transcripts) — a config directory per session, with at most the sign-in in common — and whether a session gets its own clone or a bind-mounted worktree. Left by [ADR 0002](../adr/0002-a-closed-environment-on-windows.md), to try before sessions start.
+- **In what a session works**: a clone of its own, or a worktree that the program puts in its container. Left by [ADR 0006](../adr/0006-a-session-in-its-container.md), for the rest of [issue 14](https://github.com/m-bonanno/monster-oven/issues/14): a session that only reads does not need it.

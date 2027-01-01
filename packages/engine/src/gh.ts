@@ -10,6 +10,8 @@ export interface Answer {
 
 export interface Gh {
   ask(call: Call): Promise<Answer>;
+  /** What GitHub gives as a file. */
+  fetch(call: Call): Promise<Buffer | 'too large'>;
   close(): void;
 }
 
@@ -29,7 +31,7 @@ export class GhFailure extends Error {
 
 interface Ended {
   readonly code: number | null;
-  readonly stdout: string;
+  readonly stdout: Buffer;
   readonly stderr: string;
 }
 
@@ -82,15 +84,20 @@ function whyNoAnswer({ code, stderr }: Ended, platform: NodeJS.Platform): Failur
   return /^failed to create root command/m.test(stderr) ? 'bad configuration' : 'no network';
 }
 
+/** A session is not given more than this to read. */
+const MOST_BYTES = 300 * 1024 * 1024;
+const FETCH_MS = 5 * 60_000;
+
 /** GitHub answered when the first line is that of HTTP, whatever the exit code. */
 function read(ended: Ended, platform: NodeJS.Platform): Answer {
   if (ended.code === 4) throw new GhFailure('signed out');
-  const [, first] = /^HTTP\/\S+ (\d{3})/.exec(ended.stdout) ?? [];
+  const stdout = ended.stdout.toString();
+  const [, first] = /^HTTP\/\S+ (\d{3})/.exec(stdout) ?? [];
   if (first === undefined) throw new GhFailure(whyNoAnswer(ended, platform));
   const status = Number(first);
   if (status === 401) throw new GhFailure('refused');
 
-  const [head = '', ...rest] = ended.stdout.split(/\r?\n\r?\n/);
+  const [head = '', ...rest] = stdout.split(/\r?\n\r?\n/);
   const headers = new Map(
     head
       .split(/\r?\n/)
@@ -106,6 +113,26 @@ function read(ended: Ended, platform: NodeJS.Platform): Answer {
   return { status, headers, body: json.body };
 }
 
+/** The same, for an answer that is not text when it is good. */
+function readFile(
+  ended: Ended,
+  platform: NodeJS.Platform,
+  mostBytes: number,
+): Buffer | 'too large' {
+  if (ended.stdout.length > mostBytes) return 'too large';
+  const head = ended.stdout.subarray(0, 64 * 1024);
+  const [, status] = /^HTTP\/\S+ (\d{3})/.exec(head.toString('latin1')) ?? [];
+  if (status === '404') throw new GhFailure('not found');
+  if (status !== '200') {
+    read(ended, platform);
+    throw new GhFailure('unexpected');
+  }
+  const end = head.indexOf('\r\n\r\n');
+  // Cut half way, it ends with an error.
+  if (end === -1 || ended.code !== 0) throw new GhFailure('unexpected');
+  return ended.stdout.subarray(end + 4);
+}
+
 /** The one place that starts `gh`. */
 export function createGh(options: {
   readonly env: Readonly<Record<string, string>>;
@@ -113,8 +140,9 @@ export function createGh(options: {
   readonly cwd: string;
   readonly platform: NodeJS.Platform;
   readonly timeoutMs?: number;
+  readonly mostBytes?: number;
 }): Gh {
-  const { env, cwd, platform, timeoutMs = 30_000 } = options;
+  const { env, cwd, platform, timeoutMs = 30_000, mostBytes = MOST_BYTES } = options;
   const running = new Set<() => void>();
   let closed = false;
   // A function, so that each wait is followed by a fresh look.
@@ -133,12 +161,17 @@ export function createGh(options: {
       },
     );
 
-  function run(call: Call): Promise<Ended> {
+  function run(call: Call, limitMs = timeoutMs): Promise<Ended> {
     return new Promise((resolve, reject) => {
       const child = start(call);
       const out: Buffer[] = [];
       const err: Buffer[] = [];
-      child.stdout?.on('data', (part: Buffer) => out.push(part));
+      let length = 0;
+      child.stdout?.on('data', (part: Buffer) => {
+        out.push(part);
+        length += part.length;
+        if (length > mostBytes) child.stdout?.destroy();
+      });
       child.stderr?.on('data', (part: Buffer) => err.push(part));
 
       const settle = () => {
@@ -153,7 +186,7 @@ export function createGh(options: {
       const end = () => {
         kill('unexpected');
       };
-      const late = setTimeout(kill, timeoutMs, 'no answer');
+      const late = setTimeout(kill, limitMs, 'no answer');
       running.add(end);
 
       child.on('error', (error: NodeJS.ErrnoException) => {
@@ -165,7 +198,7 @@ export function createGh(options: {
         settle();
         resolve({
           code,
-          stdout: Buffer.concat(out).toString(),
+          stdout: Buffer.concat(out),
           stderr: Buffer.concat(err).toString(),
         });
       });
@@ -175,18 +208,22 @@ export function createGh(options: {
     });
   }
 
+  async function asked<T>({ name }: Call, answer: () => Promise<T>): Promise<T> {
+    if (isClosed()) throw new GhFailure('unexpected');
+    try {
+      return await answer();
+    } catch (error) {
+      // Not every refusal to start is an event of the child: some are thrown at once.
+      const failure = error instanceof GhFailure ? error : new GhFailure('unexpected');
+      if (!isClosed()) console.warn(`GitHub was not read: ${name}, ${failure.kind}`);
+      throw failure;
+    }
+  }
+
   return {
-    async ask(call) {
-      if (isClosed()) throw new GhFailure('unexpected');
-      try {
-        return read(await run(call), platform);
-      } catch (error) {
-        // Not every refusal to start is an event of the child: some are thrown at once.
-        const failure = error instanceof GhFailure ? error : new GhFailure('unexpected');
-        if (!isClosed()) console.warn(`GitHub was not read: ${call.name}, ${failure.kind}`);
-        throw failure;
-      }
-    },
+    ask: (call) => asked(call, async () => read(await run(call), platform)),
+    fetch: (call) =>
+      asked(call, async () => readFile(await run(call, FETCH_MS), platform, mostBytes)),
     close() {
       closed = true;
       for (const end of [...running]) end();
