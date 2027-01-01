@@ -41,6 +41,10 @@ export function NewIdea({
   const [problem, setProblem] = useState<Problem>();
   const [sending, setSending] = useState(false);
   const { repository, text } = draft;
+  const nameOf = (one: RepositoryState) => {
+    const name = names.get(one.id) ?? one.name;
+    return isToConfirm(one) ? idea.toConfirm(name) : name;
+  };
   const isWhole = repository !== undefined && isSendable(text);
 
   async function begin() {
@@ -56,19 +60,17 @@ export function NewIdea({
         <Select
           label={page.repository}
           placeholder={idea.pick}
+          items={repositories.map((one) => ({ value: String(one.id), label: nameOf(one) }))}
           value={repository === undefined ? null : String(repository)}
           onValueChange={(value) => {
             onDraft({ ...draft, repository: value === null ? undefined : Number(value) });
           }}
         >
-          {repositories.map((one) => {
-            const name = names.get(one.id) ?? one.name;
-            return (
-              <Select.Option key={one.id} value={String(one.id)} disabled={isToConfirm(one)}>
-                {isToConfirm(one) ? idea.toConfirm(name) : name}
-              </Select.Option>
-            );
-          })}
+          {repositories.map((one) => (
+            <Select.Option key={one.id} value={String(one.id)} disabled={isToConfirm(one)}>
+              {nameOf(one)}
+            </Select.Option>
+          ))}
         </Select>
         <OwnWords
           label={idea.yours}

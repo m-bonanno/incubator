@@ -18,7 +18,7 @@ export function Step({
     if (document.activeElement === document.body) heading.current?.focus();
   }, []);
   return (
-    <Stack rowGap="s">
+    <Stack rowGap="m">
       {above !== undefined && (
         <Text size="s" tone="muted" render={<p />}>
           {above}

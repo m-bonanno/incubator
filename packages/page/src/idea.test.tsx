@@ -53,6 +53,10 @@ describe('a new idea', () => {
     expect(canBegin({ repository: 1, text: 'Vorrei una lista' }, 'signed out')).toBe(false);
   });
 
+  it('says the name of the repository, not its number', () => {
+    expect(fresh({ repository: 1 }).text).toContain('Repository orto');
+  });
+
   it('says how long it is when it is too long', () => {
     const draft = { repository: 1, text: 'x'.repeat(10_001) };
     expect(canBegin(draft)).toBe(false);
