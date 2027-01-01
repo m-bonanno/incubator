@@ -85,9 +85,24 @@ export type IdeaTrouble =
   /** GitHub was not reached. */
   | { readonly why: 'github'; readonly failure: Failure };
 
+/** What the creation of an issue waits for, when it is not simply going on. */
+export type CreationWaits =
+  /** A request that GitHub is slow to answer. */
+  | { readonly for: 'answer' }
+  /** The last request was cut off: it can still arrive, and until then it is not sent again. */
+  | { readonly for: 'certainty' }
+  /** GitHub could not be asked whether the issue is there. */
+  | { readonly for: 'github'; readonly failure: Failure };
+
 export type IdeaNow =
   /** Claude is at work on it, or it waits for the place of another session. */
-  | { readonly is: 'working'; readonly waits: boolean; readonly first: boolean }
+  | {
+      readonly is: 'working';
+      readonly waits: boolean;
+      readonly first: boolean;
+      /** What the person asked to change in the issues. */
+      readonly change?: string;
+    }
   /** Something is owed to Claude, and `trouble` says why it was not done. */
   | { readonly is: 'held' }
   | { readonly is: 'question'; readonly question: IdeaQuestion }
@@ -96,19 +111,43 @@ export type IdeaNow =
       readonly proposal: Proposal;
       /** In each issue, by its id. */
       readonly found: Readonly<Record<string, readonly PrivateFound[]>>;
+      /** A change that was asked for and not made: `trouble` says why, until it can be. */
+      readonly change?: string;
     }
-  | { readonly is: 'creating' | 'created'; readonly proposal: Proposal };
+  | { readonly is: 'creating'; readonly proposal: Proposal; readonly waits?: CreationWaits }
+  | { readonly is: 'created'; readonly proposal: Proposal };
+
+/** What the person has written or chosen, and not sent yet. */
+export interface Unsent {
+  /** The id of the question or of the proposal that it is for. */
+  readonly at: string;
+  readonly text: string;
+  /** The answer that was chosen, as the page calls it. */
+  readonly chosen?: string;
+}
+
+/** A new idea that is being written. */
+export interface NewIdea {
+  /** Of the idea that it becomes. */
+  readonly id: string;
+  readonly repository?: number | undefined;
+  readonly text: string;
+}
 
 export interface IdeaState {
   readonly id: string;
   /** GitHub's number of the repository. */
   readonly repository: number;
+  /** Of its repository, also of one that was taken off. */
+  readonly name: string;
   readonly text: string;
   /** Not there before the first question. */
   readonly title?: string;
   readonly decided: readonly Decided[];
   readonly now: IdeaNow;
+  /** Only as long as it holds: what was missing can be there again. */
   readonly trouble?: IdeaTrouble;
+  readonly unsent?: Unsent;
 }
 
 /** More than anybody writes by hand in one go. */

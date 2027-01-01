@@ -25,7 +25,8 @@ export function IdeaList({
         </Title>
         <Stack rowGap="m" hPadding={[0, 0]} render={<ul aria-label={list} />}>
           {ideas.map((idea) => {
-            const name = names?.get(idea.repository);
+            const isTakenOff = idea.trouble?.why === 'not listed';
+            const name = isTakenOff ? idea.name : names?.get(idea.repository);
             const line = lineOfIdea(words, idea);
             return (
               <Stack

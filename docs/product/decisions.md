@@ -282,3 +282,15 @@ After seeing another software factory that already goes from a request to the me
 160. **While the journal cannot be used, what comes next cannot be changed.** It is a yes, like those that the journal will hold.
 161. **Each of the two lists of the station shows two cards, and the rest in a panel.** Three, as before, pushed the stations below out of the window.
 162. **A repository that is taken off takes its issues out of "next", and the question before it says how many.** Added again, it starts with none there. Recommended: a yes to an old text should not come back by itself.
+
+## Ideas after the first testers, 1 January 2027
+
+**These are not choices made one by one.** They are the recommended answers, taken with [issue 76](https://github.com/m-bonanno/monster-oven/issues/76) on the same words as the first sessions above. The owner has still to see them, and can change each one.
+
+172. **Taking a repository off stops its ideas and does not delete them.** Recommended over deleting them, since what was written would be lost with one press. Nothing more of them is created on GitHub, and the question of "Togli" says so.
+173. **After the repository is added again, an idea goes on only when the person presses.** Recommended over going on by itself: a yes that was given before "Togli" does not count any more.
+174. **An idea can be moved to another repository, until one of its issues is on GitHub.** Claude reads the other repository and prepares the issues again from what was decided. It is offered where the idea cannot go on: the repository was taken off, GitHub does not find it, or it is too large.
+175. **What is written and not sent is kept on this computer as it is written**: a new idea, an answer, a change. Recommended over asking before leaving the page, which a kill does not wait for.
+176. **The issues stay on the page when a change cannot be made**, with the words of the change, and can be created as they are.
+177. **While the program waits for GitHub, the page says for what**: an answer that is slow, half a minute to be sure after an interruption, or a GitHub that cannot be reached.
+178. **Closing the window of the sign-in ends the sign-in.** Recommended over leaving it open unseen.

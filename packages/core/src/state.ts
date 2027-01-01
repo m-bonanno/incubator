@@ -1,7 +1,7 @@
 import type { Change } from './changes.ts';
 import type { PullState } from './checks.ts';
 import type { Failure } from './failure.ts';
-import type { IdeaState } from './idea.ts';
+import type { IdeaState, NewIdea } from './idea.ts';
 import type { JournalState } from './journal.ts';
 import type { IssueRef, NextIssue, OpenIssue } from './next.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
@@ -58,6 +58,7 @@ export interface State {
   readonly ideas: readonly IdeaState[];
   /** The folder of the ideas, when one of them cannot be read. */
   readonly unreadableIdeas?: string;
+  readonly newIdea?: NewIdea;
   /** What the person marked, in their order, which is one for all the repositories. */
   readonly next: readonly NextIssue[];
   /** Those that left it because their text is no longer the one that was read. */
