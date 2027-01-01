@@ -315,16 +315,6 @@ Recommended too, with [issue 72](https://github.com/m-bonanno/monster-oven/issue
 
 179. **The checks have a page of their own, reached from the menu of the repository and from its profile.** Recommended over a part of the profile: it changes while the person looks at it.
 
-## The text of an issue, 1 January 2027
-
-**These are not choices made one by one.** They are the recommended answers, taken with [issue 78](https://github.com/m-bonanno/monster-oven/issues/78) on the same words as the first sessions above. The owner has still to see them, and can change each one. How it is made: [ADR 0009](../adr/0009-the-text-of-an-issue.md).
-
-220. **The text of an issue is shown as it is meant, and with all that GitHub hides.** It changes how decision 156 is done, not what it asks: comments and HTML are there as they are written, and nothing is left out.
-221. **What is pressed in a link is its address, written whole.** Recommended over a question before each link: there is nothing to confirm, and no words can stand for another address.
-222. **A link opens on any site, if its address is `https://`.** Before, only GitHub's opened. The others are written and do not open.
-223. **No picture is shown**, only its words and its address. Recommended, since loading it would tell its site that somebody is reading.
-224. **A text that is too much to be drawn is shown with its signs**, as it is written, after three seconds at most.
-
 ## The second part of the first whole run, 1 January 2027
 
 **These are not choices made one by one.** They are the recommended answers of [issue 79](https://github.com/m-bonanno/monster-oven/issues/79), and the owner has still to see them. They can change each one.
@@ -386,6 +376,16 @@ Recommended answers of [issue 77](https://github.com/m-bonanno/monster-oven/issu
 207. **When the saved profiles cannot be read, the page says to put back a copy, or to take the file away and add the repositories again**, and what is lost by that. It never takes the file away by itself.
 208. **The label of a field starts at the edge of the field.** It is made of ViraUI's texts, as the names in the profile were already, because ViraUI's own label is set in by half a corner. None of its styles is changed.
 
+## The text of an issue, 1 January 2027
+
+**These are not choices made one by one.** They are the recommended answers, taken with [issue 78](https://github.com/m-bonanno/monster-oven/issues/78) on the same words as the first sessions above. The owner has still to see them, and can change each one. How it is made: [ADR 0009](../adr/0009-the-text-of-an-issue.md).
+
+220. **The text of an issue is shown as it is meant, and with all that GitHub hides.** It changes how decision 156 is done, not what it asks: comments and HTML are there as they are written, and nothing is left out.
+221. **What is pressed in a link is its address, written whole.** Recommended over a question before each link: there is nothing to confirm, and no words can stand for another address.
+222. **A link opens on any site, if its address is `https://`.** Before, only GitHub's opened. The others are written and do not open.
+223. **No picture is shown**, only its words and its address. Recommended, since loading it would tell its site that somebody is reading.
+224. **A text that is too much to be drawn is shown with its signs**, as it is written, after three seconds at most.
+
 ## A change goes to GitHub, 1 January 2027
 
 **These are not choices made one by one.** They are the recommended answers of [issue 86](https://github.com/m-bonanno/monster-oven/issues/86), taken while the owner was away. They have still to see them, and can change each one.
@@ -400,3 +400,10 @@ Recommended answers of [issue 77](https://github.com/m-bonanno/monster-oven/issu
 252. **Once the pull request is in the list, the copies on this computer are deleted**, and the issue leaves "Next". Recommended: all of it is on GitHub, and their packages take a lot of space. The button says so before.
 253. **The program deletes nothing on GitHub**, not even its own branch when what follows it was refused. The page says that it is there.
 254. **For a red pull request the page says what to do on GitHub**: see what the check printed, run it again, put it right or close it. To send it back to Claude is another issue.
+
+## Trying the app as a person, 1 January 2027
+
+**The owner said yes to [issue 87](https://github.com/m-bonanno/monster-oven/issues/87)**: a skill to try the app before a pull request. What follows are recommended answers, which they have still to see.
+
+260. **The tests of the app and the app that a session tries wait for each other by themselves, in the order they came.** Recommended over a script that each session has to remember: the place in the row is held by the system, so one that is killed leaves it.
+261. **An app that a session has opened to try closes after ten minutes with no act.** Recommended, since a forgotten one would keep all the others waiting.

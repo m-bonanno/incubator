@@ -115,13 +115,19 @@ export async function openApp(
     readonly language?: 'it' | 'none';
     /** The data of an app that was open before. */
     readonly userData?: string;
+    /** The GitHub of an app that was open before, with the issues that were created on it. */
+    readonly standIn?: string;
   } = {},
 ): Promise<OpenedApp> {
   const userData = options.userData ?? (await newFolder());
   if (options.userData === undefined && options.language !== 'none')
     await writeFile(join(userData, 'settings.json'), JSON.stringify({ language: 'it' }));
   const scenario = typeof options.github === 'object' ? options.github : undefined;
-  const github = await prepareStandIn(await newFolder(), userData, scenario ?? {});
+  const github = await prepareStandIn(
+    options.standIn ?? (await newFolder()),
+    userData,
+    scenario ?? {},
+  );
   const path = process.env[scenario ? 'APP_TESTS_PATH_WITH_GH' : 'APP_TESTS_PATH_WITHOUT_GH'] ?? '';
   const electron = await _electron.launch({
     args: [options.engine === undefined ? SHELL : FIXTURES, `--user-data-dir=${userData}`],

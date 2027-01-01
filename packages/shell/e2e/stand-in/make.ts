@@ -1,4 +1,14 @@
-import { copyFile, link, mkdir, readFile, rename, symlink, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import {
+  appendFile,
+  copyFile,
+  link,
+  mkdir,
+  readFile,
+  rename,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import type { Remote } from '../../../engine/src/fixtures/made-up-remote.cjs';
@@ -70,6 +80,8 @@ export interface Closed {
     readonly review?: readonly ('nothing ever' | (Review & { readonly change?: ReadChange }))[];
     readonly text?: readonly ('nothing ever' | Written)[];
   };
+  /** Each session has all that Claude gives, from the first: else they go on from one to another. */
+  readonly forEach?: boolean;
 }
 
 /** What a turn of the made-up Claude ends with. */
@@ -128,11 +140,20 @@ export async function prepareClaude(
 }
 
 export interface StandIn {
+  readonly folder: string;
   /** Can be called while the app runs. */
   readonly says: (scenario: Scenario) => Promise<void>;
   readonly calls: () => Promise<Called[]>;
   /** What was written on it until now. */
   readonly remote: () => Promise<Remote>;
+  /** The issues that the app has created, the newest first. */
+  readonly created: () => Promise<Created[]>;
+}
+
+export interface Created {
+  readonly number: number;
+  readonly title: string;
+  readonly body: string;
 }
 
 /** `folder` is outside the app's data, which must hold nothing of a scenario. */
@@ -146,14 +167,20 @@ export async function prepareStandIn(
     await rename(join(folder, 'scenario.new'), join(folder, 'scenario.json'));
   };
   await says(scenario);
-  await writeFile(join(folder, 'calls.jsonl'), '');
+  // Kept, when it is the folder of an app that was open before.
+  await appendFile(join(folder, 'calls.jsonl'), '');
   await writeFile(
     join(userData, 'api.js'),
     `require(${JSON.stringify(join(import.meta.dirname, 'api.cjs'))})(${JSON.stringify(folder)});\n`,
   );
   return {
+    folder,
     says,
     remote: async () => JSON.parse(await readFile(join(folder, 'remote.json'), 'utf8')) as Remote,
+    created: async () => {
+      const file = join(folder, 'issues.json');
+      return existsSync(file) ? (JSON.parse(await readFile(file, 'utf8')) as Created[]) : [];
+    },
     calls: async () =>
       (await readFile(join(folder, 'calls.jsonl'), 'utf8'))
         .split('\n')
