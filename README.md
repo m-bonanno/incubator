@@ -30,6 +30,7 @@ It runs on your computer, with the Claude Code and the GitHub sign-in you alread
 | [ADR 0004](./docs/adr/0004-github-through-gh.md)                  | How GitHub is asked, through `gh`                         |
 | [ADR 0005](./docs/adr/0005-the-journal.md)                        | How nothing is lost, or done twice, after a stop          |
 | [ADR 0006](./docs/adr/0006-a-session-in-its-container.md)         | How a session is kept in its container                    |
+| [ADR 0009](./docs/adr/0009-the-text-of-an-issue.md)               | How the text of an issue is read and drawn                |
 | [How we work](./docs/development/git-flow.md)                     | Branches, reviews, releases                               |
 
 ## Develop

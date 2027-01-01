@@ -33,7 +33,7 @@
 
 ### The window
 
-It opens only the app's page: every other address and every new window is refused, and the page has no Node. [ADR 0004](./0004-github-through-gh.md) decides one way out, to `https://github.com/`, in the person's own browser. When the engine did not start or has stopped, the window shows a page from the disk that says so, with a button. The engine never starts again by itself.
+It opens only the app's page: every other address and every new window is refused, and the page has no Node. [ADR 0004](./0004-github-through-gh.md) decides one way out, for `https://` addresses, in the person's own browser. When the engine did not start or has stopped, the window shows a page from the disk that says so, with a button. The engine never starts again by itself.
 
 **The window has its own icon**, since [issue 74](https://github.com/m-bonanno/monster-oven/issues/74): without one, Windows shows that of the program that runs, which is Electron. The app's id of Windows is not set: the taskbar, which groups the windows by the path of their program, already shows the window's icon.
 

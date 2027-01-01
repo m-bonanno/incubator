@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { appendFile, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from 'playwright-core';
 import { afterEach, expect, it } from 'vitest';
@@ -238,7 +238,7 @@ it('shows what somebody else wrote as text, always full, in a narrow window', as
   expect(await fits()).toBe(true);
   expect(await page.getByRole('radio').count()).toBe(0);
   const text = page.getByRole('region', { name: "Il testo dell'issue" });
-  expect(await text.innerText()).toContain(ASKED.body);
+  await expect.poll(() => text.innerText()).toContain(ASKED.body);
   expect(await text.locator('img').count()).toBe(0);
   expect(await page.title()).toBe('Monster Oven');
   await button(page, 'Metti in «Prossime»').press('Enter');
@@ -348,7 +348,7 @@ it('shows the text of an issue as it is meant, and opens what it shows', async (
   expect(words).toContain('Immagine, non caricata: a door');
   expect(words).toContain("Qui c'è il segno con cui Monster Oven ritrova le issue che crea.");
 
-  await text.getByRole('link', { name: 'https://example.com/guide?of=doors' }).click();
+  await pressWhereDrawn(text, 'link', 'https://example.com/guide?of=doors');
   await expect
     .poll(() => app.electron.evaluate(() => (globalThis as unknown as { opened: string[] }).opened))
     .toEqual(['https://example.com/guide?of=doors']);
@@ -385,7 +385,10 @@ it.each([
   });
   const most = await late;
   if (process.env.SHOTS)
-    console.warn(body.slice(0, 12), 'longest stop', most, 'ms, all', Date.now() - from);
+    await appendFile(
+      process.env.SHOTS + '/times.txt',
+      JSON.stringify([body.slice(0, 12), most, Date.now() - from]) + '\n',
+    );
   expect(await page.getByRole('region', { name: "Il testo dell'issue" }).innerText()).toMatch(
     /a|>/,
   );

@@ -193,14 +193,17 @@ function drawn(piece: Piece, under: number, inline: boolean): ReactNode {
     case 'block':
       return (
         <Surface border="all" color={2} radius="m" hPadding="m" vPadding="m">
-          {piece.about !== '' && (
-            <Text size="s" tone="muted" render={<p />}>
-              {visible(piece.about)}
+          <Stack rowGap="s">
+            {' '}
+            {piece.about !== '' && (
+              <Text size="s" tone="muted" render={<p />}>
+                {visible(piece.about)}
+              </Text>
+            )}
+            <Text family="mono" size="s" whiteSpace="pre-wrap" render={<pre />}>
+              {visible(piece.text)}
             </Text>
-          )}
-          <Text family="mono" size="s" whiteSpace="pre-wrap" render={<pre />}>
-            {visible(piece.text)}
-          </Text>
+          </Stack>{' '}
         </Surface>
       );
     case 'list':

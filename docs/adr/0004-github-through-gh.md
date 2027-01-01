@@ -86,7 +86,7 @@ Every answer under `/api/` has `cache-control: no-store`. Without it Chromium wr
 
 ### The way out of the window
 
-An address of `https://github.com/`, and of no other site, opens in the person's own browser. The window itself goes nowhere.
+An address of `https://github.com/` opens in the person's own browser. Since [issue 78](https://github.com/m-bonanno/monster-oven/issues/78) so does one of any other site, when it is `https://` and has no name or password in it: the text of an issue can have links, and the page shows their whole address ([ADR 0009](./0009-the-text-of-an-issue.md)). Nothing else opens, neither `http://` nor the address of a program. The window itself goes nowhere.
 
 ## Consequences
 
