@@ -283,6 +283,20 @@ After seeing another software factory that already goes from a request to the me
 161. **Each of the two lists of the station shows two cards, and the rest in a panel.** Three, as before, pushed the stations below out of the window.
 162. **A repository that is taken off takes its issues out of "next", and the question before it says how many.** Added again, it starts with none there. Recommended: a yes to an old text should not come back by itself.
 
+## The first part of the first whole run, 1 January 2027
+
+**These are not choices made one by one.** They are the recommended answers of [issue 70](https://github.com/m-bonanno/monster-oven/issues/70) and [issue 72](https://github.com/m-bonanno/monster-oven/issues/72). The first three were told to the owner as recommended, and they have not answered on them. They have still to see the others. They can change each one.
+
+163. **The first whole run is made on Monster Oven itself**, with a small correction.
+164. **The program proposes the checks that are written in the repository, and the owner confirms them once, in the profile.**
+165. **An issue that cannot have a test, like a text, does not start for now**, and the page says why.
+166. **A try runs all the checks, also after a red one.** Recommended over stopping at the first: the owner sees everything that is wrong at once.
+167. **A try uses the last commit of the base branch of the profile**, and the page says which one.
+168. **One try at a time, for all the repositories.** The computer has other work to do.
+169. **The limits are 15 minutes for a check, 10 for the packages, 5 for the copy.** A check that goes beyond is red, and the page says that its time is over.
+170. **The result of a try and the end of what a check printed are kept until the program closes, and never written on the disk.** Recommended over keeping them: what a check prints can hold anything.
+171. **The install scripts of the packages never run.** A repository that needs them cannot be tried for now. Recommended over asking each time: they are the code of many others.
+
 ## Ideas after the first testers, 1 January 2027
 
 **These are not choices made one by one.** They are the recommended answers, taken with [issue 76](https://github.com/m-bonanno/monster-oven/issues/76) on the same words as the first sessions above. The owner has still to see them, and can change each one.
@@ -294,6 +308,12 @@ After seeing another software factory that already goes from a request to the me
 176. **The issues stay on the page when a change cannot be made**, with the words of the change, and can be created as they are.
 177. **While the program waits for GitHub, the page says for what**: an answer that is slow, half a minute to be sure after an interruption, or a GitHub that cannot be reached.
 178. **Closing the window of the sign-in ends the sign-in.** Recommended over leaving it open unseen.
+
+## The page of the checks, 1 January 2027
+
+Recommended too, with [issue 72](https://github.com/m-bonanno/monster-oven/issues/72), and not yet confirmed.
+
+179. **The checks have a page of their own, reached from the menu of the repository and from its profile.** Recommended over a part of the profile: it changes while the person looks at it.
 
 ## The tests from end to end, 1 January 2027
 

@@ -43,7 +43,8 @@ export interface Sessions {
   end(thing: Pick<Boxed, 'repository' | 'session'>): Promise<void>;
   /** Ends it and deletes what it kept. */
   forget(thing: Pick<Boxed, 'repository' | 'session'>): Promise<void>;
-  stop(): void;
+  /** No container can be reached after it, or after what others still have to clear. */
+  stop(cleared?: Promise<void>): void;
 }
 
 interface StartInput extends Omit<Turn, 'material'> {
@@ -339,10 +340,14 @@ export function createSessions(options: {
       // Its files can be on their way there.
       await inPlace(() => box.forget(thing.session));
     },
-    stop() {
+    stop(cleared) {
       stopped = true;
       for (const session of [...idle.keys()]) endIdle(session);
-      box.close();
+      if (!cleared) box.close();
+      else
+        void cleared.then(() => {
+          box.close();
+        });
     },
   };
 }

@@ -12,6 +12,7 @@ import { useWords } from './languages/speak.tsx';
 import { notReading } from './open-words.ts';
 import { namesOf, shownOf } from './shown-repositories.ts';
 import { Sidebar, TopBar } from './sidebar.tsx';
+import { TrialNotice } from './trial-notice.tsx';
 
 export interface FactoryProps {
   readonly state: State | undefined;
@@ -23,10 +24,14 @@ export interface FactoryProps {
    * The control that opened the page before this one, which gets the focus back. After a repository
    * was added it is its title: that is what is new.
    */
-  readonly back?: number | 'add' | 'added' | 'idea' | IssueRef | undefined;
+  readonly back?: number | 'add' | 'added' | 'idea' | 'trial' | IssueRef | undefined;
+  /** When the last trial began whose end the person has seen. */
+  readonly trialSeen?: number | undefined;
   readonly onChoose: (id: number | undefined) => void;
   readonly onAdd: () => void;
   readonly onProfile: (repository: RepositoryState) => void;
+  readonly onChecks: (id: number) => void;
+  readonly onTrial: (repository: number) => void;
   readonly onRemove: Remove;
   readonly onNewIdea: () => void;
   readonly onIdea: (idea: string) => void;
@@ -64,7 +69,7 @@ function Notices({
 
 /** What is not known is not claimed: then nothing is said to be empty, or not to be there. */
 export function Factory(props: FactoryProps) {
-  const { state, wide, back, onChoose, onAdd, onProfile, onRemove, onJournal } = props;
+  const { state, wide, back, onChoose, onAdd, onProfile, onChecks, onRemove, onJournal } = props;
   const { page, idea } = useWords();
   const add = useRef<HTMLButtonElement>(null);
   const [gone, setGone] = useState(0);
@@ -84,6 +89,8 @@ export function Factory(props: FactoryProps) {
   const ideas = state?.ideas.filter(
     ({ repository }) => ids.has(repository) || !names.has(repository),
   );
+  const { trial } = state ?? {};
+  const tried = trial && (trial.is !== 'over' || trial.at !== props.trialSeen) ? trial : undefined;
   const addProps = { add, addFocused: back === 'add', onAdd };
 
   const Bar = wide ? Sidebar : TopBar;
@@ -134,11 +141,13 @@ export function Factory(props: FactoryProps) {
               names={names}
               next={state.next}
               ideas={state.ideas}
-              focused={back === one.id}
+              // The notice that the person came from can be gone.
+              focused={back === one.id || (back === 'trial' && !tried)}
               ideaFocused={back === 'idea'}
               titleFocused={back === 'added'}
               onIdea={props.onNewIdea}
               onProfile={onProfile}
+              onChecks={onChecks}
               onRemove={async (id) => {
                 const problem = await onRemove(id);
                 if (!problem) setGone((times) => times + 1);
@@ -154,6 +163,16 @@ export function Factory(props: FactoryProps) {
               />
             ))}
             <Notices state={state} repositories={shown.repositories} names={onCards} />
+            {tried && (
+              <TrialNotice
+                trial={tried}
+                name={names.get(tried.repository) ?? '?'}
+                focused={back === 'trial'}
+                onOpen={() => {
+                  props.onTrial(tried.repository);
+                }}
+              />
+            )}
             <IdeaList ideas={ideas ?? []} names={onCards} onOpen={props.onIdea} />
             <Floor
               repositories={shown.repositories}

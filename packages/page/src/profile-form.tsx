@@ -44,6 +44,13 @@ import {
   type Problem,
 } from './words.ts';
 
+/** The checks that the repository has written itself. */
+export interface OwnOfProfile {
+  /** Those that run here, when the person has confirmed them. */
+  readonly names: readonly string[];
+  readonly onOpen: () => void;
+}
+
 export interface ProfileFormProps {
   readonly looked: Looked;
   /** Those of the base that was confirmed, also while another one is looked at. */
@@ -56,6 +63,8 @@ export interface ProfileFormProps {
   readonly reading: boolean;
   readonly sending: boolean;
   readonly problem?: Problem | undefined;
+  /** Only of a repository that was added. */
+  readonly own?: OwnOfProfile | undefined;
   /** There only when the rules have to be read again. */
   readonly onRetry?: (() => void) | undefined;
   readonly onBase: (name: string) => void;
@@ -343,6 +352,24 @@ function ChecksRow(props: ProfileFormProps) {
   );
 }
 
+function OwnRow({ names, onOpen }: OwnOfProfile) {
+  const { trial } = useWords();
+  return (
+    <Row
+      name={trial.row}
+      origin={names.length === 0 ? 'to choose' : 'chosen'}
+      optional
+      line={names.length === 0 ? trial.rowText : trial.rowChosen(names.join(', '))}
+    >
+      {() => (
+        <Button variant="secondary" onClick={onOpen}>
+          {trial.rowSee}
+        </Button>
+      )}
+    </Row>
+  );
+}
+
 function Told({ name, children }: { readonly name: string; readonly children: ReactNode }) {
   return (
     <Stack direction="row" columnGap="m" rowGap="s" hAlign="space-between" wrap render={<div />}>
@@ -516,7 +543,7 @@ function Beside({ added, changed }: { readonly added: boolean; readonly changed:
 export function ProfileForm(props: ProfileFormProps) {
   const words = useWords();
   const { form } = words;
-  const { looked, base, reading, toConfirm = false, onBack } = props;
+  const { looked, base, reading, toConfirm = false, own, onBack } = props;
   const { changes = looked.changes ?? [] } = props;
   const { facts } = looked;
   const added = looked.choices !== undefined;
@@ -541,6 +568,7 @@ export function ProfileForm(props: ProfileFormProps) {
           {known && facts.ways.list.length > 1 && <WayRow {...props} />}
           {known && <ReleaseRow {...props} />}
           {known && <ChecksRow {...props} />}
+          {own && <OwnRow {...own} />}
         </Group>
         <Separator />
         {known && (

@@ -15,6 +15,7 @@ import type { StationName } from '../stations.ts';
 import { formatsOf, upperFirst } from './formats.ts';
 import { ideaEnglish } from './idea-english.ts';
 import { nextEnglish } from './next-english.ts';
+import { trialEnglish } from './trial-english.ts';
 
 type Each<T extends string> = Readonly<Record<T, string>>;
 
@@ -231,6 +232,12 @@ export const english = {
     'other order': 'The order has changed in the meantime: see how it is now, then try again.',
     'too many': 'There are already a hundred of this repository: take some out first.',
     'unreadable next': 'The saved order cannot be read: until it can, it cannot be changed.',
+    'no environment': 'The closed environment is not ready: make it first, on this page.',
+    'already trying':
+      'The checks of a repository are already running: wait for them to end, or stop them.',
+    'no checks': 'Nobody has confirmed yet which checks run here.',
+    'other checks':
+      'The checks of the repository have to be read again. Go back and come here again.',
     broken: 'The engine did not answer as it should. Try again.',
   } satisfies Each<Exclude<FailureKind, 'limit'> | Refused | 'broken'>,
   problemLimit: (until?: number) =>
@@ -449,6 +456,7 @@ export const english = {
 
   idea: ideaEnglish,
   next: nextEnglish,
+  trial: trialEnglish,
 
   /** The page shown in place of the others when there is no engine. */
   stopped: {

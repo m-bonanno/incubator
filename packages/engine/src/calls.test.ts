@@ -18,6 +18,7 @@ const every = (text: string): Call[] => [
   calls.open(text, [text]),
   calls.issue(text, 7),
   calls.seenChecks(text, text),
+  calls.manifest(text, text),
 ];
 
 describe('the closed list of calls', () => {

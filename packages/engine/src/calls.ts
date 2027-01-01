@@ -146,3 +146,17 @@ const SEEN_CHECKS = `query seenChecks($id:ID!,$base:String!){${RATE}
 
 export const seenChecks = (nodeId: string, base: string): Call =>
   graphql('seen checks', SEEN_CHECKS, { id: nodeId, base });
+
+// The list of the root too: a file that is not there and one that is a folder are not the same.
+const MANIFEST = `query manifest($id:ID!,$root:String!,$file:String!){${RATE}
+  node(id:$id){... on Repository{
+    root:object(expression:$root){... on Tree{entries{name}}}
+    file:object(expression:$file){... on Blob{text isTruncated}}}}}`;
+
+/** What is at the root of a branch, and its `package.json`. */
+export const manifest = (nodeId: string, base: string): Call =>
+  graphql('manifest', MANIFEST, {
+    id: nodeId,
+    root: `refs/heads/${base}:`,
+    file: `refs/heads/${base}:package.json`,
+  });

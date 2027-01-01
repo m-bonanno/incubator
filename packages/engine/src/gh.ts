@@ -10,8 +10,8 @@ export interface Answer {
 
 export interface Gh {
   ask(call: Call): Promise<Answer>;
-  /** What GitHub gives as a file. */
-  fetch(call: Call): Promise<Buffer | 'too large'>;
+  /** What GitHub gives as a file. The signal ends it half way. */
+  fetch(call: Call, signal?: AbortSignal): Promise<Buffer | 'too large'>;
   close(): void;
 }
 
@@ -161,7 +161,7 @@ export function createGh(options: {
       },
     );
 
-  function run(call: Call, limitMs = timeoutMs): Promise<Ended> {
+  function run(call: Call, limitMs = timeoutMs, signal?: AbortSignal): Promise<Ended> {
     return new Promise((resolve, reject) => {
       const child = start(call);
       const out: Buffer[] = [];
@@ -177,6 +177,7 @@ export function createGh(options: {
       const settle = () => {
         clearTimeout(late);
         running.delete(end);
+        signal?.removeEventListener('abort', end);
       };
       const kill = (kind: FailureKind) => {
         settle();
@@ -188,6 +189,8 @@ export function createGh(options: {
       };
       const late = setTimeout(kill, limitMs, 'no answer');
       running.add(end);
+      signal?.addEventListener('abort', end);
+      if (signal?.aborted) end();
 
       child.on('error', (error: NodeJS.ErrnoException) => {
         settle();
@@ -222,8 +225,8 @@ export function createGh(options: {
 
   return {
     ask: (call) => asked(call, async () => read(await run(call), platform)),
-    fetch: (call) =>
-      asked(call, async () => readFile(await run(call, FETCH_MS), platform, mostBytes)),
+    fetch: (call, signal) =>
+      asked(call, async () => readFile(await run(call, FETCH_MS, signal), platform, mostBytes)),
     close() {
       closed = true;
       for (const end of [...running]) end();

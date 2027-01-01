@@ -54,12 +54,14 @@ export interface Repositories {
   mine(): Promise<{ readonly repositories: readonly Offered[]; readonly whole: boolean }>;
   look(id: number, base?: string): Promise<Looked>;
   confirm(what: Confirmed): Promise<void>;
+  /** Which of its own checks run here. */
+  confirmChecks(id: number, names: readonly string[]): Promise<void>;
   remove(id: number): Promise<void>;
 }
 
 /** What was told of a repository, for the person to confirm. */
 interface Seen {
-  readonly kept: Omit<Kept, 'profile' | 'now'>;
+  readonly kept: Pick<Kept, 'id' | 'nodeId' | 'name'>;
   readonly facts: Facts;
   readonly offered: readonly string[];
   /** Its place among all the reads of rules. */
@@ -188,12 +190,13 @@ export async function createRepositories(options: {
   }
 
   function stateOf(one: Kept): RepositoryState {
-    const { id, name, profile } = one;
+    const { id, name, profile, ownChecks } = one;
     const { open, failure, rulesNotRead } = reading.of(id);
     return {
       id,
       name: open?.name ?? name,
       profile,
+      ...(ownChecks ? { ownChecks } : {}),
       ...changesOf(one),
       ...(rulesNotRead ? { rulesNotRead } : {}),
       ...(open ? { open: openOf(open, one) } : {}),
@@ -303,14 +306,22 @@ export async function createRepositories(options: {
         // A rule that changed while the person was reading was not confirmed.
         const newer = latest.get(id);
         const isNewer = newer && newer.turn > told.turn && newer.facts.base.name === choices.base;
+        const ownChecks = now.find((other) => other.id === id)?.ownChecks;
         const one: Kept = {
           ...told.kept,
+          ...(ownChecks ? { ownChecks } : {}),
           profile: { facts: told.facts, choices },
           ...(isNewer ? { now: settled(told.facts, newer.facts) } : {}),
         };
         return now.some((other) => other.id === id)
           ? now.map((other) => (other.id === id ? one : other))
           : [...now, one];
+      }),
+
+    confirmChecks: (id, ownChecks) =>
+      change((now) => {
+        if (!now.some((one) => one.id === id)) throw new Refusal('not listed');
+        return now.map((one) => (one.id === id ? { ...one, ownChecks } : one));
       }),
 
     remove: (id) =>

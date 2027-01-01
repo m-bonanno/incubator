@@ -40,9 +40,15 @@ export interface Called {
 
 const require = createRequire(import.meta.url);
 
-interface ClaudeSays {
+/** How the closed environment is, and what each step of a trial does there, by its name. */
+export interface Closed {
   readonly prepared?: boolean;
   readonly signedIn?: boolean;
+  readonly trial?: Readonly<
+    Record<string, { readonly code?: number; readonly prints?: string; readonly waits?: boolean }>
+  >;
+  /** How long each step of a trial takes. */
+  readonly trialMs?: number;
 }
 
 /** The closed environment of an app, with what a made-up Claude gives at each of its turns. */
@@ -50,18 +56,18 @@ export async function prepareClaude(
   folder: string,
   userData: string,
   gives: readonly (Asked | Proposed | 'nothing ever')[],
-  says: ClaudeSays = {},
+  says: Closed = {},
 ): Promise<{
   readonly heard: () => Promise<string[]>;
   /** Can be called while the app runs. */
-  readonly says: (next: ClaudeSays) => Promise<void>;
+  readonly says: (next: Closed) => Promise<void>;
 }> {
   const { prepare } = require('../../../engine/src/fixtures/pretend-wslc.cjs') as {
     prepare: (folder: string, cwd: string) => void;
   };
   prepare(folder, userData);
   const session = join(import.meta.dirname, 'interview.cjs');
-  const write = (next: ClaudeSays) =>
+  const write = (next: Closed) =>
     writeFile(join(folder, 'says.json'), JSON.stringify({ ...next, session }));
   await write(says);
   await writeFile(join(folder, 'gives.json'), JSON.stringify(gives));

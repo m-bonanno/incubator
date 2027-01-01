@@ -42,12 +42,12 @@ export function WholePage({
         </Text>
       </Stack>
       <Grid colMinWidth="280px" columnGap="l" rowGap="l">
-        <Grid.Item column={beside === undefined ? '1 / -1' : '1 / -2'}>
+        <Grid.Item column={!beside ? '1 / -1' : '1 / -2'}>
           <Surface border="all" color={1} radius="l" hPadding="l" vPadding="l">
             {children}
           </Surface>
         </Grid.Item>
-        {beside !== undefined && <Grid.Item column="-2 / -1">{beside}</Grid.Item>}
+        {beside && <Grid.Item column="-2 / -1">{beside}</Grid.Item>}
       </Grid>
     </Stack>
   );

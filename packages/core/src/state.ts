@@ -6,6 +6,7 @@ import type { JournalState } from './journal.ts';
 import type { IssueRef, NextIssue, OpenIssue } from './next.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
 import type { Closed } from './session.ts';
+import type { CutTrial, Trial } from './trial.ts';
 import type { WaitsFor } from './waits.ts';
 
 export interface OpenPull extends OpenIssue {
@@ -38,6 +39,8 @@ export interface RepositoryState {
   readonly id: number;
   readonly name: string;
   readonly profile: Profile;
+  /** The repository's own checks that the person confirmed. Not there until they did. */
+  readonly ownChecks?: readonly string[];
   /** How GitHub is not as it was confirmed. Not there when it is: see `isToConfirm`. */
   readonly changes?: readonly Change[];
   /** The rules could not be read again: they can have changed. */
@@ -71,6 +74,10 @@ export interface State {
   readonly unreadableNext?: string;
   /** Whether Claude can be asked, and if not what is missing. */
   readonly environment: Closed;
+  /** The last one that was begun since the program started. */
+  readonly trial?: Trial;
+  /** The one that ran when the program ended, until another begins. */
+  readonly cutTrial?: CutTrial;
 }
 
 /** What GitHub says of a repository now, to be confirmed as it was seen. */
@@ -115,4 +122,12 @@ export type Refused =
   /** The order is not the one that the page showed. */
   | 'other order'
   | 'too many'
-  | 'unreadable next';
+  | 'unreadable next'
+  /** No container can be started on this computer now. */
+  | 'no environment'
+  /** The checks of a repository are being tried already. */
+  | 'already trying'
+  /** The person has not said which checks run. */
+  | 'no checks'
+  /** The scripts of the repository are not those that the page showed. */
+  | 'other checks';

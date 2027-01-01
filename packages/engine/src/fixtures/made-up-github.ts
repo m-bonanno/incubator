@@ -287,6 +287,8 @@ export interface Branch {
   readonly own?: object;
   readonly updateRule?: object | null;
   readonly root?: readonly string[];
+  /** The scripts of its `package.json`: with them it is a Node repository. */
+  readonly scripts?: Readonly<Record<string, string>>;
   readonly workflows?: Readonly<Record<string, string>>;
   /** What was seen on the latest pull requests, one list for each. */
   readonly seen?: readonly (readonly object[])[];
@@ -334,6 +336,9 @@ export function mineOf(...all: readonly MadeUp[]): Reply {
   return { body: { data: { viewer: { repositories: { pageInfo: lastPage, nodes } } } } };
 }
 
+/** The commit at the end of every branch. */
+export const SHA = 'a'.repeat(40);
+
 function branchReplies(one: MadeUp, name: string, branch: Branch): Replies {
   const { id, ways = ['squash', 'merge'], tags = 0, releases = 0 } = one;
   const at = `repositories/${String(id)}`;
@@ -341,7 +346,7 @@ function branchReplies(one: MadeUp, name: string, branch: Branch): Replies {
   const { rules = [], seen = [], workflows = {} } = branch;
   return {
     [`${at}/branches/${encoded}`]: {
-      body: { name, protected: true, protection: branch.own ?? off },
+      body: { name, protected: true, protection: branch.own ?? off, commit: { sha: SHA } },
     },
     [`${at}/branches/${encoded}/protection`]: branch.classic ?? NO_PROTECTION,
     [`${at}/rules/branches/${encoded}?per_page=100&page=1`]:
@@ -380,6 +385,8 @@ function branchReplies(one: MadeUp, name: string, branch: Branch): Replies {
   };
 }
 
+const entry = (name: string) => ({ name });
+
 /** All that is asked of one repository, by the names of `namesOf`. */
 export function repository(one: MadeUp): Replies {
   const branches = one.branches ?? { main: {} };
@@ -405,6 +412,20 @@ export function repository(one: MadeUp): Replies {
   };
   replies[`seenChecks ${nodeIdOf(one.id)}`] = {
     body: { data: { node: { pullRequests: { nodes: [] } } } },
+  };
+  const [first = {}] = Object.values(branches);
+  const scripts = first.scripts && ['package.json', 'package-lock.json'];
+  replies[`manifest ${nodeIdOf(one.id)}`] = {
+    body: {
+      data: {
+        node: {
+          root: { entries: [...(first.root ?? ['README.md']), ...(scripts ?? [])].map(entry) },
+          file: scripts
+            ? { text: JSON.stringify({ scripts: first.scripts }), isTruncated: false }
+            : null,
+        },
+      },
+    },
   };
   replies[`branches ${nodeIdOf(one.id)}`] = {
     body: {
