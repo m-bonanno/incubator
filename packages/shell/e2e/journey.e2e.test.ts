@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import type { Asked, Proposed } from '@monster-oven/core';
 import type { Page } from 'playwright-core';
 import { afterEach, expect, it } from 'vitest';
@@ -10,6 +11,7 @@ import {
 } from '../../engine/src/fixtures/made-up-github.ts';
 import { english } from '../../page/src/languages/english.ts';
 import { italian } from '../../page/src/languages/italian.ts';
+import { filesWith } from './files.ts';
 import { cleanUp, NARROW, newFolder, openApp, pageOf, WIDE, type OpenedApp } from './open-app.ts';
 import { pressWhereDrawn } from './press.ts';
 import { leftAfter } from './processes.ts';
@@ -25,6 +27,7 @@ const NEW = ['List the seeds to offer', 'Invite a neighbour'].map((title) => ({
 }));
 const [LIST, INVITE] = NEW.map(({ title }) => title) as [string, string];
 const IDEA = 'Swap seeds with the neighbours';
+const HALF = 'A bench for the';
 
 const who: Asked = {
   title: 'Seeds between neighbours',
@@ -135,6 +138,10 @@ it.each([
     await page.getByText(`Made-up words of: ${INVITE}`).waitFor();
     await pressWhereDrawn(page, 'button', next.put);
     await expect.poll(() => cards(page, next.title)).toEqual([INVITE]);
+    await pressWhereDrawn(page, 'button', idea.new);
+    await page.getByRole('textbox', { name: idea.yours }).click();
+    await page.keyboard.type(HALF);
+    await expect.poll(() => filesWith(join(userData, 'ideas'), HALF)).not.toEqual([]);
     await close(app);
 
     ({ page } = await open(now));
@@ -143,6 +150,8 @@ it.each([
     // What is next is on the disk, the others come from GitHub a moment later.
     await expect.poll(() => cards(page, next.triage)).toEqual([LIST, 'Mend the roof']);
     expect(await page.getByText(idea.list).count()).toBe(0);
+    await pressWhereDrawn(page, 'button', idea.new);
+    expect(await page.getByRole('textbox', { name: idea.yours }).inputValue()).toBe(HALF);
   },
   120_000,
 );
