@@ -42,7 +42,7 @@ npm ci
 npm start
 ```
 
-The first start downloads Electron. `npm run gates` runs every check; its last tests open and close real windows by themselves. They use a stand-in for `gh`: only `npm run test:github` reads the real GitHub, with your sign-in. `npm run test:container` tries the real containers of a session and of the checks, on Windows with an up to date WSL, and nobody signed in.
+The first start downloads Electron. `npm run gates` runs every check; its last tests open and close real windows by themselves. They use a stand-in for `gh`: only `npm run test:github` reads the real GitHub, with your sign-in. `npm run drive` keeps one app open on made-up data, to be tried by hand or by a session. `npm run test:container` tries the real containers of a session and of the checks, on Windows with an up to date WSL, and nobody signed in.
 
 ### Ubuntu 24.04 and later
 

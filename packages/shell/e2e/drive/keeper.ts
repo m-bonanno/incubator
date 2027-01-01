@@ -1,0 +1,269 @@
+// Keeps one real app open on made-up data, and does one act at a time, asked with `act.ts`.
+// `drive.ts` starts it, and goes away once it is ready.
+import { mkdir, rm } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { join } from 'node:path';
+import { isDeepStrictEqual, stripVTControlCharacters } from 'node:util';
+import { text } from 'node:stream/consumers';
+import { setTimeout as wait } from 'node:timers/promises';
+import type { Page } from 'playwright-core';
+import { watch } from '../failures.ts';
+import { cleanUp, NARROW, newFolder, openApp, pageOf, WIDE, type OpenedApp } from '../open-app.ts';
+import { pressWhereDrawn, type Role } from '../press.ts';
+import { endThem, leftAfter } from '../processes.ts';
+import { beginRun } from '../run.ts';
+import { prepareClaude, type Closed, type Created, type Scenario } from '../stand-in/make.ts';
+import { ACTS, type Answer, type Told } from './address.ts';
+import { gitHub, INTERVIEWS } from './world.ts';
+
+/** One that was forgotten would keep the others waiting. */
+const FORGOTTEN = 10 * 60_000;
+const PICTURES = join(import.meta.dirname, 'pictures');
+const AWAY: Readonly<Record<string, Scenario>> = {
+  away: { '*': { exit: 1, stderr: 'made up' } },
+  refused: { '*': { exit: 4 } },
+  slow: { '*': { never: true } },
+  back: {},
+};
+
+/** To the one that started it, while it is there. */
+const tell = (told: Told) =>
+  new Promise((done) => {
+    process.send?.(told, done);
+  });
+// Nobody waits for it any more, and it would open an app by itself.
+const given = () => process.exit(1);
+process.once('disconnect', given);
+const endRun = await beginRun(() => {
+  void tell({ is: 'waiting' });
+});
+await rm(PICTURES, { recursive: true, force: true });
+await mkdir(PICTURES);
+const userData = await newFolder();
+const standIn = await newFolder();
+const AT_WORK: Closed = { trialMs: 1_500 };
+const claude = await prepareClaude(await newFolder(), userData, INTERVIEWS, AT_WORK);
+
+let app: OpenedApp | undefined;
+let logged: readonly string[] = [];
+let size = WIDE;
+let changed: Scenario = {};
+let rewritten: readonly Created[] = [];
+let told = gitHub([], []);
+let pictures = 0;
+
+async function open(): Promise<void> {
+  app = await openApp({ userData, standIn, language: 'none', github: told });
+  ({ logged } = watch(app.electron));
+  // A name that is not there is said soon: others wait for their turn.
+  (await pageOf(app, size)).setDefaultTimeout(5_000);
+}
+function opened(): OpenedApp {
+  if (!app) throw new Error('The app is closed. Open it again with: open');
+  return app;
+}
+const page = (): Promise<Page> => opened().page();
+
+/** What was created is there the next time that the app reads GitHub. */
+async function tellGitHub(): Promise<void> {
+  const { github } = opened();
+  const now = { ...gitHub(await github.created(), rewritten), ...changed };
+  // Only when it changes: the app can be reading it.
+  if (isDeepStrictEqual(now, told)) return;
+  await github.says(now);
+  told = now;
+}
+
+const PART = 'part:';
+const named = (name: string) =>
+  name.startsWith(PART) ? new RegExp(name.slice(PART.length).replace(/[^\w\s]/g, '\\$&')) : name;
+
+type Act = (...words: string[]) => Promise<string | undefined>;
+const nothing = undefined;
+const acts: Readonly<Record<string, { readonly words?: string; readonly act: Act }>> = {
+  look: { act: async () => (await page()).locator('body').ariaSnapshot() },
+  picture: {
+    act: async () => {
+      const path = join(PICTURES, `${String((pictures += 1))}.png`);
+      await (await page()).screenshot({ path });
+      return path;
+    },
+  },
+  press: {
+    words: '<role> <whole name, or part:some of it>',
+    act: async (role, name = '') => {
+      await pressWhereDrawn(await page(), role as Role, named(name));
+      return nothing;
+    },
+  },
+  twice: {
+    words: '<role> <whole name, or part:some of it>',
+    act: async (role, name = '') => {
+      const at = await pressWhereDrawn(await page(), role as Role, named(name));
+      await (await page()).mouse.click(at.x, at.y);
+      return nothing;
+    },
+  },
+  at: {
+    words: '<x> <y>',
+    act: async (x, y) => {
+      await (await page()).mouse.click(Number(x), Number(y));
+      return nothing;
+    },
+  },
+  type: {
+    words: '<text>',
+    act: async (typed = '') => {
+      await (await page()).keyboard.type(typed);
+      return nothing;
+    },
+  },
+  paste: {
+    words: '<text> [times]',
+    act: async (pasted = '', times = '1') => {
+      await (await page()).keyboard.insertText(pasted.repeat(Number(times)));
+      return nothing;
+    },
+  },
+  key: {
+    words: '<key, as Tab or Shift+Tab>',
+    act: async (key = '') => {
+      await (await page()).keyboard.press(key);
+      return nothing;
+    },
+  },
+  focus: {
+    act: async () =>
+      (await page()).evaluate(() => {
+        const one = document.activeElement;
+        return `${one?.getAttribute('role') ?? one?.tagName ?? ''} "${one?.getAttribute('aria-label') ?? one?.textContent.slice(0, 80) ?? ''}"`;
+      }),
+  },
+  size: {
+    words: 'wide | narrow',
+    act: async (to) => {
+      size = to === 'narrow' ? NARROW : WIDE;
+      await (await page()).setViewportSize(size);
+      return nothing;
+    },
+  },
+  wait: {
+    words: '<text that will be on the page> | <seconds>',
+    act: async (what = '') => {
+      if (Number(what) > 0) await wait(Math.min(Number(what), 90) * 1_000);
+      else await (await page()).getByText(what).first().waitFor({ timeout: 90_000 });
+      return nothing;
+    },
+  },
+  close: {
+    act: async () => {
+      const closing = opened();
+      const tree = await closing.processTree();
+      await closing.closeWindow();
+      const left = await leftAfter(tree, 10_000);
+      app = undefined;
+      await endThem(left);
+      if (left.length > 0) throw new Error(`${String(left.length)} of its programs did not end`);
+      return nothing;
+    },
+  },
+  kill: {
+    act: async () => {
+      await endThem(await opened().processTree());
+      app = undefined;
+      return nothing;
+    },
+  },
+  open: {
+    act: async () => {
+      if (app) throw new Error('It is open. First: close, or kill');
+      await open();
+      return nothing;
+    },
+  },
+  github: {
+    words: 'away | refused | slow | back | <replies in JSON, by the names of stand-in/make.ts>',
+    act: async (what = '') => {
+      changed = AWAY[what] ?? { ...changed, ...(JSON.parse(what) as Scenario) };
+      await tellGitHub();
+      return nothing;
+    },
+  },
+  issue: {
+    words: '<number> <title> <text>: written again on GitHub, in acme/seed-swap',
+    act: async (number, title = '', body = '') => {
+      rewritten = [{ number: Number(number), title, body }, ...rewritten];
+      await tellGitHub();
+      return nothing;
+    },
+  },
+  claude: {
+    words: '<Closed of stand-in/make.ts in JSON, as {"signedIn":false}>',
+    act: async (says = '{}') => {
+      await claude.says({ ...AT_WORK, ...(JSON.parse(says) as Closed) });
+      return nothing;
+    },
+  },
+  sent: {
+    act: async () =>
+      [
+        ...(await opened().github.calls())
+          .filter(({ args }) => args.includes('--method'))
+          .map(({ args, input = '' }) => `To GitHub: ${args.at(-1) ?? ''} ${input}`),
+        ...(await claude.heard()).map((heard) => `To Claude: ${heard}`),
+      ].join('\n') || 'Nothing',
+  },
+  log: { act: () => Promise.resolve(`${opened().log()}\n${logged.join('\n')}`) },
+  end: { act: () => Promise.resolve(nothing) },
+};
+const usage = Object.entries(acts)
+  .map(([name, { words = '' }]) => `  ${name} ${words}`.trimEnd())
+  .join('\n');
+
+async function answerTo([name = '', ...words]: readonly string[]): Promise<Answer> {
+  try {
+    const found = Object.hasOwn(acts, name) ? acts[name] : undefined;
+    if (!found) throw new Error(`No act "${name}". There are:\n${usage}`);
+    if (app) await tellGitHub();
+    return { failed: false, says: (await found.act(...words)) ?? 'Done' };
+  } catch (error) {
+    return { failed: true, says: stripVTControlCharacters(String(error)) };
+  }
+}
+
+async function end(): Promise<void> {
+  await cleanUp();
+  await rm(PICTURES, { recursive: true, force: true });
+  await endRun();
+}
+const forget = () =>
+  setTimeout(() => {
+    void end().then(() => process.exit(1));
+  }, FORGOTTEN);
+
+const stop = () => void end().then(() => process.exit(1));
+process.once('SIGINT', stop).once('SIGTERM', stop);
+process.off('disconnect', given).once('disconnect', stop);
+await open().catch(async (error: unknown) => {
+  await end();
+  await tell({ is: 'failed', why: String(error) });
+  process.exit(1);
+});
+let forgotten = forget();
+let last = Promise.resolve();
+createServer((request, response) => {
+  last = last.then(async () => {
+    clearTimeout(forgotten);
+    const words = JSON.parse(await text(request)) as string[];
+    const answer = await answerTo(words);
+    const over = words[0] === 'end';
+    if (over) await end();
+    response.end(JSON.stringify(answer), () => {
+      if (over) process.exit(0);
+    });
+    forgotten = forget();
+  });
+}).listen(ACTS, () => {
+  process.off('disconnect', stop);
+  void tell({ is: 'ready', usage });
+});
