@@ -6,7 +6,7 @@ export default defineConfig({
       {
         test: {
           name: 'unit',
-          include: ['packages/*/src/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs'],
+          include: ['packages/*/{src,container}/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs'],
           // Its components import their CSS, which Node alone cannot load.
           server: { deps: { inline: [/@viraui/] } },
         },
@@ -32,11 +32,22 @@ export default defineConfig({
           hookTimeout: 60_000,
         },
       },
+      {
+        // Outside the gates: it needs Windows with WSL's containers, and the network to build the image.
+        test: {
+          name: 'container',
+          include: ['packages/engine/container/**/*.real.ts'],
+          fileParallelism: false,
+          testTimeout: 60_000,
+          hookTimeout: 20 * 60_000,
+        },
+      },
     ],
     coverage: {
-      include: ['packages/*/src/**/*.{ts,tsx}'],
+      include: ['packages/*/{src,container}/**/*.{ts,tsx}'],
       exclude: [
         '**/*.test.{ts,tsx}',
+        '**/*.real.ts',
         '**/index.ts',
         // Programs that the tests start: they run in processes of their own.
         '**/fixtures/**',

@@ -26,6 +26,10 @@ export const rules = (id: number, name: string, page: number): Call =>
 export const workflows = (id: number, page: number): Call =>
   rest('workflows', id, `actions/workflows?per_page=100&page=${String(page)}`);
 
+/** The files of a branch as they are now, with nothing of their history. */
+export const files = (id: number, name: string): Call =>
+  rest('files', id, `tarball/${encodeURIComponent(name)}`);
+
 /** The query is constant and the values travel beside it, on the standard input. */
 function graphql(name: string, query: string, variables: Readonly<Record<string, unknown>>): Call {
   return {

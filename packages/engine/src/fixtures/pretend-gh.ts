@@ -20,6 +20,7 @@ export function pretendGh(first: Replies = {}) {
   });
   return {
     ask,
+    fetch: vi.fn<Gh['fetch']>(() => Promise.resolve(Buffer.from('made-up'))),
     close: vi.fn<Gh['close']>(),
     says: (next: Replies | GhFailure) => {
       replies = next;

@@ -256,6 +256,49 @@ describe('a failure', () => {
   });
 });
 
+describe('a file of GitHub', () => {
+  const bytes = Buffer.from([0x1f, 0x8b, 0x0d, 0x0a, 0x0d, 0x0a, 0xff, 0x00]);
+  const file = (status = 200) => [
+    Buffer.from(`HTTP/2.0 ${String(status)} Made Up\r\nA: b\r\n\r\n`),
+    bytes,
+  ];
+
+  it('is given byte by byte, and has more time', async () => {
+    const asked = make().fetch(read);
+    await vi.advanceTimersByTimeAsync(60_000);
+    child.ends(0, file());
+    expect(await asked).toEqual(bytes);
+  });
+
+  it('is refused when it is not whole, or larger than a session is given', async () => {
+    const asked = make().fetch(read);
+    child.ends(1, file());
+    await expect(asked).rejects.toMatchObject({ kind: 'unexpected' });
+
+    child = new PretendChild();
+    const gh = createGh({ env, cwd: '/made-up', platform: 'win32', mostBytes: 30 });
+    const large = gh.fetch(read);
+    child.stdout.write(Buffer.alloc(31));
+    await vi.waitFor(() => {
+      expect(child.stdout.destroyed).toBe(true);
+    });
+    child.emit('close', 1);
+    expect(await large).toBe('too large');
+  });
+
+  it.each([
+    [1, http(404, '404: Not Found'), 'not found'],
+    [1, http(403, {}), 'unexpected'],
+    [1, http(401, {}), 'refused'],
+    [4, '', 'signed out'],
+    [1, '', 'no network'],
+  ])('fails as any other answer does (%i, %.12s)', async (code, said, kind) => {
+    const asked = make().fetch(read);
+    child.ends(code, said);
+    await expect(asked).rejects.toMatchObject({ kind });
+  });
+});
+
 describe('the close', () => {
   it('kills what still runs, and refuses new calls', async () => {
     const gh = make();

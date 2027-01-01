@@ -1,7 +1,7 @@
 # ADR 0002 — A closed environment for a session on Windows
 
 - **Date**: 31 December 2026
-- **Status**: accepted by the owner. The closed environment is the **WSL container** (`wslc`), chosen on 31 December 2026 ("Il contenitore wslc"), after the trial below
+- **Status**: accepted by the owner. What it left to settle is settled in [ADR 0006](./0006-a-session-in-its-container.md), but for the clone in which a session works. The closed environment is the **WSL container** (`wslc`), chosen on 31 December 2026 ("Il contenitore wslc"), after the trial below
 
 ## Context
 

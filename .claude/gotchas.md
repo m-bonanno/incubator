@@ -17,3 +17,5 @@ Read before every push. An entry is one or two sentences: the rule, and where it
 - A window is never larger than its screen, and the screen of GitHub's Windows computer is small: a test of the page that rests on the window's first size passes here and fails there. Give the page its size with `pageOf` (issue 59, 31 December 2026).
 - On a ViraUI menu that is still opening, Playwright's click fails, scrolls and tries again, and the scroll closes the menu: turn the movement off with `reducedMotion` (same issue).
 - Playwright waits 30 seconds, but `expect.poll` gives up after one second, and the page asks the engine every two. Give it a longer `timeout` when what changes comes from the engine (issue 52, 31 December 2026).
+- `wslc` started with an inherited output, from Git Bash, can lose what it says and never end: give it pipes, as the engine does (issue 14, 1 January 2027).
+- A container's first program goes on before what it has put in the background is ready: the first session found its only way to Claude still closed. Wait until the port is listened on (same issue).

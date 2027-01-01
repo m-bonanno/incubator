@@ -22,6 +22,7 @@ function pretendGitHub() {
     gone: new Set<string>(),
     names: new Map<string, string>(),
     times: (id: number) => asked.filter((one) => one.id === nodeIdOf(id)).length,
+    fetch: () => Promise.reject(new Error('not asked')),
     close: vi.fn(),
     async ask(call: Call): Promise<Answer> {
       const { variables } = JSON.parse(call.input ?? '') as { variables: { id: string } };

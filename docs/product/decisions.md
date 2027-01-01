@@ -236,3 +236,14 @@ Asked after the drawings of the page were tried with three simulated users, who 
 134. **In English the same notices say the same things**, and the buttons are "Set aside" and "Try again".
 135. **The notice is above the stations, and not on the pages that add a repository or show its profile.** Recommended over showing it everywhere: those pages do not use the journal, and lead back to the stations.
 136. **The app is killed for real at each step of one made-up act, one kill after the other.** Recommended over a new act for each step, and over two ways of killing at each: it proves the same with fewer starts. The rules under it are already proven one by one.
+
+## The first sessions, 1 January 2027
+
+**These are not choices made one by one.** With the plan of [issue 14](https://github.com/m-bonanno/monster-oven/issues/14) two questions were put to the owner. They answered: "Decidi te, tutto recommended. [...] Io voglio poter cominciare a progettare i miei progetti attraverso Monster Oven. Quindi vai avanti, prendi decisioni buone, sagge, orchestra tutto. Ti lascio il timone, non fare errori." So the recommended answers were taken. Then they added: "No, ma fai le cose fatte per bene, non importa, basta che le fai per bene e pensa a veramente tutto."
+
+137. **Closing the window suspends the sessions at work, and they go on when it is opened again.** Recommended over going on hidden: nothing uses the person's Claude plan while the program looks closed.
+138. **Short trials with a real session may use the owner's Claude plan.** The sign-in in the container is done by the owner alone.
+139. **The session in its container comes first, then the interview of [issue 32](https://github.com/m-bonanno/monster-oven/issues/32), then the rest of issue 14.** So the owner can begin to plan their projects before the queue is there.
+140. **One session works at a time until the queue comes.** Recommended, since two would share one sign-in and could lose it ([ADR 0006](../adr/0006-a-session-in-its-container.md)).
+141. **A session in its container reaches Claude and nothing else of the network.** Recommended for the interview, which only reads. What a session at work has to reach is settled with [issue 16](https://github.com/m-bonanno/monster-oven/issues/16).
+142. **Claude Code and agent-toolkit are in the container at fixed versions, put there as their authors propose.** Recommended over taking the newest each time: what a session follows never changes by itself.

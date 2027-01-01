@@ -12,10 +12,12 @@ const flag: Any = (value) => typeof value === 'boolean';
 const count: Any = (value) => Number.isSafeInteger(value) && Number(value) >= 0;
 export const id = (value: unknown): value is number =>
   Number.isSafeInteger(value) && Number(value) > 0;
-const oneOf =
+export const oneOf =
   (...values: readonly unknown[]): Any =>
   (value) =>
     values.includes(value);
+/** In milliseconds. */
+export const time: Any = (value) => Number.isSafeInteger(value) && Number(value) > 0;
 const either =
   (...shapes: readonly Any[]): Any =>
   (value) =>
