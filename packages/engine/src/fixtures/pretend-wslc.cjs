@@ -107,6 +107,9 @@ function answer(folder) {
   }
 }
 
+const keptOf = ({ outgoing }, args) =>
+  args.at(-1) === 'files' ? (outgoing?.base ?? 'a'.repeat(40)) : '';
+
 /**
  * One container of a trial, taken away as it ends. `says.trial` has, by the name of a step, its
  * `code`, what it `prints`, `waits` for one that has no end, or `silent` for one that ends with
@@ -129,7 +132,7 @@ function trial({ args, says, containers, volumes }) {
     ? JSON.stringify(says.outgoing ?? { base: '', objects: {} })
     : step === 'read' && isOurs
       ? changeIn(mine)
-      : (said.prints ?? (step === 'only' ? TESTS : ''));
+      : (said.prints ?? (step === 'only' ? TESTS : step === 'keep' ? keptOf(says, args) : ''));
   writeFileSync(join(containers, name), valuesOf(args, '-l').join(','));
   writeFileSync(volume, step === 'put' && ours !== -1 ? args.at(-1) : content);
   const end = (exit, word) => {

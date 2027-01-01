@@ -8,7 +8,8 @@ import { RunPage } from './run-page.tsx';
 
 const BRANCH = '12-title-3f9a1c2b';
 const PULL = { title: 'PULL TITLE', body: 'BODY' };
-const out = (...found: PrivateIn[]) => ({ pull: PULL, out: { branch: BRANCH, found } });
+const account = 'made-up-person';
+const out = (...found: PrivateIn[]) => ({ pull: PULL, out: { branch: BRANCH, found, account } });
 const page = (now: RunNow, more: Partial<RunState> = {}) =>
   shown(
     <RunPage
@@ -22,7 +23,9 @@ describe('a change that is ready to go', () => {
   it('goes only with a press, which says what will be public', () => {
     const { text } = page({ is: 'ready' }, out());
     expect(text).toContain(' Apri la pull request ');
-    expect(text).toContain(`il ramo ${BRANCH}, un commit con questi file e la pull request`);
+    expect(text).toContain(
+      `Con l'account ${account}, su GitHub vanno il ramo ${BRANCH}, un commit con questi file e la pull request`,
+    );
     // It is not Claude who sends it.
     expect(text).not.toContain('Accedi a Claude');
   });
@@ -30,6 +33,12 @@ describe('a change that is ready to go', () => {
   it('has no such button while it has no text', () => {
     const { text } = page({ is: 'ready' });
     expect(text).not.toContain('Apri la pull request');
+  });
+
+  it('has no such button while it is not known with which account it goes', () => {
+    const { text } = page({ is: 'ready' }, { pull: PULL, out: { branch: BRANCH, found: [] } });
+    expect(text).toContain('Non so ancora con quale account GitHub partirebbe');
+    expect(text).not.toContain(' Apri la pull request ');
   });
 
   it('asks first about what is private, and says where it is', () => {
@@ -80,7 +89,7 @@ describe('a change that goes out', () => {
 
   it.each<[RunTrouble, string, boolean]>([
     [{ why: 'github', failure: { kind: 'signed out' } }, 'gh', true],
-    [{ why: 'not taken', of: 'branch' }, 'non è andato niente. Quando', true],
+    [{ why: 'not taken', of: 'branch' }, 'prossimo tentativo. Quando', true],
     [
       { why: 'not taken', of: 'commit', said: 'NO <b>' },
       'senza la modifica. Dice: «NO <b>».',
@@ -88,6 +97,10 @@ describe('a change that goes out', () => {
     ],
     [{ why: 'not taken', of: 'pull', said: 'NO' }, 'Il ramo con la modifica è già lì.', true],
     [{ why: 'not ours' }, 'Non ci scrivo sopra', false],
+    [{ why: 'branch gone' }, 'rifaccio quello che manca', true],
+    [{ why: 'issue closed' }, "L'issue su GitHub è chiusa", true],
+    [{ why: 'other account', account: 'x\u202e' }, 'come x⟨U+202E⟩, e non', true],
+    [{ why: 'other now', than: 'history' }, 'riporterebbe quello che ne è stato tolto', false],
     [{ why: 'cannot send', of: 'mode', files: ['run.sh'] }, 'collegamenti: run.sh.', false],
     [{ why: 'cannot send', of: 'rewritten', files: ['v.ts'] }, 'li ha dati: v.ts.', false],
   ])('says why it did not go, and whether it can: %o', (trouble, words, canGo) => {
@@ -96,6 +109,24 @@ describe('a change that goes out', () => {
     expect(text.includes(' Riprendi ')).toBe(canGo);
     expect(text).toContain('Butta il lavoro…');
     expect(text).not.toContain('Accedi a Claude');
+  });
+});
+
+describe('one that was stopped while it went out', () => {
+  it('says what is not known before it is thrown away', () => {
+    const { text } = page({ is: 'stopped', onGitHub: 'asked' }, out());
+    expect(text).toContain('una richiesta era già partita per GitHub');
+    expect(text).toContain('Se butti il lavoro prima, guarda su GitHub');
+    expect(text).toContain('Butta il lavoro…');
+  });
+
+  it.each([
+    ['branch', 'già su GitHub, senza la modifica'],
+    ['commit', 'con la modifica e senza pull request'],
+  ] as const)('says what is there of it: %s', (onGitHub, words) => {
+    const { text } = page({ is: 'stopped', onGitHub }, out());
+    expect(text).toContain(words);
+    expect(text).toContain('Butta il lavoro…');
   });
 });
 

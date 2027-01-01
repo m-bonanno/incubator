@@ -5,8 +5,13 @@ interface Issue {
   readonly number: number;
   readonly title: string;
   readonly body: string;
+  readonly state?: 'OPEN' | 'CLOSED';
 }
 export interface Remote {
+  /** Who is signed in, when it is not `made-up-person`. */
+  account?: string;
+  /** Its files are too many for one answer. */
+  isLarge?: boolean;
   readonly id: number;
   readonly nodeId: string;
   /** The last commit of each branch. */
@@ -27,7 +32,7 @@ export interface Remote {
     readonly base: string;
     state: 'open' | 'closed';
   }[];
-  readonly issue?: Issue;
+  issue?: Issue;
 }
 export function remoteWith(what: {
   readonly id: number;

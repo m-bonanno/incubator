@@ -63,7 +63,7 @@ import {
   ticketOf,
 } from './review-words.ts';
 import { Refusal, type Repositories } from './repositories.ts';
-import { createRunSending, notSent, type RunSending } from './run-sending.ts';
+import { createRunSending, type RunSending } from './run-sending.ts';
 import { NO_RUNS, type KeptRun, type KeptRuns } from './run-file.ts';
 import type { Sessions, Turned } from './sessions.ts';
 import type { Sendings } from './sending.ts';
@@ -136,6 +136,7 @@ interface Shown {
   printed: string;
 }
 
+const keptStep = (step: Live<RunStep>) => without(shownStep(step), 'printed');
 const pathsOf = (files: readonly ChangedFile[]) => files.map(({ path }) => path);
 
 const seriousIn = (review?: Review) =>
@@ -287,7 +288,7 @@ export async function createRuns(options: {
   /** What was done is not lost when the disk refuses it. */
   const note = (id: string, patch: Patch): Promise<void> =>
     inTurn(async () => {
-      const steps = liveOf(id).steps.map((step) => without(shownStep(step), 'printed'));
+      const steps = liveOf(id).steps.map(keptStep);
       const change = withRun(id, { ...patch, steps });
       try {
         await save(change);
@@ -349,7 +350,8 @@ export async function createRuns(options: {
     ...{ sendings: options.sendings, own: options.own },
     runs: {
       ...{ all: () => kept.runs, stepsOf: (id) => liveOf(id).steps, inTurn, note, missing },
-      change: ({ id }, patch) => save(withRun(id, patch)),
+      change: ({ id }, { steps, ...patch }) =>
+        save(withRun(id, { ...patch, ...(steps && { steps: steps.map(keptStep) }) })),
       forget: (id) =>
         inTurn(async () => {
           const run = runOf(id);
@@ -418,19 +420,20 @@ export async function createRuns(options: {
     liveOf(id).steps = stepsOf(checks);
     await box.takeAway(id);
     let commit: string | undefined;
+    let copied: string | undefined;
     await perform(stepOf(id, 'copy'), { signal }, async () => {
       const held = await copyBase({
         ...{ gh, box, id, repository, base, signal },
         onCommit: (one) => (commit = one),
       });
-      if (held.is === 'green') await box.keep(id, 'files');
+      if (held.is === 'green') copied = await box.keep(id);
       return held;
     });
     if (isStopped(now)) return {};
-    const begun = { base, commit, checks };
+    const begun = { base, commit, copied, checks };
     const packages = await perform(stepOf(id, 'packages'), { signal }, async () => {
       const held = await box.packages(id, signal);
-      if (held.is === 'green') await box.keep(id, 'packages');
+      if (held.is === 'green') await box.keepPackages(id);
       return held;
     });
     if (isStopped(now)) return begun;
@@ -797,7 +800,8 @@ export async function createRuns(options: {
 
   function whyNotGoOn(run: KeptRun): WhyNotGoOn | undefined {
     const { trouble } = run;
-    // That one is looked at anew: it can be as it was again.
+    if (trouble?.why === 'other now' && trouble.than === 'history') return trouble.than;
+    // Those are looked at anew: they can be as they were again.
     if (trouble && trouble.why !== 'other now' && !canGoOn(trouble)) return 'trouble';
     return otherThan(run);
   }
@@ -813,7 +817,8 @@ export async function createRuns(options: {
     if (now) return now;
     if (run.stopped) {
       const cannot = whyNotGoOn(run);
-      return { is: 'stopped', ...(cannot && { cannot }) };
+      const onGitHub = sending.leftOf(run);
+      return { is: 'stopped', ...(cannot && { cannot }), ...(onGitHub && { onGitHub }) };
     }
     const than = otherThan(run);
     if (than && (!run.trouble || canGoOn(run.trouble))) {
@@ -864,8 +869,11 @@ export async function createRuns(options: {
         refuseStart(repository, one.size);
         const listed = repositoryOf(repository);
         if (!listed?.ownChecks) throw new Refusal('not listed');
-        // Its stop is not at its end yet.
-        if (there?.stopped === 'leaving') throw new Refusal('moved on');
+        // Its stop is not at its end yet, or its pull request can be there.
+        const { yes: asked, opened } = there?.out ?? {};
+        if (there?.stopped === 'leaving' || asked !== undefined || opened) {
+          throw new Refusal('moved on');
+        }
         if (there && from === undefined) throw new Refusal('has work');
         const isToGoOn = from === 'there';
         if (isToGoOn && (!there || whyNotGoOn(there))) throw new Refusal('moved on');
@@ -878,6 +886,7 @@ export async function createRuns(options: {
         if (!acts.decide({ entry: 'decision', ...yes })) throw new Refusal('not written');
         if (there && isToGoOn) {
           await change(there, { ...resumed(there), stopped: undefined });
+          sending.letGo(there.id);
           clean();
           goOn(there.id);
           return;
@@ -924,12 +933,14 @@ export async function createRuns(options: {
     async stop({ run: id }) {
       const run = asked(id);
       if (run.stopped) return;
+      // At once: another work can have the turn for as long as GitHub takes to answer.
+      sending.halt(id);
       try {
         await inTurn(() => {
           // A yes, or its pull request, can have come before its turn.
           const now = asked(id);
           if (now.out?.opened) throw new Refusal('moved on');
-          return change(now, { ...notSent(now), stopped: 'leaving' });
+          return change(now, { stopped: 'leaving' });
         });
       } finally {
         // It ends also when the disk refuses it: then it is a pause.
@@ -968,7 +979,9 @@ export async function createRuns(options: {
         const run = runOf(id);
         // The same press, twice.
         if (!run) return;
-        if (isActive(id) || run.out?.yes !== undefined || run.out?.opened) {
+        // Of one that was stopped GitHub can never say what the last request did.
+        const isGoingOut = run.out?.yes !== undefined && !run.stopped;
+        if (isActive(id) || isGoingOut || run.out?.opened) {
           throw new Refusal('moved on');
         }
         // It comes back only when the person puts it in what comes next. A stopped one went already.

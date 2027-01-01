@@ -36,8 +36,14 @@ export async function openRuns(options: {
   const { journal, acts, sessions } = work;
   const next = await createNext({ gh, file: await openNextFile(dataDir), journal });
   await next.only([7]);
+  const file = await openRunFile(dataDir);
+  /** The disk takes nothing more while it is true. */
+  const refuses = { write: false };
   const runs = await createRuns({
-    file: await openRunFile(dataDir),
+    file: {
+      ...file,
+      write: (what) => (refuses.write ? Promise.reject(new Error('made up')) : file.write(what)),
+    },
     ...{ gh, next, ...work, box: made.box.issues, againMs: 20 },
     own: options.own ?? [],
     repositories: {
@@ -48,7 +54,7 @@ export async function openRuns(options: {
   });
   await journal.start();
   return {
-    ...{ runs, next, journal, sessions, now },
+    ...{ runs, next, journal, sessions, now, refuses, sendings: work.sendings },
     has: (more: object) => (now.repositories = [listed(more)]),
     async close() {
       runs.close();

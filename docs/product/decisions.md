@@ -400,6 +400,7 @@ Recommended answers of [issue 77](https://github.com/m-bonanno/monster-oven/issu
 252. **Once the pull request is in the list, the copies on this computer are deleted**, and the issue leaves "Next". Recommended: all of it is on GitHub, and their packages take a lot of space. The button says so before.
 253. **The program deletes nothing on GitHub**, not even its own branch when what follows it was refused. The page says that it is there.
 254. **For a red pull request the page says what to do on GitHub**: see what the check printed, run it again, put it right or close it. To send it back to Claude is another issue.
+255. **The page names the GitHub account with which it goes out, and the press holds for that one alone.** Recommended: whoever has two accounts would else find out from the pull request. If `gh` is signed in to another one when the moment comes, it stops and says to which.
 
 ## Trying the app as a person, 1 January 2027
 

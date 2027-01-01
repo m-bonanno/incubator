@@ -4,12 +4,14 @@ import {
   branchOf,
   canGoOn,
   SEND_STEPS,
+  type Made,
   type PrivateIn,
   type RepositoryState,
   type RunNow,
   type RunState,
   type RunStep,
   type RunTrouble,
+  type SendStep,
 } from '@monster-oven/core';
 import type { Acts } from './acts.ts';
 import type { Gh } from './gh.ts';
@@ -20,6 +22,7 @@ import { Refusal, type Repositories } from './repositories.ts';
 import type { KeptRun } from './run-file.ts';
 import {
   ACTS,
+  beginAgain,
   fingerprint,
   SEND_CHANGE,
   weigh,
@@ -32,21 +35,36 @@ import { without } from './without.ts';
 
 /** What a change that is ready is for GitHub, as it is kept. */
 export interface KeptOut {
-  /** The same for every try: what was sent with it is found again. */
+  /** The same for every try, but after one that GitHub refused: what has it is found again. */
   readonly branch: string;
   readonly files: readonly NamedFile[];
   readonly found: readonly PrivateIn[];
-  /** The decision of the person, in the journal, while it is being sent. */
+  /** The decision of the person, in the journal, until it is known what came of it. */
   readonly yes?: string;
+  /** That the person saw when they said yes. */
+  readonly account?: string;
+  /** What is on GitHub of it, when it did not go out whole. */
+  readonly made?: Made;
   /** The pull request, and when it was known to be there, in milliseconds. */
   readonly opened?: { readonly number: number; readonly at: number };
 }
 
 export interface RunSending {
   /** A press of the person. It answers once all that would be public was looked at. */
-  readonly send: (what: { readonly run: string; readonly notPrivate: boolean }) => Promise<void>;
+  readonly send: (what: {
+    readonly run: string;
+    readonly notPrivate: boolean;
+    /** That the page showed: it goes out with no other. */
+    readonly account: string;
+  }) => Promise<void>;
+  /** From now on nothing more of it is asked of GitHub, whatever is still to be written of that. */
+  readonly halt: (run: string) => void;
+  /** It is at work again. */
+  readonly letGo: (run: string) => void;
   /** What is happening with it. Undefined when nothing is. */
   readonly nowOf: (run: KeptRun) => RunNow | undefined;
+  /** What is on GitHub of one that was stopped. */
+  readonly leftOf: (run: KeptRun) => 'asked' | Made | undefined;
   readonly outOf: (run: KeptRun) => Pick<RunState, 'out'>;
   /** Takes up what was going out when the program ended. */
   readonly resume: () => void;
@@ -62,9 +80,6 @@ const namesOf = (all: readonly PrivateIn[]) =>
   all.flatMap(({ where, path, found }) =>
     found.map(({ kind, text }) => JSON.stringify([where, path, kind, text])),
   );
-
-/** What a run keeps of its going out when the person stops it: it can be taken up again. */
-export const notSent = ({ out }: KeptRun) => (out ? { out: without(out, 'yes') } : {});
 
 export function createRunSending(options: {
   readonly gh: Pick<Gh, 'ask'>;
@@ -83,7 +98,10 @@ export function createRunSending(options: {
     readonly missing: (run: KeptRun) => RunTrouble | undefined;
     readonly inTurn: <T>(act: () => Promise<T>) => Promise<T>;
     /** It fails when it cannot be written. */
-    readonly change: (run: KeptRun, patch: Pick<KeptRun, 'out'> & Untroubled) => Promise<void>;
+    readonly change: (
+      run: KeptRun,
+      patch: Pick<KeptRun, 'out'> & Untroubled & { readonly steps?: readonly Live<RunStep>[] },
+    ) => Promise<void>;
     /** It holds also when the disk refuses it. */
     readonly note: (
       id: string,
@@ -96,6 +114,8 @@ export function createRunSending(options: {
   const { gh, box, journal, acts, repositories, next, sendings, own, runs } = options;
   const weighing = new Set<string>();
   const following = new Set<string>();
+  /** Those that the person has stopped. */
+  const halted = new Set<string>();
   let closed = false;
   // A function, so that each wait is followed by a fresh look.
   const isClosed = () => closed;
@@ -105,7 +125,7 @@ export function createRunSending(options: {
     repositories.state().repositories.find((one) => one.id === id);
 
   function readyOf(run: KeptRun): Ready | undefined {
-    const { id, number, name, base, commit, tree, files, pull } = run;
+    const { id, number, name, base, commit, tree, copied, files, pull } = run;
     if (run.at !== 'ready' || commit === undefined || tree === undefined || !pull) return undefined;
     return {
       id,
@@ -114,6 +134,7 @@ export function createRunSending(options: {
       base,
       commit,
       tree,
+      copied,
       files,
       ...pull,
     };
@@ -125,17 +146,26 @@ export function createRunSending(options: {
     if (run.out) return run.out.branch;
     return branchOf({ names: namesOfRun(run) ?? 'free', title, number, run: run.id });
   }
+  /**
+   * For one that GitHub refused. Git takes no `docs/…` where there is a branch `docs`, and a rule of
+   * the repository can want the folder: so the next try has the other of the two.
+   */
+  function otherNameOf(run: KeptRun, ready: Ready): string {
+    const usual = branchNameOf(without(run, 'out'), ready);
+    return run.out?.branch === usual ? usual.replace('/', '-') : usual;
+  }
 
   sendings.of = (id) => {
     const run = runOf(id);
     const ready = run && readyOf(run);
     if (!run?.out || !ready) return undefined;
-    const isMeant = run.out.yes !== undefined && !run.trouble && !run.stopped;
+    const isMeant =
+      run.out.yes !== undefined && !run.trouble && !run.stopped && !halted.has(run.id);
     // The file of the repositories that cannot be read does not say that it was taken off.
     const isUnknown = repositories.state().unreadable !== undefined;
-    const { branch, files, found } = run.out;
+    const { branch, files, found, account = '' } = run.out;
     return {
-      ...{ ...ready, branch, files, found },
+      ...{ ...ready, branch, files, found, account },
       issue: { title: run.title, body: run.body },
       repository:
         isUnknown || !repositoryOf(run.repository)
@@ -158,40 +188,66 @@ export function createRunSending(options: {
     }
   }
 
+  /** Nothing of one that was stopped is on its way any more. */
+  async function ended(id: string, out: KeptOut): Promise<void> {
+    // The stop is written first. One that the disk has refused is a pause.
+    await runs.inTurn(() => Promise.resolve());
+    const isStopped = runOf(id)?.stopped !== undefined;
+    await runs.note(id, { out, ...(isStopped ? {} : { trouble: { why: 'paused' } }) });
+  }
+
   /** From the yes to the pull request, or to why there is none. */
   async function sent(id: string): Promise<void> {
     while (!isClosed()) {
       const run = runOf(id);
       const ready = run && readyOf(run);
-      if (!run?.out || !ready || run.out.yes === undefined || run.stopped || run.trouble) return;
-      const { out } = run;
-      const { yes } = run.out;
-      const stop = (trouble: RunTrouble) => runs.note(id, { out: without(out, 'yes'), trouble });
+      if (!run?.out || !ready || run.out.yes === undefined || run.trouble) return;
+      const { yes, account = '' } = run.out;
+      const out = without(run.out, 'yes');
+      const isHalted = run.stopped !== undefined || halted.has(id);
       if (journal.state() === 'usable') {
         const memory = journal.memory();
+        if (isHalted && !memory.hasDecision(yes)) {
+          await ended(id, out);
+          return;
+        }
         // Not there yet, or its journal was set aside: the yes is still the person's.
         if (!memory.hasDecision(yes)) {
           const on = { repository: run.repository, what: 'task', id } as const;
-          const text = fingerprint({ ...ready, branch: out.branch });
+          const text = fingerprint({ ...ready, branch: out.branch, account });
           const decision = { decision: yes, kind: SEND_CHANGE, on, text };
           if (!acts.decide({ entry: 'decision', ...decision })) {
-            await stop({ why: 'not written' });
+            await runs.note(id, { out, trouble: { why: 'not written' } });
             return;
           }
         }
         showSteps(id, yes);
         const all = memory.actsFor(yes);
-        const pull = all.find(({ kind, outcome }) => kind === ACTS.pull && outcome === 'done');
+        const done = (what: SendStep) =>
+          all.find(({ kind, outcome }) => kind === ACTS[what] && outcome === 'done');
+        const pull = done('pull');
         if (pull) {
           const opened = { number: Number(pull.found?.pull), at: Date.now() };
-          await runs.note(id, { out: { ...without(out, 'yes'), opened } });
+          await runs.note(id, { out: { ...out, opened } });
+          return;
+        }
+        const before = out.made ?? (done('branch') ? 'branch' : undefined);
+        const made = done('commit') ? 'commit' : before;
+        const left = made ? { ...out, made } : out;
+        // What had left already comes to its end before anything else can be done with it.
+        if (isHalted && !all.some(({ outcome }) => outcome === 'open')) {
+          await ended(id, left);
           return;
         }
         const isOver =
           all.some(({ outcome }) => outcome === 'failed') ||
           SEND_STEPS.some((what) => memory.isVoid(yes, ACTS[what]));
-        if (isOver) {
-          await stop(runs.missing(run) ?? sendings.troubles.get(id) ?? { why: 'unexpected' });
+        if (isOver && !isHalted) {
+          const trouble = runs.missing(run) ?? sendings.troubles.get(id) ?? { why: 'unexpected' };
+          const isRefused = trouble.why === 'not taken' && trouble.of === 'branch';
+          const branch = isRefused ? otherNameOf(run, ready) : out.branch;
+          const there = trouble.why === 'branch gone' ? without(left, 'made') : left;
+          await runs.note(id, { out: { ...there, branch }, trouble });
           return;
         }
       }
@@ -248,12 +304,13 @@ export function createRunSending(options: {
   }
 
   return {
-    async send({ run: id, notPrivate }) {
+    async send({ run: id, notPrivate, account }) {
       const isOut = ({ out }: KeptRun) => out?.yes !== undefined || out?.opened !== undefined;
       const first = toSend(id);
       // The same press, twice.
       if (weighing.has(id) || isOut(first.run)) return;
       weighing.add(id);
+      halted.delete(id);
       try {
         const { ready } = first;
         const branch = branchNameOf(first.run, ready);
@@ -268,6 +325,7 @@ export function createRunSending(options: {
         await runs.inTurn(async () => {
           // It can have been stopped while it was looked at.
           const { run } = toSend(id);
+          if (halted.has(id)) throw new Refusal('moved on');
           if ('trouble' in weighed) {
             await runs.change(run, { trouble: weighed.trouble });
             return;
@@ -275,18 +333,20 @@ export function createRunSending(options: {
           const wasShown = new Set(namesOf(run.out?.found ?? []));
           const isAnswered = notPrivate && namesOf(weighed.found).every((one) => wasShown.has(one));
           const isToAsk = weighed.found.length > 0 && !isAnswered;
-          if (!isToAsk) {
-            const steps = runs.stepsOf(id);
-            const before = steps.filter(({ what }) => !SEND_STEPS.some((one) => one === what));
-            const those = SEND_STEPS.map((what) => ({ what, is: 'waiting' }) as const);
-            steps.splice(0, steps.length, ...before, ...those);
-            sendings.troubles.delete(id);
+          const { made } = run.out ?? {};
+          const out = { ...weighed, ...(made && { made }) };
+          if (isToAsk) {
+            await runs.change(run, { out, trouble: undefined });
+            throw new Refusal('private');
           }
+          const steps = runs.stepsOf(id);
+          const before = steps.filter(({ what }) => !SEND_STEPS.some((one) => one === what));
+          const all = [...before, ...SEND_STEPS.map((what) => ({ what, is: 'waiting' }) as const)];
+          beginAgain(sendings, id);
           await runs.change(run, {
-            out: { ...weighed, ...(isToAsk ? {} : { yes: randomUUID() }) },
-            trouble: undefined,
+            ...{ out: { ...out, account, yes: randomUUID() }, trouble: undefined, steps: all },
           });
-          if (isToAsk) throw new Refusal('private');
+          steps.splice(0, steps.length, ...all);
         });
       } finally {
         weighing.delete(id);
@@ -301,6 +361,7 @@ export function createRunSending(options: {
         return { is: 'opened', number, url: `https://github.com/${now}/pull/${String(number)}` };
       }
       if (out?.yes === undefined && !weighing.has(id)) return undefined;
+      if (halted.has(id)) return { is: 'stopping' };
       const failure = sendings.unanswered.get(id);
       return { is: 'sending', ...(failure && { waits: failure }) };
     },
@@ -308,9 +369,19 @@ export function createRunSending(options: {
     outOf(run) {
       const ready = readyOf(run);
       if (!ready) return {};
-      const { found = [] } = run.out ?? {};
-      return { out: { branch: branchNameOf(run, ready), found } };
+      const { found = [], yes, account: seen } = run.out ?? {};
+      const { trouble, repository } = run;
+      // That one was read after the others.
+      const isOther = trouble?.why === 'other account';
+      const now = isOther ? trouble.account : repositoryOf(repository)?.open?.account;
+      const account = yes === undefined ? now : seen;
+      const branch = branchNameOf(run, ready);
+      return { out: { branch, found, ...(account !== undefined && { account }) } };
     },
+
+    halt: (run) => halted.add(run),
+    letGo: (run) => halted.delete(run),
+    leftOf: ({ out }) => (out?.yes === undefined ? out?.made : 'asked'),
 
     resume() {
       for (const { id, out } of runs.all()) if (out?.yes !== undefined || out?.opened) follow(id);
@@ -318,6 +389,7 @@ export function createRunSending(options: {
 
     close() {
       closed = true;
+      sendings.isClosing = true;
     },
   };
 }

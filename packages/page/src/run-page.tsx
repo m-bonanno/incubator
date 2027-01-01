@@ -168,6 +168,11 @@ function Now(props: NowProps) {
           {say.stoppedText}
         </Text>
       )}
+      {now.is === 'stopped' && now.onGitHub && (
+        <Text maxWidth="72ch" render={<p role="status" />}>
+          {say.stoppedOnGitHub[now.onGitHub]}
+        </Text>
+      )}
       {WORKS.includes(now.is) && <AtWork {...props} />}
     </Step>
   );

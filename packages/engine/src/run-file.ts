@@ -58,6 +58,8 @@ export interface KeptRun extends OpenIssue, IssueRef {
   /** The person goes on with what the review left. */
   readonly accepted?: true;
   readonly pull?: PullText;
+  /** Of the files as they came, by the name that they had before any code of theirs ran. */
+  readonly copied?: string;
   /** Of the change that was seen to pass, or that the review has left. */
   readonly tree?: string;
   readonly out?: KeptOut;
@@ -105,7 +107,12 @@ const isOut = fields(
       ),
     ),
   },
-  { yes: uuid, opened: fields({ number: id, at: time }) },
+  {
+    yes: uuid,
+    account: text,
+    made: oneOf('branch', 'commit'),
+    opened: fields({ number: id, at: time }),
+  },
 );
 
 const PLACES = ['before', 'test', 'change', 'review', 'text', 'ready'];
@@ -117,7 +124,7 @@ const isRun = fields(
     missed: (value) => value === 0 || value === 1,
   },
   {
-    ...{ commit: isTree, owed: text, tests: isTree, tree: isTree },
+    ...{ commit: isTree, owed: text, tests: isTree, tree: isTree, copied: isTree },
     ...{ stopped: oneOf('leaving', 'kept'), isOld: flag, accepted: flag, cut: flag },
     ...{ names: oneOf('conventional', 'free'), session: uuid, review: isReview },
     ...{ pull: fields({ title: text, body: text }), out: isOut },
@@ -128,7 +135,7 @@ const isRun = fields(
     trouble: fields(
       { why: text },
       {
-        ...{ until: time, names, files: names, of: text, said: text, than: text },
+        ...{ until: time, names, files: names, of: text, said: text, than: text, account: text },
         failure: fields({ kind: text }, { until: time }),
         gaveUp: fields({ why: text, words: text }),
       },

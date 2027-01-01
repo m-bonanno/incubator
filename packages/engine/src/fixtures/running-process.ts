@@ -36,7 +36,10 @@ const stepping = <T extends object>(one: T, ...names: readonly (keyof T)[]): T =
   });
 
 const real = createBox({ env: {}, cwd: dataDir, program: process.execPath });
-const issues = stepping(real.issues, 'copy', 'keep', 'packages', 'check', 'read', 'put', 'only');
+const issues = stepping(
+  real.issues,
+  ...(['copy', 'keep', 'packages', 'keepPackages', 'check', 'read', 'put', 'only'] as const),
+);
 const box = stepping({ ...real, issues }, 'fill', 'end');
 const ask = pretendAsk({ ...repository({ id: 7 }), ...issueReply(7, 12) });
 const gh = { ask, fetch: () => Promise.resolve(Buffer.from('x')), close: () => undefined };

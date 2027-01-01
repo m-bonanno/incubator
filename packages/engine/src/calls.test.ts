@@ -20,6 +20,8 @@ const every = (text: string): Call[] => [
   calls.seenChecks(text, text),
   calls.manifest(text, text),
   calls.tree(7, text),
+  calls.folder(7, text),
+  calls.compare(7, text, text),
   calls.commit(7, text),
   calls.sent(text, text),
 ];

@@ -44,6 +44,8 @@ export function runTrouble(words: Words, trouble: RunTrouble): string {
       return run.otherNow[trouble.than];
     case 'failed twice':
       return `${run.failedTwice[trouble.of]} ${run.failedNext}`;
+    case 'other account':
+      return run.otherAccount(visible(trouble.account));
     case 'cannot send':
       return run.cannotSend[trouble.of](visible(trouble.files.join(', ')));
     case 'not taken': {

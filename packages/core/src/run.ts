@@ -4,7 +4,7 @@ import type { Failure } from './failure.ts';
 import type { IdeaQuestion } from './idea.ts';
 import type { JournalState } from './journal.ts';
 import type { IssueRef, OpenIssue, Size } from './next.ts';
-import type { PrivateIn, SendStep, SendTrouble } from './sending.ts';
+import type { GoesOut, Made, SendStep, SendTrouble } from './sending.ts';
 import type { Closed, Ended, GaveUp } from './session.ts';
 import type { RepositoryState } from './state.ts';
 import type { Trial, TrialStep, TrialTrouble } from './trial.ts';
@@ -55,7 +55,12 @@ export type Missed =
   | 'other title';
 
 /** What was fixed when an issue began: with another one, what was done is not what is asked. */
-export type WhatItRestsOn = 'text' | 'base' | 'checks';
+export type WhatItRestsOn =
+  | 'text'
+  | 'base'
+  | 'checks'
+  /** The base does not have the commit any more from which the work began. */
+  | 'history';
 
 /** Why an issue does not go on by itself. What was done is kept. */
 export type RunTrouble =
@@ -106,7 +111,12 @@ export type RunNow =
   /** Its pull request is there. From the next read of GitHub that is its card. */
   | { readonly is: 'opened'; readonly number: number; readonly url: string }
   /** Its issue went back to triage, and what was done is still on the computer. */
-  | { readonly is: 'stopped'; readonly cannot?: WhyNotGoOn };
+  | {
+      readonly is: 'stopped';
+      readonly cannot?: WhyNotGoOn;
+      /** `asked`: a request had left before the stop, and it is not known yet what it did. */
+      readonly onGitHub?: 'asked' | Made;
+    };
 
 /** Why a stopped one can only begin again: what is another since then, or how it had ended. */
 export type WhyNotGoOn = WhatItRestsOn | 'trouble';
@@ -159,8 +169,7 @@ export interface RunState extends OpenIssue, IssueRef {
   readonly review?: Review;
   /** Once it is written: always there when it is `ready`. */
   readonly pull?: PullText;
-  /** What else of it would be public, and what the person is asked about first. */
-  readonly out?: { readonly branch: string; readonly found: readonly PrivateIn[] };
+  readonly out?: GoesOut;
   /** Claude was at work after that look: what it changed since is not known. */
   readonly isOld?: true;
   readonly now: RunNow;

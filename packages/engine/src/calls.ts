@@ -58,6 +58,17 @@ const PAGE = 'pageInfo{hasNextPage endCursor}';
 export const tree = (id: number, commit: string): Call =>
   rest('tree', id, `git/trees/${encodeURIComponent(commit)}?recursive=1`);
 
+/** What is in one folder alone. That of a commit is its root. */
+export const folder = (id: number, name: string): Call =>
+  rest('folder', id, `git/trees/${encodeURIComponent(name)}`);
+
+/** How a branch is to a commit. Of the commits between them only one is asked for. */
+export const compare = (id: number, commit: string, branch: string): Call => {
+  const both = [commit, `refs/heads/${branch}`].map(encodeURIComponent).join('...');
+  // The files are in the first page alone.
+  return rest('compare', id, `compare/${both}?per_page=1&page=2`);
+};
+
 /** A commit, with the files that it changes. */
 export const commit = (id: number, commit: string): Call =>
   rest('commit', id, `commits/${encodeURIComponent(commit)}`);
@@ -121,13 +132,13 @@ export const createCommit = (what: {
     },
   });
 
-const SENT = `query sent($id:ID!,$ref:String!,$branch:String!){${RATE}
+const SENT = `query sent($id:ID!,$ref:String!,$branch:String!){${RATE} viewer{login}
   node(id:$id){... on Repository{databaseId
     ref(qualifiedName:$ref){id target{oid ... on Commit{parents(first:2){nodes{oid}}}}}
     pullRequests(headRefName:$branch,first:10,orderBy:{field:CREATED_AT,direction:ASC}){
       nodes{number isCrossRepository}}}}}`;
 
-/** A branch, and its pull requests: those that are closed too. */
+/** A branch, and its pull requests: those that are closed too. And who asks. */
 export const sent = (nodeId: string, branch: string): Call =>
   graphql('sent', SENT, { id: nodeId, ref: `refs/heads/${branch}`, branch });
 
@@ -176,7 +187,7 @@ const CONTEXTS = `contexts(first:100){totalCount nodes{
     checkSuite{app{databaseId} workflowRun{runNumber event workflow{databaseId}}}}
   ... on StatusContext{context state}}}`;
 
-const OPEN = `query open($id:ID!,$next:[ID!]!){${RATE}
+const OPEN = `query open($id:ID!,$next:[ID!]!){${RATE} viewer{login}
   node(id:$id){... on Repository{
     databaseId nameWithOwner
     issues(states:OPEN,first:100,orderBy:{field:CREATED_AT,direction:DESC}){

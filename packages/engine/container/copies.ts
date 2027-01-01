@@ -190,13 +190,18 @@ export function createCopies({
   }
 
   return {
-    /** Keeps the files as they came. Before the packages, and before any code of theirs runs. */
-    keep(): void {
+    /**
+     * Keeps the files as they came, and gives git's name for all of them. Before the packages, and
+     * before any code of theirs runs.
+     */
+    keep(): string {
       rmSync(base, { recursive: true, force: true });
       mkdirSync(base, { mode: 0o700 });
       git(['init', '-q', '--template=']);
       git(['add', '-A', '-f']);
-      git(['update-ref', 'refs/tags/base', git(['write-tree']).trim()]);
+      const tree = git(['write-tree']).trim();
+      git(['update-ref', 'refs/tags/base', tree]);
+      return tree;
     },
 
     /** Keeps the packages, once they are there and before any code of theirs runs. */
@@ -294,7 +299,7 @@ if (import.meta.main) {
   });
   const own = (...names: string[]) => execFileSync('chown', ['-Rh', 'node:node', ...names]);
   const mine = '/mine/repository';
-  if (what === 'keep' && one === 'files') copies.keep();
+  if (what === 'keep' && one === 'files') process.stdout.write(copies.keep());
   if (what === 'keep' && one === 'packages') copies.keepPackages();
   if (what === 'put') {
     copies.put(one ?? '');

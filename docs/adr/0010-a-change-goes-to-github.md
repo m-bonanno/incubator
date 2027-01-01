@@ -13,9 +13,9 @@ A change that is ready is in a volume, in a container where code that is not to 
 
 ### What is sent is what was checked
 
-The container is not believed. It gives objects of git: the folders and the files that differ between the copy that came and the one that was checked. **The name of each object is the fingerprint of what is in it.** The engine knows the name of the whole that it had checked. From there it works out each fingerprint again, down to each file (`outgoing.ts`). Another byte, another name or a missing file is refused. The files that come out have to be those that the person was shown.
+The container is not believed. It gives objects of git: the folders and the files that differ between the copy that came and the one that was checked. **The name of each object is the fingerprint of what is in it.** The engine knows the name of the whole that it had checked. It knows the name of the copy that came too: it was told before any code of the repository ran, and is kept with the work. From there it works out each fingerprint again, down to each file (`outgoing.ts`). Another byte, another name or a missing file is refused. The files that come out have to be those that the person was shown.
 
-GitHub's archive, from which the copy came, can leave files out and write in others (`export-ignore`, `export-subst`). So each file that changes is compared with the one that GitHub has in the commit from which the work began. If it is another, it stops.
+GitHub's archive, from which the copy came, can leave files out and write in others (`export-ignore`, `export-subst`). So each file that changes is compared with the one that GitHub has in the commit from which the work began. If it is another, it stops. A repository with too many files for one answer is read folder by folder, on the way to those files alone.
 
 **What GitHub cannot be told stops too.** Its call for a commit takes a name and the bytes, and no mode: so no link and no program, neither new nor there before. The files of the rules are refused again here (`isProtected`).
 
@@ -25,7 +25,7 @@ The title, the text, the name of the branch, the names of the new files and the 
 
 ### The three acts
 
-They follow one yes of the person, `send change`, which has in the journal the fingerprint of the files, the commit, the base, the branch, the title and the text. Each waits for the one before.
+They follow one yes of the person, `send change`, which has in the journal the fingerprint of the files, the commit, the base, the branch, the title, the text and the account. Each waits for the one before.
 
 | Act                 | Call                                             | It is there when                                                                         |
 | ------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------- |
@@ -33,12 +33,19 @@ They follow one yes of the person, `send change`, which has in the journal the f
 | `create commit`     | `createCommitOnBranch`, with `expectedHeadOid`   | The last commit has that one parent, and changes exactly our files, by their fingerprint |
 | `open pull request` | `POST /pulls`                                    | The branch has a pull request, closed ones too                                           |
 
-- **The name of the branch ends with the id of the work.** So what has that name is the program's, or nobody's. It is kept from the first try: a change of the profile does not make a second one.
-- **Before each act the world is asked**, and so after each answer, also a good one. What is there is not made again. With anything else in the branch it stops, and writes over nothing. GitHub refuses a branch that is there already, and a commit on a branch that has moved.
+- **The name of the branch ends with the id of the work.** So what has that name is the program's, or nobody's. It is kept from the first try: a change of the profile does not make a second one. Only when GitHub has refused it, and it is not there, the next try has another, and the page shows it before the press. Git takes no `docs/…` where there is a branch `docs`, so the folder becomes a part of the name, or comes back.
+- **Before each act the world is asked**, and so after each answer, also a good one. What is there is not made again. With anything else in the branch it stops, and writes over nothing. When what it had made is gone, it says so, and can make it again. GitHub refuses a branch that is there already, and a commit on a branch that has moved.
 - **Just before each call the program asks itself whether it is still wanted**: not stopped, its repository still there and with its rules confirmed.
-- **Before the first one it also reads the issue again.** With another text than the one that the work was made from, nothing leaves.
+- **Before each one it also reads again, from GitHub:**
+  - the issue. Closed, or with another text than the one that the work was made from, nothing more leaves.
+  - the base, which has to have the commit of the beginning still. If its history was written again, the branch would bring back what was taken out of it, a secret perhaps.
+  - the account that `gh` is signed in to. The page names it before the press, and the yes holds for that one alone.
+- **A stop holds from its press**, in memory, before it waits for its turn to be written. When the disk refuses it, it is a pause.
+- **A request that had left before the stop is followed to its end.** Until it is known what it did, the issue does not start again. Its work can be thrown away, since GitHub could never say it: the page says to look there first. If its pull request is there the page says so, and else it names what is there.
 - **An answer that is lost is unclear**, and the world is asked ([ADR 0005](./0005-the-journal.md)).
-- **With GraphQL a refusal has the status 200**, with `errors` and no data. One that does not say whether it was done is asked about again, three times at the most.
+- **With GraphQL a refusal has the status 200**, with `errors` and no data.
+- **After three answers that do not say whether it was done, one after the other, it is not asked again**: an error of GitHub's own, none in time, or one that is not JSON. What is there is looked at each time first. Only the times with no network are not counted.
+- **A program that closes while it is reading has not failed**: the act stays open, and goes on when the program is open again.
 - **GitHub's own words are shown**, up to 300 characters, as text. They are in no log and not in the journal.
 
 What the program never does on GitHub: change, move or delete. So a branch stays there when the commit after it is refused, and the page says so.
@@ -51,7 +58,7 @@ The card of the work goes from Work to Checks, with a link. When the pull reques
 
 With a made-up GitHub, which refuses as the schema of the real one says:
 
-- The program was killed at each of its 27 steps, which are its calls, before and after, and the reading of the files. Each time there was one branch, one commit and one pull request at the end. With the repository taken off meanwhile, nothing more was made.
+- The program was killed at each of its 37 steps, which are its calls, before and after, and the reading of the files. Each time there was one branch, one commit and one pull request at the end. With the repository taken off meanwhile, nothing more was made.
 - The same with the answer of each of the three lost, and with the journal lost.
 - A branch with the commit of somebody else, with one file more, or with a commit after ours: nothing was written.
 
@@ -74,5 +81,7 @@ With the real one, in a trial repository, with the three acts of this program an
 
 - **A file that is a program cannot be changed by a small issue.** It stops at the end of the work, when Claude has done it already.
 - The pull request begins from the commit of the beginning. If the base has moved on and they conflict, GitHub says it, and the card says "in conflict".
+- The account on the page is the one of the last read of GitHub, at most about a minute old. With none read yet there is no button.
+- Between the last look and the write there are still some tenths of a second.
 - A work that was sent in part and then thrown away leaves its branch on GitHub.
 - The author is the account that `gh` is signed in to. Nothing says that Claude wrote it, unless the text does.

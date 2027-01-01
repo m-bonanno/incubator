@@ -34,6 +34,7 @@ describe('what is open in a repository', () => {
       pulls: [{ title: 'Update a tool', author: 'dependabot', draft: true, base: 'dev' }],
     });
     expect(answer.name).toBe('acme/made-up-shop');
+    expect(answer.account).toBe('made-up-person');
     expect(answer.issues).toEqual({
       total: 118,
       list: [

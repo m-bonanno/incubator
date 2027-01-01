@@ -91,7 +91,7 @@ const isNewIdea = fields({ id: uuid, text }, { repository: id }) as Of<'keepNew'
 
 type OfRun<Name extends 'begin' | 'answer' | 'pause' | 'send'> = Shape<Parameters<Runs[Name]>[0]>;
 const isRun = fields({ run: uuid }) as OfRun<'pause'>;
-const isSend = fields({ run: uuid, notPrivate: flag }) as OfRun<'send'>;
+const isSend = fields({ run: uuid, notPrivate: flag, account: text }) as OfRun<'send'>;
 const isRunAnswer = fields({ run: uuid, question: uuid, text: isWords }) as OfRun<'answer'>;
 
 type OfNext<Name extends 'mark' | 'move' | 'toTriage'> = Shape<Parameters<Next[Name]>[0]>;

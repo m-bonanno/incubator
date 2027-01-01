@@ -12,6 +12,17 @@ export interface PrivateIn {
   readonly found: readonly PrivateFound[];
 }
 
+/** What else than its text would be public, and what the person is asked about first. */
+export interface GoesOut {
+  readonly branch: string;
+  readonly found: readonly PrivateIn[];
+  /** That `gh` was signed in to when GitHub was read last. Until then it is not known. */
+  readonly account?: string;
+}
+
+/** What is on GitHub of a change that did not go out whole. */
+export type Made = 'branch' | 'commit';
+
 /** Why a change that is ready did not go out, or not whole. What was done is kept. */
 export type SendTrouble =
   /** GitHub cannot be told how these are, or it has them otherwise than in the copy that came. */
@@ -22,6 +33,12 @@ export type SendTrouble =
     }
   /** Something else is in the branch that is the program's own. */
   | { readonly why: 'not ours' }
+  /** What was made already is not there any more. */
+  | { readonly why: 'branch gone' }
+  /** The issue is closed, or is not there. */
+  | { readonly why: 'issue closed' }
+  /** `gh` is signed in to this one, and not to the one that the person saw. */
+  | { readonly why: 'other account'; readonly account: string }
   /** `said`: GitHub's own words. */
   | { readonly why: 'not taken'; readonly of: SendStep; readonly said?: string };
 

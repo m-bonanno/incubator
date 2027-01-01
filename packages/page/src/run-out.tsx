@@ -75,7 +75,7 @@ function Found({ found }: { readonly found: readonly PrivateIn[] }) {
 
 /** The person's yes: without it nothing leaves this computer. */
 export function Send({
-  out: { branch, found },
+  out: { branch, found, account },
   again = false,
   onAct,
 }: {
@@ -86,8 +86,15 @@ export function Send({
 }) {
   const { run: say, idea } = useWords();
   const isPrivate = found.length > 0;
-  async function send() {
-    const problem = await onAct({ act: 'send', notPrivate: isPrivate });
+  if (account === undefined) {
+    return (
+      <Text maxWidth="72ch" render={<p role="status" />}>
+        {say.noAccount}
+      </Text>
+    );
+  }
+  async function send(account: string) {
+    const problem = await onAct({ act: 'send', notPrivate: isPrivate, account });
     // What was found says it above, with each of its places.
     return problem?.kind === 'private' ? undefined : problem;
   }
@@ -98,10 +105,10 @@ export function Send({
         <Acts
           secondary={isPrivate}
           act={isPrivate ? say.notPrivate : again ? idea.resume : say.send}
-          onAct={send}
+          onAct={() => send(account)}
         />
         <Text size="s" tone="muted" maxWidth="72ch" render={<p />}>
-          {say.sendText(visible(branch))}
+          {say.sendText(visible(branch), visible(account))}
         </Text>
       </Stack>
     </Stack>

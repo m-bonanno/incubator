@@ -12,6 +12,7 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 let folder: string;
 let checked: string;
 let mine: string;
+let kept: string;
 let copies: ReturnType<typeof createCopies>;
 
 function write(copy: string, files: Readonly<Record<string, string>>): void {
@@ -38,7 +39,7 @@ beforeEach(() => {
     packages: join(folder, 'packages'),
     checked,
   });
-  copies.keep();
+  kept = copies.keep();
   write(checked, {
     'node_modules/p/index.js': 'a package\n',
     'packages/a/node_modules/q/index.js': 'another\n',
@@ -210,6 +211,7 @@ it('gives what goes out as it was checked, so that each file can be proven', () 
   write(checked, { 'src/a.ts': 'changed by a check\n' });
   write(mine, { 'src/a.ts': 'changed by Claude since\n' });
 
+  expect(copies.outgoing(tree).base).toBe(kept);
   const out = proven(copies.outgoing(tree), tree);
   expect(out.map(({ path }) => path)).toEqual(files.map(({ path }) => path));
   expect(Object.fromEntries(out.map(({ path, after }) => [path, after?.bytes]))).toEqual({

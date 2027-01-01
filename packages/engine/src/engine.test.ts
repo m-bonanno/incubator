@@ -286,7 +286,8 @@ describe('a repository, asked rightly', () => {
     expect(confirmed).toMatchObject({ status: 204, body: '' });
     const profile = { facts, choices: CHOICES };
     const none = { total: 0, list: [] };
-    const open = { readAt: expect.any(Number) as number, issues: none, pulls: none };
+    const account = 'made-up-person';
+    const open = { readAt: expect.any(Number) as number, account, issues: none, pulls: none };
     await waitFor(async () => {
       expect(await state()).toEqual({
         repositories: [{ id: 7, name: 'acme/made-up-7', profile, open }],

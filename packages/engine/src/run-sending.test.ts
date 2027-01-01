@@ -21,13 +21,23 @@ const BEFORE = { 'src/a.ts': 'one\n', 'README.md': 'Made up\n' };
 const AFTER = { ...BEFORE, 'src/a.ts': 'two\n' };
 const { told, tree } = toldOf(BEFORE, AFTER);
 const PULL = { title: 'Round the total', body: 'Made-up words.\n\nCloses #12\n' };
+const STEPS = [
+  ...['copy', 'packages', 'before lint', 'before test', 'test', 'fails', 'change', 'after lint'],
+  ...['after test', 'review', 'fails again', 'last lint', 'last test', 'text'],
+].map((step) => {
+  const [what = '', name] = step === 'fails again' ? [step] : step.split(' ');
+  return { what, ...(name && { name }), is: 'green' };
+}) as KeptRun['steps'];
 const READY: KeptRun = {
   ...{ ...ISSUE, id: RUN, title: 'Made-up issue', url: 'https://github.com/acme/made-up-shop' },
   ...{ name: 'acme/made-up-shop', body: 'Made-up text', base: 'main', commit: 'a'.repeat(40) },
-  ...{ checks: ['lint', 'test'], at: 'ready', steps: [{ what: 'copy', is: 'green' }] },
+  ...{ checks: ['lint', 'test'], at: 'ready', steps: STEPS },
   ...{ filled: true, begun: true, told: false, missed: 0 },
-  ...{ files: [changed('src/a.ts')], tree, pull: PULL },
+  ...{ files: [changed('src/a.ts')], tree, copied: told.base, pull: PULL },
 };
+
+const ACCOUNT = 'made-up-person';
+const READ = { readAt: 1, account: ACCOUNT, pulls: { total: 0, list: [] } };
 
 let dataDir: string;
 let remote: Remote;
@@ -35,6 +45,8 @@ let made: ReturnType<typeof pretendBox>;
 let opened: Awaited<ReturnType<typeof openRuns>>;
 /** What happens to a call before GitHub has it. */
 let first: (call: Call) => Answer | undefined;
+/** What happens once GitHub has done it, and before it answers. */
+let late: (call: Call) => Promise<void>;
 let own: string[];
 
 async function open(): Promise<void> {
@@ -46,10 +58,12 @@ async function open(): Promise<void> {
     if (early) return early;
     const reply = answerOf(remote, call.args, call.input);
     if (!reply) return gh.ask(call);
+    await late(call);
     const { status = 200, body } = structuredClone(reply) as { status?: number; body: unknown };
     return { status, headers: new Map(), body };
   };
   opened = await openRuns({ dataDir, made, gh: { ...gh, ask }, own });
+  opened.has({ open: READ });
 }
 const kept = (run: KeptRun) => {
   writeFileSync(join(dataDir, 'run.json'), JSON.stringify({ version: 1, runs: [run], gone: [] }));
@@ -60,6 +74,7 @@ beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   remote = remoteWith({ id: 7, files: BEFORE });
   first = () => undefined;
+  late = () => Promise.resolve();
   own = [];
   kept(READY);
   await open();
@@ -72,7 +87,7 @@ afterEach(async () => {
 });
 
 const run = () => opened.runs.state().runs[0];
-const send = (notPrivate = false) => opened.runs.send({ run: RUN, notPrivate });
+const send = (notPrivate = false) => opened.runs.send({ run: RUN, notPrivate, account: ACCOUNT });
 const until = <Is extends RunNow['is']>(is: Is): Promise<Now<Is>> =>
   waitFor(() => {
     const now = run()?.now;
@@ -88,7 +103,7 @@ const sent = () =>
 /** What the read of GitHub gives, with these pull requests open. */
 const reads = (readAt: number, ...numbers: readonly number[]) => {
   const list = numbers.map((number) => ({ number }));
-  const open = { readAt, pulls: { total: list.length, list } } as unknown;
+  const open = { ...READ, readAt, pulls: { total: list.length, list } } as unknown;
   opened.has({ open });
 };
 
@@ -97,7 +112,7 @@ describe('a change that is ready', () => {
     expect(run()).toMatchObject({
       now: { is: 'ready' },
       pull: PULL,
-      out: { branch: BRANCH, found: [] },
+      out: { branch: BRANCH, found: [], account: ACCOUNT },
     });
     expect(Object.keys(remote.refs)).toEqual(['main']);
   });
@@ -296,6 +311,60 @@ describe('a change that does not go out', () => {
     expect(Object.keys(remote.refs)).toEqual(['main']);
   });
 
+  it('goes with the account that the person saw, and with no other', async () => {
+    remote.account = 'somebody-else';
+    await send();
+    expect(await held()).toEqual({ why: 'other account', account: 'somebody-else' });
+    expect(Object.keys(remote.refs)).toEqual(['main']);
+    opened.has({ open: { ...READ, account: 'somebody-else' } });
+    expect(run()?.out?.account).toBe('somebody-else');
+    await opened.runs.send({ run: RUN, notPrivate: false, account: 'somebody-else' });
+    await until('opened');
+  });
+
+  it('tries a branch with no folder when GitHub refuses the other, and shows it first', async () => {
+    await opened.close();
+    remote.refs.docs = 'a'.repeat(40);
+    kept({ ...READY, names: 'conventional', pull: { ...PULL, title: 'docs: round the total' } });
+    await open();
+    await send();
+    expect(await held()).toMatchObject({ why: 'not taken', of: 'branch' });
+    expect(run()?.out?.branch).toBe('docs-12-round-the-total-3f9a1c2b');
+    expect(Object.keys(remote.refs)).toEqual(['main', 'docs']);
+    await opened.close();
+    await open();
+    await send();
+    await until('opened');
+    expect(remote.pulls[0]?.head).toBe('docs-12-round-the-total-3f9a1c2b');
+  });
+
+  it('says nothing of a request that had left before this press', async () => {
+    opened.sendings.unanswered.set(RUN, { kind: 'no network' });
+    await send();
+    expect(run()?.now).toEqual({ is: 'sending' });
+    await until('opened');
+  });
+
+  it('has its three steps also in a program that is started again half way', async () => {
+    first = ({ name }) => {
+      if (name === 'create commit') throw new GhFailure('no answer');
+      return undefined;
+    };
+    await send();
+    await waitFor(() => {
+      expect(sent()).toEqual(['branch green', 'commit running', 'pull waiting']);
+    });
+    await opened.close();
+    await open();
+    expect(
+      run()
+        ?.steps.slice(-3)
+        .map(({ what }) => what),
+    ).toEqual(['branch', 'commit', 'pull']);
+    first = () => undefined;
+    await until('opened');
+  });
+
   it('can be stopped while GitHub does not answer, and goes on from there', async () => {
     let isLost = true;
     first = ({ name }) => {
@@ -305,20 +374,29 @@ describe('a change that does not go out', () => {
     await send();
     await until('sending');
     await opened.runs.stop({ run: RUN });
-    expect(run()?.now).toEqual({ is: 'stopped' });
     isLost = false;
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await waitFor(() => {
+      expect(run()?.now).toEqual({ is: 'stopped' });
+    });
     expect(Object.keys(remote.refs)).toEqual(['main']);
-    const { seen } = await opened.next.read({ id: 7, nodeId: 'R_7' }, 12);
-    await opened.next.mark({ seen, size: 'short', after: null });
-    await opened.sessions.look();
-    await opened.runs.begin({ ...ISSUE, from: 'there' });
-    await until('ready');
+    await again();
     await send();
     await until('opened');
     expect(remote.pulls).toHaveLength(1);
   });
 });
+
+/** As the person does with one that was stopped. */
+async function marked(): Promise<void> {
+  const { seen } = await opened.next.read({ id: 7, nodeId: 'R_7' }, 12);
+  await opened.next.mark({ seen, size: 'short', after: null });
+  await opened.sessions.look();
+}
+async function again(): Promise<void> {
+  await marked();
+  await opened.runs.begin({ ...ISSUE, from: 'there' });
+  await until('ready');
+}
 
 /** Another work that has the turn, until it is let go. */
 async function otherInTurn(): Promise<() => Promise<unknown>> {
@@ -338,7 +416,7 @@ async function otherInTurn(): Promise<() => Promise<unknown>> {
 describe('a stop that waits for its turn', () => {
   it('leaves nothing of a yes that came before it', async () => {
     const letGo = await otherInTurn();
-    const sending = send();
+    const sending = expect(send()).rejects.toThrow('moved on');
     await waitFor(() => {
       expect(made.box.issues.outgoing).toHaveBeenCalled();
     });
@@ -354,19 +432,104 @@ describe('a stop that waits for its turn', () => {
     expect(run()).toBeUndefined();
   });
 
-  it('does not hide a pull request that was opened meanwhile', async () => {
+  it('holds from the press: no act begins after it', async () => {
+    let isLost = true;
     first = ({ name }) => {
-      if (name === 'create branch') throw new GhFailure('no answer');
+      if (isLost && name === 'create branch') throw new GhFailure('no answer');
       return undefined;
     };
     await send();
     const letGo = await otherInTurn();
     const stopping = opened.runs.stop({ run: RUN });
-    first = () => undefined;
-    await waitFor(() => {
-      expect(sent()).toEqual(['branch green', 'commit green', 'pull green']);
-    });
+    expect(run()?.now).toEqual({ is: 'stopping' });
+    isLost = false;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(Object.keys(remote.refs)).toEqual(['main']);
     await Promise.all([letGo(), stopping]);
+    await waitFor(() => {
+      expect(run()?.now).toEqual({ is: 'stopped' });
+    });
+    expect(Object.keys(remote.refs)).toEqual(['main']);
+  });
+
+  it('holds also when the disk refuses it: then it is a pause', async () => {
+    let isLost = true;
+    first = ({ name }) => {
+      if (isLost && name === 'create branch') throw new GhFailure('no answer');
+      return undefined;
+    };
+    await send();
+    opened.refuses.write = true;
+    await expect(opened.runs.stop({ run: RUN })).rejects.toThrow('not saved');
+    isLost = false;
+    expect(await held()).toEqual({ why: 'paused' });
+    expect(Object.keys(remote.refs)).toEqual(['main']);
+    opened.refuses.write = false;
+    await send();
+    await until('opened');
+    expect(remote.pulls).toHaveLength(1);
+  });
+});
+
+describe('a stop while a request is on its way', () => {
+  /** The press of a stop after GitHub did this, and before it has answered. */
+  async function stopAt(name: string): Promise<() => void> {
+    const answers = Promise.withResolvers<undefined>();
+    const isDone = Promise.withResolvers<undefined>();
+    late = async (call) => {
+      if (call.name !== name) return;
+      isDone.resolve(undefined);
+      await answers.promise;
+    };
+    await send();
+    await isDone.promise;
+    await opened.runs.stop({ run: RUN });
+    expect(run()?.now).toEqual({ is: 'stopped', onGitHub: 'asked' });
+    return () => {
+      answers.resolve(undefined);
+    };
+  }
+
+  it('says that its pull request was opened, and no second one can be made', async () => {
+    const answer = await stopAt('open pull');
+    await marked();
+    await expect(opened.runs.begin({ ...ISSUE, from: 'zero' })).rejects.toThrow('moved on');
+    answer();
+    expect((await until('opened')).number).toBe(300);
+    await expect(opened.runs.begin({ ...ISSUE, from: 'zero' })).rejects.toThrow('moved on');
+    expect(remote.pulls).toHaveLength(1);
+  });
+
+  it.each([
+    ['create branch', 'branch'],
+    ['create commit', 'commit'],
+  ] as const)('says what is there of it: %s', async (name, onGitHub) => {
+    const answer = await stopAt(name);
+    answer();
+    await waitFor(() => {
+      expect(run()?.now).toEqual({ is: 'stopped', onGitHub });
+    });
+    expect(Object.keys(remote.refs)).toEqual(['main', BRANCH]);
+    expect(remote.pulls).toEqual([]);
+    await again();
+    await send();
+    await until('opened');
+    expect(remote.pulls).toHaveLength(1);
+  });
+
+  it('can be thrown away also when GitHub never says what it did', async () => {
+    const answer = await stopAt('open pull');
+    await opened.runs.throwAway({ run: RUN });
+    answer();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(run()).toBeUndefined();
+  });
+
+  it('is followed to its end by a program that is started again', async () => {
+    await stopAt('open pull');
+    await opened.close();
+    late = () => Promise.resolve();
+    await open();
     expect((await until('opened')).number).toBe(300);
   });
 });

@@ -3,7 +3,10 @@
 const { createHash } = require('node:crypto');
 const { blobOf, filesOf } = require('./made-up-objects.cjs');
 
-/** With one branch, `main`, and these files. `issue`: its number, and its text. */
+/**
+ * With one branch, `main`, and these files. `issue`: its number, and its text. `account` is who is
+ * signed in, and with `isLarge` its files are too many for one answer.
+ */
 function remoteWith({ id, files, issue }) {
   const commit = 'a'.repeat(40);
   return {
@@ -42,6 +45,11 @@ function createRef(state, { ref, sha }) {
   const [, name] = /^refs\/heads\/(.+)$/.exec(ref) ?? [];
   if (name === undefined) return no('Reference name must start with refs/heads');
   if (state.refs[name]) return { status: 422, body: { message: 'Reference already exists' } };
+  // For git a name cannot be a branch and a folder of branches.
+  const isIn = (one, other) => one.startsWith(`${other}/`);
+  if (Object.keys(state.refs).some((one) => isIn(one, name) || isIn(name, one))) {
+    return { status: 422, body: { message: 'Reference update failed' } };
+  }
   if (!state.commits[sha]) return { status: 422, body: { message: 'Object does not exist' } };
   state.refs[name] = sha;
   return { status: 201, body: { ref, object: { sha } } };
@@ -101,9 +109,45 @@ function sent(state, { id, ref: qualified, branch }) {
   const nodes = state.pulls
     .filter(({ head }) => head === branch)
     .map(({ number }) => ({ number, isCrossRepository: false }));
-  return {
-    body: { data: { node: { databaseId: state.id, ref: ref ?? null, pullRequests: { nodes } } } },
-  };
+  const node = { databaseId: state.id, ref: ref ?? null, pullRequests: { nodes } };
+  return { body: { data: { viewer: { login: state.account ?? 'made-up-person' }, node } } };
+}
+
+/** How the last commit of a branch is to another one. */
+function compared(state, commit, branch) {
+  const last = state.refs[branch];
+  if (!last || !state.commits[commit]) return missing;
+  const before = (one) => [one, ...(state.commits[one]?.parents ?? []).flatMap(before)];
+  const isBehind = before(commit).includes(last);
+  const status = before(last).includes(commit) ? 'ahead' : isBehind ? 'behind' : 'diverged';
+  return { body: { status: last === commit ? 'identical' : status } };
+}
+
+const folderSha = (commit, path) => createHash('sha1').update(`${commit} ${path}`).digest('hex');
+/** What is in one folder alone, by the commit or by the name of the folder. */
+function folderOf(state, sha) {
+  for (const [commit, { files }] of Object.entries(state.commits)) {
+    const folders = Object.keys(files).flatMap((path) =>
+      path.split('/').map((_, at, all) =>
+        all
+          .slice(0, at)
+          .map((name) => `${name}/`)
+          .join(''),
+      ),
+    );
+    const under = [...new Set(folders)].find(
+      (path) => sha === (path === '' ? commit : folderSha(commit, path)),
+    );
+    if (under === undefined) continue;
+    const names = Object.keys(files).filter((path) => path.startsWith(under));
+    const inside = [...new Set(names.map((path) => path.slice(under.length).split('/')[0]))];
+    return inside.map((path) => {
+      const file = files[under + path];
+      if (file) return { path, type: 'blob', ...file };
+      return { path, type: 'tree', mode: '040000', sha: folderSha(commit, `${under}${path}/`) };
+    });
+  }
+  return undefined;
 }
 
 function issueOf({ id, nodeId, issue }, asked) {
@@ -126,8 +170,14 @@ function answerOf(state, args, input) {
     if (path === 'git/refs') return createRef(state, sentBody);
     return path === 'pulls' ? createPull(state, sentBody) : undefined;
   }
+  const [, first, base] = /^compare\/(\w+)\.\.\.([^?]+)/.exec(path) ?? [];
+  if (first) return compared(state, first, decodeURIComponent(base).replace('refs/heads/', ''));
   const [, what, sha] = /^(git\/trees|commits)\/(\w+)/.exec(path) ?? [];
   if (what === undefined) return undefined;
+  if (what === 'git/trees' && !path.endsWith('?recursive=1')) {
+    const tree = folderOf(state, sha);
+    return tree ? { body: { sha, tree, truncated: false } } : missing;
+  }
   const commit = state.commits[sha];
   if (!commit) return missing;
   if (what === 'commits') {
@@ -135,7 +185,7 @@ function answerOf(state, args, input) {
     return { body: { sha, parents, files: changedIn(state, sha) } };
   }
   const tree = Object.entries(commit.files).map(([path, one]) => ({ path, type: 'blob', ...one }));
-  return { body: { sha, tree, truncated: false } };
+  return { body: { sha, tree: state.isLarge ? [] : tree, truncated: state.isLarge === true } };
 }
 
 module.exports = { answerOf, remoteWith };

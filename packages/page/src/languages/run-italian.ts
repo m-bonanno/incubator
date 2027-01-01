@@ -41,6 +41,8 @@ export const runItalian: RunWords = {
     text: "Il testo dell'issue adesso è un altro, quindi non si può riprendere da lì.",
     base: 'Il ramo di base del repository adesso è un altro, quindi non si può riprendere da lì.',
     checks: 'I controlli del repository adesso sono altri, quindi non si può riprendere da lì.',
+    history:
+      'La storia del ramo di base è stata riscritta su GitHub, quindi non si può riprendere da lì.',
     trouble: 'Era finito in un modo che non può andare avanti, quindi non si può riprendere da lì.',
   },
 
@@ -80,13 +82,22 @@ export const runItalian: RunWords = {
   stopOnly: "Se la fermi, l'issue torna in «Da valutare», e quello che è fatto resta.",
   stoppedText:
     "L'issue non è più nel Lavoro, e niente va avanti da solo. Quello che era fatto è ancora su questo computer. Per andare avanti, metti l'issue in «Prossime» e iniziala: scegli tu se riprendere da dov'era o ricominciare da capo.",
+  stoppedOnGitHub: {
+    asked:
+      "Quando l'hai fermata, una richiesta era già partita per GitHub. Chiedo da solo se è arrivata. Finché non lo so questa issue non riparte: così niente nasce due volte. Se butti il lavoro prima, guarda su GitHub se c'è la sua pull request.",
+    branch: 'Il suo ramo è già su GitHub, senza la modifica. Lì non cancello niente.',
+    commit:
+      'Il suo ramo è già su GitHub, con la modifica e senza pull request. Lì non cancello niente.',
+  },
   stoppedList: 'Fermate, con il lavoro rimasto qui',
   readyText:
     "Ho visto il test fallire senza la modifica. Un altro Claude l'ha riletta, e dopo ho visto passare il test e tutti i controlli. Ora leggi cosa è cambiato, cosa è stato trovato e il testo.",
 
   send: 'Apri la pull request',
-  sendText: (branch) =>
-    `Su GitHub vanno il ramo ${branch}, un commit con questi file e la pull request: li legge chiunque veda il repository. Niente si unisce senza di te. Quando la pull request è nell'elenco, le copie su questo computer si cancellano.`,
+  sendText: (branch, account) =>
+    `Con l'account ${account}, su GitHub vanno il ramo ${branch}, un commit con questi file e la pull request: li legge chiunque veda il repository. Niente si unisce senza di te. Quando la pull request è nell'elenco, le copie su questo computer si cancellano.`,
+  noAccount:
+    'Non so ancora con quale account GitHub partirebbe. Lo leggo entro un minuto, e poi qui trovi il pulsante.',
   privateText:
     'Non ho mandato niente. Quello che va su GitHub lo legge chiunque veda il repository. Decidi tu.',
   privateIn: {
@@ -111,7 +122,8 @@ export const runItalian: RunWords = {
       `GitHub ha questi file diversi da come me li ha dati: ${files}. Mandarli cancellerebbe qualcosa, quindi non è andato niente. Fai questa issue a mano, oppure buttala.`,
   },
   notTaken: {
-    branch: 'GitHub non ha voluto il ramo, quindi non è andato niente.',
+    branch:
+      'GitHub non ha voluto il ramo, quindi non è andato niente. Sotto leggi il nome che avrà al prossimo tentativo.',
     commit: 'GitHub non ha voluto il commit. Il ramo è già lì, senza la modifica.',
     pull: 'GitHub non ha voluto la pull request. Il ramo con la modifica è già lì.',
   },
@@ -201,10 +213,16 @@ export const runItalian: RunWords = {
       'Le regole di questo repository sono cambiate su GitHub. Riconfermale dalla prima pagina, poi riprendi.',
     'not ours':
       "Nel ramo di questa issue, su GitHub, c'è qualcosa che non ho messo io. Non ci scrivo sopra. Guardalo lì, poi decidi se fare questa issue a mano o buttarla.",
+    'branch gone':
+      'Quello che avevo già messo su GitHub per questa issue non è più lì come lo avevo lasciato. Riprendi: rifaccio quello che manca.',
+    'issue closed':
+      "L'issue su GitHub è chiusa, o non c'è più, quindi non è andato altro. Se è ancora da fare riaprila, poi riprendi.",
     'not listed': 'Il suo repository non è più in Monster Oven. Aggiungilo di nuovo, poi riprendi.',
     'change too large':
       "La modifica è più grande di un'issue piccola: più di 10 file o di 400 righe. Leggila, poi buttala e rendi l'issue più piccola.",
   },
+  otherAccount: (account) =>
+    `Adesso gh è collegato a GitHub come ${account}, e non con l'account che avevi letto qui. Quindi non è andato altro. Se va bene così, riprendi. Se no, cambia account con gh auth switch.`,
   limit:
     'Il tuo piano Claude ha raggiunto il limite. Quello che era fatto è rimasto: riprendi più tardi.',
   limitUntil: (until) =>
@@ -220,6 +238,8 @@ export const runItalian: RunWords = {
     base: 'Il ramo di base del repository è un altro da quando è iniziata, quindi quello che è fatto può essere sbagliato. Fermala, e iniziala di nuovo da quello nuovo.',
     checks:
       'I controlli del repository sono altri da quando è iniziata, quindi quello che ho visto non basta più. Fermala, e iniziala di nuovo con quelli nuovi.',
+    history:
+      'La storia del ramo di base è stata riscritta su GitHub da quando è iniziata. Il mio ramo riporterebbe quello che ne è stato tolto, quindi non è andato altro. Fermala, poi ricominciala da capo.',
   },
   failedTwice: {
     'nothing changed': 'Claude ha detto due volte di avere finito, e non aveva cambiato niente.',

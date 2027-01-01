@@ -107,7 +107,7 @@ it('sends a change with one press, from Work to Checks and to Your OK', async ()
   const app = await openApp({ github: shop(), userData });
   const page = await pageOf(app);
   await button(page, `Apri il lavoro su «${TITLE}»`).click();
-  await page.getByText(BRANCH).waitFor();
+  await page.getByText(`Con l'account made-up-person, su GitHub vanno il ramo ${BRANCH}`).waitFor();
   expect((await app.github.calls()).filter(({ args }) => args.includes('--method'))).toEqual([]);
   await button(page, 'Apri la pull request').click();
   await heading(page, 'La sua pull request è aperta');

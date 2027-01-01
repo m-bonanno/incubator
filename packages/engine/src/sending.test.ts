@@ -22,7 +22,7 @@ const CHANGED = [{ path: 'src/a.ts' }, { path: 'src/b.ts' }, { path: 'src/c.ts' 
 
 const readyWith = (after: Files, more: Partial<Ready> = {}): Ready => ({
   ...{ id: RUN, number: 12, name: 'acme/made-up-shop', base: 'main', commit: BASE },
-  ...{ tree: toldOf(BEFORE, after).tree, files: CHANGED },
+  ...{ tree: toldOf(BEFORE, after).tree, copied: toldOf(BEFORE, after).told.base, files: CHANGED },
   ...{ title: 'fix: round the total', body: 'Made-up words.\n\nCloses #12\n', ...more },
 });
 const boxWith = (after: Files) => {
@@ -119,7 +119,7 @@ describe('a change that is ready', () => {
     const { box } = pretendBox();
     const { told, tree } = toldOf(before, after);
     box.issues.outgoing.mockResolvedValue(told);
-    const ready = readyWith(after, { tree, files: [{ path: 'src/a.ts' }] });
+    const ready = readyWith(after, { tree, copied: told.base, files: [{ path: 'src/a.ts' }] });
     const weighed = await weigh({ box: box.issues, gh, own: [] }, ready, {
       ...{ repository: 7, branch: BRANCH },
     });
@@ -161,6 +161,28 @@ describe('a change that is ready', () => {
   it('is not believed when it is not what was checked or shown', async () => {
     await expect(look(AFTER, { tree: 'b'.repeat(40) })).rejects.toThrow('Not what was checked');
     await expect(look(AFTER, { files: [{ path: 'src/a.ts' }] })).rejects.toThrow('shown');
+    // The container says that it came from other files than those that were kept at the beginning.
+    await expect(look(AFTER, { copied: 'b'.repeat(40) })).rejects.toThrow('Not what came');
+  });
+
+  it('is compared folder by folder when GitHub has too many files for one answer', async () => {
+    const before: Files = { ...BEFORE, 'src/deep/d.ts': 'four\n' };
+    const after: Files = { ...before, 'src/deep/d.ts': '4\n', 'new/e.ts': 'five\n' };
+    const { told, tree } = toldOf(before, after);
+    const { box } = pretendBox();
+    box.issues.outgoing.mockResolvedValue(told);
+    const files = [{ path: 'src/deep/d.ts' }, { path: 'new/e.ts' }];
+    const ready = readyWith(after, { tree, copied: told.base, files });
+    const weighed = (there: Files) => {
+      remote = { ...remoteWith({ id: 7, files: there }), isLarge: true };
+      return weigh({ box: box.issues, gh, own: [] }, ready, {
+        ...{ repository: 7, branch: BRANCH },
+      });
+    };
+    expect(await weighed(before)).toMatchObject({ files: [{ path: 'new/e.ts' }, {}] });
+    expect(await weighed({ ...before, 'new/e.ts': 'there already\n' })).toEqual({
+      trouble: { why: 'cannot send', of: 'rewritten', files: ['new/e.ts'] },
+    });
   });
 
   it.each([
@@ -217,8 +239,7 @@ describe('a change that the person sends', () => {
       ...ready,
       ...weighed,
       issue: ISSUE,
-      repository: { id: 7, nodeId: 'R_7' },
-      isWanted: true,
+      ...{ account: 'made-up-person', repository: { id: 7, nodeId: 'R_7' }, isWanted: true },
     };
     asked.length = 0;
     await open();
@@ -395,6 +416,129 @@ describe('a change that the person sends', () => {
     expect(remote).toEqual(before);
   });
 
+  it.each<[string, () => void, RunTrouble]>([
+    [
+      'its base was written again without the commit it began from',
+      () => {
+        remote.commits['c'.repeat(40)] = { parents: [], files: {} };
+        remote.refs.main = 'c'.repeat(40);
+      },
+      { why: 'other now', than: 'history' },
+    ],
+    [
+      'its base went back to before that commit',
+      () => {
+        remote.commits[BASE] = { parents: ['c'.repeat(40)], files: {} };
+        remote.commits['c'.repeat(40)] = { parents: [], files: {} };
+        remote.refs.main = 'c'.repeat(40);
+      },
+      { why: 'other now', than: 'history' },
+    ],
+    [
+      'its base is not there any more',
+      () => {
+        delete remote.refs.main;
+      },
+      { why: 'other now', than: 'history' },
+    ],
+    [
+      'its issue was closed',
+      () => {
+        remote.issue = { number: 12, ...ISSUE, state: 'CLOSED' };
+      },
+      { why: 'issue closed' },
+    ],
+    [
+      'its issue was closed with another text',
+      () => {
+        remote.issue = { number: 12, title: 'Other', body: 'Other', state: 'CLOSED' };
+      },
+      { why: 'issue closed' },
+    ],
+    [
+      'another account is signed in',
+      () => {
+        remote.account = 'somebody-else';
+      },
+      { why: 'other account', account: 'somebody-else' },
+    ],
+  ])('lets nothing leave when %s', async (_, others, trouble) => {
+    others();
+    const before = structuredClone(remote);
+    expect(await troubleAfter()).toEqual(trouble);
+    expect(remote).toEqual(before);
+  });
+
+  it('goes when its base has only moved on', async () => {
+    remote.commits['c'.repeat(40)] = { parents: [BASE], files: {} };
+    remote.refs.main = 'c'.repeat(40);
+    yes();
+    await waitFor(() => {
+      expect(outcomes()).toEqual(ALL);
+    });
+  });
+
+  it('looks again also when its branch is there already', async () => {
+    remote.refs[BRANCH] = BASE;
+    remote.issue = { number: 12, ...ISSUE, state: 'CLOSED' };
+    expect(await troubleAfter()).toEqual({ why: 'issue closed' });
+    expect(asked).not.toContain('create commit');
+  });
+
+  it.each([
+    ['create commit', 'was taken away'],
+    ['open pull', 'went back'],
+  ])('can go on before “%s” when its branch %s', async (name) => {
+    let isDone = false;
+    on = (call, when) => {
+      const before = name === 'create commit' ? 'create branch' : 'create commit';
+      if (call.name === 'sent' && when === 'before' && isDone) {
+        if (name === 'create commit') Reflect.deleteProperty(remote.refs, BRANCH);
+        else remote.refs[BRANCH] = BASE;
+        isDone = false;
+      }
+      // The look that says that it was done is the next one.
+      if (call.name === 'sent' && when === 'after' && asked.at(-2) === before) isDone = true;
+      return undefined;
+    };
+    expect(await troubleAfter()).toEqual({ why: 'branch gone' });
+    on = () => undefined;
+    yes('00000000-0000-4000-8000-000000000002');
+    await waitFor(() => {
+      expect(outcomes('00000000-0000-4000-8000-000000000002')).toEqual(ALL);
+    });
+    expectSent();
+  });
+
+  it('leaves open what it was looking at when the program closes, and goes on after', async () => {
+    const cut = Promise.withResolvers<undefined>();
+    const isAt = Promise.withResolvers<undefined>();
+    const { ask: real } = gh;
+    let looks = 0;
+    gh.ask = async (call) => {
+      if (call.name === 'sent' && ++looks === 3) {
+        isAt.resolve(undefined);
+        await cut.promise;
+        throw new GhFailure('unexpected');
+      }
+      return real(call);
+    };
+    yes();
+    await isAt.promise;
+    // As the engine does: first it says so, and then it ends what `gh` is at.
+    work.sendings.isClosing = true;
+    work.acts.stop();
+    cut.resolve(undefined);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    await work.journal.stop();
+    gh.ask = real;
+    await open();
+    await waitFor(() => {
+      expect(outcomes()).toEqual([ALL[0], 'create commit: interrupted', ALL[1], ALL[2]]);
+    });
+    expectSent();
+  });
+
   it('stops when somebody writes in its branch half way', async () => {
     on = (call, when) => {
       if (call.name === 'create commit' && when === 'before') {
@@ -442,6 +586,34 @@ describe('a change that the person sends', () => {
     const trouble = { why: 'not taken', of: 'commit', said: 'Something went wrong' };
     expect(await troubleAfter()).toEqual(trouble);
     expect(asked.filter((one) => one === 'create commit')).toHaveLength(3);
+  });
+
+  it.each(['unexpected', 'no answer'] as const)(
+    'does not ask for ever a GitHub that is at fault: %s',
+    async (kind) => {
+      on = (call, when) => {
+        if (call.name === 'create commit' && when === 'before') throw new GhFailure(kind);
+        return undefined;
+      };
+      expect(await troubleAfter()).toEqual({ why: 'github', failure: { kind } });
+      expect(asked.filter((one) => one === 'create commit')).toHaveLength(3);
+    },
+  );
+
+  it('does not count the times that there was no network', async () => {
+    let times = 0;
+    on = (call, when) => {
+      if (call.name !== 'create commit' || when !== 'before') return undefined;
+      times += 1;
+      if (times <= 4) throw new GhFailure('no network');
+      return undefined;
+    };
+    yes();
+    await waitFor(() => {
+      expect(outcomes().at(-1)).toBe(ALL[2]);
+    });
+    expect(times).toBe(5);
+    expectSent();
   });
 
   it.each(['signed out', 'limit', 'no network'] as const)(
