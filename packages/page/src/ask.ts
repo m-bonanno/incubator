@@ -116,8 +116,8 @@ export const lookAtPull = ({ repository, number }: IssueRef) =>
   ask<PullLook>('/api/pull/look', { repository, number });
 
 /** The yes of the person, for that commit alone. */
-export const mergePull = ({ repository, number }: IssueRef, { commit, round }: Press) =>
-  ask<undefined>('/api/pull/merge', { repository, number, commit, round });
+export const mergePull = ({ repository, number }: IssueRef, press: Press) =>
+  ask<undefined>('/api/pull/merge', { repository, number, ...press });
 
 /** What it changed, with the lines. */
 export const changesOf = (run: string) => ask<readonly ChangedFile[]>('/api/run/changes', { run });

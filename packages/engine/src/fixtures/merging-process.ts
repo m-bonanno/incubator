@@ -39,13 +39,26 @@ const repositories = {
   readSoon: () => undefined,
   async pullNow(id: number, number: number) {
     const { is, ...pull } = await readPull(gh, { id, nodeId: 'R_7' }, number);
-    const press = { is, commit: pull.commit, waits: 'your ok', isToConfirm: false };
+    const press = {
+      is,
+      commit: pull.commit,
+      account: pull.account,
+      waits: 'your ok',
+      isToConfirm: false,
+    };
     return { pull, press, profile: { facts: {}, choices: { way: 'squash' } }, facts: {} };
   },
 } as unknown as Repositories;
 const merges = createMerges({ ...work, repositories });
 await work.journal.start();
-if (commit !== '') await merges.merge({ repository: 7, number: 12, commit, round: false });
+if (commit !== '')
+  await merges.merge({
+    repository: 7,
+    number: 12,
+    commit,
+    round: false,
+    account: 'made-up-person',
+  });
 let last = '';
 for (;;) {
   const [one] = merges.state().merges;

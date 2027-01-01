@@ -18,6 +18,7 @@ const [COMMIT, OTHER, MADE] = ['a', 'b', 'c'].map((letter) => letter.repeat(40))
   string,
 ];
 const YES = id(1);
+const ME = 'made-up-person';
 const input = { repository: 7, number: 12, commit: COMMIT, decision: YES };
 const on = { repository: 7, what: 'pull', id: 12 } as const;
 const KEY = '7/pull/12';
@@ -42,7 +43,7 @@ let now: ToPress;
 let way: 'squash' | undefined;
 
 const press = (one: Partial<Press> = {}) =>
-  merging.presses.set(YES, { commit: COMMIT, round: false, ...one });
+  merging.presses.set(YES, { commit: COMMIT, round: false, account: ME, ...one });
 const names = () => gh.asked.map(({ name }) => name);
 const sent = () =>
   gh.asked
@@ -52,7 +53,7 @@ const why = () => merging.troubles.get(KEY)?.trouble;
 
 beforeEach(() => {
   gh = ghByName();
-  now = { is: 'open', commit: COMMIT, isToConfirm: false, waits: 'your ok' };
+  now = { is: 'open', commit: COMMIT, account: ME, isToConfirm: false, waits: 'your ok' };
   way = 'squash';
   merging = {
     ...createMerging(),
@@ -106,6 +107,7 @@ describe('a merge', () => {
 
   it.each<[Partial<ToPress>, string, string]>([
     [{ commit: OTHER }, 'other commit', 'moved'],
+    [{ account: 'somebody' }, 'another account', 'refused'],
     [{ waits: 'its state' }, 'its state', 'refused'],
     [{ waits: 'an update' }, 'an update', 'refused'],
     [{ waits: 'an answer of GitHub' }, 'an answer of GitHub', 'refused'],
@@ -248,9 +250,15 @@ describe('the press of the person', () => {
   let work: ReturnType<typeof createWork>;
   let merges: ReturnType<typeof createMerges>;
   const readSoon = vi.fn();
-  const pull = { ...listedPull, commit: COMMIT, title: 'made up', headline: 'feat: made up (#12)' };
+  const pull = {
+    ...listedPull,
+    commit: COMMIT,
+    title: 'made up',
+    headline: 'feat: made up (#12)',
+    account: ME,
+  };
   const toRead = { body: 'Made-up text', files: 2, changedAt: 5, closing: [] };
-  const pressed = { repository: 7, number: 12, commit: COMMIT, round: false };
+  const pressed = { repository: 7, number: 12, commit: COMMIT, round: false, account: ME };
   const last = () => merges.state().merges[0];
 
   beforeEach(async () => {
@@ -361,7 +369,7 @@ describe('the press of the person', () => {
     const shown = { number: 12, title: 'made up', commit: COMMIT };
     expect(await merges.look(pressed)).toEqual({
       ...{ pull: shown, way: 'squash', round: false, comesOut: 'not known' },
-      ...{ toRead, required: ['Tests'] },
+      ...{ toRead, required: ['Tests'], account: ME },
     });
     for (const [name, comesOut] of [
       ['v1.0.0', 'version'],

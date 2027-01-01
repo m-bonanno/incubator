@@ -266,11 +266,16 @@ function pullNode(one: MadeUp, pull: MadeUpPull, number: number) {
 export const pullReply = (
   one: MadeUp,
   number: number,
-  pull: MadeUpPull & { readonly state?: 'OPEN' | 'CLOSED' | 'MERGED' },
+  pull: MadeUpPull & {
+    readonly state?: 'OPEN' | 'CLOSED' | 'MERGED';
+    /** Who is signed in to `gh`. */
+    readonly account?: string;
+  },
 ): Replies => ({
   [`pull ${nodeIdOf(one.id)} ${String(number)}`]: {
     body: {
       data: {
+        viewer: { login: pull.account ?? 'made-up-person' },
         node: {
           databaseId: one.id,
           pullRequest: { state: pull.state ?? 'OPEN', ...pullNode(one, pull, number) },

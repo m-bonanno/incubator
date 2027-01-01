@@ -52,7 +52,7 @@ export interface Confirmed {
 
 /** One pull request and the rules of its repository, as GitHub has them now. */
 export interface PullNow {
-  readonly pull: OpenPull & PullToRead & Pick<OnePull, 'commit' | 'headline'>;
+  readonly pull: OpenPull & PullToRead & Pick<OnePull, 'commit' | 'headline' | 'account'>;
   readonly press: ToPress;
   readonly profile: Profile;
   readonly facts: Facts;
@@ -296,7 +296,7 @@ export async function createRepositories(options: {
       const one = added(id);
       if (one?.profile !== before.profile) throw new Refusal('look again');
       const { is, ...known } = pullsOf(one, rules.mayGoRound)(pull);
-      const { commit, base } = known;
+      const { commit, base, account } = known;
       const facts = one.now ?? one.profile.facts;
       const { upToDate } = facts;
       // GitHub says only that it is blocked, and going round the approval goes round this too.
@@ -306,7 +306,7 @@ export async function createRepositories(options: {
       const waits = isBehind ? 'an update' : known.waits;
       return {
         pull: { ...known, waits },
-        press: { is, commit, waits, isToConfirm: isToConfirm(changesOf(one)) },
+        press: { is, commit, account, waits, isToConfirm: isToConfirm(changesOf(one)) },
         profile: one.profile,
         facts,
         required: requiredOf(one.profile, one.now).list.map(({ name }) => name),

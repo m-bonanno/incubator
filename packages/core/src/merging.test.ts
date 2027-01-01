@@ -5,11 +5,12 @@ import type { WaitsFor } from './waits.ts';
 const now = (change: Partial<ToPress> = {}): ToPress => ({
   is: 'open',
   commit: 'a',
+  account: 'made-up-person',
   isToConfirm: false,
   waits: 'your ok',
   ...change,
 });
-const press = { commit: 'a', round: false };
+const press = { commit: 'a', round: false, account: 'made-up-person' };
 
 describe('a pull request that the person pressed', () => {
   it('is merged when it waits for nothing but them', () => {
@@ -22,6 +23,13 @@ describe('a pull request that the person pressed', () => {
     ['was merged by somebody else', { is: 'merged' }, 'merged already'],
     ['has another commit', { commit: 'b' }, 'other commit'],
     ['is of a repository to confirm', { isToConfirm: true }, 'to confirm'],
+    ['would be merged by another account', { account: 'somebody' }, 'another account'],
+    ['was closed, and the account is another', { is: 'closed', account: 'somebody' }, 'closed'],
+    [
+      'waits for who can write, since the account is another',
+      { account: 'somebody', waits: 'who can write' },
+      'another account',
+    ],
     // With more than one thing, the one that makes the others old.
     ['has another commit, which is red', { commit: 'b', waits: 'its state' }, 'other commit'],
   ])('is not when it %s', (_, change, why) => {

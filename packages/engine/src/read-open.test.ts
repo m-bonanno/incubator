@@ -316,7 +316,7 @@ describe('a pull request that is asked for alone', () => {
     const commit = 'b'.repeat(40);
     expect(await of({ title: 'fix: made up', commit, checks: [answered('Tests')] })).toMatchObject({
       ...{ number: 12, title: 'fix: made up', commit, is: 'open', merge: 'allowed' },
-      headline: 'fix: made up (#12)',
+      ...{ headline: 'fix: made up (#12)', account: 'made-up-person' },
       checks: { list: [{ name: 'Tests', result: 'passed' }], whole: true },
     });
   });

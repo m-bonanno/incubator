@@ -714,7 +714,13 @@ describe('an idea and its closed environment', () => {
 });
 
 describe('a merge', () => {
-  const body = { repository: 7, number: 12, commit: 'a'.repeat(40), round: false };
+  const body = {
+    repository: 7,
+    number: 12,
+    commit: 'a'.repeat(40),
+    round: false,
+    account: 'made-up',
+  };
   const press = (engine: Engine, headers: Record<string, string>, what: object = body) =>
     ask(engine, 'POST', '/api/pull/merge', headers, JSON.stringify(what));
 
@@ -732,9 +738,13 @@ describe('a merge', () => {
 
   it('is of a commit by its whole name, and says whether it goes round an approval', async () => {
     const engine = await start();
-    const { commit, round, ...others } = body;
+    const { commit, round, account, ...others } = body;
     const wrong = [
-      ...[others, { ...others, commit }, { ...others, round }],
+      ...[
+        { ...others, account, round },
+        { ...others, account, commit },
+      ],
+      { ...others, commit, round },
       ...[
         { ...body, commit: 'aaaaaaa' },
         { ...body, number: 0 },

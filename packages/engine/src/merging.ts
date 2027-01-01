@@ -331,12 +331,12 @@ export function createMerges(options: {
       const { pull, press, profile, facts, required } = await repositories.pullNow(
         ...[repository, number],
       );
-      const { headline, body, files, changedAt, closing, ...shown } = pull;
+      const { headline, body, files, changedAt, closing, account, ...shown } = pull;
       const way = wayOf(profile);
       const round = goesRound(press);
-      const whyNot = whyNotMerge(press, { commit: press.commit, round });
+      const whyNot = whyNotMerge(press, { commit: press.commit, round, account });
       return {
-        ...{ pull: shown, toRead: { body, files, changedAt, closing }, required, round },
+        ...{ pull: shown, toRead: { body, files, changedAt, closing }, required, round, account },
         ...(way ? { way } : {}),
         comesOut: comesOut(profile.choices.release, {
           releaseFiles: facts.releaseFiles,
@@ -348,7 +348,7 @@ export function createMerges(options: {
       };
     },
 
-    merge({ repository, number, commit, round }) {
+    merge({ repository, number, ...press }) {
       const on = thingOf({ repository, number });
       if (!isListed(on)) throw new Refusal('not listed');
       if (journal.state() !== 'usable') throw new Refusal('no journal');
@@ -356,8 +356,10 @@ export function createMerges(options: {
       const decision = randomUUID();
       const key = thingKey(on);
       for (const before of [merging.troubles, merging.merged, merging.requests]) before.delete(key);
-      merging.presses.set(decision, { commit, round });
-      if (!acts.decide({ entry: 'decision', decision, kind: MERGE_PULL, on, commit })) {
+      merging.presses.set(decision, press);
+      if (
+        !acts.decide({ entry: 'decision', decision, kind: MERGE_PULL, on, commit: press.commit })
+      ) {
         merging.presses.delete(decision);
         throw new Refusal('not saved');
       }

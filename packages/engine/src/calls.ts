@@ -174,7 +174,7 @@ export const manifest = (nodeId: string, base: string): Call =>
     file: `refs/heads/${base}:package.json`,
   });
 
-const ONE_PULL = `query pull($id:ID!,$number:Int!){${RATE}
+const ONE_PULL = `query pull($id:ID!,$number:Int!){${RATE} viewer{login}
   node(id:$id){... on Repository{databaseId pullRequest(number:$number){state body changedFiles
     viewerMergeHeadlineText(mergeType:SQUASH) ${PULL}}}}}`;
 

@@ -63,6 +63,8 @@ export function stopOf(words: Words, trouble: MergeTrouble, of: Of): Stop {
         ...{ title: say.changed, lines: [say.changedText], button: readAgain },
         link: { label: say.seeDifferences, href: `${url}/commits` },
       };
+    case 'another account':
+      return { title: say.account, lines: [say.accountText], button: readAgain };
     case 'its state':
       return stateStop(words, of);
     case 'an update':

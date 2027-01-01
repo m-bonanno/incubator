@@ -410,7 +410,14 @@ describe('every word of a page is of its language', () => {
           'GitHub',
           'other rules',
         ],
-        ...['an answer of GitHub', 'who can write', 'refused', 'cut', 'unexpected'],
+        ...[
+          'an answer of GitHub',
+          'who can write',
+          'refused',
+          'cut',
+          'unexpected',
+          'another account',
+        ],
       ].map((why) => ({ why })) as MergeTrouble[]),
       { why: 'refused', said: 'SAID' },
       { why: 'github', failure: { kind: 'no network' } },
@@ -418,7 +425,13 @@ describe('every word of a page is of its language', () => {
     const look = (change: Partial<PullLook> = {}): PullLook => ({
       pull: { ...pull(1, { title: 'TITLE', state: GREEN }), commit: 'COMMIT' },
       toRead: { body: '', files: 2, changedAt: AT, closing: [{ number: 3, title: 'TITLE' }] },
-      ...{ required: ['NAME', 'OTHER'], round: true, comesOut: 'beta', ...change },
+      ...{
+        required: ['NAME', 'OTHER'],
+        round: true,
+        comesOut: 'beta',
+        account: 'ACCOUNT',
+        ...change,
+      },
     });
     const page = (change?: Partial<PullLook>, trouble?: MergeTrouble, other?: string) => (
       <PullPage

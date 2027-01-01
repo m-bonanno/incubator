@@ -56,7 +56,7 @@ describe('a pull request, before the yes', () => {
       closing: [{ number: 44, title: 'Ricordami' }],
     },
     required: ['Build', 'Lint', 'Phone', 'Tests', 'Types'],
-    ...{ way: 'squash', round: false, comesOut: 'beta' },
+    ...{ way: 'squash', round: false, comesOut: 'beta', account: 'made-up-person' },
     ...change,
   });
   const page = (
@@ -144,6 +144,10 @@ describe('a pull request, before the yes', () => {
     expect(html).toContain(`href="${RUN}"`);
   });
 
+  it('says before the press which account merges it', () => {
+    expect(page().text).toContain("La unisce l'account di GitHub «made-up-person».");
+  });
+
   it('says before the press that it goes round an approval', () => {
     const mine = page({ round: true });
     expect(mine.text).toContain(
@@ -169,6 +173,7 @@ describe('a pull request, before the yes', () => {
 
     it.each<[MergeTrouble, string, RepositoryState]>([
       [{ why: 'other commit' }, "È cambiata dopo che l'hai letta Non ho unito niente.", orto()],
+      [{ why: 'another account' }, 'Rileggila: trovi il nome di chi la unisce', orto()],
       [{ why: 'other commit' }, 'Rileggila qui Vedi le modifiche su GitHub', orto()],
       [{ why: 'its state' }, 'Un controllo non è più verde', listed(red)],
       [{ why: 'its state' }, 'Non passati: Tests.', listed(red)],

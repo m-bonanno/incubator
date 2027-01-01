@@ -100,6 +100,7 @@ export const mergeEnglish = {
     merge: 'Merge',
     mergeWithout: 'Merge without the approval',
     mergeForAll: 'Merge and release to everybody',
+    by: (account: string) => `The GitHub account “${account}” merges it.`,
     onlyThis:
       'Your yes is only for what you see here. If something changes meanwhile, I stop and tell you.',
   },
@@ -112,6 +113,9 @@ export const mergeEnglish = {
     changed: 'It has changed since you read it',
     changedText:
       'A change was added to it. Your yes was for the one before: read it again, then decide.',
+    account: 'The GitHub account is not the same any more',
+    accountText:
+      'Since you read it, another GitHub account has signed in on this computer, and it would have merged it. Read it again: you find the name of who merges it.',
     seeDifferences: 'See the changes on GitHub',
     red: 'A check is not green any more',
     redText: (names: string) =>

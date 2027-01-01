@@ -99,6 +99,7 @@ export const mergeItalian: MergeWords = {
     merge: 'Unisci',
     mergeWithout: 'Unisci senza approvazione',
     mergeForAll: 'Unisci e rilascia a tutti',
+    by: (account) => `La unisce l'account di GitHub «${account}».`,
     onlyThis:
       'Il tuo sì vale solo per quello che vedi qui. Se intanto cambia qualcosa, mi fermo e te lo dico.',
   },
@@ -111,6 +112,9 @@ export const mergeItalian: MergeWords = {
     changed: "È cambiata dopo che l'hai letta",
     changedText:
       'È stata aggiunta una modifica. Il tuo sì era per quella di prima: leggila di nuovo, poi decidi.',
+    account: "L'account di GitHub non è più quello",
+    accountText:
+      "Da quando l'hai letta, su questo computer è entrato un altro account di GitHub, e l'avrebbe unita lui. Rileggila: trovi il nome di chi la unisce.",
     seeDifferences: 'Vedi le modifiche su GitHub',
     red: 'Un controllo non è più verde',
     redText: (names) =>

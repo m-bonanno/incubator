@@ -10,6 +10,8 @@ export interface Press {
   readonly commit: string;
   /** They were told that it goes round an approval that is missing. */
   readonly round: boolean;
+  /** Who they were told that merges it: `gh` can be signed in as somebody else since. */
+  readonly account: string;
 }
 
 /** A pull request as GitHub has it at the last moment before its merge. */
@@ -17,6 +19,8 @@ export interface ToPress {
   readonly is: 'open' | 'closed' | 'merged';
   /** The last one of its branch. */
   readonly commit: string;
+  /** The name on GitHub of who is signed in to `gh`. */
+  readonly account: string;
   readonly isToConfirm: boolean;
   readonly waits: WaitsFor;
 }
@@ -26,6 +30,7 @@ type Yes = 'your ok' | 'your ok, with no approval';
 export type WhyNotMerge =
   | 'merged already'
   | 'closed'
+  | 'another account'
   | 'other commit'
   | 'to confirm'
   /** It goes round an approval, and the person was not told. */
@@ -39,8 +44,12 @@ export const goesRound = ({ waits }: Pick<ToPress, 'waits'>): boolean =>
   waits === 'your ok, with no approval';
 
 /** Undefined when it can be merged: what is not known for sure is a reason too. */
-export function whyNotMerge(now: ToPress, { commit, round }: Press): WhyNotMerge | undefined {
+export function whyNotMerge(
+  now: ToPress,
+  { commit, round, account }: Press,
+): WhyNotMerge | undefined {
   if (now.is !== 'open') return now.is === 'merged' ? 'merged already' : 'closed';
+  if (now.account !== account) return 'another account';
   if (now.commit !== commit) return 'other commit';
   if (now.isToConfirm) return 'to confirm';
   if (!isYes(now.waits)) return now.waits;
@@ -66,6 +75,8 @@ export interface PullLook {
   /** The names of the checks that count: those of GitHub, and those of the profile. */
   readonly required: readonly string[];
   readonly way?: Way;
+  /** The name on GitHub of who would merge it. */
+  readonly account: string;
   /** It goes round an approval that is missing. */
   readonly round: boolean;
   readonly comesOut: ComesOut;

@@ -788,7 +788,10 @@ describe('one pull request, asked for now', () => {
     const repositories = await withShop();
     says({});
     const { press, pull, profile, required } = await repositories.pullNow(7, 12);
-    expect(press).toEqual({ is: 'open', commit, waits: 'your ok', isToConfirm: false });
+    expect(press).toEqual({
+      ...{ is: 'open', commit, account: 'made-up-person' },
+      ...{ waits: 'your ok', isToConfirm: false },
+    });
     expect(pull).toMatchObject({ commit, state: { is: 'green' }, headline: 'made up (#12)' });
     expect(profile.choices.way).toBe('squash');
     expect(required).toEqual(['Build', 'Lint']);

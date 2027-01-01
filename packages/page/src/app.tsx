@@ -228,7 +228,9 @@ export function App({ first }: { readonly first: State | undefined }) {
         number={pulled.number}
         merges={state.merges}
         onLook={() => lookAtPull(pulled)}
-        onMerge={({ pull: { commit }, round }) => done(mergePull(pulled, { commit, round }))}
+        onMerge={({ pull: { commit }, round, account }) =>
+          done(mergePull(pulled, { commit, round, account }))
+        }
         onRules={() => {
           const { id, name } = ofPull;
           setShown({ page: 'profile', one: { id, name, toConfirm: isToConfirm(ofPull) } });

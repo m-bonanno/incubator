@@ -403,6 +403,7 @@ The owner's own words, in [issue 92](https://github.com/m-bonanno/monster-oven/i
 278. **The last ten merged PRs of each repository are shown.** The first page tells at its top of a release that is at work or that failed, and for twelve hours of a version that is out, until its page is opened.
 279. **A release that has not started an hour after the merge is not waited for any more.** The page says that GitHub shows none. Until then it is waited for.
 280. **The page does not restart a release that failed.** It has the link to do it on GitHub, and a button that opens "New idea" with the address of what failed.
+281. **The yes is also for one GitHub account**, and the page names it. When `gh` is signed in as somebody else at the press, nothing is merged, and the page says so.
 
 ## Trying the app as a person, 1 January 2027
 

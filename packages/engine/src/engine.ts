@@ -118,7 +118,7 @@ const isMark = fields({
 }) as OfNext<'mark'>;
 
 const isPull = isIssue as Shape<Parameters<Merges['look']>[0]>;
-const isMerge = fields({ ...issue, commit: isSha, round: flag }) as Shape<
+const isMerge = fields({ ...issue, commit: isSha, round: flag, account: text }) as Shape<
   Parameters<Merges['merge']>[0]
 >;
 

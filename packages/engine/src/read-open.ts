@@ -263,6 +263,8 @@ export async function readOpen(
 export interface OnePull extends ReadPull, PullToRead {
   readonly is: ToPress['is'];
   readonly commit: string;
+  /** The name on GitHub of who asked for it. */
+  readonly account: string;
   /** The first line of the commit that a squash makes. */
   readonly headline: string;
 }
@@ -274,7 +276,8 @@ export async function readPull(
   { id, nodeId }: Ids,
   number: number,
 ): Promise<OnePull> {
-  const node = nodeOf(await gh.ask(calls.pull(nodeId, number))) as {
+  const answer = await gh.ask(calls.pull(nodeId, number));
+  const node = nodeOf(answer) as {
     readonly databaseId: number;
     readonly pullRequest:
       | (PullNode & {
@@ -288,10 +291,12 @@ export async function readPull(
   const { pullRequest: one } = node;
   if (node.databaseId !== id || one?.number !== number) throw new GhFailure('not found');
   const { commit, ...pull } = pullOf(one, id, true);
-  if (commit === undefined) throw new GhFailure('unexpected');
+  const { viewer } = (answer.body as { data: { viewer?: { login?: string } | null } }).data;
+  const account = viewer?.login;
+  if (commit === undefined || account === undefined) throw new GhFailure('unexpected');
   const is = STATES[one.state] ?? 'closed';
   return {
-    ...{ ...pull, commit, is, headline: one.viewerMergeHeadlineText },
+    ...{ ...pull, commit, account, is, headline: one.viewerMergeHeadlineText },
     ...{ body: plain(one.body), files: one.changedFiles, closing: closedBy(one, id) },
     changedAt: Date.parse(one.commits.nodes[0]?.commit.committedDate ?? ''),
   };

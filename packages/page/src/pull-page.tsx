@@ -76,7 +76,7 @@ function Contains({ look, had }: { readonly look: PullLook; readonly had: boolea
       <Title size="5" render={<h2 />}>
         {had ? say.hadRead : say.contains}
       </Title>
-      <Stack rowGap="xs">
+      <Stack rowGap="s">
         {(closes.length === 0 ? [say.closesNone] : closes).map((line) => (
           <Line key={line}>{line}</Line>
         ))}
@@ -246,7 +246,7 @@ function Yes({
   const [problem, setProblem] = useState<Problem>();
   const [sending, setSending] = useState(false);
   const { title, lines, isUsual } = outWords(say, look, repository, name);
-  const { round, comesOut, pull } = look;
+  const { round, comesOut, pull, account } = look;
   const failed = repository.profile.choices.release.how === 'by itself' && lastFailed(repository);
   const toAll = comesOut === 'version' ? say.mergeForAll : say.merge;
 
@@ -295,7 +295,7 @@ function Yes({
           {round ? say.mergeWithout : toAll}
         </Button>
       </Stack>
-      <Aside>{say.onlyThis}</Aside>
+      <Aside>{`${say.onlyThis} ${say.by(account)}`}</Aside>
     </Panel>
   );
 }
@@ -313,7 +313,9 @@ function Stopped({
   return (
     <Panel>
       <Stack direction="row" columnGap="s" vAlign="safe center" render={<div role="alert" />}>
-        <Lock size={20} aria-hidden="true" />
+        <span aria-hidden="true">
+          <Lock size={20} />
+        </span>
         <Title size="4" render={<h2 />}>
           {title}
         </Title>
