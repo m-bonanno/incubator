@@ -4,7 +4,7 @@ import type { Asked, Proposed } from '@monster-oven/core';
 import type { Page } from 'playwright-core';
 import { afterEach, expect, it } from 'vitest';
 import { mineOf, repository, type MadeUp } from '../../engine/src/fixtures/made-up-github.ts';
-import { filesWith } from './files.ts';
+import { filesWith, savedNewIdea } from './files.ts';
 import { cleanUp, NARROW, newFolder, openApp, pageOf, type OpenedApp } from './open-app.ts';
 import { pressWhereDrawn } from './press.ts';
 import { killAtOnce, leftAfter } from './processes.ts';
@@ -188,8 +188,7 @@ it('loses nothing of what is written, with "Back" and when it is killed', async 
   await button(page, 'Indietro').click();
   await button(page, 'Nuova idea').click();
   await words(page, 'La tua idea').fill("Un'altra idea scritta a me");
-  // Not the whole folder: some of its files cannot be read while the app runs.
-  await expect.poll(() => filesWith(join(userData, 'ideas'), 'scritta a me')).not.toEqual([]);
+  await expect.poll(() => savedNewIdea(userData)).toContain('scritta a me');
   await kill(app);
 
   const again = await openApp({ github, userData });
