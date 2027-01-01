@@ -104,8 +104,9 @@ describe.concurrent('an issue', () => {
       isNeverWrittenOver(one, where);
       await waitFor(() => {
         expect(one.there('containers'), where).toEqual([]);
+        // That of the program and that of the two tasks: the other two are of no use any more.
+        expect(one.there('volumes'), where).toHaveLength(2);
       });
-      expect(one.there('volumes'), where).toHaveLength(2);
       expect(one.decided(), where).toBeLessThanOrEqual(step === 1 ? 2 : 1);
       await next.kill();
     },

@@ -1,21 +1,47 @@
 // A session in the container of the stand-in: at each turn it gives the next thing of `gives.json`,
 // also when another container takes the session up again. With an issue at work what it leaves is in
-// the volume, and a turn can end with that alone.
+// the volume, and a turn can end with that alone. The review and the text of an issue have answers of
+// their own: with none said, nothing is found and a text is written.
 const { appendFileSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { createInterface } = require('node:readline');
 
+const ANSWERS = {
+  review: { findings: [], notTried: '' },
+  text: { title: 'fix: made-up title', body: 'Made-up words of the change.', language: 'en' },
+};
+
 module.exports = ({ folder, args }) => {
   const tell = (what) => process.stdout.write(`${JSON.stringify(what)}\n`);
   const heard = join(folder, 'heard.jsonl');
+  const others = join(folder, 'others.jsonl');
   const mounted = args[args.lastIndexOf('-v') + 1].split(':')[0];
+  const linesOf = (path) => readFileSync(path, 'utf8').split('\n').filter(Boolean);
+  let does;
+  /** What a turn of the review, or of the text, gives. */
+  const answer = (text) => {
+    const before = linesOf(others).filter((line) => JSON.parse(line).does === does).length;
+    appendFileSync(others, `${JSON.stringify({ does, text })}\n`);
+    const says = JSON.parse(readFileSync(join(folder, 'says.json'), 'utf8'));
+    const given = says.others?.[does]?.[before] ?? ANSWERS[does];
+    if (given === 'nothing ever') return;
+    const { change, ...rest } = given;
+    if (change) writeFileSync(join(folder, 'volumes', mounted), JSON.stringify({ change }));
+    tell(does === 'review' ? { is: 'reviewed', review: rest } : { is: 'wrote', written: rest });
+    tell({ is: 'ended', how: 'done' });
+  };
   createInterface({ input: process.stdin }).on('line', (line) => {
-    const { do: what, text } = JSON.parse(line);
+    const { do: what, text, does: kind } = JSON.parse(line);
     if (what === 'begin') {
+      does = kind;
       tell({ is: 'ready' });
       return;
     }
-    const turn = readFileSync(heard, 'utf8').split('\n').filter(Boolean).length;
+    if (does === 'review' || does === 'text') {
+      answer(text);
+      return;
+    }
+    const turn = linesOf(heard).length;
     appendFileSync(heard, `${JSON.stringify(text)}\n`);
     const given = JSON.parse(readFileSync(join(folder, 'gives.json'), 'utf8'))[turn];
     if (given === undefined || given === 'nothing ever') return;

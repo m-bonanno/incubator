@@ -124,7 +124,8 @@ function trial({ args, says, containers, volumes }) {
   const isRed = ours === -1 && says.red?.[content]?.includes(step);
   const { code = isRed ? 1 : 0, waits = false, silent = false } = said;
   const isOurs = ours !== -1;
-  const prints = isOurs && step === 'read' ? changeIn(mine) : (said.prints ?? '');
+  const prints =
+    isOurs && step === 'read' ? changeIn(mine) : (said.prints ?? (step === 'only' ? TESTS : ''));
   writeFileSync(join(containers, name), valuesOf(args, '-l').join(','));
   writeFileSync(volume, step === 'put' && ours !== -1 ? args.at(-1) : content);
   const end = (exit, word) => {
@@ -154,5 +155,8 @@ function changeIn(volume) {
   const { change } = JSON.parse(readFileSync(volume, 'utf8'));
   return JSON.stringify(change ?? { tree: '0'.repeat(40), files: [] });
 }
+
+/** The tests of a change, alone: the same tree as what is left after the first task. */
+const TESTS = '1'.repeat(40);
 
 module.exports = { prepare, answer };

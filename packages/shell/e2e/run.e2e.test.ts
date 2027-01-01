@@ -118,6 +118,20 @@ it('does a short issue, from its button to the lines that changed', async () => 
     expect.stringMatching(/^Claude scrive la modifica .* Fatto$/),
     expect.stringMatching(/^lint, con la modifica .* Verde$/),
     expect.stringMatching(/^test, con la modifica .* Verde$/),
+    expect.stringMatching(/^Un altro Claude rilegge la modifica .* Fatto$/),
+    expect.stringMatching(/^Vedo fallire i test cambiati dalla rilettura Non serviva$/),
+    expect.stringMatching(/^lint, alla fine .* Verde$/),
+    expect.stringMatching(/^test, alla fine .* Verde$/),
+    expect.stringMatching(/^Claude scrive il testo della pull request .* Fatto$/),
+  ]);
+  await page.getByText('Non ha trovato niente da correggere.').waitFor();
+  const text = page.getByRole('region', { name: 'Il testo della pull request' });
+  expect(await text.innerText()).toMatch(
+    /fix: made-up title\s+Made-up words of the change\.[^]*## How it was tried[^]*Closes #100/,
+  );
+  expect(await claude.heardByOthers()).toEqual([
+    { does: 'review', text: '/self-review autoaccept base change' },
+    { does: 'text', text: expect.stringMatching(/^\/handover /) as string },
   ]);
   const heard = await claude.heard();
   expect(heard).toHaveLength(2);
@@ -147,6 +161,33 @@ it('does a short issue, from its button to the lines that changed', async () => 
   await expect.poll(volumes, { timeout: 20_000 }).toEqual([]);
 });
 
+it('stops at something serious that the review has left, until the person decides', async () => {
+  const finding = { where: 'src/door.ts:1', why: 'Made-up <i>reason</i>', serious: true };
+  const left = { ...finding, what: 'It never opens', is: 'left' } as const;
+  const fixed = { ...finding, what: 'It opened twice', is: 'fixed' } as const;
+  const review = [left, { ...left, what: 'It opens by itself' }].map((one) => ({
+    ...{ findings: [fixed, one], notTried: '' },
+  }));
+  const { app, page, claude, volumes } = await prepared([TEST, CHANGE], {
+    ...{ red, others: { review } },
+  });
+  await start(page);
+  await page.getByText('La rilettura ha trovato una cosa grave').waitFor({ timeout: 40_000 });
+  await page.getByText('It never opens').waitFor();
+  await page.getByText('Made-up <i>reason</i>').first().waitFor();
+  await button(page, 'Falla correggere').click();
+  await page.getByText('It opens by itself').waitFor({ timeout: 40_000 });
+  await button(page, 'Vai avanti lo stesso').click();
+  await heading(page, 'Pronta da leggere');
+  await page.getByText('Left as it is, src/door.ts:1: It opens by itself').waitFor();
+  expect((await claude.heardByOthers()).map(({ does }) => does)).toEqual([
+    ...['review', 'review', 'text'],
+  ]);
+  // What the two sessions had is gone, and the change is there.
+  await expect.poll(volumes, { timeout: 20_000 }).toHaveLength(2);
+  await close(app);
+});
+
 it('asks the person, and goes on with the same session from the answer', async () => {
   const { page, claude, volumes } = await prepared([QUESTION, TEST, CHANGE]);
   await start(page);
@@ -161,7 +202,7 @@ it('asks the person, and goes on with the same session from the answer', async (
   const heard = await claude.heard();
   expect(heard).toHaveLength(3);
   expect(heard[1]).toContain('To the right');
-  expect(await volumes()).toEqual(session);
+  await expect.poll(volumes, { timeout: 20_000 }).toEqual(session);
 });
 
 it('can be paused, and killed, and goes on only when the person says so', async () => {
@@ -216,7 +257,7 @@ it('can be stopped: its issue goes back, its work stays, and the person says whe
   await button(page, "Riprendi da dov'era").click();
   await heading(page, 'Pronta da leggere');
   expect(await claude.heard()).toHaveLength(3);
-  expect(await volumes()).toEqual(kept);
+  await expect.poll(volumes, { timeout: 20_000 }).toEqual(kept);
 
   await button(page, 'Ferma').click();
   await heading(page, "L'hai fermata");
