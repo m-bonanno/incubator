@@ -80,7 +80,7 @@ function answer(folder) {
 
   const [mounted] = valuesOf(args, '-v').slice(-1);
   if (args.at(-1) === 'signed-in') {
-    exit(says.signedIn === false ? 1 : 0);
+    console.log(says.signedIn === false ? 'no' : 'yes');
   } else if (args.at(-1) === 'session') {
     const [name] = valuesOf(args, '--name');
     if (readdirSync(containers).includes(name)) {

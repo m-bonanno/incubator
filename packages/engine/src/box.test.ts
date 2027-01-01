@@ -46,6 +46,9 @@ describe('what is there', () => {
     expect([await box.isPrepared(), await box.isSignedIn()]).toEqual([true, true]);
     says({ prepared: false, signedIn: false });
     expect([await box.isPrepared(), await box.isSignedIn()]).toEqual([false, false]);
+    says({ fails: 'run' });
+    await expect(box.isSignedIn()).rejects.toThrow('refused');
+    says({ prepared: false });
     expect(await box.prepare()).toBe(true);
     expect(await box.isPrepared()).toBe(true);
   });

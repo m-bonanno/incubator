@@ -12,7 +12,7 @@ export interface Turn {
   readonly text: string;
   /** The files of the repository, for a session that begins. One that goes on has them already. */
   readonly files?: () => Promise<Buffer>;
-  /** Asked when its place is free: it can have waited for long. */
+  /** Asked when its place is free and when its files are there: it can have waited for long. */
   readonly isMeant?: () => boolean;
   /** From now on it is at work. */
   readonly onWork?: () => void;
@@ -28,7 +28,7 @@ export interface Sessions {
   environment(): Closed;
   /** Ends what a program that was killed has left. */
   sweep(): Promise<void>;
-  /** Looks at what is there on the computer. */
+  /** Looks at what is there on the computer, once no session is at work. */
   look(): Promise<void>;
   /** Makes the closed environment. It answers at once: how it goes is in `environment`. */
   prepare(): void;
@@ -53,6 +53,7 @@ export interface SessionKinds {
 }
 
 interface Live {
+  readonly repository: number;
   readonly led: Led;
   /** What it says goes here: it changes at each turn. */
   hear: (said: FromLead) => void;
@@ -89,6 +90,7 @@ export function sessionKinds(box: Box, limits = LIMITS): SessionKinds {
         await box.end(session);
         const first = Promise.withResolvers<boolean>();
         const live: Live = {
+          repository,
           led: box.start({ repository, session, act }, (said) => {
             if (said.is === 'ready') first.resolve(true);
             if (said.is === 'refused') first.resolve(false);
@@ -167,7 +169,8 @@ export function createSessions(options: {
 
   const isBusy = () => environment === 'preparing' || environment === 'signing in';
 
-  function look(): Promise<void> {
+  /** In the one place only: looking for the sign-in empties its volume of the rest. */
+  function lookInPlace(): Promise<void> {
     if (isBusy()) return Promise.resolve();
     looking ??= lookNow()
       .catch((): Closed => 'unexpected')
@@ -177,6 +180,8 @@ export function createSessions(options: {
       });
     return looking;
   }
+
+  const look = () => inPlace(() => (live.size > 0 ? Promise.resolve() : lookInPlace()));
 
   function endIdle(session: string): void {
     clearTimeout(idle.get(session));
@@ -195,6 +200,17 @@ export function createSessions(options: {
     }
   }
 
+  /** Whether none but this session can be using the sign-in. */
+  async function endOthers(session?: string): Promise<boolean> {
+    const ending = [...live].flatMap(([id, { repository }]) =>
+      id === session ? [] : [endForSure({ repository, session: id })],
+    );
+    return Promise.race([
+      Promise.all(ending).then(() => true),
+      wait(limits.readyMs).then(() => false),
+    ]);
+  }
+
   async function sweep(): Promise<void> {
     if (!(await box.canRun())) return;
     for (const one of await box.list()) if (!live.has(one.session)) await endForSure(one);
@@ -203,20 +219,16 @@ export function createSessions(options: {
   async function startOrGoOn(turn: Turn): Promise<Live | Turned> {
     const { session, files } = turn;
     endIdle(session);
-    for (const [other, { led }] of live) {
-      if (other === session && files === undefined) continue;
-      led.leave();
-      live.delete(other);
-      endIdle(other);
-    }
+    if (!(await endOthers(files ? undefined : session))) return { how: 'unexpected' };
     const there = live.get(session);
     if (there && !there.isOver) return there;
 
-    if (environment !== 'ready') await look();
+    if (environment !== 'ready') await lookInPlace();
     if (environment !== 'ready') return { how: 'not ready' };
     if (files) {
       await box.end(session);
       if (!(await box.fill(session, await files()))) return { how: 'not filled' };
+      if (turn.isMeant?.() === false) return { how: 'stopped' };
     }
     let found: Live | undefined;
     let why: Turned['how'] = 'unexpected';
@@ -258,9 +270,14 @@ export function createSessions(options: {
     if (isStopped()) return { how: 'stopped' };
     if (turned.how === 'signed out') environment = 'signed out';
     if (turned.how === 'done') {
-      const end = () => void endForSure(turn);
-      idle.set(turn.session, setTimeout(end, limits.idleMs).unref());
-    } else await endForSure(turn);
+      const end = () =>
+        void inPlace(async () => {
+          // Or a turn came first, and it is not waiting any more.
+          if (idle.get(turn.session) === timer) await endForSure(turn);
+        });
+      const timer = setTimeout(end, limits.idleMs).unref();
+      idle.set(turn.session, timer);
+    }
     return turned;
   }
 
@@ -283,19 +300,28 @@ export function createSessions(options: {
       if (isBusy()) return;
       environment = 'signing in';
       void inPlace(async () => {
-        await box.signIn().catch(() => undefined);
+        if (await endOthers()) await box.signIn().catch(() => undefined);
         environment = 'not known';
-        await look();
+        await lookInPlace();
       });
     },
-    turn: (turn) =>
-      inPlace(() =>
-        work(turn).catch((): Turned => ({ how: isStopped() ? 'stopped' : 'unexpected' })),
-      ),
+    turn(turn) {
+      const told = Promise.withResolvers<Turned>();
+      void inPlace(async () => {
+        const turned = await work(turn).catch((): Turned => ({
+          how: isStopped() ? 'stopped' : 'unexpected',
+        }));
+        told.resolve(turned);
+        // It is told at once, but its place is free only when it is known to have ended.
+        if (turned.how !== 'done' && live.has(turn.session)) await endForSure(turn);
+      });
+      return told.promise;
+    },
     end: endForSure,
     async forget(thing) {
       await endForSure(thing);
-      await box.forget(thing.session);
+      // Its files can be on their way there.
+      await inPlace(() => box.forget(thing.session));
     },
     stop() {
       stopped = true;

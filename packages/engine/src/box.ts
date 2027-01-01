@@ -178,8 +178,12 @@ export function createBox(options: {
       return (await run([...args, FILES], undefined, 20 * MINUTE)).code === 0;
     },
 
-    isSignedIn: async () =>
-      (await run([...closedRun, '--rm', ...signInVolume, image, 'signed-in'])).code === 0,
+    async isSignedIn() {
+      const said = await must([...closedRun, '--rm', ...signInVolume, image, 'signed-in']);
+      // A container that could not do its work is not a person who is signed out.
+      if (!['yes', 'no'].includes(said.trim())) throw new BoxFailure('refused');
+      return said.trim() === 'yes';
+    },
 
     signIn: () =>
       new Promise((resolve, reject) => {

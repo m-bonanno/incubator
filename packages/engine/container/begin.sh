@@ -46,7 +46,8 @@ shift
 case "$what" in
   session) set -- node /opt/monster-oven/main.mjs ;;
   sign-in) set -- claude auth login ;;
-  signed-in) set -- claude auth status ;;
+  # A word, and not its own answer, which has the person's address.
+  signed-in) set -- sh -c 'if claude auth status >/dev/null 2>&1; then echo yes; else echo no; fi' ;;
   # Of the tests of the container: a program in the place of a session.
   try) ;;
   *) exit 64 ;;

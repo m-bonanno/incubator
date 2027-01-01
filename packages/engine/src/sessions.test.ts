@@ -115,7 +115,81 @@ describe('the closed environment', () => {
   });
 });
 
+describe('the one sign-in that the sessions share', () => {
+  it('is not looked at while a session uses it', async () => {
+    await sessions.turn(turn(1, { files }));
+    made.box.isSignedIn.mockClear();
+    await sessions.look();
+    expect(made.box.isSignedIn).not.toHaveBeenCalled();
+    expect(sessions.environment()).toBe('ready');
+  });
+
+  it('is given to the person once the session that waits has ended', async () => {
+    await sessions.turn(turn(1, { files }));
+    const left = vi.fn();
+    made.box.signIn.mockImplementation(() => {
+      left(made.there.size);
+      return Promise.resolve();
+    });
+    sessions.signIn();
+    await vi.waitFor(() => {
+      expect(left).toHaveBeenCalledWith(0);
+    });
+  });
+
+  it('is given to a session once the one before has ended', async () => {
+    await sessions.turn(turn(1, { files }));
+    const start = made.box.start.getMockImplementation();
+    const left = vi.fn();
+    made.box.start.mockImplementation((...all) => {
+      left(made.there.size);
+      if (!start) throw new Error('made-up');
+      return start(...all);
+    });
+    await sessions.turn(turn(2, { files }));
+    expect(left).toHaveBeenCalledWith(0);
+  });
+});
+
 describe('a turn of a session', () => {
+  it('goes on when its answer comes while it is being ended for waiting too long', async () => {
+    await close();
+    await open({ idleMs: 10 });
+    const isEnded = Promise.withResolvers<undefined>();
+    await sessions.turn(turn(1, { files }));
+    const end = made.box.end.getMockImplementation();
+    made.box.end.mockClear();
+    made.box.end.mockImplementationOnce(async (session) => {
+      await isEnded.promise;
+      await end?.(session);
+    });
+    await vi.waitFor(() => {
+      expect(made.box.end).toHaveBeenCalled();
+    });
+    const answered = sessions.turn(turn(1));
+    isEnded.resolve(undefined);
+    expect(await answered).toEqual({ how: 'done' });
+  });
+
+  it('is told at once, also when its container does not end', async () => {
+    made.settings.answer = ({ do: what }, run) => {
+      if (what === 'begin') {
+        made.box.end.mockReturnValue(new Promise(() => undefined));
+        run.says({ is: 'ready' });
+      } else run.says({ is: 'ended', how: 'limit' });
+    };
+    expect(await sessions.turn(turn(1, { files }))).toEqual({ how: 'limit' });
+  });
+
+  it('does not wait for ever for the one before to end', async () => {
+    await close();
+    await open({ readyMs: 20 });
+    await sessions.turn(turn(1, { files }));
+    made.box.end.mockReturnValue(new Promise(() => undefined));
+    expect(await sessions.turn(turn(2, { files }))).toEqual({ how: 'unexpected' });
+    expect(made.runs).toHaveLength(1);
+  });
+
   it('begins with the files of the repository, then goes on in the same container', async () => {
     expect(await sessions.turn(turn(1, { files }))).toEqual({ how: 'done' });
     expect(await sessions.turn(turn(1, { text: 'more' }))).toEqual({ how: 'done' });
@@ -190,8 +264,10 @@ describe('a turn of a session', () => {
       else run.says({ is: 'ended', how, until: 5 });
     };
     expect(await sessions.turn(turn(1, { files }))).toEqual({ how, until: 5 });
-    expect(made.there.size).toBe(0);
     expect(sessions.environment()).toBe(environment);
+    await vi.waitFor(() => {
+      expect(made.there.size).toBe(0);
+    });
   });
 
   it('is over when its container ends by itself', async () => {
@@ -263,6 +339,25 @@ describe('a session that is not wanted any more', () => {
     await sessions.forget({ repository: 7, session: id(1) });
     expect(made.there.size).toBe(0);
     expect(made.box.forget).toHaveBeenCalledWith(id(1));
+  });
+
+  it('does not start once its files are there', async () => {
+    const isFilled = Promise.withResolvers<boolean>();
+    made.box.fill.mockReturnValueOnce(isFilled.promise);
+    let isMeant = true;
+    const turned = sessions.turn(turn(1, { files, isMeant: () => isMeant }));
+    await vi.waitFor(() => {
+      expect(made.box.fill).toHaveBeenCalled();
+    });
+    isMeant = false;
+    const forgotten = sessions.forget({ repository: 7, session: id(1) });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(made.box.forget).not.toHaveBeenCalled();
+    isFilled.resolve(true);
+    expect(await turned).toEqual({ how: 'stopped' });
+    await forgotten;
+    expect(made.box.forget).toHaveBeenCalledWith(id(1));
+    expect(made.runs).toEqual([]);
   });
 });
 
