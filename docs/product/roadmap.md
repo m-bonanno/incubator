@@ -35,7 +35,7 @@ The rules it follows: [the flow](./flow.md).
 
 - ✅ The app that opens: one command, the engine, the page and the window ([ADR 0003](../adr/0003-the-engine-the-page-and-the-window.md))
 - 🟡 The bar: steps and checks (`packages/core`, `progressOf`)
-- 🟡 The factory, still when nothing runs, with the cards that can be moved, from their menu first and by dragging after ([issue 57](https://github.com/m-bonanno/monster-oven/issues/57)). Today: it looks as it was drawn, with a sidebar, the six stations and the lines between them ([issue 59](https://github.com/m-bonanno/monster-oven/issues/59)). The open issues and PRs are real cards, and those of the issues have a menu that puts them in "next" and in order. The issue that Claude does is a card in Work, with the step that is happening. The other three stations are empty
+- 🟡 The factory, still when nothing runs, with the cards that can be moved, from their menu first and by dragging after ([issue 57](https://github.com/m-bonanno/monster-oven/issues/57)). Today: it looks as it was drawn, with a sidebar, the six stations and the lines between them ([issue 59](https://github.com/m-bonanno/monster-oven/issues/59)). The open issues and PRs are real cards, and those of the issues have a menu that puts them in "next" and in order. The issue that Claude does is a card in Work, with the step that is happening. Preparation, and Merged and released, are not built yet
 - ⬜ One session up close
 - ⬜ What waits for the owner
 - ⬜ "Il tuo account": the sign-ins, the settings and the true numbers in one place ([issue 44](https://github.com/m-bonanno/monster-oven/issues/44))
