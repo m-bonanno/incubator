@@ -93,6 +93,30 @@ const WITH_PLACE: readonly RunNow['is'][] = ['at work', 'pausing', 'stopping', '
 /** What only waits for the person leaves the place to the others. */
 export const hasPlace = ({ is }: RunNow): boolean => WITH_PLACE.includes(is);
 
+/** One thing that the review found. In Claude's words: it is shown, and never run. */
+export interface Finding {
+  /** A file, and its line when there is one. */
+  readonly where: string;
+  readonly what: string;
+  /** A change should not be merged with it. */
+  readonly serious: boolean;
+  readonly is: 'fixed' | 'left';
+  /** What was done about it, or why nothing was. */
+  readonly why: string;
+}
+
+export interface Review {
+  readonly findings: readonly Finding[];
+  /** What could not be looked at or tried. Empty when nothing was left out. */
+  readonly notTried: string;
+}
+
+/** What the pull request says: all of it, as it would be on GitHub. */
+export interface PullText {
+  readonly title: string;
+  readonly body: string;
+}
+
 /** An issue that Claude does. */
 export interface RunState extends OpenIssue, IssueRef {
   readonly id: string;
@@ -106,6 +130,10 @@ export interface RunState extends OpenIssue, IssueRef {
   readonly again: boolean;
   /** As they were when the program looked last. Their lines are asked for apart. */
   readonly files: readonly Omit<ChangedFile, 'lines'>[];
+  /** Once the review has said what it found. */
+  readonly review?: Review;
+  /** Once it is written: always there when it is `ready`. */
+  readonly pull?: PullText;
   readonly now: RunNow;
 }
 
