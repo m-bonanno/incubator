@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import {
   canGoOn,
@@ -7,12 +7,14 @@ import {
   isSameIssue,
   isTestCheck,
   isTestFile,
+  isNamed,
   isTooLarge,
   isToConfirm,
   whyNotStart,
   type Asked,
   type ChangedFile,
   type GaveUp,
+  type Review,
   type IssueRef,
   type Missed,
   type RunNow,
@@ -25,7 +27,9 @@ import {
   type Trial,
   type WhatItRestsOn,
   type WhyNotGoOn,
+  type Written,
 } from '@monster-oven/core';
+import type { Given } from '../container/copies.ts';
 import type { Acts } from './acts.ts';
 import { copyBase, Trouble } from './base-copy.ts';
 import type { Gh } from './gh.ts';
@@ -35,16 +39,28 @@ import type { Next } from './next.ts';
 import {
   answerWords,
   commandOf,
+  CORRECT,
   GO_ON,
   interruptedWords,
+  missedReview,
   missedWords,
   planName,
   planOf,
   printedWords,
   RUN_MODEL,
   RUN_SKILL,
+  undoneReview,
   undoWords,
 } from './plan.ts';
+import {
+  pullOf,
+  REVIEW_JOB,
+  reviewCommand,
+  reviewFile,
+  TEXT_JOB,
+  textCommand,
+  ticketOf,
+} from './review-words.ts';
 import { Refusal, type Repositories } from './repositories.ts';
 import { NO_RUNS, type KeptRun, type KeptRuns } from './run-file.ts';
 import type { Sessions, Turned } from './sessions.ts';
@@ -75,6 +91,8 @@ export interface Runs {
   readonly stop: (what: OfRun) => Promise<void>;
   /** Goes on from where it was, as soon as there is a place. */
   readonly again: (what: OfRun) => Promise<void>;
+  /** Goes on with what the review left, which the person has read. */
+  readonly accept: (what: OfRun) => Promise<void>;
   /** The one way in which what was done is deleted, with a new beginning. */
   readonly throwAway: (what: OfRun) => Promise<void>;
   /** What changed, with its lines. */
@@ -110,6 +128,8 @@ interface Shown {
   printed: string;
 }
 
+const pathsOf = (files: readonly ChangedFile[]) => files.map(({ path }) => path);
+
 const stepsOf = (checks: readonly string[]): Live<RunStep>[] => [
   { what: 'copy', is: 'waiting' },
   { what: 'packages', is: 'waiting' },
@@ -118,7 +138,42 @@ const stepsOf = (checks: readonly string[]): Live<RunStep>[] => [
   { what: 'fails', is: 'waiting' },
   { what: 'change', is: 'waiting' },
   ...checks.map((name) => ({ what: 'after', name, is: 'waiting' }) as const),
+  { what: 'review', is: 'waiting' },
+  { what: 'fails again', is: 'waiting' },
+  ...checks.map((name) => ({ what: 'last', name, is: 'waiting' }) as const),
+  { what: 'text', is: 'waiting' },
 ];
+
+type ClaudeStep = 'test' | 'change' | 'review' | 'text';
+const CODE_JOB = { does: 'issue', model: RUN_MODEL, skill: RUN_SKILL } as const;
+const JOBS = { test: CODE_JOB, change: CODE_JOB, review: REVIEW_JOB, text: TEXT_JOB } as const;
+/** What begins each of them. */
+const firstOf = (run: KeptRun, what: ClaudeStep): string => {
+  if (what === 'review') return reviewCommand();
+  if (what === 'text') return textCommand(run.number, run.names ?? 'free');
+  return commandOf(run.number, what);
+};
+/** Of the session that is at work on it now, and of its volume. */
+const sessionOf = ({ id, session = id }: KeptRun) => session;
+/** It begins as its run does: by that, what is left of it is found when no file tells of it. */
+const BEGINS = 24;
+const newSession = (id: string) => `${id.slice(0, BEGINS)}${randomBytes(6).toString('hex')}`;
+/** A session of its own, which knows nothing of those before it. */
+const afresh = (run: KeptRun, at: 'review' | 'text'): Patch => ({
+  ...{ at, session: newSession(run.id), filled: false, begun: false },
+  ...{ told: false, missed: 0, owed: firstOf(run, at) },
+});
+
+/** One that was ready before there was a review goes on to it, when the person wants it. */
+function asNow(run: KeptRun): KeptRun {
+  const has =
+    ({ what, name }: RunStep) =>
+    (one: RunStep) =>
+      one.what === what && one.name === name;
+  const more = stepsOf(run.checks).filter((step) => !run.steps.some(has(step)));
+  const whole = { ...run, steps: [...run.steps, ...more] };
+  return run.at === 'ready' && !run.pull ? patched(whole, afresh(run, 'review')) : whole;
+}
 
 export async function createRuns(options: {
   readonly file: WholeFile<KeptRuns>;
@@ -163,7 +218,7 @@ export async function createRuns(options: {
   async function load(): Promise<void> {
     const read = await file.read();
     unreadable = read.readable ? undefined : read.path;
-    kept = read.readable ? read.content : NO_RUNS;
+    kept = read.readable ? { ...read.content, runs: read.content.runs.map(asNow) } : NO_RUNS;
     shown = new Map(
       kept.runs.map(({ id, steps }) => {
         // What ran has ended with the program that ran it.
@@ -185,10 +240,18 @@ export async function createRuns(options: {
   }
 
   const runOf = (id: string) => kept.runs.find((run) => run.id === id);
-  const withRun = (id: string, patch: Patch): KeptRuns => ({
-    ...kept,
-    runs: kept.runs.map((run) => (run.id === id ? patched(run, patch) : run)),
-  });
+  const withRun = (id: string, patch: Patch): KeptRuns => {
+    const { session, repository = 0 } = runOf(id) ?? {};
+    const isOver = session !== undefined && 'session' in patch && patch.session !== session;
+    return {
+      ...kept,
+      runs: kept.runs.map((run) => (run.id === id ? patched(run, patch) : run)),
+      gone: isOver ? [...kept.gone, { id: session, repository }] : kept.gone,
+    };
+  };
+  /** What is there of one that goes away. */
+  const allOf = ({ id, session, repository }: KeptRun) =>
+    [id, ...(session === undefined ? [] : [session])].map((one) => ({ id: one, repository }));
   function liveOf(id: string): Shown {
     const one = shown.get(id);
     if (!one) throw new Error('No such issue at work');
@@ -213,6 +276,7 @@ export async function createRuns(options: {
       const steps = liveOf(id).steps.map((step) => without(shownStep(step), 'printed'));
       const change = withRun(id, { ...patch, steps });
       await save(change).catch(() => (kept = change));
+      if ('session' in patch) clean();
     });
 
   const repositoryOf = (id: number) =>
@@ -265,7 +329,7 @@ export async function createRuns(options: {
         for (const id of await box.left()) {
           if (runOf(id) || cleaning.has(id)) continue;
           // Claude's first: by the name of the other it is found again after a kill.
-          await sessions.forgetLost(id);
+          await sessions.forgetLost(id.slice(0, BEGINS));
           await box.takeAway(id);
         }
       });
@@ -279,7 +343,11 @@ export async function createRuns(options: {
   };
 
   /** Runs these checks one after the other, and gives those that are not green. */
-  async function check(what: 'before' | 'after', run: KeptRun, { signal }: AbortController) {
+  async function check(
+    what: 'before' | 'after' | 'last',
+    run: KeptRun,
+    { signal }: AbortController,
+  ) {
     const names: string[] = [];
     const parts: string[] = [];
     for (const name of run.checks) {
@@ -352,27 +420,25 @@ export async function createRuns(options: {
   }
 
   /** Says to Claude what is owed, and waits for the end of its turn. */
-  async function claude(run: KeptRun, now: Drive, what: 'test' | 'change'): Promise<Patch> {
-    const { id, repository, number, filled, begun, owed = '' } = run;
+  async function claude(run: KeptRun, now: Drive, what: ClaudeStep): Promise<Patch> {
+    const { id, repository, filled, begun, owed = '' } = run;
     const { signal } = now.stop;
-    const thing = { repository, session: id };
+    const thing = { repository, session: sessionOf(run) };
     const live = liveOf(id);
     let asked: Asked | undefined;
     let gaveUp: GaveUp | undefined;
+    let review: Review | undefined;
+    let written: Written | undefined;
     const words = run.told ? interruptedWords(owed) : owed;
-    const plan = {
-      name: planName(number),
-      text: planOf({ ...run, tests: run.checks.filter(isTestCheck) }),
-    };
 
     now.waits = true;
     const working = Promise.withResolvers<undefined>();
     const stopped = Promise.withResolvers<Turned>();
     const turn = sessions.turn({
-      ...{ ...thing, does: 'issue', model: RUN_MODEL, skill: RUN_SKILL, limitMs: TURN_MS },
+      ...{ ...thing, ...JOBS[what], limitMs: TURN_MS },
       text: live.printed === '' ? words : `${words}\n\n${printedWords(live.printed)}`,
       material: () => Promise.resolve(''),
-      ...(filled ? {} : { files: () => Promise.resolve({ issue: id, plan }) }),
+      ...(filled ? {} : { files: () => Promise.resolve({ issue: id, ...givenTo(run, what) }) }),
       ...(filled && !begun ? { isNew: true } : {}),
       isMeant: () => !signal.aborted && !missing(run),
       onWork: () => {
@@ -380,10 +446,13 @@ export async function createRuns(options: {
         working.resolve(undefined);
       },
       onFilled: () => note(id, { filled: true }),
-      onReady: () => note(id, { begun: true, told: true, isOld: true }),
+      onReady: () =>
+        note(id, { begun: true, told: true, ...(what === 'text' ? {} : { isOld: true }) }),
       onSaid: (said) => {
         if (said.is === 'asked') asked ??= said.asked;
         if (said.is === 'gave up') gaveUp ??= said.gaveUp;
+        if (said.is === 'reviewed') review ??= said.review;
+        if (said.is === 'wrote') written ??= said.written;
       },
     });
     const onStop = () => {
@@ -403,7 +472,9 @@ export async function createRuns(options: {
     let turned: Turned = { how: 'unexpected' };
     await perform(step, { signal, adds: true }, async () => {
       turned = await turn;
-      const isDone = turned.how === 'done' && !gaveUp;
+      const isGiven = what === 'text' ? written : (review ?? run.review);
+      const isMissing = (what === 'review' || what === 'text') && !isGiven;
+      const isDone = turned.how === 'done' && !gaveUp && !isMissing;
       return { is: isDone ? 'green' : 'stopped', printed: '' };
     });
     live.printed = '';
@@ -414,90 +485,164 @@ export async function createRuns(options: {
       if (!signal.aborted) step.is = 'waiting';
       return { ...said, question: { ...asked, id: randomUUID() } };
     }
-    if (turned.how === 'done') {
-      await sessions.end(thing);
-      return said;
+    const isOver = turned.how === 'done';
+    // The program tries what it did only once nothing of it is at work.
+    if (isOver || review || written) await sessions.end(thing);
+    if (written) return { ...said, ...finished(run, written) };
+    // What the person accepted was of the review before.
+    if (review) return { ...said, review, accepted: undefined };
+    if (isOver) {
+      const isOwed = what === 'text' || (what === 'review' && !run.review);
+      return isOwed ? { ...said, ...missed(run, 'nothing given', []) } : said;
     }
     if (signal.aborted) return {};
     if (turned.how === 'no session' && begun) {
       // What it was told is lost with it, but not what it did.
-      const command = commandOf(number, what);
+      const command = firstOf(run, what);
       const all = owed.startsWith(command) ? owed : `${command}\n\n${owed}`;
       return { begun: false, told: false, owed: all };
     }
     return { trouble: missing(run) ?? troubleOf(turned) };
   }
 
+  /** What a session of its own finds beside the repository. */
+  function givenTo(run: KeptRun, what: ClaudeStep): Given {
+    const { number, tree, review } = run;
+    if (what === 'test' || what === 'change') {
+      const tests = run.checks.filter(isTestCheck);
+      return { plan: [{ name: planName(number), text: planOf({ ...run, tests }) }] };
+    }
+    const plan = [ticketOf(run), ...(review ? [reviewFile(number, review)] : [])];
+    return { plan, ...(tree !== undefined && { tree }) };
+  }
+
+  /** Of the text all is known, but whether the repository would take its title. */
+  function finished(run: KeptRun, written: Written): Patch {
+    const { review = { findings: [], notTried: '' }, names = 'free' } = run;
+    const pull = pullOf(written, { ...run, review });
+    if (!isNamed(pull.title, names)) return missed(run, 'other title', []);
+    return { at: 'ready', pull, session: undefined };
+  }
+
   /** What was not good goes back to Claude once. The second time the person sees it. */
   function missed(run: KeptRun, of: Missed, names: readonly string[], said = ''): Patch {
     liveOf(run.id).printed = said;
-    const again = { owed: missedWords(of, names), told: false };
+    const words = run.at === 'review' ? missedReview : missedWords;
+    const again = { owed: words(of, names), told: false };
     return run.missed === 0
       ? { ...again, missed: 1 }
       : { ...again, trouble: { why: 'failed twice', of } };
   }
 
-  /** Looks at what Claude did, and tries it on the copy that Claude does not reach. */
-  async function look(run: KeptRun, { stop }: Drive, what: 'test' | 'change'): Promise<Patch> {
-    const { signal } = stop;
-    const { id, tests } = run;
-    const { tree, files } = await box.read(id, id, tests);
-    const names = (ones: readonly ChangedFile[]) => ones.map(({ path }) => path);
-    const untouchable = names(files.filter(isProtected));
-    if (untouchable.length > 0) {
-      return { files, trouble: { why: 'protected', files: untouchable } };
-    }
-    const hidden = names(files.filter(isHidden));
-    if (hidden.length > 0) return { files, trouble: { why: 'not text', files: hidden } };
-    if (isTooLarge(files)) return { files, trouble: { why: 'change too large' } };
-    if (files.length === 0 || tree === tests) {
-      return { files, ...missed(run, 'nothing changed', []) };
-    }
-    if (what === 'test') {
-      const others = files.filter(({ path, is }) => is === 'deleted' || !isTestFile(path));
-      if (others.length > 0) return { files, ...missed(run, 'not only tests', names(others)) };
-    }
-    await box.put(id, tree);
+  /** What the program runs nothing of, and shows. */
+  function unfit(files: readonly ChangedFile[]): RunTrouble | undefined {
+    const untouchable = pathsOf(files.filter(isProtected));
+    if (untouchable.length > 0) return { why: 'protected', files: untouchable };
+    const hidden = pathsOf(files.filter(isHidden));
+    if (hidden.length > 0) return { why: 'not text', files: hidden };
+    return isTooLarge(files) ? { why: 'change too large' } : undefined;
+  }
 
-    if (what === 'change') {
-      for (const name of run.checks) {
-        const step = stepOf(id, 'after', name);
-        step.is = 'waiting';
-        delete step.ms;
-        delete step.printed;
-      }
-      const red = await check('after', run, stop);
-      if (signal.aborted) return { files };
-      if (red.names.length > 0) {
-        return { files, ...missed(run, 'checks red', red.names, red.printed) };
-      }
-      return { files, tree, at: 'ready' };
-    }
-
-    const is = await perform(stepOf(id, 'fails'), { signal }, async () => {
+  /** The tests that are in the copy are seen to fail. Otherwise it gives what to do about it. */
+  async function failing(
+    run: KeptRun,
+    { signal }: AbortController,
+    what: 'fails' | 'fails again',
+  ): Promise<Patch | undefined> {
+    const is = await perform(stepOf(run.id, what), { signal }, async () => {
       let other: Held['is'] = 'red';
       for (const name of run.checks.filter(isTestCheck)) {
-        const held = await box.check(id, name, signal);
+        const held = await box.check(run.id, name, signal);
         if (held.is === 'red' || held.is === 'stopped') return { is: 'green', printed: '' };
         if (held.is !== 'green') other = held.is;
       }
       return { is: other, printed: '' };
     });
-    if (signal.aborted) return { files };
-    if (is === 'too long') return { files, trouble: { why: 'too long' } };
-    if (is === 'unclear') return { files, trouble: { why: 'unexpected' } };
-    if (is !== 'green') return { files, ...missed(run, 'test passes', []) };
+    if (signal.aborted) return {};
+    if (is === 'too long') return { trouble: { why: 'too long' } };
+    if (is === 'unclear') return { trouble: { why: 'unexpected' } };
+    return is === 'green' ? undefined : missed(run, 'test passes', []);
+  }
+
+  /** All the checks, on the change that is in the copy. */
+  async function passing(
+    run: KeptRun,
+    stop: AbortController,
+    what: 'after' | 'last',
+  ): Promise<Patch | undefined> {
+    for (const name of run.checks) {
+      const step = stepOf(run.id, what, name);
+      step.is = 'waiting';
+      delete step.ms;
+      delete step.printed;
+    }
+    const red = await check(what, run, stop);
+    if (stop.signal.aborted) return {};
+    return red.names.length > 0 ? missed(run, 'checks red', red.names, red.printed) : undefined;
+  }
+
+  /** The change as the review left it. All is seen again: nothing of before is believed of it. */
+  async function lookAgain(run: KeptRun, { stop }: Drive): Promise<Patch> {
+    const { id, review, accepted, tests } = run;
+    const { tree, files } = await box.read(id, sessionOf(run));
+    const trouble = unfit(files);
+    if (trouble) return { files, trouble };
+    const seen = { files, tree };
+    const isLeft = review?.findings.some(({ serious, is }) => serious && is === 'left');
+    if (isLeft && !accepted) return { ...seen, trouble: { why: 'serious' } };
+
+    const own = pathsOf(files.filter(({ path }) => isTestFile(path)));
+    const now = await box.only(id, tree, own);
+    const step = stepOf(id, 'fails again');
+    delete step.ms;
+    if (now === tests) step.is = 'not run';
+    else {
+      await box.put(id, now);
+      const wrong = await failing(run, stop, 'fails again');
+      if (wrong) return { ...seen, ...wrong };
+    }
+    await box.put(id, tree);
+    const wrong = await passing(run, stop, 'last');
+    return { ...seen, ...(wrong ?? { tests: now, ...afresh(run, 'text') }) };
+  }
+
+  /** Looks at what Claude did, and tries it on the copy that Claude does not reach. */
+  async function look(run: KeptRun, { stop }: Drive, what: 'test' | 'change'): Promise<Patch> {
+    const { id, tests } = run;
+    const { tree, files } = await box.read(id, id, tests);
+    const trouble = unfit(files);
+    if (trouble) return { files, trouble };
+    if (files.length === 0 || tree === tests) {
+      return { files, ...missed(run, 'nothing changed', []) };
+    }
+    if (what === 'test') {
+      const others = files.filter(({ path, is }) => is === 'deleted' || !isTestFile(path));
+      if (others.length > 0) return { files, ...missed(run, 'not only tests', pathsOf(others)) };
+    }
+    await box.put(id, tree);
+
+    if (what === 'change') {
+      const wrong = await passing(run, stop, 'after');
+      return { files, ...(wrong ?? { tree, ...afresh(run, 'review') }) };
+    }
+    const wrong = await failing(run, stop, 'fails');
+    if (wrong) return { files, ...wrong };
     const command = commandOf(run.number, 'change');
     return { files, tests: tree, at: 'change', missed: 0, owed: command, told: false };
   }
 
   /** What is there when it stops, for the person to see. */
-  async function seen({ id, repository, filled, tests }: KeptRun): Promise<Patch> {
+  async function seen(run: KeptRun): Promise<Patch> {
+    const { id, repository, filled, tests, at } = run;
     if (!filled) return {};
+    const session = sessionOf(run);
     try {
-      await sessions.end({ repository, session: id });
+      await sessions.end({ repository, session });
       await box.end(id);
-      return { files: (await box.read(id, id, tests)).files };
+      // Who writes the text changes nothing.
+      if (at === 'text') return {};
+      const locked = at === 'review' ? [] : [tests];
+      return { files: (await box.read(id, session, ...locked)).files };
     } catch {
       return {};
     }
@@ -509,6 +654,8 @@ export async function createRuns(options: {
     if (run.at === 'test' || run.at === 'change') {
       return run.owed === undefined ? look(run, now, run.at) : claude(run, now, run.at);
     }
+    if (run.at === 'review' && run.owed === undefined) return lookAgain(run, now);
+    if (run.at === 'review' || run.at === 'text') return claude(run, now, run.at);
     return before(run, now);
   }
 
@@ -584,12 +731,17 @@ export async function createRuns(options: {
   const change = ({ id }: KeptRun, patch: Patch) => save(withRun(id, patch));
 
   /** What its person wants back: more attempts, and its files as they have to be. */
-  const resumed = ({ trouble }: KeptRun): Patch => ({
-    ...(trouble?.why === 'protected' || trouble?.why === 'not text'
-      ? { owed: undoWords(trouble.files) }
-      : {}),
+  const resumed = (run: KeptRun): Patch => ({
+    ...owedTo(run),
     ...{ trouble: undefined, missed: 0 },
   });
+
+  function owedTo({ at, trouble }: KeptRun): Patch {
+    if (trouble?.why === 'serious') return { owed: CORRECT, told: false };
+    if (trouble?.why !== 'protected' && trouble?.why !== 'not text') return {};
+    const words = at === 'review' ? undoneReview : undoWords;
+    return { owed: words(trouble.files), told: false };
+  }
 
   function whyNotGoOn(run: KeptRun): WhyNotGoOn | undefined {
     const { trouble } = run;
@@ -628,6 +780,8 @@ export async function createRuns(options: {
       again: run.missed > 0 && run.at !== 'ready',
       files: run.files.map((one) => without(one, 'lines')),
       ...(run.isOld && { isOld: true as const }),
+      ...(run.review && { review: run.review }),
+      ...(run.pull && { pull: run.pull }),
       now: nowOf(run),
     };
   };
@@ -668,6 +822,7 @@ export async function createRuns(options: {
         if (!acts.decide({ entry: 'decision', ...yes })) throw new Refusal('not written');
         if (there && isToGoOn) {
           await change(there, { ...resumed(there), stopped: undefined });
+          clean();
           goOn(there.id);
           return;
         }
@@ -678,12 +833,13 @@ export async function createRuns(options: {
           ...{ name: listed.name, base: listed.profile.choices.base },
           ...{ checks: listed.ownChecks, at: 'before', steps, files: [] },
           ...{ filled: false, begun: false, told: false, missed: 0 },
+          ...(listed.profile.choices.names && { names: listed.profile.choices.names }),
         };
         // In one writing: there is never an issue with two works, or with none.
         await save({
           ...kept,
           runs: [...kept.runs.filter((other) => other !== there), first],
-          gone: [...kept.gone, ...(there ? [{ id: there.id, repository }] : [])],
+          gone: [...kept.gone, ...(there ? allOf(there) : [])],
         });
         shown = new Map(shown).set(id, { steps, printed: '' });
         goOn(id);
@@ -731,6 +887,17 @@ export async function createRuns(options: {
         }
         refuseStart(run.repository, 'short');
         await change(run, resumed(run));
+        clean();
+        goOn(id);
+      }),
+
+    accept: ({ run: id }) =>
+      inTurn(async () => {
+        const run = asked(id);
+        if (isActive(id)) return;
+        if (run.stopped || run.trouble?.why !== 'serious') throw new Refusal('moved on');
+        refuseStart(run.repository, 'short');
+        await change(run, { trouble: undefined, accepted: true, missed: 0 });
         goOn(id);
       }),
 
@@ -742,7 +909,7 @@ export async function createRuns(options: {
         if (isActive(id)) throw new Refusal('moved on');
         // It comes back only when the person puts it in what comes next. A stopped one went already.
         if (run.stopped !== 'kept') await next.toTriage(run);
-        const gone = [...kept.gone, { id, repository: run.repository }];
+        const gone = [...kept.gone, ...allOf(run)];
         await save({ ...kept, runs: kept.runs.filter((one) => one !== run), gone });
         clean();
       }),

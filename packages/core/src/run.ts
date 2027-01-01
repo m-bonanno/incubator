@@ -22,7 +22,15 @@ export interface RunStep {
     /** Claude writes the change. */
     | 'change'
     /** A check of the repository, with the change. */
-    | 'after';
+    | 'after'
+    /** Another session of Claude looks for what is wrong, and puts it right. */
+    | 'review'
+    /** The same as `fails`, when the review has changed the tests. */
+    | 'fails again'
+    /** A check of the repository, with the change as the review left it. */
+    | 'last'
+    /** Claude writes the title and the text of the pull request. */
+    | 'text';
   /** Of the check. */
   readonly name?: string;
   readonly is: TrialStep['is'];
@@ -38,7 +46,11 @@ export type Missed =
   /** The first task changed something else than tests. */
   | 'not only tests'
   | 'test passes'
-  | 'checks red';
+  | 'checks red'
+  /** The turn ended, and what it was for was not given. */
+  | 'nothing given'
+  /** The title is not as the repository wants it. */
+  | 'other title';
 
 /** What was fixed when an issue began: with another one, what was done is not what is asked. */
 export type WhatItRestsOn = 'text' | 'base' | 'checks';
@@ -56,6 +68,8 @@ export type RunTrouble =
         | 'no packages'
         /** By the person. */
         | 'paused'
+        /** The review left something for which the change should not be merged. */
+        | 'serious'
         /** The program was closed, or killed. */
         | 'interrupted'
         | 'to confirm'

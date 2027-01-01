@@ -81,7 +81,7 @@ beforeAll(async () => {
   // The code of the repository has run before Claude has its copy: nothing of it is left there.
   expect(await box.check(ISSUE, 'build', on())).toMatchObject({ is: 'green' });
   expect(await box.check(ISSUE, 'spoil', on())).toMatchObject({ is: 'green' });
-  expect(await real.box.fill(ISSUE, { issue: ISSUE, plan: PLAN })).toBe(true);
+  expect(await real.box.fill(ISSUE, { issue: ISSUE, plan: [PLAN] })).toBe(true);
 });
 afterAll(() => real.end());
 

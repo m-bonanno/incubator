@@ -17,7 +17,9 @@ export const runItalian: RunWords = {
     `Prima faccio girare i controlli del repository senza cambiare niente: ${names}. Se uno non è verde, mi fermo lì.`,
   test: "Claude scrive un test che chiede quello che dice l'issue, e io lo vedo fallire.",
   change: 'Claude scrive la modifica, e io vedo passare il test e tutti i controlli.',
-  end: "Tu leggi cosa è cambiato. Su GitHub non va niente: quella parte non c'è ancora.",
+  review:
+    "Un altro Claude, che non l'ha scritta, rilegge la modifica e corregge quello che non va. Poi faccio girare ancora tutti i controlli.",
+  end: "Claude scrive il testo della pull request, e tu lo leggi insieme alla modifica. Su GitHub non va niente: quella parte non c'è ancora.",
   uses: 'Usa il tuo piano Claude. Puoi metterla in pausa o fermarla in ogni momento.',
   begin: 'Inizia',
   toChecks: 'Vedi i suoi controlli',
@@ -78,18 +80,35 @@ export const runItalian: RunWords = {
     "L'issue non è più nel Lavoro, e niente va avanti da solo. Quello che era fatto è ancora su questo computer. Per andare avanti, metti l'issue in «Prossime» e iniziala: scegli tu se riprendere da dov'era o ricominciare da capo.",
   stoppedList: 'Fermate, con il lavoro rimasto qui',
   readyText:
-    'Ho visto il test fallire senza la modifica, e il test e tutti i controlli passare con la modifica. Ora leggi cosa è cambiato.',
+    "Ho visto il test fallire senza la modifica. Un altro Claude l'ha riletta, e dopo ho visto passare il test e tutti i controlli. Ora leggi cosa è cambiato, cosa è stato trovato e il testo.",
   readyNext:
-    "Per ora resta qui: la pull request non c'è ancora. Intanto puoi iniziare un'altra issue.",
+    "Su GitHub non è andato niente: aprire la pull request da qui non si può ancora. Intanto puoi iniziare un'altra issue.",
 
   steps: 'I passi',
   step: {
     test: 'Claude scrive il test',
     fails: 'Vedo il test fallire',
     change: 'Claude scrive la modifica',
+    review: 'Un altro Claude rilegge la modifica',
+    'fails again': 'Vedo fallire i test cambiati dalla rilettura',
+    text: 'Claude scrive il testo della pull request',
   },
   checkBefore: (name) => `${name}, senza cambiare niente`,
   checkAfter: (name) => `${name}, con la modifica`,
+  checkLast: (name) => `${name}, alla fine`,
+  notNeeded: 'Non serviva',
+
+  found: 'Cosa ha trovato la rilettura',
+  foundNothing: 'Non ha trovato niente da correggere.',
+  foundBy: 'Sono parole di Claude, che ha riletto la modifica senza averla scritta.',
+  findingIs: { fixed: 'Corretta', left: 'Lasciata' },
+  serious: 'Grave',
+  notTried: 'Cosa non ha potuto guardare',
+  correct: 'Falla correggere',
+  accept: 'Vai avanti lo stesso',
+  pullText: 'Il testo della pull request',
+  pullTextOf:
+    "La prima parte l'ha scritta Claude. L'ultima, su come è stata provata, è mia: dice solo quello che ho visto.",
 
   files: filesOf,
   filesOld:
@@ -117,14 +136,17 @@ export const runItalian: RunWords = {
     'signed out': "Claude ti chiede di rifare l'accesso. Quello che era fatto è rimasto.",
     unreachable:
       'Claude non si raggiunge. Controlla la connessione, poi riprendi: quello che era fatto è rimasto.',
-    'no model': 'Il tuo piano Claude non ha il modello che fa il lavoro, Sonnet.',
+    'no model':
+      'Nel tuo piano Claude manca il modello di questo passo: Sonnet scrive, e Opus rilegge.',
     'no session':
       'La sessione di Claude non si può riprendere. Riprendi: una nuova va avanti dai file così come sono.',
     'too long':
       'Claude non ha finito in tempo. Quello che era fatto è rimasto: riprendi per andare avanti.',
     unexpected: 'Si è fermata, e Monster Oven non sa perché. Riprendi per riprovare.',
     'no skill':
-      "Nell'ambiente chiuso manca la skill che guida il lavoro (execute-plan-tasks), quindi a Claude non ho chiesto niente.",
+      "Nell'ambiente chiuso manca la skill che guida questo passo (execute-plan-tasks, self-review o handover), quindi a Claude non ho chiesto niente.",
+    serious:
+      'La rilettura ha trovato una cosa grave che non ha potuto correggere. La trovi qui sotto. Puoi farla correggere, andare avanti lo stesso, o fermarti.',
     'not ready': 'Claude non è pronto su questo computer.',
     'not written':
       'Il diario non si è potuto scrivere, quindi non sono andato avanti. Riprendi per riprovare.',
@@ -168,6 +190,10 @@ export const runItalian: RunWords = {
       'Due volte il test scritto da Claude era già verde senza la modifica, quindi non prova niente.',
     'checks red':
       'Due volte, con la modifica, un controllo non era verde. Qui sotto vedi quale, e cosa ha stampato.',
+    'nothing given':
+      'Claude ha detto due volte di avere finito, e non ha dato quello che gli avevo chiesto.',
+    'other title':
+      'Due volte Claude ha scritto un titolo che non segue la regola di questo repository.',
   },
   failedNext: 'Riprendi per altri due tentativi, oppure buttala.',
   gaveUp: {

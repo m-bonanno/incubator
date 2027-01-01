@@ -21,6 +21,7 @@ What to write:
 - Nobody answers you. Where the skill says to ask, leave out what you cannot know, or say that nothing
   records it.
 - Use the language that the repository uses for its issues and its documents.
+- Name nobody with an at sign: GitHub would write to them.
 - No private data: no email, name of a person, phone number, password, key, or path of a computer.
 
 How to end: call \`give_text\` once with the title and the description, then end the turn.

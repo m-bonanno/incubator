@@ -251,6 +251,7 @@ export async function startEngine(options: {
     'POST /api/run/pause': then(isRun, runs.pause),
     'POST /api/run/stop': then(isRun, runs.stop),
     'POST /api/run/again': then(isRun, runs.again),
+    'POST /api/run/accept': then(isRun, runs.accept),
     'POST /api/run/throw-away': then(isRun, runs.throwAway),
     'POST /api/run/changes': checked(isRun, (what) =>
       Promise.resolve({ status: 200, body: runs.changes(what) }),
