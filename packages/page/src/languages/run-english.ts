@@ -111,8 +111,6 @@ export const runEnglish = {
   stoppedList: 'Stopped, with their work kept',
   readyText:
     'I saw the test fail without the change. Another Claude read the change again, and after that I saw the test and all the checks pass. Now read what changed, what was found and the text.',
-  readyNoText:
-    'I saw the test fail without the change, and all the checks pass with it. It was done before Claude wrote the text of a pull request too: to have it, stop this work, then start the issue again and go on from there.',
 
   send: 'Open the pull request',
   sendText: (branch: string) =>

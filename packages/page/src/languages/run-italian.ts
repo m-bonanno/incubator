@@ -83,8 +83,6 @@ export const runItalian: RunWords = {
   stoppedList: 'Fermate, con il lavoro rimasto qui',
   readyText:
     "Ho visto il test fallire senza la modifica. Un altro Claude l'ha riletta, e dopo ho visto passare il test e tutti i controlli. Ora leggi cosa è cambiato, cosa è stato trovato e il testo.",
-  readyNoText:
-    "Ho visto il test fallire senza la modifica, e tutti i controlli passare con la modifica. È stata fatta quando Claude non scriveva ancora il testo della pull request: per averlo, ferma questo lavoro, poi inizia di nuovo l'issue e riprendi da dov'era.",
 
   send: 'Apri la pull request',
   sendText: (branch) =>

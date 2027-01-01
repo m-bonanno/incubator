@@ -23,7 +23,6 @@ describe('a change that is ready to go', () => {
     const { text } = page({ is: 'ready' }, out());
     expect(text).toContain(' Apri la pull request ');
     expect(text).toContain(`il ramo ${BRANCH}, un commit con questi file e la pull request`);
-    expect(text).not.toContain('ferma questo lavoro');
     // It is not Claude who sends it.
     expect(text).not.toContain('Accedi a Claude');
   });
@@ -31,7 +30,6 @@ describe('a change that is ready to go', () => {
   it('has no such button while it has no text', () => {
     const { text } = page({ is: 'ready' });
     expect(text).not.toContain('Apri la pull request');
-    expect(text).toContain('ferma questo lavoro');
   });
 
   it('asks first about what is private, and says where it is', () => {

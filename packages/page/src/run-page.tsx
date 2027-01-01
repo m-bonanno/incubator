@@ -157,7 +157,7 @@ function Now(props: NowProps) {
       {now.is === 'held' && <Held {...props} trouble={now.trouble} />}
       {now.is === 'ready' && (
         <Text maxWidth="72ch" render={<p />}>
-          {run.out ? say.readyText : say.readyNoText}
+          {say.readyText}
         </Text>
       )}
       {now.is === 'ready' && run.out && <Send out={run.out} onAct={onAct} />}
