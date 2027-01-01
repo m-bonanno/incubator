@@ -24,10 +24,7 @@ export HTTPS_PROXY=http://127.0.0.1:3128
 
 # The packages of a repository, with no sign-in in here. Their own scripts do not run.
 case "$what" in
-  packages)
-    exec /bin/sh /opt/monster-oven/hold.sh npm ci --ignore-scripts --no-fund --no-audit \
-      --no-update-notifier --registry=https://registry.npmjs.org/
-    ;;
+  packages) exec /bin/sh /opt/monster-oven/hold.sh /bin/sh /opt/monster-oven/packages.sh ;;
   # Of the tests of the container: a program in the place of npm.
   try-packages) exec /bin/sh /opt/monster-oven/hold.sh "$@" ;;
 esac

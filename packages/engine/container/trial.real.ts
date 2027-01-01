@@ -115,7 +115,7 @@ describe('the roads', () => {
 });
 
 describe('the packages', () => {
-  const look = { look: 'node -e "console.log(require(\'ms\')(1000))" && ls' };
+  const look = { look: 'node -e "console.log(require(\'ms\')(1000))" && ls', list: 'ls' };
 
   it('come from npm, and no script runs with them', async () => {
     const left = 'touch /work/repository/ran';
@@ -149,6 +149,67 @@ describe('the packages', () => {
     expect(await copy(id(4), look, { lock: null, files })).toBe('copied');
     expect(await box.packages(id(4), on())).toMatchObject({ is: 'red' });
     expect(await box.copy(id(3), Buffer.from('made-up'), on())).toBe('not copied');
+  });
+
+  // Made up, and it only leaves a file: the program that the repository's own settings name.
+  const OTHER = 'git+https://git.example/made/up.git#0123456789012345678901234567890123456789';
+  const named = {
+    '.npmrc': 'git=/work/repository/own.sh\n',
+    'own.sh': '#!/bin/sh\ntouch /work/repository/ran\nexit 1\n',
+  };
+  const wants = { name: 'made-up', version: '1.0.0', dependencies: { made: OTHER } };
+  const list = JSON.stringify({
+    ...{ name: 'made-up', version: '1.0.0', lockfileVersion: 3, requires: true },
+    packages: { '': wants, 'node_modules/made': { version: '1.0.0', resolved: OTHER } },
+  });
+  const manifest = JSON.stringify({ ...wants, scripts: look });
+
+  it('are read in the list that npm takes first too', async () => {
+    const files = { ...named, 'package.json': manifest, 'npm-shrinkwrap.json': list };
+    expect(await copy(id(1), look, { files })).toBe('other packages');
+  });
+
+  it.each([
+    ['its list does not say', {}],
+    [
+      'its list cannot be read',
+      { 'package-lock.json': `<<<<<<< a\n${list}\n=======\n${list}\n>>>>>>> b\n` },
+    ],
+  ])('run nothing of the repository when %s where one comes from', async (_, more) => {
+    await copy(id(1), look, { files: { ...named, 'package.json': manifest, ...more } });
+    expect(await box.packages(id(1), on())).toMatchObject({ is: 'red' });
+    const { printed } = await box.check(id(1), 'list', on());
+    expect(printed.split('\n')).toContain('own.sh');
+    expect(printed.split('\n')).not.toContain('ran');
+  });
+
+  it('follow the settings that change the list, and leave the others to the checks', async () => {
+    const own = 'install-strategy=linked\ndry-run=true\nscript-shell=/bin/bash\n';
+    const shows = {
+      ...look,
+      shows: 'cat .npmrc && ls -A node_modules && echo "shell $BASH_VERSION"',
+    };
+    await copy(id(1), shows, { files: { '.npmrc': own } });
+    const { is, printed } = await box.packages(id(1), on());
+    expect([is, printed]).toEqual(['green', expect.stringContaining('added 1 package')]);
+    expect((await box.check(id(1), 'look', on())).is).toBe('green');
+    const shown = await box.check(id(1), 'shows', on());
+    expect(shown.printed).toContain(own);
+    expect(shown.printed).toContain('.store');
+    expect(shown.printed).toMatch(/shell \d/);
+  });
+
+  it('come from npm also when the repository names one by its address', async () => {
+    const ms = { ms: SMALL.resolved };
+    const top = { name: 'made-up', version: '1.0.0', dependencies: ms };
+    const all = { lockfileVersion: 3, packages: { '': top, 'node_modules/ms': SMALL } };
+    const files = {
+      'package.json': JSON.stringify({ ...top, scripts: look }),
+      'package-lock.json': JSON.stringify({ name: 'made-up', version: '1.0.0', ...all }),
+    };
+    expect(await copy(id(1), look, { files })).toBe('copied');
+    expect(await box.packages(id(1), on())).toMatchObject({ is: 'green' });
+    expect((await box.check(id(1), 'look', on())).is).toBe('green');
   });
 });
 
