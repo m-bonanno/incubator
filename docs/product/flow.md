@@ -79,7 +79,7 @@ Each move is in the card's menu, for the mouse, the keyboard and the phone. Drag
 A move never approves by itself: it opens what there is to read. Nothing else can be moved, because the program would have to lie about work that was not done. For the rest there are buttons: answer, pause, resume, stop, try again, close as not to be done.
 
 - **Pause** frees the place, so another piece of work can take it. After "resume", the session goes on as soon as there is a place.
-- **Stop** ends the work and keeps what was done. The card stays in Work, and says so. From there the owner resumes it, or throws it away: then the issue goes back to "to triage", and what was done is deleted.
+- **Stop** ends the work and keeps what was done. The card stays in Work, and says so. From there the owner resumes it, or throws it away: then the issue goes back to "to triage", and what was done is deleted. Whether this is what [decision 50](./decisions.md) meant is still to be said by the owner (decision 192).
 
 Always in view, before the drawing: **what waits for the owner**, oldest first, each with its one button.
 

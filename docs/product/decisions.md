@@ -326,7 +326,7 @@ Recommended too, with [issue 72](https://github.com/m-bonanno/monster-oven/issue
 189. **A small issue is at most 10 files and 400 lines.** Beyond that the work stops, and the change can be read.
 190. **The whole `package.json` is a file that Claude must not touch**, not only its scripts. Recommended: a new package is the owner's to choose. Links, and files that become programs, are the same.
 191. **The test that was seen to fail is put back as it was, if the change touches it.**
-192. **After a stop, a limit or a kill nothing goes on by itself.** The card stays in Work with "Resume" and "Throw away". Recommended over sending it back to "to triage", as the flow said: what was done is there to be read.
+192. **After a stop, a limit or a kill nothing goes on by itself.** The card stays in Work with "Resume" and "Throw away". Recommended: a stop can be resumed, and "Throw away" is what sends the issue back to "to triage", as decision 50 asks of work that is stopped for good. **It differs from decision 50 in one thing, still to be settled by the owner**: there the work done stays on the computer, and "Throw away" deletes it.
 193. **One issue at a time, and the one that is ready holds the place.** Until its PR can be opened, it is thrown away to start another.
 194. **No issue starts while the checks of a repository are being tried**, nor the other way round: the computer has other work to do.
 195. **A turn of Claude on an issue has 30 minutes.** An interview has 15.
