@@ -34,7 +34,7 @@ It runs on your computer, with the Claude Code and the GitHub sign-in you alread
 
 ## Develop
 
-Node 24 or later, and GitHub's own program, [`gh`](https://cli.github.com), signed in with `gh auth login`. On Linux also `util-linux`, which every mainstream distribution has.
+Node 24 or later, and GitHub's own program, [`gh`](https://cli.github.com), signed in with `gh auth login`. On Linux also `util-linux`, which every mainstream distribution has, and for the gates `xprop`, in the package `x11-utils` of Debian and Ubuntu.
 
 ```bash
 npm ci

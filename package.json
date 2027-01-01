@@ -13,6 +13,7 @@
   "scripts": {
     "prepare": "husky",
     "start": "npm run build && electron packages/shell",
+    "icons": "electron scripts/make-icons.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",

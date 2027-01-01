@@ -11,6 +11,8 @@ A monster comes out of the oven. The owner chose it on 31 December 2026 ([decisi
 | `logo-name-black.svg`, `logo-name-white.svg`      | With the name, in one colour, from 32 pixels high                  |
 | `logo-animated.svg`                               | An issue goes in, a monster comes out. Still under "reduce motion" |
 
+**The window's icon**, in `packages/shell/icons`, is made from `logo.svg` and `logo-small.svg`, never by hand: run `npm run icons` after either changes, then look at each size.
+
 **Free space**: a quarter of its height, on every side.
 
 ## Colours
