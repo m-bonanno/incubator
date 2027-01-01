@@ -1,13 +1,13 @@
 // What the stand-in for `gh` does: a copy of Node named `gh`, asked `gh api …`, runs the file
 // `api.js` of the folder it is started in, which the test has made to call this one.
-const { appendFileSync, readFileSync } = require('node:fs');
+const { appendFileSync, existsSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 
 const LIMIT = 5000;
 
 /** From the most precise name to the least: a repository, or one of its branches, can have its own. */
 function namesOf(args, input) {
-  if (args[0] !== 'graphql') return [args.at(-1)];
+  if (args[0] !== 'graphql') return [args.at(-1), args.at(-1).split('?')[0]];
   const { query, variables } = JSON.parse(input);
   const [, name] = /^query (\w+)/.exec(query) ?? [];
   const base = variables.base ?? variables.ref?.replace('refs/heads/', '');
@@ -29,6 +29,18 @@ function nothing(args) {
     : { status: 404, body: { message: 'Not Found', status: '404' } };
 }
 
+/** The issues that were created, as GitHub would give them. */
+function issuesOf(folder, args, input) {
+  const file = join(folder, 'issues.json');
+  const issues = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
+  if (input === undefined) return { body: issues };
+  const number = 201 + issues.length;
+  const url = `https://github.com/made/up/issues/${number}`;
+  const issue = { number, state: 'open', html_url: url, ...JSON.parse(input) };
+  writeFileSync(file, JSON.stringify([issue, ...issues]));
+  return { status: 201, body: issue };
+}
+
 module.exports = function answer(folder) {
   const args = process.argv.slice(2);
   const input = args.includes('--input') ? readFileSync(0, 'utf8') : undefined;
@@ -39,7 +51,8 @@ module.exports = function answer(folder) {
 
   const scenario = JSON.parse(readFileSync(join(folder, 'scenario.json'), 'utf8'));
   const found = namesOf(args, input).find((name) => Object.hasOwn(scenario, name));
-  const reply = scenario['*'] ?? (found === undefined ? nothing(args) : scenario[found]);
+  const said = scenario['*'] ?? (found === undefined ? nothing(args) : scenario[found]);
+  const reply = said.issues ? issuesOf(folder, args, input) : said;
   if (reply.never) {
     setInterval(() => undefined, 1_000);
     return;

@@ -86,7 +86,7 @@ describe('what is open on GitHub', () => {
     expect(issues).toMatch(/#100\s+Another <b>one<\/b>\s+#99\s+Qui ci sono le 2 più nuove su 118$/);
     const heading = await page.locator('header').innerText();
     expect(heading).toMatch(
-      /118 issue aperte, 8 PR aperte\s+2 da guardare\s+Letto alle \d\d:\d\d$/,
+      /118 issue aperte, 8 PR aperte\s+2 da guardare\s+Letto alle \d\d:\d\d\s+Nuova idea$/,
     );
     expect((await page.locator('body').innerText()).match(/Letto alle/g)).toHaveLength(1);
 
@@ -138,7 +138,7 @@ describe('what is open on GitHub', () => {
     const { app } = await withShop();
     await close(app);
     expect(await filesWith(app.userData, 'made-up-shop')).toEqual(['profiles.json']);
-    // The journal begins with the first act, and the app has none yet.
+    // The journal begins with the first act, and here nothing was asked for.
     expect((await readdir(app.userData)).filter((name) => name.startsWith('journal'))).toEqual([]);
     for (const title of TITLES) {
       expect(await filesWith(app.userData, title)).toEqual([]);
