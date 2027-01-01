@@ -323,8 +323,8 @@ Recommended too, with [issue 72](https://github.com/m-bonanno/monster-oven/issue
 186. **A repository needs a confirmed check named `test`**, or one that begins so. Without it nobody can see a test fail, and no issue starts.
 187. **It is Claude that says that an issue cannot have a test, before it writes anything.** The program cannot tell it from the text. The work stops there, and the page says why.
 188. **Claude gets two tries for the test and two for the change.** After the second the person decides. "Resume" gives two more.
-189. **A small issue is at most 10 files and 400 lines.** Beyond that the work stops, and the change can be read.
-190. **The whole `package.json` is a file that Claude must not touch**, not only its scripts. Recommended: a new package is the owner's to choose. Links, and files that become programs, are the same.
+189. **A small issue is at most 10 files and 400 lines.** Beyond that the work stops, and the change can be read. A file that is not text stops it too, since nobody can read or count what changed in it.
+190. **The whole `package.json` is a file that Claude must not touch**, not only its scripts. Recommended: a new package is the owner's to choose. Links, files that become programs, what runs at a commit and `CODEOWNERS` are the same.
 191. **The test that was seen to fail is put back as it was, if the change touches it.**
 192. **After a pause, a limit or a kill nothing goes on by itself.** The card stays in Work with "Resume". One that is resumed, or answered, while another is at work waits for its turn, in the order of the presses.
 193. **What only waits for the owner holds no place**: a work that is paused, that asks, that could not go on, or that is ready. So another issue can start. It is decision 49 for a pause, and the flow already says it of a question. One is at work at a time.
@@ -334,6 +334,11 @@ Recommended too, with [issue 72](https://github.com/m-bonanno/monster-oven/issue
 197. **Decision 50 is kept to the letter: "Stop" sends the issue back to "to triage", and deletes nothing.** So it asks nothing before. The works that were stopped are listed under the cards of Work, where each can be read and thrown away, also when its issue is closed on GitHub: none is left where nobody can reach it.
 198. **An issue that is started again and has such a work asks where from**: "Go on from there", or "Begin again", which deletes what was done and says so first. With another text, another base branch or other checks, or when the work had ended with no way on, only the second is offered, and the page says why.
 199. **"Throw the work away" is a choice of its own, never part of a stop.** It is offered when nothing of that work goes on, and asks once more, because what it deletes cannot be brought back.
+
+After the first reading of its PR:
+
+230. **When the text, the base branch or the checks become others while an issue is at work, it stops and says which.** It cannot be resumed: it is stopped, and the new text is read in "to triage". Recommended for now over asking whether the change is a detail, as [the flow](./flow.md) will: a small issue is quick to begin again.
+231. **If the person takes away the file of the works, what Claude did is deleted at the next start.** Recommended, since nobody could reach it any more. The page says so first. As long as the file is there and cannot be read, nothing is deleted.
 
 ## The tests from end to end, 1 January 2027
 

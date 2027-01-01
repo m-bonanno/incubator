@@ -4,7 +4,7 @@ import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FromLead, ToLead } from '@monster-oven/core';
 import { fromLead } from './from-lead.ts';
-import { createTrialBox, type IssueBox, type TrialBox } from './trial-box.ts';
+import { createTrialBox, type IssueBox, type Plan, type TrialBox } from './trial-box.ts';
 import { BoxFailure, createWslc } from './wslc.ts';
 
 /** A session as its container says it. */
@@ -27,7 +27,7 @@ export type Files =
   /** As GitHub gives them: the session can only read them. */
   | Buffer
   /** From the copy of an issue, with its packages: they are the session's own, with the plan. */
-  | { readonly issue: string; readonly plan: { readonly name: string; readonly text: string } };
+  | { readonly issue: string; readonly plan: Plan };
 
 /** The closed environment: of the sessions, and of the trials of a repository's own checks. */
 export interface Box {
@@ -104,6 +104,8 @@ export function createBox(options: {
   const image = `${prefix}-session:${versionOf(FILES)}`;
   const nameOf = (session: string) => `${prefix}-${session}`;
   const wslc = createWslc({ env, cwd, program, timeoutMs });
+
+  const issues = createTrialBox({ wslc, image, prefix, kind: 'issue' });
 
   const closedRun = ['run', '--pull', 'never', '--cap-add', 'NET_ADMIN'];
   const signInVolume = ['-v', `${prefix}-sign-in:/home/node/.claude`];
@@ -199,15 +201,7 @@ export function createBox(options: {
     endSignIn,
 
     async fill(session, files) {
-      if (!Buffer.isBuffer(files)) {
-        const { issue, plan } = files;
-        const args = [
-          ...['run', '--pull', 'never', '--rm', '-i', '--network', 'none'],
-          ...['-v', `${prefix}-issue-${issue}:/work`, '-v', `${nameOf(session)}:/mine`],
-          ...['--entrypoint', 'node', image, '/opt/monster-oven/copies.ts', 'hand', plan.name],
-        ];
-        return (await wslc.run(args, Buffer.from(plan.text), 5 * MINUTE)).code === 0;
-      }
+      if (!Buffer.isBuffer(files)) return issues.hand(files.issue, session, files.plan);
       // Of a start that failed nothing is left, so the session can have the same id again.
       // Root's own, so the session can only read them. Without links, which could point outside.
       const script = [
@@ -271,7 +265,7 @@ export function createBox(options: {
     },
 
     trials: createTrialBox({ wslc, image, prefix }),
-    issues: createTrialBox({ wslc, image, prefix, kind: 'issue' }),
+    issues,
     close() {
       // Nobody waits for the end of a window's container: if it fails, the next start does it.
       const name = openSignIn();

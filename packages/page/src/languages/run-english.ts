@@ -1,11 +1,26 @@
-import type { GaveUp, Missed, RunNow, RunStep, RunTrouble, WhyNotGoOn } from '@monster-oven/core';
+import type {
+  GaveUp,
+  Missed,
+  RunNow,
+  RunStep,
+  RunTrouble,
+  WhatItRestsOn,
+  WhyNotGoOn,
+} from '@monster-oven/core';
 import { formatsOf } from './formats.ts';
 import { ideaEnglish } from './idea-english.ts';
 
 type Each<T extends string> = Readonly<Record<T, string>>;
 type Said = Exclude<
   RunTrouble['why'],
-  'limit' | 'github' | 'not green before' | 'gave up' | 'protected' | 'failed twice'
+  | 'limit'
+  | 'github'
+  | 'not green before'
+  | 'gave up'
+  | 'protected'
+  | 'not text'
+  | 'other now'
+  | 'failed twice'
 >;
 
 const { number, time, day } = formatsOf('en-GB', { day: 'numeric', month: 'short' });
@@ -33,6 +48,8 @@ export const runEnglish = {
   there: 'There is work already',
   thereText: (files: number) =>
     `You stopped this issue. What was done is still on this computer: ${filesOf(files)}.`,
+  thereNotKnown:
+    'You stopped this issue. What was done is still on this computer, but I have not read which files Claude changed last.',
   fromThere: 'Go on from there',
   fromZero: 'Begin again…',
   fromZeroTitle: 'Begin again from nothing?',
@@ -57,7 +74,7 @@ export const runEnglish = {
   openOf: (title: string) => `Open the work on “${title}”`,
   sentence: (name: string) => `${name}. You can leave, and come back when you want.`,
   unreadable:
-    'The work under way cannot be read, so no issue starts. I left the file where it is: put it right or remove it, then close and reopen Monster Oven.',
+    'The work under way cannot be read, so no issue starts. I left everything where it is: put the file right, then close and reopen Monster Oven. If you remove it instead, what Claude did is deleted too when you reopen, and cannot be recovered.',
 
   is: {
     'at work': 'Under way',
@@ -98,6 +115,8 @@ export const runEnglish = {
   checkAfter: (name: string) => `${name}, with the change`,
 
   files: filesOf,
+  filesOld:
+    'Claude was at work after I last read its files: what it changed since then is not here.',
   fileIs: { new: 'New', changed: 'Changed', deleted: 'Deleted' },
   odd: 'It is a link, or it became a program or is one no more.',
   lines: 'See the lines',
@@ -155,6 +174,14 @@ export const runEnglish = {
     `Not green before any change: ${names}. So nothing was asked of Claude. Put it right in the repository, then resume.`,
   protectedFiles: (files: string) =>
     `Claude changed files that it must not touch: ${files}. Nobody uses this change. Resume to have them put right, or throw it away.`,
+  notTextFiles: (files: string) =>
+    `What changed in these files cannot be shown, because they are not text: ${files}. So nobody can read this change. Resume to have them put back, or throw it away.`,
+  otherNow: {
+    text: 'The text of the issue has changed on GitHub since it began, so what was done can be wrong. Stop it: the issue goes back to “To triage”, where you read the new text.',
+    base: 'The repository has another base branch since it began, so what was done can be wrong. Stop it, and start it again from the new one.',
+    checks:
+      'The checks of the repository are others since it began, so what I saw is not enough any more. Stop it, and start it again with the new ones.',
+  } satisfies Each<WhatItRestsOn>,
   failedTwice: {
     'nothing changed': 'Claude said that it had finished, twice, and had changed nothing.',
     'not only tests': 'Claude was to write only the test, and twice it changed something else.',
