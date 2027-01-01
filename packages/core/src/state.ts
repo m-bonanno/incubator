@@ -7,6 +7,7 @@ import type { IssueRef, NextIssue, OpenIssue } from './next.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
 import type { Closed } from './session.ts';
 import type { CutTrial, Trial } from './trial.ts';
+import type { WaitsFor } from './waits.ts';
 
 export interface OpenPull extends OpenIssue {
   /** Not there when the account was deleted. */
@@ -16,6 +17,9 @@ export interface OpenPull extends OpenIssue {
   readonly base: string;
   /** Only for the base branch of the profile: of another one the rules are not known. */
   readonly state?: PullState;
+  readonly waits: WaitsFor;
+  /** The issues of the same repository that are closed when it is merged. */
+  readonly closes?: readonly number[];
 }
 
 /** The newest first. `total` is GitHub's own count: the list can hold fewer. */

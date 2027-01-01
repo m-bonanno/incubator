@@ -56,6 +56,7 @@ describe('what is open in a repository', () => {
           draft: true,
           conflict: 'no',
           base: 'dev',
+          merge: 'allowed',
           checks: { list: [], whole: true, merge: 'none' },
         },
       ],
@@ -80,6 +81,56 @@ describe('what is open in a repository', () => {
     ['UNKNOWN', 'not known yet', 'not ready'],
   ] as const)('tells of a pull request that is %s', async (mergeable, conflict, merge) => {
     expect(await pull({ mergeable })).toMatchObject({ conflict, checks: { merge } });
+  });
+});
+
+describe('what a pull request needs to be merged', () => {
+  it.each([
+    ['CLEAN', 'allowed'],
+    ['HAS_HOOKS', 'allowed'],
+    ['UNSTABLE', 'allowed'],
+    ['BEHIND', 'behind'],
+    ['BLOCKED', 'blocked'],
+    ['UNKNOWN', 'not known yet'],
+    ['A_NEW_WORD', 'not known yet'],
+  ])('is read when GitHub says %s', async (mergeState, merge) => {
+    expect(await pull({ mergeState })).toMatchObject({ merge });
+  });
+
+  it.each<[Partial<MadeUpPull>, string]>([
+    [{ review: 'REVIEW_REQUIRED' }, 'yours missing'],
+    [{ review: 'REVIEW_REQUIRED', mine: true }, 'another missing'],
+    [{ review: 'REVIEW_REQUIRED', approvedByMe: true }, 'another missing'],
+    [{ review: 'CHANGES_REQUESTED', mine: true }, 'changes asked'],
+  ])('has the approval that is missing: %o', async (one, review) => {
+    expect(await pull(one)).toMatchObject({ review });
+  });
+
+  it('has none missing when it was approved, or when none is asked for', async () => {
+    for (const one of [{ review: 'APPROVED' }, {}] as const)
+      expect(await pull(one)).not.toHaveProperty('review');
+  });
+});
+
+describe('the issues that a pull request closes', () => {
+  it('are those of its own repository', async () => {
+    expect(await pull({ closes: [12, { number: 13, of: 8 }, 14] })).toMatchObject({
+      closes: [12, 14],
+    });
+    expect(await pull({ closes: [{ number: 13, of: 8 }] })).not.toHaveProperty('closes');
+  });
+
+  it('do not hide its checks when one cannot be read', async () => {
+    const replies = changed(
+      { pulls: [{ title: 'made up', closes: [12], checks: [answered('Tests')] }] },
+      (body: { errors?: object[] }) => {
+        const path = ['node', 'pullRequests', 'nodes', 0, 'closingIssuesReferences', 'nodes', 0];
+        body.errors = [{ type: 'FORBIDDEN', path }];
+      },
+    );
+    expect((await read(replies)).pulls.list[0]).toMatchObject({
+      checks: { list: [{ name: 'Tests' }] },
+    });
   });
 });
 

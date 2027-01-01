@@ -1,11 +1,16 @@
-import type { Closed, NewIdea as IdeaDraft, RepositoryState } from '@monster-oven/core';
+import {
+  LONGEST_TEXT,
+  type Closed,
+  type NewIdea as IdeaDraft,
+  type RepositoryState,
+} from '@monster-oven/core';
 import { Button, Stack, Text } from '@viraui/react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { EnvironmentAct } from './ask.ts';
+import { ChooseWhere } from './choose-where.tsx';
 import { Environment } from './environment.tsx';
 import { useWords } from './languages/speak.tsx';
-import { isSendable, OwnWords } from './own-words.tsx';
-import { ChooseWhere } from './choose-where.tsx';
+import { OwnWords } from './own-words.tsx';
 import { WholePage } from './whole-page.tsx';
 import { problem as wordsOf, type Problem } from './words.ts';
 
@@ -46,8 +51,12 @@ export function NewIdea({
   const [problem, setProblem] = useState<Problem>();
   const [sending, setSending] = useState(false);
   const { repository, text } = draft;
-
-  const isWhole = repository !== undefined && isSendable(text);
+  const reasonId = useId();
+  let missing: string | undefined;
+  if (text.length > LONGEST_TEXT) missing = idea.missing.shorter;
+  if (text.trim() === '') missing = idea.missing.text;
+  if (repository === undefined) missing = idea.missing.repository;
+  if (environment !== 'ready') missing = idea.missing.claude;
 
   async function begin() {
     setSending(true);
@@ -78,12 +87,16 @@ export function NewIdea({
         {problem && <Text render={<p role="alert" />}>{wordsOf(words, problem)}</Text>}
         <Stack rowGap="m" hAlign="start">
           <Button
-            disabled={!isWhole || environment !== 'ready'}
+            disabled={missing !== undefined}
             loading={sending}
+            aria-describedby={reasonId}
             onClick={() => void begin()}
           >
             {idea.begin}
           </Button>
+          <Text size="s" render={<p id={reasonId} role="status" />}>
+            {missing}
+          </Text>
           <Text tone="muted" render={<p />}>
             {idea.inTheEnd}
           </Text>

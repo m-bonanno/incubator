@@ -1,4 +1,11 @@
-import type { CheckAnswer, Newest, OpenIssue, OpenPull, PullChecks } from '@monster-oven/core';
+import type {
+  CheckAnswer,
+  Newest,
+  OpenIssue,
+  OpenPull,
+  PullChecks,
+  ToMerge,
+} from '@monster-oven/core';
 import * as calls from './calls.ts';
 import { GhFailure, type Gh } from './gh.ts';
 import { nodeOf, type Fault } from './graphql.ts';
@@ -29,6 +36,16 @@ interface PullNode extends OpenIssue {
   readonly mergeable: string;
   readonly baseRefName: string;
   readonly author: { readonly login: string } | null;
+  readonly mergeStateStatus: string;
+  readonly reviewDecision: string | null;
+  readonly viewerDidAuthor: boolean;
+  readonly viewerLatestReview: { readonly state: string } | null;
+  readonly closingIssuesReferences: {
+    readonly nodes: readonly ({
+      readonly number: number;
+      readonly repository: { readonly databaseId: number };
+    } | null)[];
+  } | null;
   readonly commits: {
     readonly nodes: readonly {
       readonly commit: {
@@ -57,7 +74,8 @@ interface OpenNode {
 }
 
 /** A pull request as it was read. Its state is not in it: that follows the profile too. */
-export interface ReadPull extends Omit<OpenPull, 'state'> {
+export interface ReadPull
+  extends Omit<OpenPull, 'state' | 'waits'>, Pick<ToMerge, 'merge' | 'review'> {
   /** Not there when GitHub did not give them. */
   readonly checks?: PullChecks;
 }
@@ -109,11 +127,31 @@ function mergeOf({ mergeable, potentialMergeCommit: merge }: PullNode): PullChec
   return mergeable === 'CONFLICTING' || (mergeable === 'MERGEABLE' && merge) ? 'none' : 'not ready';
 }
 
-function pullOf(node: PullNode, isTold: boolean): ReadPull {
+const MERGES: Readonly<Record<string, ToMerge['merge']>> = {
+  CLEAN: 'allowed',
+  HAS_HOOKS: 'allowed',
+  // A check that is not required is not green.
+  UNSTABLE: 'allowed',
+  BEHIND: 'behind',
+  BLOCKED: 'blocked',
+};
+
+function reviewOf(node: PullNode): ToMerge['review'] {
+  if (node.reviewDecision === 'CHANGES_REQUESTED') return 'changes asked';
+  if (node.reviewDecision !== 'REVIEW_REQUIRED') return undefined;
+  const isGiven = node.viewerDidAuthor || node.viewerLatestReview?.state === 'APPROVED';
+  return isGiven ? 'another missing' : 'yours missing';
+}
+
+function pullOf(node: PullNode, repository: number, isTold: boolean): ReadPull {
   const { number, title, url, author } = node;
   const contexts = node.commits.nodes[0]?.commit.statusCheckRollup?.contexts;
   const list = contexts?.nodes.filter((one) => one !== null).map(answerOf) ?? [];
   const whole = list.length === (contexts?.totalCount ?? 0);
+  const review = reviewOf(node);
+  const closes = (node.closingIssuesReferences?.nodes ?? []).flatMap((one) =>
+    one?.repository.databaseId === repository ? [one.number] : [],
+  );
   return {
     number,
     title,
@@ -122,6 +160,9 @@ function pullOf(node: PullNode, isTold: boolean): ReadPull {
     draft: node.isDraft,
     conflict: CONFLICTS[node.mergeable] ?? 'not known yet',
     base: node.baseRefName,
+    merge: MERGES[node.mergeStateStatus] ?? 'not known yet',
+    ...(review ? { review } : {}),
+    ...(closes.length > 0 ? { closes } : {}),
     ...(isTold ? { checks: { list, whole, merge: mergeOf(node) } } : {}),
   };
 }
@@ -177,7 +218,9 @@ export async function readOpen(
   const told = await gh.ask(calls.open(nodeId, next));
   const { errors = [], ...body } = (told.body ?? {}) as { errors?: readonly Fault[] };
   // An error on one pull request hides its checks, and nothing of the others.
-  const broken = new Set(errors.map(pullAt));
+  const broken = new Set(
+    errors.filter(({ path }) => !path?.includes('closingIssuesReferences')).map(pullAt),
+  );
   const others = errors.filter(
     (error) => pullAt(error) === undefined && nextAt(error) === undefined,
   );
@@ -194,7 +237,9 @@ export async function readOpen(
       issues: { total: issues.totalCount, list: issues.nodes.filter((one) => one !== null) },
       pulls: {
         total: pullRequests.totalCount,
-        list: pullRequests.nodes.flatMap((one, at) => (one ? [pullOf(one, !broken.has(at))] : [])),
+        list: pullRequests.nodes.flatMap((one, at) =>
+          one ? [pullOf(one, id, !broken.has(at))] : [],
+        ),
       },
     },
     next: nextOf(id, next, (body as { data: { nodes?: NextNode[] } }).data.nodes ?? [], errors),

@@ -60,6 +60,29 @@ describe('the state of a pull request, in words', () => {
     expect(JSON.stringify(all)).not.toMatch(/verde/i);
   });
 
+  it('says what else it waits for, when its checks are over', () => {
+    const waits = [
+      'its author',
+      'a change',
+      'another approval',
+      'an update',
+      'GitHub',
+      'an answer of GitHub',
+      'who can write',
+      'your approval',
+      'your ok, with no approval',
+    ] as const;
+    const all = waits.map((one) => pullWords(italian, pull(1, { waits: one })));
+    for (const { label } of all) expect(label).toBe('Verde');
+    expect(new Set(all.map(({ why }) => why)).size).toBe(waits.length);
+    const state = { is: 'green', skipped: ['Site'] } as const;
+    expect(pullWords(italian, pull(1, { state, waits: 'an update' })).why).toBe(
+      'Saltati: Site. Prima va aggiornata con il ramo di base',
+    );
+    for (const one of ['your ok', 'its state'] as const)
+      expect(pullWords(italian, pull(1, { waits: one }))).toEqual({ label: 'Verde' });
+  });
+
   it('says the conflict first, and never looks ready', () => {
     const states: PullState[] = [
       { is: 'green', skipped: [] },

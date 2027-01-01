@@ -14,3 +14,4 @@ export * from './repository.ts';
 export * from './session.ts';
 export * from './state.ts';
 export * from './trial.ts';
+export * from './waits.ts';

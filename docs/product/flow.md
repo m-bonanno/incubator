@@ -1,6 +1,6 @@
 # The flow
 
-**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)), and changed by them on 31 December (decisions 24 to 34, 49 to 52, 74 to 96, and 99 to 114). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Of all this, what is built is the profile of a repository, the open issues in their station, and every open PR in Checks, with its state. The repository's own checks can be tried here too, from its profile. The other four stations are empty.
+**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)), and changed by them on 31 December (decisions 24 to 34, 49 to 52, 74 to 96, and 99 to 114). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Of all this, what is built is the profile of a repository, the open issues in their station, and every open PR, with its state: in "Your OK" when it waits only for the person, in Checks otherwise, with what it waits for. The repository's own checks can be tried here too, from its profile. Preparation, Work, and Merged and released are not built yet, and the page says so. A PR is merged on GitHub for now, by a link on its card.
 
 One flow for one repository or for several. Each repository has its own line of stations. The places where sessions work are shared.
 
@@ -106,7 +106,7 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 - Each repository has a **profile**, read from GitHub when it is added and confirmed by the owner. No two repositories are taken to be the same. It holds:
   - what the owner confirms or changes: the base branch, the way of merging, what makes a release, and the checks that count beside those that GitHub requires;
   - what GitHub alone tells: the required checks, the approvals, whether a PR has to be up to date with the base, what the owner's account can do, and the rules that are there and that Monster Oven does not handle.
-- Each value says whether it comes from GitHub, is supposed, or was chosen. What GitHub does not tell is said not to be known.
+- Each value says whether it comes from GitHub, is suggested, or was chosen. Once the profile is confirmed, it says so. What GitHub does not tell is said not to be known.
 - **The profile also has the checks that the repository has written for itself**, apart from those of GitHub. Monster Oven proposes them from its `package.json`, and the owner confirms once which ones run on this computer. They can be tried with a button, on a copy of the files and in a closed container ([ADR 0007](../adr/0007-a-trial-of-the-checks.md)). For now only for Node repositories with a `package-lock.json`.
 - A profile that is no longer as GitHub has it is **to confirm again**. Nothing new starts in that repository and nothing is merged, until the owner reads what changed and confirms. A session at work ends the step it is doing, and the next step waits. If GitHub goes back, the notice goes away by itself. A check that GitHub requires from now on counts at once.
 - The profiles stay on the computer, in one file. Taking a repository off Monster Oven deletes its profile, and changes nothing on GitHub.

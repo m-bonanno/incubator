@@ -34,7 +34,7 @@ export function WholePage({
         {actions}
       </Stack>
       <Stack rowGap="s">
-        <Title size="3" ref={heading} render={<h1 tabIndex={-1} />}>
+        <Title size="3" trim="both" trimType="cap text" ref={heading} render={<h1 tabIndex={-1} />}>
           {title}
         </Title>
         <Text tone="muted" render={<p />}>

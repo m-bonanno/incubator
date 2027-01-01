@@ -8,6 +8,14 @@ import { italian } from './languages/italian.ts';
 const { ways, checks, approvals } = facts();
 const queue = { source: 'ruleset', rule: 'merge_queue', value: { size: 5 } } as const;
 const flow = '.github/workflows/release.yml';
+const LIMITS = {
+  english: 'Other limits of GitHub, which Monster Oven does not check',
+  italian: 'Altri limiti di GitHub, che Monster Oven non controlla',
+};
+const QUEUE = {
+  english: 'PRs are merged through a queue of GitHub (merge_queue)',
+  italian: 'Le PR si uniscono passando da una coda di GitHub (merge_queue)',
+};
 
 describe('what changed, in plain words', () => {
   it.each<[Change, string[], string[]]>([
@@ -90,11 +98,15 @@ describe('what changed, in plain words', () => {
           whole: true,
         },
       },
-      ['There, but not handled', 'Merge queue', 'New: made_up. With another value: Merge queue'],
       [
-        'Presente, ma non gestito',
-        'Coda di unione',
-        'Nuovi: made_up. Con un altro valore: Coda di unione',
+        LIMITS.english,
+        QUEUE.english,
+        `New: A rule that Monster Oven does not know (made_up). With another value: ${QUEUE.english}`,
+      ],
+      [
+        LIMITS.italian,
+        QUEUE.italian,
+        `Nuovi: Una regola che Monster Oven non conosce (made_up). Con un altro valore: ${QUEUE.italian}`,
       ],
     ],
     [
@@ -103,8 +115,8 @@ describe('what changed, in plain words', () => {
         before: { list: [queue], whole: true },
         after: { list: [], whole: true },
       },
-      ['There, but not handled', 'Merge queue', 'None'],
-      ['Presente, ma non gestito', 'Coda di unione', 'Nessuno'],
+      [LIMITS.english, QUEUE.english, 'None'],
+      [LIMITS.italian, QUEUE.italian, 'Nessuno'],
     ],
     [
       {

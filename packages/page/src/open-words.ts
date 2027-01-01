@@ -65,7 +65,10 @@ function checksWords(say: Words['pull'], state: PullState): string {
   }
 }
 
-export function pullWords({ pull: say }: Words, { conflict, base, state }: OpenPull): PullWords {
+export function pullWords(
+  { pull: say }: Words,
+  { conflict, base, state, waits }: OpenPull,
+): PullWords {
   const other = say.goesInto(base);
   if (conflict === 'yes') {
     const checks = state ? checksWords(say, state) : other;
@@ -75,6 +78,7 @@ export function pullWords({ pull: say }: Words, { conflict, base, state }: OpenP
   const said = state?.is === 'unknown' && state.why === 'merge not ready';
   const all = [
     ...(why === undefined ? [] : [why]),
+    ...(waits === 'your ok' || waits === 'its state' ? [] : [say.waits[waits]]),
     ...(conflict === 'not known yet' && !said ? [say.conflictUnknown] : []),
   ];
   return all.length === 0 ? { label } : { label, why: sentences(all) };
