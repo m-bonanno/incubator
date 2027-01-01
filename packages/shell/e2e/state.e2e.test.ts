@@ -160,7 +160,7 @@ describe('when GitHub cannot be read any more', () => {
     expect(await page.locator('main').innerText()).not.toMatch(/Nessuna|Letto alle/);
     await page.getByRole('button', { name: /^Tutti/ }).click();
     expect(await page.locator('header').innerText()).toMatch(
-      /Letto alle \d\d:\d\d\s+Non ancora letto: made-up-site$/,
+      /Letto alle \d\d:\d\d\s+Non ancora letto: made-up-site\s+Nuova idea$/,
     );
     expect(await page.locator('main').innerText()).not.toContain('Nessuna');
     await page.getByRole('link', { name: 'Made-up title of an issue' }).waitFor();

@@ -1,4 +1,4 @@
-import type { Closed, IdeaState } from '@monster-oven/core';
+import type { Closed, IdeaNow, IdeaState } from '@monster-oven/core';
 import { Button, Spinner, Stack, Surface, Text, Title } from '@viraui/react';
 import { useState } from 'react';
 import type { EnvironmentAct, IdeaAct } from './ask.ts';
@@ -112,6 +112,12 @@ function Now({
   }
 }
 
+/** Changes when the idea goes on to something else. */
+export function placeOf(now: IdeaNow): string {
+  if (now.is === 'question') return now.question.id;
+  return 'proposal' in now ? `${now.is} ${now.proposal.id}` : now.is;
+}
+
 export function IdeaPage({
   idea,
   name,
@@ -130,12 +136,16 @@ export function IdeaPage({
   readonly onBack: () => void;
 }) {
   const words = useWords();
-  const [problem, setProblem] = useState<Problem>();
-  const [throwing, setThrowing] = useState(false);
   const { now, trouble } = idea;
+  const at = placeOf(now);
+  const [refused, setRefused] = useState<{ readonly at: string; readonly why: Problem }>();
+  // Of what was there when it was pressed: the idea can have gone on since.
+  const problem = refused?.at === at ? refused.why : undefined;
+  const [throwing, setThrowing] = useState(false);
 
   async function act(what: IdeaAct) {
-    setProblem(await onAct(what));
+    const why = await onAct(what);
+    setRefused(why && { at, why });
   }
 
   return (

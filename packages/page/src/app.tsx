@@ -13,7 +13,7 @@ import {
 } from './ask.ts';
 import { Factory } from './factory.tsx';
 import { IdeaPage } from './idea-page.tsx';
-import { NewIdea, type IdeaDraft } from './new-idea.tsx';
+import { draftFor, NewIdea, type IdeaDraft } from './new-idea.tsx';
 import { readState } from './read-state.ts';
 import { namesOf } from './shown-repositories.ts';
 
@@ -151,9 +151,7 @@ export function App({ first }: { readonly first: State | undefined }) {
       // Also where the page of an idea goes when the idea is not there any more.
       back={shown.page === 'stations' ? shown.back : 'idea'}
       onNewIdea={() => {
-        const one =
-          chosen ?? (state?.repositories.length === 1 ? state.repositories[0]?.id : undefined);
-        if (draft.repository === undefined) setDraft({ ...draft, repository: one });
+        setDraft(draftFor(draft, state?.repositories ?? [], chosen));
         setShown({ page: 'new idea' });
       }}
       onIdea={(id) => {

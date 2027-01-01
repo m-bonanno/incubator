@@ -16,6 +16,18 @@ export interface IdeaDraft {
   readonly text: string;
 }
 
+/** The repository that the person is looking at, but for what they have begun to write for another. */
+export function draftFor(
+  draft: IdeaDraft,
+  repositories: readonly Pick<RepositoryState, 'id'>[],
+  chosen: number | undefined,
+): IdeaDraft {
+  const isListed = repositories.some(({ id }) => id === draft.repository);
+  if (isListed && draft.text.trim() !== '') return draft;
+  const [one] = repositories;
+  return { ...draft, repository: chosen ?? (repositories.length === 1 ? one?.id : undefined) };
+}
+
 export function NewIdea({
   repositories,
   names,

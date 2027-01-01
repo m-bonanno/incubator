@@ -123,7 +123,7 @@ export const ideaItalian: IdeaWords = {
     text: {
       'not known': 'Controllo se Claude è pronto…',
       'no containers':
-        "Claude lavora in un ambiente chiuso, fatto con WSL, una parte di Windows. Qui manca o è vecchia. In un terminale esegui wsl --update, o wsl --install se non c'è. Poi ricontrolla.",
+        "Claude lavora in un ambiente chiuso, fatto con WSL, una parte di Windows. Qui manca o è vecchia. In un terminale esegui wsl --update, o wsl --install se non c'è. Poi ricontrolla. Su Linux per ora le idee non ci sono.",
       'not prepared':
         "Claude lavora in un ambiente chiuso su questo computer, dove vede un solo repository e nient'altro. Si prepara una volta: ci vogliono qualche minuto e circa 1 GB di disco.",
       preparing: "Preparo l'ambiente chiuso. Può volerci qualche minuto.",

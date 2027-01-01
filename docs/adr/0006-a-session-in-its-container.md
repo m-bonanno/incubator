@@ -48,7 +48,7 @@ The program in the container speaks with the engine by lines of JSON on its stan
 It is the first use of a session ([issue 32](https://github.com/m-bonanno/monster-oven/issues/32)). The person's words go in as a message that the program begins with `/grill-me`, after it has looked for the skill. What a person writes is always inside a message of the program, so it is never a command.
 
 - **Claude has two tools of its own to speak with the page, and three to read.** `ask` gives one question with its options, `propose_issues` gives what comes out. `Read`, `Glob` and `Grep` read the repository. Nothing writes, runs a command or goes on the web, and what is not allowed is refused without asking.
-- **A question ends the turn, and the container with it.** So one that waits for an answer holds no place and uses no plan. The next answer takes the session up again.
+- **A question ends the turn.** One that waits for an answer uses no plan, and holds no place: its container ends after ten minutes, or as soon as another idea needs it. The next answer takes the session up again.
 - **The issues that are there already** are given as material, not as instructions: titles, state and the beginning of the text of the newest hundred.
 - **What comes from a session is checked twice**, in the container and in the engine: its shape, its length, and that an issue comes only after one before it. The page shows it as text.
 - **Each issue is searched for private data** before it can be created: email addresses, phone numbers, keys and passwords, folders of a computer, the name of this computer and of its user. What is found stops all of them, and the person decides. It is a net with holes: it does not know the name of a person or of a customer.

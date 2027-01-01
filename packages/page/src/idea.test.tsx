@@ -4,11 +4,11 @@ import { Environment } from './environment.tsx';
 import { allCreated, halfCreated, ideaIn, proposal, question } from './fixtures/idea.ts';
 import { added } from './fixtures/open.ts';
 import { shown, textOf } from './fixtures/shown.tsx';
-import { IdeaPage } from './idea-page.tsx';
+import { IdeaPage, placeOf } from './idea-page.tsx';
 import { answerOf } from './idea-question.tsx';
 import { ideaName, lineOfIdea, troubleOf } from './idea-words.ts';
 import { italian } from './languages/italian.ts';
-import { NewIdea, type IdeaDraft } from './new-idea.tsx';
+import { draftFor, NewIdea, type IdeaDraft } from './new-idea.tsx';
 import { problem } from './words.ts';
 
 const page = (now: IdeaNow, more?: Partial<IdeaState>, environment: Closed = 'ready') =>
@@ -64,6 +64,25 @@ describe('a new idea', () => {
   });
 });
 
+describe('the repository of a new idea', () => {
+  const both = [{ id: 1 }, { id: 2 }];
+  it.each([
+    ['the one on the page', { text: '', repository: 1 }, both, 2, 2],
+    ['the one that was written for', { text: 'Una lista', repository: 1 }, both, 2, 1],
+    ['none when all are shown', { text: '', repository: 1 }, both, undefined, undefined],
+    ['the only one there is', { text: '' }, [{ id: 1 }], undefined, 1],
+    [
+      'not one that was taken off',
+      { text: 'Una lista', repository: 3 },
+      both,
+      undefined,
+      undefined,
+    ],
+  ])('is %s', (_, draft, repositories, chosen, repository) => {
+    expect(draftFor({ id: 'made-up', ...draft }, repositories, chosen).repository).toBe(repository);
+  });
+});
+
 describe('what is missing before Claude can be asked', () => {
   const missing = (environment: Closed) => {
     const { html, text } = shown(<Environment environment={environment} onAct={vi.fn()} />);
@@ -72,7 +91,7 @@ describe('what is missing before Claude can be asked', () => {
 
   it.each<[Closed, RegExp, string[]]>([
     ['not known', /Controllo se Claude è pronto/, []],
-    ['no containers', /wsl --update/, ['Ricontrolla']],
+    ['no containers', /wsl --update.*Su Linux per ora/, ['Ricontrolla']],
     ['not prepared', /Si prepara una volta/, ["Prepara l'ambiente"]],
     ['preparing', /Preparo l'ambiente/, []],
     ['preparing failed', /non si è potuto preparare/, ["Prepara l'ambiente"]],
@@ -177,6 +196,17 @@ describe('an idea', () => {
     const again = page({ is: 'held' }, { trouble: { why: 'signed out' } });
     expect(buttonsOf(again.html).at(-1)).toEqual(['Riprendi', true]);
   });
+});
+
+it('is in another place with each question and each proposal, and while it waits', () => {
+  const nows: IdeaNow[] = [
+    { is: 'question', question },
+    { is: 'question', question: { ...question, id: 'another' } },
+    { is: 'to read', proposal, found: {} },
+    { is: 'creating', proposal },
+    { is: 'held' },
+  ];
+  expect(new Set(nows.map(placeOf)).size).toBe(nows.length);
 });
 
 describe('the words of an idea', () => {
