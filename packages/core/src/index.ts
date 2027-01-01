@@ -6,6 +6,7 @@ export * from './failure.ts';
 export * from './idea.ts';
 export * from './journal.ts';
 export * from './language.ts';
+export * from './merging.ts';
 export * from './next.ts';
 export * from './private-data.ts';
 export * from './profile.ts';

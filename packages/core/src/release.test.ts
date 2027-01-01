@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { facts, workflow } from './fixtures/facts.ts';
 import type { Facts, Workflow } from './profile.ts';
-import { canRelease, supposeRelease } from './release.ts';
+import { canRelease, comesOut, releaseOf, supposeRelease } from './release.ts';
 
 const having = (workflows: Workflow[], change: Partial<Facts> = {}) =>
   facts({ workflows: { told: true, value: workflows }, ...change });
@@ -51,5 +51,84 @@ describe('the release that is supposed', () => {
     ['nothing, when the workflows are not told', facts({ workflows: { told: false } }), undefined],
   ])('is %s', (_, told, supposed) => {
     expect(supposeRelease(told)).toEqual(supposed);
+  });
+});
+
+describe('the release of a change that was merged', () => {
+  const byItself = { how: 'by itself', workflow: release.path } as const;
+  const url = 'https://github.com/acme/made-up/actions/runs/1';
+  const run = (is: 'running' | 'ended' | 'failed' | 'cancelled') => ({ is, url });
+  const version = { name: 'v1.2.0-beta.3', url: 'https://github.com/acme/made-up/releases' };
+
+  it('is out when a version has it, whatever its own run says', () => {
+    for (const one of [run('failed'), run('running'), run('cancelled'), undefined]) {
+      expect(releaseOf(byItself, { version, run: one, whole: true })).toEqual({
+        is: 'out',
+        version,
+      });
+    }
+    expect(releaseOf({ how: 'never' }, { version, whole: true })).toEqual({ is: 'out', version });
+  });
+
+  it('is what its run says, when no version has it', () => {
+    const is = (one: ReturnType<typeof run> | undefined, whole = true) =>
+      releaseOf(byItself, { run: one, whole });
+    expect(is(run('running'))).toEqual({ is: 'at work', url });
+    expect(is(run('failed'))).toEqual({ is: 'failed', url });
+    expect(is(run('cancelled'))).toEqual({ is: 'cancelled', url });
+    expect(is(run('ended'))).toEqual({ is: 'nothing', url });
+    expect(is(undefined)).toEqual({ is: 'not started' });
+  });
+
+  it('is not known when GitHub did not tell all', () => {
+    expect(releaseOf(byItself, { whole: false })).toEqual({ is: 'not known' });
+    expect(releaseOf(byItself, { run: run('ended'), whole: false })).toEqual({ is: 'not known' });
+    expect(releaseOf(byItself, { run: run('failed'), whole: false })).toEqual({
+      is: 'failed',
+      url,
+    });
+  });
+
+  it('is made by hand, or is none, as the profile says', () => {
+    expect(releaseOf({ how: 'by hand' }, { whole: true })).toEqual({ is: 'by hand' });
+    expect(releaseOf({ how: 'never' }, { whole: true })).toEqual({ is: 'never' });
+  });
+});
+
+describe('what comes out of a merge, before it', () => {
+  const byItself = { how: 'by itself', workflow: release.path } as const;
+  const told = (title: string | undefined, releaseFiles = ['.releaserc.json']) =>
+    comesOut(byItself, { releaseFiles, title, last: 'v1.0.0-beta.2' });
+
+  it.each([
+    ['feat: made up', 'beta'],
+    ['fix(shop): made up', 'beta'],
+    ['perf: made up', 'beta'],
+    ['docs!: made up', 'beta'],
+    ['docs: made up', 'nothing'],
+    ['chore(deps): made up', 'nothing'],
+  ])('is told by the title, for one that reads it: %s', (title, what) => {
+    expect(told(title)).toBe(what);
+  });
+
+  it('is a version when the last one was not a beta, or is not known', () => {
+    for (const last of ['v1.0.0', undefined]) {
+      expect(comesOut(byItself, { releaseFiles: ['.releaserc'], title: 'fix: a', last })).toBe(
+        'version',
+      );
+    }
+  });
+
+  it('is not known when nothing says how the title is read', () => {
+    expect(told('fix: made up', [])).toBe('not known');
+    expect(told('fix: made up', ['.goreleaser.yml'])).toBe('not known');
+    expect(told('Made up')).toBe('not known');
+    expect(told(undefined)).toBe('not known');
+  });
+
+  it('is by hand, or never, as the profile says', () => {
+    const any = { releaseFiles: [], title: 'fix: a', last: undefined };
+    expect(comesOut({ how: 'by hand' }, any)).toBe('by hand');
+    expect(comesOut({ how: 'never' }, any)).toBe('never');
   });
 });

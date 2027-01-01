@@ -25,3 +25,70 @@ export function supposeRelease(facts: Facts): Release | undefined {
     facts.releases > 0;
   return { how: signs ? 'by hand' : 'never' };
 }
+
+/** A tag of GitHub with a number in it. */
+export interface Version {
+  readonly name: string;
+  readonly url: string;
+}
+
+/** What GitHub tells of the release of one commit. */
+export interface ToldRelease {
+  /** The first one that holds it. */
+  readonly version?: Version | undefined;
+  /** The one that the merge started, of the workflow in the profile. */
+  readonly run?:
+    { readonly is: 'running' | 'ended' | 'failed' | 'cancelled'; readonly url: string } | undefined;
+  /** Nothing was left out: what is not there is not there. */
+  readonly whole: boolean;
+}
+
+export type ReleaseState =
+  | { readonly is: 'out'; readonly version: Version }
+  /** It ended, and no version holds the change. */
+  | { readonly is: 'at work' | 'failed' | 'cancelled' | 'nothing'; readonly url: string }
+  | { readonly is: 'not started' | 'by hand' | 'never' | 'not known' };
+
+/** A tag says it, and not the run of the change: a later release can hold one that failed. */
+export function releaseOf(release: Release, { version, run, whole }: ToldRelease): ReleaseState {
+  if (version) return { is: 'out', version };
+  if (release.how !== 'by itself') return { is: release.how };
+  if (run?.is === 'running') return { is: 'at work', url: run.url };
+  if (run?.is === 'failed' || run?.is === 'cancelled') return { is: run.is, url: run.url };
+  if (!whole) return { is: 'not known' };
+  return run ? { is: 'nothing', url: run.url } : { is: 'not started' };
+}
+
+const SEMANTIC_RELEASE = /^(?:\.releaserc(?:\..+)?|release\.config\..+)$/;
+const TITLE = /^(?<type>[a-z]+)(?:\([^)]*\))?(?<breaking>!)?: /;
+/** Those of semantic-release, when the repository has none of its own. */
+const RELEASES: ReadonlySet<string | undefined> = new Set(['feat', 'fix', 'perf', 'revert']);
+
+export type ComesOut = 'beta' | 'version' | 'nothing' | 'by hand' | 'never' | 'not known';
+
+/**
+ * What a merge usually brings out. Only semantic-release tells it before, by the title that the
+ * commit will have; a repository can have rules of its own, so the page never says that it is sure.
+ */
+export function comesOut(
+  release: Release,
+  {
+    releaseFiles,
+    title,
+    last,
+  }: {
+    readonly releaseFiles: readonly string[];
+    /** Not there when the merge keeps the commits as they are. */
+    readonly title: string | undefined;
+    /** The name of the last version that came out of the same branch. */
+    readonly last: string | undefined;
+  },
+): ComesOut {
+  if (release.how !== 'by itself') return release.how;
+  const { type, breaking } = TITLE.exec(title ?? '')?.groups ?? {};
+  if (type === undefined || !releaseFiles.some((file) => SEMANTIC_RELEASE.test(file))) {
+    return 'not known';
+  }
+  if (breaking === undefined && !RELEASES.has(type)) return 'nothing';
+  return last?.includes('-') ? 'beta' : 'version';
+}
