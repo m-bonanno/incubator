@@ -48,6 +48,8 @@ export interface Next extends Watch {
   readonly toStart: (repository: Ids, number: number) => Promise<KeptNext>;
   /** With the text that the person read. */
   readonly marked: (what: IssueRef) => KeptNext | undefined;
+  /** GitHub has another text than the one that the person read. */
+  readonly hasChanged: (what: IssueRef) => boolean;
 }
 
 /** What the person was given to read. */
@@ -236,6 +238,7 @@ export async function createNext(options: {
     },
 
     marked,
+    hasChanged: (what) => kept.changed.some((one) => isSameIssue(one, what)),
 
     toTriage: (what) =>
       choose((now) => ({ ...now, next: now.next.filter((one) => !isSameIssue(one, what)) })),

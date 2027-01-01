@@ -132,6 +132,7 @@ function trial({ args, says, containers, volumes }) {
       process.stderr.write(word, () => process.exit(exit));
     });
   };
+  if (step === 'hand' && ours !== -1) writeFileSync(mine, String(readFileSync(0).length));
   if (step === 'copy') {
     readFileSync(0);
     setTimeout(() => end(code, ''), says.trialMs ?? 0);

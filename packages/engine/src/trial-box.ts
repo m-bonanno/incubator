@@ -38,12 +38,19 @@ export interface TrialBox {
 export interface IssueBox extends TrialBox {
   /** Ends what runs of it. Its files stay. */
   end(issue: string): Promise<void>;
-  /** Keeps the files as they came. Before any code of the repository runs. */
-  keep(issue: string): Promise<void>;
+  /** Keeps the files as they came, or the packages. Before any code of the repository runs. */
+  keep(issue: string, what: 'files' | 'packages'): Promise<void>;
+  /** Gives the files as they came, the packages and the plan to the volume of a session. */
+  hand(issue: string, session: string, plan: Plan): Promise<boolean>;
   /** What is different in Claude's copy. The files that `locked` has changed are as they were there. */
   read(issue: string, session: string, locked?: string): Promise<ReadChange>;
-  /** Makes the files of the checks as a change has them, and the rest as it came. */
+  /** Makes the files of the checks as a change has them, and the packages as they were installed. */
   put(issue: string, tree: string): Promise<void>;
+}
+
+export interface Plan {
+  readonly name: string;
+  readonly text: string;
 }
 
 const count = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
@@ -161,15 +168,12 @@ export function createTrialBox(options: {
       async () => !(await containers()).includes(trial),
     );
   /** What the program itself does on the copies, as the one user who reaches all of them. */
-  const copies = (issue: string, mounts: readonly string[], ...what: readonly string[]) =>
-    wslc.must(
-      [
-        ...[...common(issue), ...mounts, '--network', 'none', '--entrypoint', 'node', image],
-        ...['/opt/monster-oven/copies.ts', ...what],
-      ],
-      undefined,
-      limits.copyMs,
-    );
+  const asked = (issue: string, mounts: readonly string[], ...what: readonly string[]) => [
+    ...[...common(issue), ...mounts, '--network', 'none', '--entrypoint', 'node', image],
+    ...['/opt/monster-oven/copies.ts', ...what],
+  ];
+  const copies = (...what: Parameters<typeof asked>) =>
+    wslc.must(asked(...what), undefined, limits.copyMs);
 
   return {
     async copy(trial, archive, signal) {
@@ -199,8 +203,12 @@ export function createTrialBox(options: {
         async () => !(await volumes()).includes(trial),
       );
     },
-    async keep(issue) {
-      await copies(issue, [], 'keep');
+    async keep(issue, what) {
+      await copies(issue, [], 'keep', what);
+    },
+    async hand(issue, session, plan) {
+      const args = asked(issue, ['-v', `${prefix}-${session}:/mine`], 'hand', plan.name);
+      return (await wslc.run(args, Buffer.from(plan.text), limits.copyMs)).code === 0;
     },
     async read(issue, session, locked) {
       const mounts = ['-v', `${prefix}-${session}:/mine:ro`];

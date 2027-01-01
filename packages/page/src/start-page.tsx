@@ -97,13 +97,14 @@ export function StartPage(props: StartPageProps) {
     >
       <Step title={there ? say.there : say.happens}>
         {there ? (
-          [say.thereText(there.files.length), ...(cannot ? [say.cannot[cannot]] : [])].map(
-            (line) => (
-              <Text key={line} maxWidth="72ch" render={<p />}>
-                {line}
-              </Text>
-            ),
-          )
+          [
+            there.isOld ? say.thereNotKnown : say.thereText(there.files.length),
+            ...(cannot ? [say.cannot[cannot]] : []),
+          ].map((line) => (
+            <Text key={line} maxWidth="72ch" render={<p />}>
+              {line}
+            </Text>
+          ))
         ) : (
           <Stack rowGap="m" maxWidth="72ch" render={<ol />}>
             {happens.map((line) => (

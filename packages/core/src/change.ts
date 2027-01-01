@@ -26,20 +26,29 @@ export function isTooLarge(files: readonly ChangedFile[]): boolean {
   return files.length > SMALL.files || lines > SMALL.lines;
 }
 
+/** Nobody can tell what is in it: one byte that is not text is enough to hide all the others. */
+export const isHidden = ({ is, added }: ChangedFile): boolean =>
+  is !== 'deleted' && added === undefined;
+
 const FOLDERS = ['.github', '.claude', '.husky', '.githooks'];
 const FILES = [
   ...['claude.md', 'claude.local.md', 'agents.md', '.mcp.json', 'package.json', '.npmrc'],
   ...['package-lock.json', 'npm-shrinkwrap.json', 'yarn.lock', 'pnpm-lock.yaml', 'bun.lock'],
-  ...['bun.lockb', '.gitmodules', '.gitattributes'],
+  ...['bun.lockb', '.gitmodules', '.gitattributes', 'codeowners'],
 ];
+/** What runs at a commit, for those that are not in a folder of hooks. */
+const HOOKS =
+  /^(?:\.?lefthook(?:-local)?\.(?:ya?ml|toml|json)|\.pre-commit-config\.ya?ml|\.lintstagedrc(?:\..+)?|lint-staged\.config\..+)$/;
 
 /** The rules of the work, the scripts and the packages: none of them changes without the owner. */
 export function isProtected({ path, odd }: Pick<ChangedFile, 'path' | 'odd'>): boolean {
   const parts = path.toLowerCase().split('/');
+  const name = parts.at(-1) ?? '';
   return (
     odd === true ||
     parts.slice(0, -1).some((part) => FOLDERS.includes(part)) ||
-    FILES.includes(parts.at(-1) ?? '')
+    FILES.includes(name) ||
+    HOOKS.test(name)
   );
 }
 
