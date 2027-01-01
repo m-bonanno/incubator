@@ -829,6 +829,16 @@ describe('one pull request, asked for now', () => {
     expect((await repositories.pullNow(7, 12)).press.waits).toBe('its state');
   });
 
+  /** An approval is missing that the person may go round, and it may have to be up to date. */
+  const withUpdates = (strict: boolean): MadeUp => {
+    const may = ruled('always');
+    const rules = [
+      checksRule(['Build'], { strict_required_status_checks_policy: strict }),
+      pullRequestRule(),
+    ];
+    return { ...may, branches: { main: { ...may.branches?.main, rules } } };
+  };
+
   it.each<[string, string | undefined, boolean, string]>([
     ['holds its base', 'ahead', true, 'your ok, with no approval'],
     ['is its base', 'identical', true, 'your ok, with no approval'],
@@ -837,12 +847,7 @@ describe('one pull request, asked for now', () => {
   ])(
     'does not go round an update with the approval: one that %s',
     async (_, status, strict, waits) => {
-      const may = ruled('always');
-      const rules = [
-        checksRule(['Build'], { strict_required_status_checks_policy: strict }),
-        pullRequestRule(),
-      ];
-      const shop = { ...may, branches: { main: { ...may.branches?.main, rules } } };
+      const shop = withUpdates(strict);
       gh.says(github(shop, TOOLS, OLD));
       const repositories = await withShop();
       const own = { mine: true, review: 'REVIEW_REQUIRED', mergeState: 'BLOCKED' } as const;
@@ -857,16 +862,21 @@ describe('one pull request, asked for now', () => {
   );
 
   it('is not known when GitHub does not say whether it holds its base', async () => {
-    const may = ruled('always');
-    const rules = [
-      checksRule(['Build'], { strict_required_status_checks_policy: true }),
-      pullRequestRule(),
-    ];
-    const shop = { ...may, branches: { main: { ...may.branches?.main, rules } } };
+    const shop = withUpdates(true);
     gh.says(github(shop, TOOLS, OLD));
     const repositories = await withShop();
-    says({ mine: true, review: 'REVIEW_REQUIRED', mergeState: 'BLOCKED' }, shop);
+    const own = { mine: true, review: 'REVIEW_REQUIRED', mergeState: 'BLOCKED' } as const;
+    says(own, shop);
     await expect(repositories.pullNow(7, 12)).rejects.toThrow('unexpected');
+    const one = { title: 'made up', commit, checks, ...own };
+    gh.says({
+      ...{ ...github(shop, TOOLS, OLD), ...pullReply(shop, 12, one) },
+      [`repositories/7/compare/main...${commit}?per_page=1&page=2`]: { body: {} },
+    });
+    await expect(repositories.pullNow(7, 12)).rejects.toThrow('unexpected');
+    // With nothing to go round GitHub itself looks at it, and is not asked.
+    says({ mine: true, mergeState: 'CLEAN', review: 'APPROVED' }, shop);
+    expect((await repositories.pullNow(7, 12)).press.waits).toBe('your ok');
   });
 
   it('is refused for a repository that was not added', async () => {

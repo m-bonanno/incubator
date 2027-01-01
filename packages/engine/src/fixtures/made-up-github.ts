@@ -137,6 +137,8 @@ export const answered = (
 });
 
 export interface MadeUpPull {
+  /** Else it is by its place in the list. */
+  readonly number?: number;
   readonly title: string;
   readonly commit?: string;
   readonly author?: string | null;
@@ -389,7 +391,7 @@ function openReply(one: MadeUp): Reply {
           },
           pullRequests: {
             totalCount: totalPulls ?? pulls.length,
-            nodes: pulls.map((pull, at) => pullNode(one, pull, 200 - at)),
+            nodes: pulls.map((pull, at) => pullNode(one, pull, pull.number ?? 200 - at)),
           },
         },
       },

@@ -35,7 +35,7 @@ export interface Version {
 }
 
 /** As semantic versions have it: only those who ask for it get it. Before the numbers is a name. */
-export const isBeta = (name: string): boolean => /\d+\.\d+(?:\.\d+)*-/.test(name);
+export const isBeta = (name: string): boolean => /\d+\.\d+-/.test(name);
 
 /** What GitHub tells of the release of one commit. */
 export interface ToldRelease {

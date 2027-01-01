@@ -242,6 +242,7 @@ describe('the press of the person', () => {
   const listedPull = { number: 12 };
   let open: { number: number }[];
   let merged: object[];
+  let listed: number;
   let choices: object;
   let dataDir: string;
   let work: ReturnType<typeof createWork>;
@@ -255,6 +256,7 @@ describe('the press of the person', () => {
   beforeEach(async () => {
     open = [listedPull];
     merged = [];
+    listed = 7;
     choices = { way: 'squash', release: { how: 'by itself', workflow: 'release.yml' } };
     dataDir = await mkdtemp(join(tmpdir(), 'monster-oven-merging-'));
     const box = createBox({ env: {}, cwd: dataDir, program: 'made-up-and-not-there' });
@@ -264,7 +266,7 @@ describe('the press of the person', () => {
       ...work,
       repositories: {
         state: () =>
-          ({ repositories: [{ id: 7, open: { pulls: { list: open } }, merged }] }) as never,
+          ({ repositories: [{ id: listed, open: { pulls: { list: open } }, merged }] }) as never,
         readSoon,
         pullNow: () =>
           Promise.resolve({
@@ -331,6 +333,9 @@ describe('the press of the person', () => {
     // Also when it is not in the list any more: the person can still be on its page.
     open = [];
     expect(last()).toMatchObject({ is: 'not merged', trouble: { why: 'other commit' } });
+    listed = 8;
+    expect(merges.state().merges).toEqual([]);
+    listed = 7;
     now = { ...now, commit: COMMIT };
     await merges.merge(pressed);
     expect(last()?.is).toBe('merging');
