@@ -184,16 +184,32 @@ describe('the packages', () => {
   });
 
   it('follow the settings that change the list, and leave the others to the checks', async () => {
-    const own = 'legacy-peer-deps=true\ndry-run=true\nscript-shell=/bin/bash\n';
-    const files = { '.npmrc': own };
-    const shows = { ...look, shows: 'cat .npmrc && echo "shell $BASH_VERSION"' };
-    await copy(id(1), shows, { files });
+    const own = 'install-strategy=linked\ndry-run=true\nscript-shell=/bin/bash\n';
+    const shows = {
+      ...look,
+      shows: 'cat .npmrc && ls -A node_modules && echo "shell $BASH_VERSION"',
+    };
+    await copy(id(1), shows, { files: { '.npmrc': own } });
     const { is, printed } = await box.packages(id(1), on());
     expect([is, printed]).toEqual(['green', expect.stringContaining('added 1 package')]);
     expect((await box.check(id(1), 'look', on())).is).toBe('green');
     const shown = await box.check(id(1), 'shows', on());
     expect(shown.printed).toContain(own);
+    expect(shown.printed).toContain('.store');
     expect(shown.printed).toMatch(/shell \d/);
+  });
+
+  it('come from npm also when the repository names one by its address', async () => {
+    const ms = { ms: SMALL.resolved };
+    const top = { name: 'made-up', version: '1.0.0', dependencies: ms };
+    const all = { lockfileVersion: 3, packages: { '': top, 'node_modules/ms': SMALL } };
+    const files = {
+      'package.json': JSON.stringify({ ...top, scripts: look }),
+      'package-lock.json': JSON.stringify({ name: 'made-up', version: '1.0.0', ...all }),
+    };
+    expect(await copy(id(1), look, { files })).toBe('copied');
+    expect(await box.packages(id(1), on())).toMatchObject({ is: 'green' });
+    expect((await box.check(id(1), 'look', on())).is).toBe('green');
   });
 });
 

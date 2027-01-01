@@ -33,6 +33,8 @@ it.each([
   '',
 ])('refuses %j', (resolved) => {
   expect(isAllFromNpm(locked({ version: '1.0.0', resolved: npm }, { resolved }))).toBe(false);
+  // npm takes it from there when nothing else says where.
+  if (resolved) expect(isAllFromNpm(locked({ version: resolved }))).toBe(false);
   expect(
     isAllFromNpm({
       lockfileVersion: 1,

@@ -21,6 +21,12 @@ const isKnown = (place: unknown) =>
   place === undefined ||
   (typeof place === 'string' && (place.startsWith(NPM) || place.startsWith('file:')));
 
+/** That of a link is a folder, whatever it looks like. Without one, npm takes an address in the version. */
+const isNewKnown = ({ version, resolved, link }: Entry): boolean =>
+  link === true ||
+  (isKnown(resolved) &&
+    (resolved !== undefined || typeof version !== 'string' || !/[:/]/.test(version)));
+
 /** In the oldest files a package is inside another, and its address can be in place of its version. */
 const isOldKnown = ({ version, resolved, dependencies }: Entry): boolean =>
   (isKnown(version) || (typeof version === 'string' && VERSION.test(version))) &&
@@ -31,9 +37,7 @@ const isOldKnown = ({ version, resolved, dependencies }: Entry): boolean =>
 export function isAllFromNpm(lock: unknown): boolean {
   if (!isEntry(lock)) return true;
   return (
-    // That of a link is a folder, whatever it looks like.
-    entriesOf(lock.packages).every(({ resolved, link }) => link === true || isKnown(resolved)) &&
-    entriesOf(lock.dependencies).every(isOldKnown)
+    entriesOf(lock.packages).every(isNewKnown) && entriesOf(lock.dependencies).every(isOldKnown)
   );
 }
 
