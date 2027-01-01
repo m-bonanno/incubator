@@ -173,7 +173,7 @@ const acts: Readonly<Record<string, { readonly words?: string; readonly act: Act
       const tree = await closing.processTree();
       await closing.closeWindow();
       // On a busy computer Electron was seen to take 14 s, with its engine already ended.
-      const left = await leftAfter(tree, 30_000);
+      const left = await leftAfter(tree);
       app = undefined;
       await endThem(left);
       if (left.length > 0) throw new Error(`${String(left.length)} of its programs did not end`);

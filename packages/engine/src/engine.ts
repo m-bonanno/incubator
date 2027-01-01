@@ -17,6 +17,7 @@ import { openRunFile } from './run-file.ts';
 import { createRuns, type Runs } from './runs.ts';
 import { openTrialFile } from './trial-file.ts';
 import { createTrials } from './trials.ts';
+import { allWritten } from './whole-file.ts';
 import type { Work } from './work.ts';
 
 export interface Engine {
@@ -179,9 +180,11 @@ export async function startEngine(options: {
     acts.stop();
     gh.close();
     server.close(() => {
-      void Promise.all([cleared, journal.stop()]).then(() => {
-        stopped.resolve(undefined);
-      });
+      void Promise.all([cleared, journal.stop()])
+        .then(allWritten)
+        .then(() => {
+          stopped.resolve(undefined);
+        });
     });
     // Chromium keeps a connection open, and close() alone would wait for it.
     server.closeAllConnections();
