@@ -247,3 +247,16 @@ Asked after the drawings of the page were tried with three simulated users, who 
 140. **One session works at a time until the queue comes.** Recommended, since two would share one sign-in and could lose it ([ADR 0006](../adr/0006-a-session-in-its-container.md)).
 141. **A session in its container reaches Claude and nothing else of the network.** Recommended for the interview, which only reads. What a session at work has to reach is settled with [issue 16](https://github.com/m-bonanno/monster-oven/issues/16).
 142. **Claude Code and agent-toolkit are in the container at fixed versions, put there as their authors propose.** Recommended over taking the newest each time: what a session follows never changes by itself.
+
+## An idea becomes issues, 1 January 2027
+
+**These are not choices made one by one.** They are the recommended answers, taken on the same words as the first sessions above. The owner has still to see the drawing of [issue 32](https://github.com/m-bonanno/monster-oven/issues/32), and can change each one.
+
+143. **"Nuova idea" is beside the name of the repository, and the ideas in progress are above the stations.** Recommended over a station of their own: there is a card only once there is an issue.
+144. **Several ideas can be open, and Claude works on one at a time.** The others wait, and say so.
+145. **The person can stop the questions when they want**, and read the issues made with what was decided until then. What was not confirmed is marked as provisional in the issue.
+146. **The questions are in the language of the idea, and the issues in the one of the repository's own issues.** The person can ask for another in words.
+147. **What was said is kept on this computer until the idea is done or thrown away.** Recommended over keeping it for later: the issue holds what was decided.
+148. **When private data is found, nothing is created, and the page offers to take it out or to say that it is not private.** The yes counts for that text only.
+149. **When GitHub refuses an issue, the ones before it stay, and the ones after it wait.** The button creates those that are missing.
+150. **The interview uses Opus**, as [the flow](./flow.md) says. Where the plan does not have it, the page says so. It does not choose a lesser one by itself.

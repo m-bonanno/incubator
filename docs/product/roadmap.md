@@ -22,11 +22,11 @@ The owner chose one delivery with everything in it ([decision 19](./decisions.md
 The rules it follows: [the flow](./flow.md).
 
 - 🟡 Add a repository, and check that it has what the flow needs. Today: it is added with a profile that the owner confirms. Its open issues and PRs are read about every minute. Its rules are read again within five minutes, and when they have changed the owner is asked to confirm them again ([issue 12](https://github.com/m-bonanno/monster-oven/issues/12)). What the flow needs is not checked yet ([issue 22](https://github.com/m-bonanno/monster-oven/issues/22))
-- 🟡 Start, stop and resume a session in a worktree of its own. Today: a session starts, stops and is taken up again in a closed container of its own, where it can only read its repository ([ADR 0006](../adr/0006-a-session-in-its-container.md)). Nothing in the app starts one yet, and a whole turn with Claude in there was not seen: it needs the owner's sign-in
-- ⬜ An idea becomes one or more issues, through an interview ([issue 32](https://github.com/m-bonanno/monster-oven/issues/32))
+- 🟡 Start, stop and resume a session in a worktree of its own. Today: a session starts, stops and is taken up again in a closed container of its own, where it can only read its repository ([ADR 0006](../adr/0006-a-session-in-its-container.md)). The interview of an idea is the first to use it. A whole turn with Claude in there was not seen yet: it needs the owner's sign-in
+- 🟡 An idea becomes one or more issues, through an interview ([issue 32](https://github.com/m-bonanno/monster-oven/issues/32)). Today: it is all there, and was tried in two halves. It is done when the owner has gone from an idea to its issues
 - ⬜ A queue that takes the next marked issue
 - ⬜ Questions and answers
-- 🟡 A journal, so that nothing is lost when the program or the computer stops: the app starts with it, and says so when it cannot be used. Its first real acts are the start and the stop of a session, which the app does not use yet ([ADR 0005](../adr/0005-the-journal.md))
+- 🟡 A journal, so that nothing is lost when the program or the computer stops: the app starts with it, and says so when it cannot be used. Its first real acts are the start and the stop of a session, and a new issue ([ADR 0005](../adr/0005-the-journal.md))
 - ⬜ Merge what the owner approved, one or several
 - ⬜ An issue for what breaks after a merge
 

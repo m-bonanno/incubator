@@ -19,7 +19,7 @@ Issues ──▶ Preparation ──▶ Work ──▶ Checks ──▶ Your OK �
 
 An idea is a way in, not a station: there is a card only once there is an issue.
 
-The owner writes an idea in Monster Oven, and a session interviews them on it with `grill-me`: one question at a time, each with its recommended answer. They answer from the page. One or more issues come out, each with what was decided, and wait in "to triage" like any other ([issue 32](https://github.com/m-bonanno/monster-oven/issues/32)).
+The owner writes an idea in Monster Oven, and a session interviews them on it with `grill-me`: one question at a time, each with its recommended answer. They answer from the page, by an option or in words, and can leave and come back. One or more issues come out, each with what was decided. The owner reads them, asks for a change in words if they want one, and creates them with one button. Before that, nothing is on GitHub, and their text is searched for private data. Then they wait in "to triage" like any other, and none starts by itself ([issue 32](https://github.com/m-bonanno/monster-oven/issues/32)).
 
 The owner reads the title and the text of each one first. They create them all on GitHub with one button, or say what to change and read them again. None starts by itself. Before they leave the computer, their text is searched for private data (Safety, point 7): if some is found, nothing is created and the owner is asked. They may answer that it is not private, and go on.
 
