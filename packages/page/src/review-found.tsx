@@ -45,40 +45,41 @@ export function Found({ review: { findings, notTried } }: { readonly review: Rev
       {findings.length > 0 && (
         <Stack rowGap="s" hPadding={[0, 0]} render={<ul />}>
           {findings.map(({ where, what, why, serious, is }, at) => (
-            <Surface
+            <Stack
               key={String(at)}
-              border="all"
-              color={2}
-              radius="m"
-              hPadding="m"
-              vPadding="m"
-              render={<li />}
+              rowGap="m"
+              render={
+                <Surface
+                  border="all"
+                  color={2}
+                  radius="m"
+                  hPadding="m"
+                  vPadding="m"
+                  render={<li />}
+                />
+              }
             >
-              <Stack rowGap="m">
-                <Stack
-                  direction="row"
-                  columnGap="m"
-                  rowGap="s"
-                  hAlign="space-between"
-                  vAlign="safe center"
-                  wrap
-                >
-                  <Text family="mono" size="s">
-                    {visible(where)}
-                  </Text>
-                  <Stack direction="row" columnGap="s" vAlign="safe center">
-                    {serious && <Chip variant="red">{say.serious}</Chip>}
-                    <Chip variant={is === 'fixed' ? 'green' : 'secondary'}>
-                      {say.findingIs[is]}
-                    </Chip>
-                  </Stack>
-                </Stack>
-                <Said>{what}</Said>
-                <Text size="s" tone="muted" whiteSpace="pre-wrap" maxWidth="72ch" render={<p />}>
-                  {visible(why)}
+              <Stack
+                direction="row"
+                columnGap="m"
+                rowGap="s"
+                hAlign="space-between"
+                vAlign="safe center"
+                wrap
+              >
+                <Text family="mono" size="s">
+                  {visible(where)}
                 </Text>
+                <Stack direction="row" columnGap="s" vAlign="safe center">
+                  {serious && <Chip variant="red">{say.serious}</Chip>}
+                  <Chip variant={is === 'fixed' ? 'green' : 'secondary'}>{say.findingIs[is]}</Chip>
+                </Stack>
               </Stack>
-            </Surface>
+              <Said>{what}</Said>
+              <Text size="s" tone="muted" whiteSpace="pre-wrap" maxWidth="72ch" render={<p />}>
+                {visible(why)}
+              </Text>
+            </Stack>
           ))}
         </Stack>
       )}
