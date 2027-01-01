@@ -74,6 +74,25 @@ describe('a new idea', () => {
     expect(canBegin({ repository: 1, text: 'Vorrei una lista' }, 'signed out')).toBe(false);
   });
 
+  it('says what is missing while it cannot begin, one thing at a time', () => {
+    const text = 'Vorrei una lista';
+    const missing = (...given: Parameters<typeof fresh>) => {
+      const { html } = fresh(...given);
+      const [, id = '?'] =
+        /aria-describedby="([^"]*)"[^>]*>(?:(?!<button).)*Comincia/s.exec(html) ?? [];
+      return textOf(new RegExp(`<p[^>]* id="${id}"[^>]*>(.*?)</p>`, 's').exec(html)?.[1] ?? '?');
+    };
+    expect(missing({ repository: 1, text }, 'signed out')).toBe(
+      'Prima Claude deve essere pronto: guarda qui sopra.',
+    );
+    expect(missing({ text })).toBe('Prima scegli un repository.');
+    expect(missing({ repository: 1 })).toBe('Prima scrivi la tua idea.');
+    expect(missing({ repository: 1, text: 'x'.repeat(10_001) })).toBe(
+      'Prima accorcia la tua idea.',
+    );
+    expect(missing({ repository: 1, text })).toBe('');
+  });
+
   it('says the name of the repository, not its number', () => {
     expect(fresh({ repository: 1 }).text).toContain('Repository orto');
   });

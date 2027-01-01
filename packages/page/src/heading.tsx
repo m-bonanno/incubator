@@ -1,7 +1,7 @@
 import type { IdeaState, IssueRef, RepositoryState } from '@monster-oven/core';
 import { Button, Chip, IconButton, Menu, Stack, Text, Title } from '@viraui/react';
 import { Ellipsis, Lightbulb } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useWords } from './languages/speak.tsx';
 import { readAt } from './open-words.ts';
 import { countsOf } from './shown-repositories.ts';
@@ -95,10 +95,12 @@ export function Heading({
   all,
   names,
   ideaFocused,
+  titleFocused,
   onIdea,
   ...acts
 }: Acts & {
   readonly ideaFocused: boolean;
+  readonly titleFocused: boolean;
   readonly onIdea: () => void;
   readonly repositories: readonly RepositoryState[];
   readonly all: boolean;
@@ -106,6 +108,10 @@ export function Heading({
 }) {
   const words = useWords();
   const { page } = words;
+  const title = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (titleFocused) title.current?.focus();
+  }, [titleFocused]);
   const [one] = repositories;
   const { issues, pulls, look = 0, readAt: at, notRead } = countsOf(repositories);
   return (
@@ -119,7 +125,14 @@ export function Heading({
       render={<header />}
     >
       <Stack rowGap="m" minWidth="0">
-        <Title size="3" wrap="balance" render={<h1 />}>
+        <Title
+          size="3"
+          wrap="balance"
+          trim="both"
+          trimType="cap text"
+          ref={title}
+          render={<h1 tabIndex={-1} />}
+        >
           {all || !one ? page.allTitle : names.get(one.id)}
         </Title>
         <Stack direction="row" columnGap="m" rowGap="s" vAlign="safe center" wrap>

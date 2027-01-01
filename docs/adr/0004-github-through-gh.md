@@ -63,6 +63,7 @@ Every answer under `/api/` has `cache-control: no-store`. Without it Chromium wr
 - **All are read one after the other, once a minute at most.** The pause grows with what a round cost, so that it stays at a fifth of the hourly limit: from about nine repositories on, each is read less often. With less than a fifth left, whoever used it, nothing is read until the limit starts again.
 - **What was read stays in the memory of the engine.** No title is on the disk or in the log, but for [the issues that the person put in "next"](#what-comes-next). When a read fails the last values stay, with their time.
 - **What GitHub gives in part is not taken for the whole**: a pull request whose checks are not all told is never called green (`packages/core/src/checks.ts`).
+- **The same query tells what a merge still needs**, at the same 2 points: the approval, the update from the base, and the issues of the same repository that the pull request closes. `packages/core/src/waits.ts` says from it what the pull request waits for. GitHub has no answer on who may go past a rule: where that counts, the page does not say that the merge will pass.
 
 ### What comes next
 

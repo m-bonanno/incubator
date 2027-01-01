@@ -1,6 +1,7 @@
 import { LONGEST_TEXT } from '@monster-oven/core';
 import { Textarea } from '@viraui/react';
 import { useWords } from './languages/speak.tsx';
+import { Named } from './named.tsx';
 
 /** Where a person writes. It says when it is too long, and never cuts what they wrote. */
 export function OwnWords({
@@ -21,18 +22,25 @@ export function OwnWords({
 }) {
   const { idea } = useWords();
   return (
-    <Textarea
-      label={label}
-      rows={rows}
-      fitContent
-      value={value}
-      onChange={(event) => {
-        onValue((event.target as HTMLTextAreaElement).value);
-      }}
+    <Named
+      name={label}
       description={
         sent.length > LONGEST_TEXT ? idea.tooLong(sent.length, LONGEST_TEXT) : description
       }
-    />
+    >
+      {(nameId, helpId) => (
+        <Textarea
+          aria-labelledby={nameId}
+          aria-describedby={helpId}
+          rows={rows}
+          fitContent
+          value={value}
+          onChange={(event) => {
+            onValue((event.target as HTMLTextAreaElement).value);
+          }}
+        />
+      )}
+    </Named>
   );
 }
 

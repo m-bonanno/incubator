@@ -1,4 +1,4 @@
-import type { OpenPull, RepositoryState } from '@monster-oven/core';
+import { isForYou, type OpenPull, type RepositoryState } from '@monster-oven/core';
 import { Grid, Stack, Surface, Text, Title } from '@viraui/react';
 import { Fragment, type ReactNode } from 'react';
 import { CardList } from './card-list.tsx';
@@ -8,7 +8,7 @@ import { IssueLists, type Waiting } from './issue-lists.tsx';
 import { useWords } from './languages/speak.tsx';
 import { doesWords } from './open-words.ts';
 import { byAttention } from './shown-repositories.ts';
-import { STATIONS, type StationName } from './stations.ts';
+import { NOT_THERE, STATIONS, type StationName } from './stations.ts';
 
 export interface FloorProps {
   readonly repositories: readonly RepositoryState[];
@@ -27,32 +27,45 @@ function Station({
   names,
   waiting,
 }: FloorProps & { readonly name: StationName }) {
-  const { page, cards, pull, empty } = useWords();
+  const { page, cards, pull, empty, station } = useWords();
   if (name === 'issues') {
     return <IssueLists repositories={repositories} names={names} waiting={waiting} />;
   }
-  const groups = repositories.flatMap(({ id, open }) =>
-    open ? [{ id, name: names?.get(id), open: open.pulls }] : [],
-  );
-  const reads = name === 'checks';
-  if (!reads || !groups.some(({ open }) => open.total > 0)) {
-    const known = !reads || repositories.every(({ open }) => open);
+  const forYou = name === 'your ok';
+  const groups = (NOT_THERE.has(name) ? [] : repositories).flatMap(({ id, open }) => {
+    if (!open) return [];
+    const { list, total } = open.pulls;
+    const here = list.filter(({ waits }) => isForYou(waits) === forYou);
+    // Those that were not read are told once, among the checks.
+    const rest = forYou ? 0 : total - list.length;
+    return [{ id, name: names?.get(id), open: { list: here, total: here.length + rest } }];
+  });
+  if (!groups.some(({ open }) => open.total > 0)) {
+    const known = NOT_THERE.has(name) || repositories.every(({ open }) => open);
+    const isElsewhere = !forYou && repositories.some(({ open }) => open && open.pulls.total > 0);
+    const nothing =
+      name === 'checks' && isElsewhere ? cards.allForYou(station['your ok']) : empty[name];
     return (
       <Text size="s" tone="muted" lineHeight="m">
-        {known ? empty[name] : page.notRead}
+        {known ? nothing : page.notRead}
       </Text>
     );
   }
   return (
     <Stack rowGap="m">
       <CardList
-        title={cards.pulls}
+        title={forYou ? cards.forYou : cards.pulls}
         most={MOST_PULLS}
         groups={groups}
         order={attention}
-        card={(card) => <PullCard {...card} />}
+        card={(card) => <PullCard {...card} forYou={forYou} />}
       />
-      {repositories.some(({ open }) => open?.pulls.list.some(({ state }) => state)) && (
+      {forYou && (
+        <Text size="xs" lineHeight="m">
+          {pull.mergeThere}
+        </Text>
+      )}
+      {groups.some(({ open }) => open.list.some(({ state }) => state)) && (
         <Text size="xs" tone="muted" lineHeight="m">
           {pull.rules}
         </Text>

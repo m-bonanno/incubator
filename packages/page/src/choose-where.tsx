@@ -1,6 +1,7 @@
 import { isToConfirm, type RepositoryState } from '@monster-oven/core';
 import { Select } from '@viraui/react';
 import { useWords } from './languages/speak.tsx';
+import { Named } from './named.tsx';
 
 /** The repository that an idea is for. One with rules to confirm again cannot be chosen. */
 export function ChooseWhere({
@@ -20,20 +21,24 @@ export function ChooseWhere({
     return isToConfirm(one) ? idea.toConfirm(name) : name;
   };
   return (
-    <Select
-      label={page.repository}
-      placeholder={idea.pick}
-      items={repositories.map((one) => ({ value: String(one.id), label: nameOf(one) }))}
-      value={chosen === undefined ? null : String(chosen)}
-      onValueChange={(value) => {
-        onChoose(value === null ? undefined : Number(value));
-      }}
-    >
-      {repositories.map((one) => (
-        <Select.Option key={one.id} value={String(one.id)} disabled={isToConfirm(one)}>
-          {nameOf(one)}
-        </Select.Option>
-      ))}
-    </Select>
+    <Named name={page.repository}>
+      {(nameId) => (
+        <Select
+          aria-labelledby={nameId}
+          placeholder={idea.pick}
+          items={repositories.map((one) => ({ value: String(one.id), label: nameOf(one) }))}
+          value={chosen === undefined ? null : String(chosen)}
+          onValueChange={(value) => {
+            onChoose(value === null ? undefined : Number(value));
+          }}
+        >
+          {repositories.map((one) => (
+            <Select.Option key={one.id} value={String(one.id)} disabled={isToConfirm(one)}>
+              {nameOf(one)}
+            </Select.Option>
+          ))}
+        </Select>
+      )}
+    </Named>
   );
 }

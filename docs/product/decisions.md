@@ -325,6 +325,20 @@ Recommended too, with [issue 72](https://github.com/m-bonanno/monster-oven/issue
 218. **They stay on GitHub for 14 days.** Recommended over the 90 that GitHub proposes: a failure is looked at soon or never.
 219. **The gates may take fifteen minutes, no longer ten.** Recommended, since Windows was already over eight: a slow computer of GitHub would have stopped a good change.
 
+## The stations say only what is true, 1 January 2027
+
+Recommended answers of [issue 77](https://github.com/m-bonanno/monster-oven/issues/77), taken while the owner was away. They have still to see them.
+
+200. **A PR is in "Your OK" when its checks are green and nothing is missing but the person.** So is one with no required check, which the page says. Any other stays in Checks, and says what it waits for.
+201. **A PR that misses the approval of someone else is in "Your OK" only when the person is an administrator of the repository**, with what is missing beside it. GitHub does not tell who may go past its rules, so the page says "if the rules allow it", and never that the merge will pass.
+202. **A PR that waits for an approval which the person can give is in "Your OK".** The person's own PR is not: nobody approves their own.
+203. **Until the app can merge ([issue 18](https://github.com/m-bonanno/monster-oven/issues/18)), the card in "Your OK" has a link to GitHub**, and no button that looks like a merge.
+204. **A station that is not built says "Questa parte non c'è ancora"**, on the first page too. "Nothing here" is only for one that was read and is empty.
+205. **A value of a confirmed profile says "Confermato".** One that is not confirmed yet says "Proposto", in place of "Supposto", or "Scegli tu".
+206. **A rule of GitHub that is not handled is told in plain words, with GitHub's name for it beside.** One that is not known says so, and still gives the name.
+207. **When the saved profiles cannot be read, the page says to put back a copy, or to take the file away and add the repositories again**, and what is lost by that. It never takes the file away by itself.
+208. **The label of a field starts at the edge of the field.** It is made of ViraUI's texts, as the names in the profile were already, because ViraUI's own label is set in by half a corner. None of its styles is changed.
+
 ## The text of an issue, 1 January 2027
 
 **These are not choices made one by one.** They are the recommended answers, taken with [issue 78](https://github.com/m-bonanno/monster-oven/issues/78) on the same words as the first sessions above. The owner has still to see them, and can change each one. How it is made: [ADR 0009](../adr/0009-the-text-of-an-issue.md).

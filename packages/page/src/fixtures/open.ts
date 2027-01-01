@@ -1,10 +1,12 @@
-import type {
-  NextIssue,
-  Open,
-  OpenIssue,
-  OpenPull,
-  RepositoryState,
-  State,
+import {
+  waitsFor,
+  type NextIssue,
+  type Open,
+  type OpenIssue,
+  type OpenPull,
+  type RepositoryState,
+  type State,
+  type ToMerge,
 } from '@monster-oven/core';
 import { facts } from '../../../core/src/fixtures/facts.ts';
 
@@ -48,8 +50,9 @@ export const pull = (number: number, change: Change = {}): OpenPull => {
     state: { is: 'green', skipped: [] },
     ...change,
   };
+  const waits = waitsFor({ ...all, merge: 'allowed' } as ToMerge, 'write');
   return Object.fromEntries(
-    Object.entries(all).filter(([, value]) => value !== undefined),
+    Object.entries({ waits, ...all }).filter(([, value]) => value !== undefined),
   ) as unknown as OpenPull;
 };
 
