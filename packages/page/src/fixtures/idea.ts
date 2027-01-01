@@ -39,7 +39,7 @@ export const allCreated: Proposal = {
 };
 
 export const ideaIn = (now: IdeaNow, more: Partial<IdeaState> = {}): IdeaState => ({
-  ...{ id: 'made-up-idea', repository: 1, text: 'WRITTEN', title: 'TITLE', now },
+  ...{ id: 'made-up-idea', repository: 1, name: 'acme/orto', text: 'WRITTEN', title: 'TITLE', now },
   decided: [{ question: 'BEFORE', answer: 'ANSWERED' }],
   ...more,
 });

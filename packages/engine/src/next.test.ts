@@ -249,6 +249,13 @@ describe('an issue that changes on GitHub while it waits', () => {
     expect([order(), changed()]).toEqual([[2], [1]]);
   });
 
+  it('has the title that it has now, however many times it changes, also at the next start', async () => {
+    await mark(1);
+    for (const title of ['Another title', 'The last title']) await told(as(1, 'Any text', title));
+    for (const one of [next, await open()])
+      expect(one.state().changedIssues).toMatchObject([{ ...ref(1), title: 'The last title' }]);
+  });
+
   it('is marked again once it is read, and is not said to be changed any more', async () => {
     await mark(1);
     await told(as(1, 'Another text'));

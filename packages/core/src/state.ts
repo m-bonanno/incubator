@@ -1,13 +1,13 @@
 import type { Change } from './changes.ts';
 import type { PullState } from './checks.ts';
 import type { Failure } from './failure.ts';
-import type { IdeaState } from './idea.ts';
+import type { IdeaState, NewIdea } from './idea.ts';
 import type { JournalState } from './journal.ts';
 import type { IssueRef, NextIssue, OpenIssue } from './next.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
 import type { RunState, WhyNotStart } from './run.ts';
 import type { Closed } from './session.ts';
-import type { Trial } from './trial.ts';
+import type { CutTrial, Trial } from './trial.ts';
 
 export interface OpenPull extends OpenIssue {
   /** Not there when the account was deleted. */
@@ -62,6 +62,7 @@ export interface State {
   readonly ideas: readonly IdeaState[];
   /** The folder of the ideas, when one of them cannot be read. */
   readonly unreadableIdeas?: string;
+  readonly newIdea?: NewIdea;
   /** What the person marked, in their order, which is one for all the repositories. */
   readonly next: readonly NextIssue[];
   /** Those that left it because their text is no longer the one that was read. */
@@ -72,6 +73,8 @@ export interface State {
   readonly environment: Closed;
   /** The last one that was begun since the program started. */
   readonly trial?: Trial;
+  /** The one that ran when the program ended, until another begins. */
+  readonly cutTrial?: CutTrial;
   /** The one issue that Claude does, from its start until the person throws it away. */
   readonly run?: RunState;
   /** The path of its file, when it cannot be read. */

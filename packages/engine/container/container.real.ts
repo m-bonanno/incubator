@@ -1,13 +1,14 @@
 import { execFile } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { FromLead } from '@monster-oven/core';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { Box } from '../src/box.ts';
+import { createBox, type Box } from '../src/box.ts';
 import { startChild } from '../src/fixtures/child.ts';
 import { id } from '../src/fixtures/entries.ts';
 import { openRealBox, PREFIX, wslc, type RealBox } from '../src/fixtures/real-box.ts';
@@ -99,6 +100,55 @@ it('leaves to the next session nothing of the one before, but the sign-in', asyn
     `cd ${home} && rm .credentials.json && ln -s /etc/passwd .credentials.json`,
   );
   expect(await inPlaceOfASession('ls', '-A', home)).not.toContain('.credentials.json');
+});
+
+describe('the window of the sign-in', () => {
+  const all = () => wslc('list', '--all', '--no-trunc', '--format', 'json');
+  const signIns = async () =>
+    (await all()).match(new RegExp(`${PREFIX}-sign-in-[0-9a-f-]{36}`, 'g')) ?? [];
+  const isOpen = () =>
+    vi.waitFor(
+      async () => {
+        const [name = ''] = await signIns();
+        // It is there when it has spoken: only then a person would close it.
+        expect(await wslc('logs', name)).not.toBe('');
+        return name;
+      },
+      { timeout: 40_000, interval: 500 },
+    );
+  /** As its X does: what runs in it ends at once. By its own name, never another's. */
+  const closeWindow = (name: string) =>
+    run('powershell', [
+      '-NoProfile',
+      '-Command',
+      `Get-CimInstance Win32_Process -Filter "Name='wslc.exe' AND CommandLine LIKE '%--name ${name}%'" | ForEach-Object { Stop-Process -Force -Id $_.ProcessId }`,
+    ]);
+  afterAll(async () => {
+    for (const name of new Set(await signIns())) await wslc('remove', '--force', name);
+  });
+
+  it('has its container ended when it is closed, with nobody signed in', async () => {
+    const signedIn = box.signIn();
+    const name = await isOpen();
+    expect(await wslc('logs', name)).not.toMatch(/Warning|MODULE_/);
+    await closeWindow(name);
+    await signedIn;
+    expect(await signIns()).toEqual([]);
+    expect(await wslc('volume', 'list', '--format', 'json')).toContain(`${PREFIX}-sign-in`);
+  });
+
+  it('is ended at the next start of its own app, and not of another', async () => {
+    const signedIn = box.signIn();
+    await isOpen();
+    const env = process.env as Record<string, string>;
+    const elsewhere = await mkdtemp(join(tmpdir(), 'monster-oven-container-'));
+    await createBox({ env, cwd: elsewhere, prefix: PREFIX }).endSignIn();
+    await rm(elsewhere, { recursive: true });
+    expect(new Set(await signIns()).size).toBe(1);
+    await createBox({ env, cwd: folder, prefix: PREFIX }).endSignIn();
+    expect(await signIns()).toEqual([]);
+    await signedIn;
+  });
 });
 
 describe('a session', () => {

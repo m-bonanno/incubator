@@ -18,7 +18,7 @@ const factory = (told: Partial<State>, chosen?: number) => {
       {...{ state: { ...NOTHING, repositories: [shop], ...told }, wide: true, chosen }}
       {...{ onChoose: vi.fn(), onAdd: vi.fn(), onProfile: vi.fn(), onChecks: vi.fn() }}
       {...{ onRemove: vi.fn(), onJournal: vi.fn(), onNewIdea: vi.fn(), onIdea: vi.fn() }}
-      {...{ onRun: vi.fn(), issues: acts }}
+      {...{ onRun: vi.fn(), onTrial: vi.fn(), issues: acts }}
     />,
   );
   const [before = '', after = ''] = text.split('Un passo alla volta, sempre provato');

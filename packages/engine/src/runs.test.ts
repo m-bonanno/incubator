@@ -208,7 +208,7 @@ describe('an issue that does not start', () => {
   });
 
   it('waits for the trial of a repository', async () => {
-    opened.now.trial = { repository: 7, base: 'main', is: 'running', steps: [] };
+    opened.now.trial = { repository: 7, base: 'main', at: 0, is: 'running', steps: [] };
     await refused('already trying');
   });
 

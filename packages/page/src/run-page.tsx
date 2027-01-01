@@ -1,5 +1,5 @@
 import { canGoOn, type ChangedFile, type Closed, type RunState } from '@monster-oven/core';
-import { Button, ButtonLink, Spinner, Stack, Text, Title } from '@viraui/react';
+import { Button, ButtonLink, Stack, Text, Title } from '@viraui/react';
 import { useEffect, useRef, useState } from 'react';
 import type { Answer, EnvironmentAct, RunAct } from './ask.ts';
 import { nameOf } from './cards.tsx';
@@ -37,12 +37,9 @@ function AtWork({ run: { now, steps, again }, onAct }: NowProps) {
   return (
     <>
       {now.is !== 'stopping' && (
-        <Stack direction="row" columnGap="s" vAlign="safe center">
-          {now.is === 'at work' && <Spinner size="s" aria-hidden />}
-          <Text maxWidth="72ch" render={<p role="status" />}>
-            {now.is === 'waiting' ? say.waitsLong : doing}
-          </Text>
-        </Stack>
+        <Text maxWidth="72ch" render={<p role="status" />}>
+          {now.is === 'waiting' ? say.waitsLong : doing}
+        </Text>
       )}
       {again && <Text render={<p />}>{say.again}</Text>}
       {now.is !== 'stopping' && (
@@ -111,6 +108,7 @@ function Now(props: NowProps) {
         <Question
           question={question}
           above={say.is.question}
+          held={environment !== 'ready'}
           onAnswer={async (text) => {
             setProblem(await onAct({ act: 'answer', question: question.id, text }));
           }}

@@ -63,8 +63,8 @@ function answer(folder) {
     case 'list':
       for (const name of readdirSync(containers)) {
         const Labels = readFileSync(join(containers, name), 'utf8');
-        const [asked] = valuesOf(args, '--filter');
-        if (Labels.split(',').includes(asked.replace('label=', '')))
+        const [label] = valuesOf(args, '--filter').map((one) => one.replace('label=', ''));
+        if (label === undefined || Labels.split(',').includes(label))
           console.log(JSON.stringify({ Labels, Names: name }));
       }
       return;
@@ -86,7 +86,10 @@ function answer(folder) {
     trial({ args, says, containers, volumes });
     return;
   }
-  if (args.at(-1) === 'signed-in') {
+  if (args.at(-1) === 'sign-in') {
+    writeFileSync(join(containers, valuesOf(args, '--name')[0]), '');
+    setInterval(() => undefined, 1_000);
+  } else if (args.at(-1) === 'signed-in') {
     console.log(says.signedIn === false ? 'no' : 'yes');
   } else if (args.at(-1) === 'session') {
     const [name] = valuesOf(args, '--name');

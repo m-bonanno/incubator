@@ -1,4 +1,4 @@
-import type { RepositoryState } from '@monster-oven/core';
+import type { IdeaState, IssueRef, RepositoryState } from '@monster-oven/core';
 import { Button, Chip, IconButton, Menu, Stack, Text, Title } from '@viraui/react';
 import { Ellipsis, Lightbulb } from 'lucide-react';
 import { useState } from 'react';
@@ -15,20 +15,28 @@ interface Acts {
   readonly onProfile: (repository: RepositoryState) => void;
   readonly onChecks: (id: number) => void;
   readonly onRemove: Remove;
+  /** All those that wait: with a repository go its own. */
+  readonly next: readonly IssueRef[];
+  /** Those in progress: with a repository its own stop. */
+  readonly ideas: readonly IdeaState[];
   /** The person comes back from its profile: the focus goes to its menu. */
   readonly focused: boolean;
 }
 
 function Actions({
   repository,
+  next,
+  ideas,
   focused,
   onProfile,
   onChecks,
   onRemove,
 }: Acts & { readonly repository: RepositoryState }) {
-  const { page, trial } = useWords();
+  const { page, idea, next: say, trial } = useWords();
   const [takingOff, setTakingOff] = useState(false);
   const { id, name } = repository;
+  const waiting = next.filter((one) => one.repository === id).length;
+  const hasIdeas = ideas.some(({ repository: its, now }) => its === id && now.is !== 'created');
   return (
     <>
       <Menu>
@@ -68,7 +76,11 @@ function Actions({
       </Menu>
       <Sure
         title={page.takeOffTitle(name)}
-        text={page.takeOffText}
+        text={[
+          page.takeOffText,
+          ...(waiting > 0 ? [say.forgets(waiting)] : []),
+          ...(hasIdeas ? [idea.takeOffText] : []),
+        ].join(' ')}
         act={page.takeOff}
         open={takingOff}
         onOpen={setTakingOff}

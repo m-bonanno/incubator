@@ -8,7 +8,9 @@ import { pretendGh } from './fixtures/pretend-gh.ts';
 import type { Journal } from './journal.ts';
 import type { Repositories } from './repositories.ts';
 import type { Held } from './trial-box.ts';
+import type { KeptTrial } from './trial-file.ts';
 import { createTrials, type Trials } from './trials.ts';
+import type { WholeFile } from './whole-file.ts';
 
 const SCRIPTS = { lint: 'made-up-lint', test: 'made-up-test', start: 'made-up-start' };
 const SHOP = repository({
@@ -29,6 +31,8 @@ let change: object;
 let confirmChecks: ReturnType<typeof vi.fn<Repositories['confirmChecks']>>;
 let trials: Trials;
 let atWork: boolean;
+let kept: KeptTrial;
+let write: ReturnType<typeof vi.fn<WholeFile<KeptTrial>['write']>>;
 
 const trial = () => trials.state().trial;
 const steps = () => trial()?.steps.map(({ name, what, is }) => [name ?? what, is]);
@@ -74,6 +78,11 @@ beforeEach(() => {
     own = names;
     return Promise.resolve();
   });
+  kept = { version: 1 };
+  write = vi.fn<WholeFile<KeptTrial>['write']>((content) => {
+    kept = content;
+    return Promise.resolve();
+  });
   const choices = { base: 'main' } as Choices;
   trials = createTrials({
     gh,
@@ -81,6 +90,8 @@ beforeEach(() => {
     box: box.trials,
     againMs: 20,
     isAtWork: () => atWork,
+    endMs: 200,
+    file: { read: () => Promise.resolve({ readable: true, content: kept }), write },
     sessions: { environment: () => environment },
     repositories: {
       confirmChecks,
@@ -94,8 +105,8 @@ beforeEach(() => {
     },
   });
 });
-afterEach(() => {
-  trials.close();
+afterEach(async () => {
+  await trials.close();
   vi.restoreAllMocks();
 });
 
@@ -140,6 +151,7 @@ describe('a trial', () => {
     await over();
     expect(trial()).toEqual({
       ...{ repository: 7, base: 'main', commit: SHA, is: 'over' },
+      at: expect.any(Number) as number,
       steps: [
         { what: 'copy', is: 'green', ms: expect.any(Number) as number },
         { what: 'packages', is: 'green', ms: expect.any(Number) as number },
@@ -322,6 +334,115 @@ describe('the stop', () => {
     await over();
     await trials.stop();
     expect(trial()?.is).toBe('over');
+  });
+});
+
+describe('a trial that was cut', () => {
+  const cut = { repository: 7, at: 1_000 };
+
+  it('by the end of the program is told at the next start, until another begins', async () => {
+    kept = { version: 1, running: cut };
+    expect(trials.state()).toEqual({});
+    usable();
+    await vi.waitFor(() => {
+      expect(trials.state()).toEqual({ cutTrial: cut });
+    });
+    await trials.begin({ id: 7 });
+    expect(trials.state()).not.toHaveProperty('cutTrial');
+    await over();
+  });
+
+  it('is known by what was written as it began, and not by one that came to its end', async () => {
+    const end = heldOpen();
+    await trials.begin({ id: 7 });
+    await running();
+    expect(kept).toEqual({ version: 1, running: { repository: 7, at: trial()?.at } });
+    end.resolve(GREEN);
+    await over();
+    expect(kept).toEqual({ version: 1 });
+  });
+
+  it('is not one that the person stopped', async () => {
+    heldOpen();
+    await trials.begin({ id: 7 });
+    await running();
+    await trials.stop();
+    await over();
+    expect(kept).toEqual({ version: 1 });
+  });
+
+  it('is forgotten with its repository', async () => {
+    kept = { version: 1, running: cut };
+    usable();
+    await vi.waitFor(() => {
+      expect(trials.state()).toEqual({ cutTrial: cut });
+    });
+    trials.drop(8);
+    expect(trials.state()).toEqual({ cutTrial: cut });
+    trials.drop(7);
+    expect(trials.state()).toEqual({});
+    expect(kept).toEqual({ version: 1 });
+  });
+
+  it('does not take the place of one that runs, nor is lost for one that was dropped', async () => {
+    kept = { version: 1, running: cut };
+    heldOpen();
+    await trials.begin({ id: 7 });
+    usable();
+    await running();
+    expect(trials.state()).not.toHaveProperty('cutTrial');
+    // Another begins while the one that was dropped is still being taken away.
+    const gone = Promise.withResolvers<undefined>();
+    box.trials.takeAway.mockReturnValueOnce(gone.promise);
+    trials.drop(7);
+    heldOpen();
+    await trials.begin({ id: 7 });
+    await running();
+    gone.resolve(undefined);
+    expect(kept.running?.at).toBe(trial()?.at);
+  });
+
+  it('runs all the same when that cannot be written', async () => {
+    write.mockRejectedValue(new Error('made-up'));
+    await trials.begin({ id: 7 });
+    await over();
+    expect(steps()?.[3]).toEqual(['test', 'green']);
+  });
+});
+
+describe('the end of the program', () => {
+  it('waits until nothing is left of what runs, and keeps that it was cut', async () => {
+    const gone = Promise.withResolvers<undefined>();
+    box.trials.takeAway.mockReturnValueOnce(gone.promise);
+    heldOpen();
+    await trials.begin({ id: 7 });
+    await running();
+    let isClosed = false;
+    const closing = trials.close().then(() => {
+      isClosed = true;
+    });
+    await vi.waitFor(() => {
+      expect(box.trials.takeAway).toHaveBeenCalledOnce();
+    });
+    expect(isClosed).toBe(false);
+    gone.resolve(undefined);
+    await closing;
+    expect(kept.running).toMatchObject({ repository: 7 });
+    expect(box.trials.check).toHaveBeenCalledOnce();
+  });
+
+  it('does not wait for ever for what cannot be taken away', async () => {
+    box.trials.takeAway.mockReturnValue(new Promise(() => undefined));
+    heldOpen();
+    await trials.begin({ id: 7 });
+    await running();
+    await trials.close();
+  });
+
+  it('waits for nothing when nothing runs, and lets nothing begin', async () => {
+    await trials.close();
+    expect(box.trials.takeAway).not.toHaveBeenCalled();
+    await expect(trials.begin({ id: 7 })).rejects.toMatchObject({ kind: 'no environment' });
   });
 });
 

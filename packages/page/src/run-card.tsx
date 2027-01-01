@@ -1,5 +1,5 @@
 import type { RunNow, RunState } from '@monster-oven/core';
-import { Button, Chip, Spinner, Stack, type ChipProps } from '@viraui/react';
+import { Button, Chip, Stack, type ChipProps } from '@viraui/react';
 import { useEffect, useRef } from 'react';
 import { Card, nameOf } from './cards.tsx';
 import { useWords } from './languages/speak.tsx';
@@ -39,9 +39,9 @@ export function RunList({ run, name, focused, onOpen }: Running) {
         whole={false}
         line={nameOf(name, run.number)}
         above={
-          <Stack direction="row" columnGap="s" vAlign="safe center">
+          // Nothing that moves, as in the trials: it took a third of a processor.
+          <Stack direction="row">
             <Chip variant={VARIANTS[is]}>{say.is[is]}</Chip>
-            {is === 'at work' && <Spinner size="s" aria-hidden />}
           </Stack>
         }
         below={runLine(words, run)}

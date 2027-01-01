@@ -57,6 +57,17 @@ afterEach(async () => {
 // Two issues are two looks, two creations and four writings, each with a before and an after.
 const steps = Array.from({ length: 16 }, (_, at) => at + 1);
 
+it.each(steps)('creates nothing more once it is taken off, killed at step %i', async (step) => {
+  const first = startChild('./creating-process.ts', dataDir, url, String(step));
+  await first.said((line) => line === 'stopped');
+  await first.kill();
+  const before = created.length;
+  const second = startChild('./creating-process.ts', dataDir, url, 'none', 'taken off');
+  // At the last step both were there, and it was known.
+  await second.said((line) => line === (step === steps.length ? 'created' : 'not listed'));
+  expect(created).toHaveLength(before);
+});
+
 it.each(steps)('creates each issue once, when it is killed at step %i', async (step) => {
   const first = startChild('./creating-process.ts', dataDir, url, String(step));
   await first.said((line) => line === 'stopped');

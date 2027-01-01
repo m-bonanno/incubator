@@ -1,4 +1,4 @@
-import type { Closed, IdeaNow, IdeaState } from '@monster-oven/core';
+import type { Closed, IdeaNow, IdeaState, RepositoryState, Unsent } from '@monster-oven/core';
 import { Button, Spinner, Stack, Surface, Text, Title } from '@viraui/react';
 import { useState } from 'react';
 import type { EnvironmentAct, IdeaAct } from './ask.ts';
@@ -7,6 +7,7 @@ import { Created, Creating, ToRead } from './idea-issues.tsx';
 import { Question } from './idea-question.tsx';
 import { ideaName, troubleOf } from './idea-words.ts';
 import { useWords } from './languages/speak.tsx';
+import { Elsewhere, isMovable } from './elsewhere.tsx';
 import { Sure } from './sure.tsx';
 import { WholePage } from './whole-page.tsx';
 import { problem as wordsOf, type Problem } from './words.ts';
@@ -51,7 +52,7 @@ function Beside({ idea: { text, decided } }: { readonly idea: IdeaState }) {
   );
 }
 
-function Working({ waits, first }: { readonly waits: boolean; readonly first: boolean }) {
+function Working({ waits, first, change }: IdeaNow & { readonly is: 'working' }) {
   const { idea } = useWords();
   return (
     <Stack rowGap="m">
@@ -61,6 +62,16 @@ function Working({ waits, first }: { readonly waits: boolean; readonly first: bo
           {waits ? idea.waitsLong : first ? idea.firstLong : idea.thinksLong}
         </Text>
       </Stack>
+      {change !== undefined && (
+        <Stack rowGap="s">
+          <Text size="s" tone="muted" render={<p />}>
+            {idea.changeAsked}
+          </Text>
+          <Text whiteSpace="pre-wrap" maxWidth="72ch" render={<p />}>
+            {change}
+          </Text>
+        </Stack>
+      )}
       <Text tone="muted" render={<p />}>
         {idea.goesOn}
       </Text>
@@ -70,44 +81,47 @@ function Working({ waits, first }: { readonly waits: boolean; readonly first: bo
 
 function Now({
   idea,
-  environment,
-  onEnvironment,
+  unsent,
+  isMissing,
+  onUnsent,
   onAct,
 }: {
   readonly idea: IdeaState;
-  readonly environment: Closed;
-  readonly onEnvironment: (act: EnvironmentAct) => void;
+  readonly unsent: Unsent | undefined;
+  /** Claude is not ready: what to do is already on the page. */
+  readonly isMissing: boolean;
+  readonly onUnsent: (unsent: Unsent) => void;
   readonly onAct: (act: IdeaAct) => Promise<void>;
 }) {
   const words = useWords();
   const { now, trouble, decided } = idea;
+  const held = trouble?.why === 'not listed';
+  const own = { held, unsent, onUnsent, onAct };
   switch (now.is) {
     case 'working':
       return <Working {...now} />;
-    case 'held': {
-      const isMissing = NOT_READY.has(trouble?.why ?? '') && environment !== 'ready';
-      return isMissing ? (
-        <Environment environment={environment} onAct={onEnvironment} />
-      ) : (
-        <Stack direction="row">
+    case 'held':
+      return isMissing || held ? null : (
+        <Stack rowGap="m" hAlign="start">
+          {!trouble && <Text render={<p role="status" />}>{words.idea.canGoOn}</Text>}
           <Button onClick={() => void onAct({ act: 'again' })}>{words.idea.resume}</Button>
         </Stack>
       );
-    }
     case 'question':
       return (
         <Question
           key={now.question.id}
           question={now.question}
           above={words.idea.question(decided.length + 1)}
+          {...{ held, unsent, onUnsent }}
           onAnswer={(text) => onAct({ act: 'answer', question: now.question.id, text })}
           onEnough={() => onAct({ act: 'enough', question: now.question.id })}
         />
       );
     case 'to read':
-      return <ToRead key={now.proposal.id} now={now} onAct={onAct} />;
+      return <ToRead key={now.proposal.id} now={now} {...own} />;
     case 'creating':
-      return <Creating proposal={now.proposal} />;
+      return <Creating now={now} held={held} />;
     case 'created':
       return <Created proposal={now.proposal} onAct={onAct} />;
   }
@@ -121,23 +135,33 @@ export function placeOf(now: IdeaNow): string {
 
 export function IdeaPage({
   idea,
-  name,
+  repositories,
+  names,
   environment,
+  unsent,
   onEnvironment,
+  onUnsent,
   onAct,
+  onAdd,
   onBack,
 }: {
   readonly idea: IdeaState;
-  /** Of its repository. */
-  readonly name: string;
+  readonly repositories: readonly RepositoryState[];
+  readonly names: ReadonlyMap<number, string>;
   readonly environment: Closed;
+  /** What the person had written here, for the question or the issues that it shows. */
+  readonly unsent: Unsent | undefined;
   readonly onEnvironment: (act: EnvironmentAct) => void;
+  readonly onUnsent: (unsent: Unsent) => void;
   /** Undefined when it was done, and the state says so. */
   readonly onAct: (act: IdeaAct) => Promise<Problem | undefined>;
+  /** To the page that adds a repository. */
+  readonly onAdd: () => void;
   readonly onBack: () => void;
 }) {
   const words = useWords();
   const { now, trouble } = idea;
+  const isMissing = NOT_READY.has(trouble?.why ?? '') && environment !== 'ready';
   const at = placeOf(now);
   const [refused, setRefused] = useState<{ readonly at: string; readonly why: Problem }>();
   // Of what was there when it was pressed: the idea can have gone on since.
@@ -152,7 +176,7 @@ export function IdeaPage({
   return (
     <WholePage
       title={ideaName(idea)}
-      sentence={words.idea.sentence(name)}
+      sentence={words.idea.sentence(names.get(idea.repository) ?? idea.name)}
       beside={idea.text === '' ? undefined : <Beside idea={idea} />}
       actions={
         !['creating', 'created'].includes(now.is) && (
@@ -185,7 +209,17 @@ export function IdeaPage({
             {troubleOf(words, trouble)}
           </Text>
         )}
-        <Now idea={idea} environment={environment} onEnvironment={onEnvironment} onAct={act} />
+        {isMissing && <Environment environment={environment} onAct={onEnvironment} />}
+        {isMovable(idea) && (
+          <Elsewhere
+            idea={idea}
+            repositories={repositories}
+            names={names}
+            onAdd={onAdd}
+            onMove={(repository) => act({ act: 'move', repository })}
+          />
+        )}
+        <Now idea={idea} unsent={unsent} isMissing={isMissing} onUnsent={onUnsent} onAct={act} />
       </Stack>
     </WholePage>
   );

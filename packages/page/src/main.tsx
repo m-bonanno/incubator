@@ -5,6 +5,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app.tsx';
 import { Speak } from './languages/speak.tsx';
+import { panels } from './panels.ts';
 import { readState } from './read-state.ts';
 
 const root = document.getElementById('root');
@@ -32,6 +33,7 @@ createRoot(root).render(
             <App first={first} />
           </BreakpointsProvider>
         </Dialog.Indent>
+        <div ref={panels} className="panels" />
       </Dialog.Provider>
     </Speak>
   </StrictMode>,

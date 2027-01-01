@@ -50,11 +50,26 @@ it.each([
   says({});
   const next = start();
   await next.said((line) => line === 'usable');
+  // It says that it was cut, unless it was over and only its files were still there.
+  if (moment.startsWith('running')) await next.said((line) => line === 'cut');
   await expect.poll(left, { timeout: 20_000 }).toBe(0);
-  expect(next.lines.filter((line) => line !== 'usable')).toEqual([]);
+  const others = next.lines.filter((line) => line !== 'usable');
+  expect(new Set(others)).toEqual(new Set(moment.startsWith('running') ? ['cut'] : []));
   await next.kill();
 
   const again = start('try');
   await again.said((line) => line === 'over green green green');
   await expect.poll(left, { timeout: 20_000 }).toBe(0);
+});
+
+it('a trial whose program is closed while a check runs leaves nothing when it ends', async () => {
+  says({ trial: { lint: { waits: true } } });
+  const engine = start('try then close');
+  await engine.said((line) => line === 'closed');
+  expect(left()).toBe(0);
+  await engine.kill();
+
+  says({});
+  const next = start();
+  await next.said((line) => line === 'cut');
 });

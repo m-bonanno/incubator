@@ -121,6 +121,10 @@ export async function createNext(options: {
         const isSame = told?.is !== 'open' || (told.title === one.title && told.body === one.body);
         return isSame ? undefined : told;
       };
+      const titled = (one: KeptOrder['changed'][number]) => {
+        const told = of(one.nodeId);
+        return told?.is === 'open' ? { ...one, title: told.title } : one;
+      };
       const open = next.filter(isThere);
       const others = open.flatMap((one) => {
         const { repository, number, nodeId, url } = one;
@@ -130,7 +134,7 @@ export async function createNext(options: {
       return {
         ...rest,
         next: open.filter((one) => !otherOf(one)),
-        changed: [...changed.filter(isThere), ...others],
+        changed: [...changed.filter(isThere).map(titled), ...others],
       };
     });
   }

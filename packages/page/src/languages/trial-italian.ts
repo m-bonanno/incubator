@@ -1,6 +1,8 @@
+import { formatsOf } from './formats.ts';
 import { ideaItalian } from './idea-italian.ts';
 import type { TrialWords } from './trial-english.ts';
 
+const { time, day } = formatsOf('it-IT', { day: 'numeric', month: 'short' });
 const closed = ideaItalian.environment;
 
 export const trialItalian: TrialWords = {
@@ -18,7 +20,7 @@ export const trialItalian: TrialWords = {
     'Girano in un ambiente chiuso. Non vedono questo computer, né i tuoi accessi, né internet. I pacchetti si scaricano prima, solo da npm, e i loro script di installazione non partono.',
   stays: 'Che cosa resta',
   staysText:
-    'Quello che stampano resta su questo computer, finché non chiudi Monster Oven. La copia si cancella alla fine.',
+    'Quello che stampano resta su questo computer, finché non chiudi Monster Oven. La copia si cancella alla fine, o quando chiudi Monster Oven. Se il programma si interrompe di colpo, alla prossima apertura.',
 
   choose: 'Quali faccio girare?',
   chooseText: 'Ho segnato quelli che dal nome sembrano controlli. Confermi una volta sola.',
@@ -27,14 +29,16 @@ export const trialItalian: TrialWords = {
   chooseNone: 'Segnane almeno uno.',
   confirm: 'Conferma',
   reading: 'Leggo i controlli da GitHub…',
-  noScripts: 'Il suo package.json non ha comandi da far girare.',
+  noScripts:
+    "Questo progetto non ha comandi per controllarsi da solo. Si scrivono nel suo file package.json. Quando su GitHub ce n'è uno, torna qui.",
   cannot: {
     'no branch': "Il ramo del suo profilo non c'è più su GitHub. Scegline un altro nel profilo.",
     'not node':
-      'Per ora provo solo repository Node, e questo non ha un package.json tra i primi file.',
+      'Per ora so provare solo i progetti fatti con JavaScript e npm, e questo non sembra uno di quelli. Non devi fare niente: il resto di Monster Oven funziona lo stesso.',
     'no lockfile':
-      'Per ora provo solo repository con un package-lock.json tra i primi file, e qui manca.',
-    'not readable': 'Il suo package.json non si può leggere.',
+      'Qui manca il file package-lock.json, che dice quali pacchetti scaricare. Il progetto può crearlo con npm install. Quando è su GitHub, torna qui. I progetti che usano pnpm o yarn per ora non si possono provare.',
+    'not readable':
+      "Il file package.json, dove sono scritti i suoi comandi, non si può leggere. Forse c'è un errore dentro. Quando è corretto su GitHub, torna qui.",
   },
 
   ready: 'Da provare',
@@ -55,7 +59,13 @@ export const trialItalian: TrialWords = {
     stopped: 'Fermati',
     'not begun': 'I controlli non sono partiti',
   },
-  tried: (commit, base) => `Provati sul commit ${commit} di ${base}.`,
+  today: (at) => `oggi alle ${time(at)}`,
+  on: (at) => `il ${day(at)} alle ${time(at)}`,
+  onCommit: (commit, base) => `sul commit ${commit} di ${base}`,
+  tried: (when, on) => `Provati ${when}${on === undefined ? '' : ` ${on}`}.`,
+  cut: (when) =>
+    `${when} i controlli si sono interrotti: Monster Oven si è chiuso prima della fine. Non si sa com'è andata.`,
+  see: 'Vedili',
 
   copy: 'Copia dei file',
   packages: 'Pacchetti da npm',
@@ -79,6 +89,8 @@ export const trialItalian: TrialWords = {
       ? `${String(seconds)} s`
       : `${String(minutes)} min e ${String(seconds % 60)} s`;
   },
+  maybeClosed:
+    "Può essere rosso anche solo per l'ambiente chiuso: lì dentro non c'è internet, e gli script di installazione dei pacchetti non partono.",
   printed: 'La fine di quello che ha stampato',
   printedNothing: 'Non ha stampato niente.',
 

@@ -2,6 +2,7 @@ import { Field } from '@base-ui/react/field';
 import {
   resultOf,
   type Closed,
+  type CutTrial,
   type OwnChecks,
   type RepositoryState,
   type Trial,
@@ -14,7 +15,6 @@ import {
   Chip,
   Disclosure,
   Fieldset,
-  Spinner,
   Stack,
   Surface,
   Text,
@@ -24,9 +24,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Answer, EnvironmentAct } from './ask.ts';
 import { Environment } from './environment.tsx';
 import type { Words } from './languages/english.ts';
+import { upperFirst } from './languages/formats.ts';
 import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
 import { Step } from './step.tsx';
+import { stepName, trialNow, trialTitle, whenOf } from './trial-words.ts';
 import { WholePage } from './whole-page.tsx';
 import { problem as wordsOf, type Problem } from './words.ts';
 
@@ -38,6 +40,8 @@ export interface TrialPageProps {
   readonly name: string;
   /** Of any repository. */
   readonly trial: Trial | undefined;
+  /** Of any repository too. */
+  readonly cut?: CutTrial | undefined;
   readonly environment: Closed;
   /** What the person asked to see: otherwise it is the trial, or what comes before it. */
   readonly view?: 'choice' | 'ready' | undefined;
@@ -165,9 +169,10 @@ function ToChoose({ repository, told, onLook, onConfirm }: TrialPageProps) {
 }
 
 const CHIPS: Readonly<
-  Record<Exclude<TrialStep['is'], 'running'>, 'green' | 'red' | 'yellow' | 'outline'>
+  Record<TrialStep['is'], 'green' | 'red' | 'yellow' | 'outline' | 'secondary'>
 > = {
   waiting: 'outline',
+  running: 'secondary',
   green: 'green',
   red: 'red',
   'too long': 'red',
@@ -176,13 +181,34 @@ const CHIPS: Readonly<
   'not run': 'outline',
 };
 
-export const stepName = ({ trial }: Words, { what, name }: TrialStep): string =>
-  what === 'check' ? (name ?? '') : trial[what];
-
 function stepIs({ trial }: Words, isCheck: boolean, is: TrialStep['is']): string {
   if (!isCheck && is === 'green') return trial.done;
   if (!isCheck && is === 'red') return trial.failed;
   return trial.is[is];
+}
+
+/** It opens at its end, where the reason is. */
+function Printed({ printed }: { readonly printed: string }) {
+  const { trial: say } = useWords();
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => {
+    box.current?.scrollTo({ top: box.current.scrollHeight });
+  }, []);
+  return (
+    <Surface
+      ref={box}
+      overflow="auto"
+      hPadding="m"
+      vPadding="m"
+      className="printed"
+      render={<div role="group" aria-label={say.printed} tabIndex={0} />}
+    >
+      {/* Never HTML: the code of the repository has written it. */}
+      <Text family="mono" size="s" whiteSpace="pre-wrap" render={<div />}>
+        {visible(printed)}
+      </Text>
+    </Surface>
+  );
 }
 
 /** Of a trial, or of an issue at work. */
@@ -217,31 +243,20 @@ export function OneStep({
                 {say.took(ms)}
               </Text>
             )}
-            {is === 'running' ? (
-              <>
-                <Spinner size="s" aria-hidden />
-                <Text size="s">{how}</Text>
-              </>
-            ) : (
-              <Chip variant={CHIPS[is]}>{how}</Chip>
-            )}
+            {/* Nothing that moves: a small animation here took a third of a processor. */}
+            <Chip variant={CHIPS[is]}>{how}</Chip>
           </Stack>
         </Stack>
+        {is === 'red' && isCheck && (
+          <Text size="s" tone="muted" maxWidth="72ch" render={<p />}>
+            {say.maybeClosed}
+          </Text>
+        )}
         {printed !== undefined && (
           <Disclosure defaultOpen={isBad}>
             <Disclosure.Trigger radius="m">{say.printed}</Disclosure.Trigger>
             <Disclosure.Panel>
-              {/* Never HTML: the code of the repository has written it. */}
-              <Text
-                family="mono"
-                size="s"
-                whiteSpace="pre-wrap"
-                hPadding="m"
-                vPadding="m"
-                render={<div />}
-              >
-                {visible(printed)}
-              </Text>
+              <Printed printed={printed} />
             </Disclosure.Panel>
           </Disclosure>
         )}
@@ -263,19 +278,26 @@ function Run({
 }: Pick<TrialPageProps, 'onTry' | 'onStop' | 'onChange'> & { readonly trial: Trial }) {
   const words = useWords();
   const { trial: say } = words;
-  const { is, steps, trouble, commit, base } = trial;
-  const result = resultOf(trial);
-  const now = steps.find((step) => step.is === 'running');
-  let title = is === 'stopping' ? say.stopping : say.running;
-  if (result) title = say.result[result];
+  const { is, steps, trouble, commit, base, at } = trial;
+  const on = commit === undefined ? undefined : say.onCommit(commit.slice(0, 7), base);
+  const started = on === undefined ? undefined : `${upperFirst(on)}.`;
+  const where = resultOf(trial) ? say.tried(whenOf(words, at), on) : started;
+  let line = trialNow(words, trial);
+  if (trouble) {
+    line = trouble.why === 'github' ? wordsOf(words, trouble.failure) : say.trouble[trouble.why];
+  }
   return (
-    <Step key={is} title={title}>
-      <Text maxWidth="72ch" render={<p role="status" />}>
-        {now && say.now(stepName(words, now))}
-        {trouble &&
-          (trouble.why === 'github' ? wordsOf(words, trouble.failure) : say.trouble[trouble.why])}
-        {result && !trouble && commit !== undefined && say.tried(commit.slice(0, 7), base)}
-      </Text>
+    <Step key={is} title={trialTitle(words, trial)}>
+      {line !== undefined && (
+        <Text maxWidth="72ch" render={<p role="status" />}>
+          {line}
+        </Text>
+      )}
+      {where !== undefined && (
+        <Text size="s" tone="muted" maxWidth="72ch" render={<p role="status" />}>
+          {where}
+        </Text>
+      )}
       <Stack rowGap="s" render={<ol />}>
         {steps.map((step) => (
           <OneStep
@@ -307,18 +329,27 @@ function Run({
 
 function Ready({
   names,
+  cut,
   environment,
   onTry,
   onChange,
   onEnvironment,
 }: Pick<TrialPageProps, 'environment' | 'onTry' | 'onChange' | 'onEnvironment'> & {
   readonly names: readonly string[];
+  /** When the last one began, if the end of the program cut it. */
+  readonly cut: number | undefined;
 }) {
-  const { trial: say } = useWords();
+  const words = useWords();
+  const { trial: say } = words;
   // The checks have no use for a sign-in to Claude.
   const canRun = ['ready', 'signed out', 'signing in'].includes(environment);
   return (
     <Step title={say.ready}>
+      {cut !== undefined && (
+        <Text maxWidth="72ch" render={<p role="status" />}>
+          {say.cut(upperFirst(whenOf(words, cut)))}
+        </Text>
+      )}
       <Text maxWidth="72ch" render={<p />}>
         {say.readyText(names.join(', '))}
       </Text>
@@ -339,30 +370,42 @@ function Ready({
 /** The checks that a repository has written: which ones run here, and how they go. */
 export function TrialPage(props: TrialPageProps) {
   const { trial: say } = useWords();
-  const { repository, name, trial, view, onBack } = props;
+  const { repository, name, trial, cut, view, told, onBack } = props;
   const { ownChecks = [] } = repository;
   const own = trial?.repository === repository.id ? trial : undefined;
+  const isToChoose = !own && (view === 'choice' || ownChecks.length === 0);
+  // Of what the checks can reach there is nothing to say when none can run.
+  const canRun =
+    !isToChoose ||
+    !told ||
+    'problem' in told ||
+    (told.value.is === 'there' && told.value.scripts.length > 0);
   let shown: ReactNode;
   if (own && (own.is !== 'over' || view === undefined)) shown = <Run {...props} trial={own} />;
   else if (view === 'choice' || ownChecks.length === 0) shown = <ToChoose {...props} />;
-  else shown = <Ready {...props} names={ownChecks} />;
+  else {
+    const when = cut?.repository === repository.id ? cut.at : undefined;
+    shown = <Ready {...props} names={ownChecks} cut={when} />;
+  }
   return (
     <WholePage
       title={say.title(name)}
       sentence={say.sentence}
       beside={
-        <Stack rowGap="l">
-          {(['safe', 'stays'] as const).map((one) => (
-            <Stack key={one} rowGap="s">
-              <Title size="6" render={<h2 />}>
-                {say[one]}
-              </Title>
-              <Text size="s" render={<p />}>
-                {say[`${one}Text`]}
-              </Text>
-            </Stack>
-          ))}
-        </Stack>
+        canRun && (
+          <Stack rowGap="l">
+            {(['safe', 'stays'] as const).map((one) => (
+              <Stack key={one} rowGap="s">
+                <Title size="6" render={<h2 />}>
+                  {say[one]}
+                </Title>
+                <Text size="s" render={<p />}>
+                  {say[`${one}Text`]}
+                </Text>
+              </Stack>
+            ))}
+          </Stack>
+        )
       }
       onBack={onBack}
     >

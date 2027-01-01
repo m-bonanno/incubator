@@ -40,6 +40,8 @@ export interface Sessions {
   environment(): Closed;
   /** Ends what a program that was killed has left. */
   sweep(): Promise<void>;
+  /** The same for the window of a sign-in, which this program had opened. */
+  endSignIn(): Promise<void>;
   /** Looks at what is there on the computer, once no session is at work. */
   readonly look: () => Promise<void>;
   /** Makes the closed environment. It answers at once: how it goes is in `environment`. */
@@ -51,7 +53,8 @@ export interface Sessions {
   end(thing: Pick<Boxed, 'repository' | 'session'>): Promise<void>;
   /** Ends it and deletes what it kept. */
   forget(thing: Pick<Boxed, 'repository' | 'session'>): Promise<void>;
-  stop(): void;
+  /** No container can be reached after it, or after what others still have to clear. */
+  stop(cleared?: Promise<void>): void;
 }
 
 interface StartInput extends Omit<Turn, 'material'> {
@@ -245,8 +248,8 @@ export function createSessions(options: {
       await box.end(session);
       if (!(await box.fill(session, await files()))) return { how: 'not filled' };
       await turn.onFilled?.();
-      if (turn.isMeant?.() === false) return { how: 'stopped' };
     }
+    if (turn.isMeant?.() === false) return { how: 'stopped' };
     let found: Live | undefined;
     let why: Turned['how'] = 'unexpected';
     const ran = await acts.run(kinds.start, {
@@ -305,6 +308,7 @@ export function createSessions(options: {
   return {
     environment: () => environment,
     sweep: () => inPlace(() => sweep().catch(() => undefined)),
+    endSignIn: () => inPlace(() => box.endSignIn().catch(() => undefined)),
     look,
     prepare() {
       if (isBusy()) return;
@@ -338,16 +342,26 @@ export function createSessions(options: {
       });
       return told.promise;
     },
-    end: endForSure,
+    async end(thing) {
+      live.get(thing.session)?.led.leave();
+      // In its place, or it could take away the container of a turn that came after.
+      await inPlace(async () => {
+        if (live.has(thing.session)) await endForSure(thing);
+      });
+    },
     async forget(thing) {
       await endForSure(thing);
       // Its files can be on their way there.
       await inPlace(() => box.forget(thing.session));
     },
-    stop() {
+    stop(cleared) {
       stopped = true;
       for (const session of [...idle.keys()]) endIdle(session);
-      box.close();
+      if (!cleared) box.close();
+      else
+        void cleared.then(() => {
+          box.close();
+        });
     },
   };
 }

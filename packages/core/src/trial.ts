@@ -115,6 +115,8 @@ export type TrialTrouble =
 export interface Trial {
   readonly repository: number;
   readonly base: string;
+  /** When it began, in milliseconds. */
+  readonly at: number;
   /** What is tried: the base can move meanwhile. */
   readonly commit?: string;
   /** `stopping`: the person asked for it, and something still runs. */
@@ -122,6 +124,9 @@ export interface Trial {
   readonly steps: readonly TrialStep[];
   readonly trouble?: TrialTrouble;
 }
+
+/** One that the end of the program cut: nothing else is known of it. */
+export type CutTrial = Pick<Trial, 'repository' | 'at'>;
 
 export type TrialResult = 'green' | 'red' | 'unclear' | 'stopped' | 'not begun';
 
@@ -131,6 +136,7 @@ export function resultOf({ is, steps }: Trial): TrialResult | undefined {
   const has = (...what: TrialStep['is'][]) => steps.some((step) => what.includes(step.is));
   if (has('stopped')) return 'stopped';
   if (steps.some((step) => step.what !== 'check' && step.is !== 'green')) return 'not begun';
-  if (has('unclear', 'not run')) return 'unclear';
-  return has('red', 'too long') ? 'red' : 'green';
+  // What is certain is not hidden by what is not.
+  if (has('red', 'too long')) return 'red';
+  return has('unclear', 'not run') ? 'unclear' : 'green';
 }

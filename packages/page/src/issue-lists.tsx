@@ -13,6 +13,7 @@ import { CardList } from './card-list.tsx';
 import { IssueCard } from './cards.tsx';
 import { useWords } from './languages/speak.tsx';
 import { keyOf, placeIn, step } from './next-order.ts';
+import { overPanels } from './panels.ts';
 import { problem as wordsOf, type Problem } from './words.ts';
 
 export type Issue = OpenIssue & IssueRef;
@@ -40,7 +41,7 @@ function Acts({ name, children }: { readonly name: string; readonly children: Re
       <Menu.Trigger
         render={<IconButton size="s" variant="flat" icon={<Ellipsis />} aria-label={name} />}
       />
-      <Menu.Popup align="end" side="bottom">
+      <Menu.Popup align="end" side="bottom" container={overPanels}>
         {children}
       </Menu.Popup>
     </Menu>
@@ -147,6 +148,7 @@ export function IssueLists({
             <Said>{page.fileIs(unreadableNext)}</Said>
           </>
         )}
+        {here.length > 0 && here.length < next.length && <Said>{say.shared(page.all)}</Said>}
         {said && (
           <Text size="s" lineHeight="m" render={<p role="status" />}>
             {said.words}

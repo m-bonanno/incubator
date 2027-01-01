@@ -29,6 +29,7 @@ export const ideaItalian: IdeaWords = {
     toRead: (many) =>
       many === 0 ? 'Niente da creare: leggi perché' : `${issues(many)} da leggere`,
     creating: 'Le issue stanno nascendo',
+    waitsGitHub: 'Aspetto GitHub',
     created: (many) => (many === 1 ? 'È nata 1 issue' : `Sono nate ${issues(many)}`),
   },
 
@@ -39,6 +40,12 @@ export const ideaItalian: IdeaWords = {
   throwAwayText:
     'Quello che hai scritto e risposto si cancella da questo computer. Quello che è già su GitHub resta lì.',
   throwAwayAct: 'Butta',
+  takeOffText:
+    'Le sue idee si fermano dove sono e restano qui. Su GitHub non nasce più niente da loro. Possono andare avanti se lo aggiungi di nuovo.',
+  canGoOn: "Può andare avanti da dov'era.",
+  move: "Sposta lì l'idea",
+  moveText:
+    "Puoi spostare l'idea su un altro repository. Claude legge quello, poi prepara di nuovo le issue da quello che hai deciso.",
 
   firstLong:
     'Claude legge i file e le issue del repository. Per la prima domanda può volerci qualche minuto.',
@@ -70,6 +77,7 @@ export const ideaItalian: IdeaWords = {
   change: 'Cosa cambio?',
   changeText: 'Dillo con parole tue. Le issue tornano qui, da rileggere.',
   askChange: 'Chiedi la modifica',
+  changeAsked: 'Hai chiesto di cambiare',
   there: "C'era già",
   thereClosed: 'chiusa',
 
@@ -89,6 +97,13 @@ export const ideaItalian: IdeaWords = {
   notPrivate: 'Non è privato: crea le issue',
 
   creating: "Creo le issue su GitHub, una dopo l'altra.",
+  creationWaits: {
+    answer: 'GitHub ci mette più del solito a rispondere. Lo aspetto.',
+    certainty:
+      'Una richiesta a GitHub si è interrotta, e quella issue può ancora arrivare. Aspetto circa mezzo minuto, poi guardo: così non nasce due volte.',
+    github: 'Continuo a provare da solo. Nessuna issue nasce due volte.',
+  },
+  lastOne: "Guardo solo se l'issue che era in viaggio è arrivata su GitHub. Non ne nascono altre.",
   created: (many) => (many === 1 ? 'È nata 1 issue' : `Sono nate ${issues(many)}`),
   createdText: 'Sono su GitHub, tra le issue da valutare. Nessuna parte da sola.',
   openOnGitHub: (name) => `Apri ${name}`,
@@ -113,7 +128,8 @@ export const ideaItalian: IdeaWords = {
     'no question': 'Claude ha risposto due volte senza una domanda per te. Riprendi per riprovare.',
     'not created':
       'GitHub non ha creato questa issue. Non si è perso niente: riprova, o guarda il repository su GitHub.',
-    'not listed': 'Il suo repository non è più in Monster Oven. Aggiungilo di nuovo, poi riprendi.',
+    'not listed':
+      'Il suo repository non è più in Monster Oven, quindi questa idea è ferma. Per andare avanti lì, aggiungilo di nuovo.',
   },
   limitUntil: (until) =>
     `Il tuo piano Claude ha raggiunto il limite. Puoi riprendere dalle ${time(until)} del ${day(until)}.`,
@@ -131,7 +147,8 @@ export const ideaItalian: IdeaWords = {
         "L'ambiente chiuso non si è potuto preparare. Controlla la connessione e lo spazio sul disco, poi riprova.",
       'signed out':
         'Accedi a Claude con il suo comando: si apre una finestra, e segui quello che ti dice. Monster Oven non vede mai la tua password.',
-      'signing in': 'Finisci nella finestra che si è aperta. Poi questa pagina va avanti da sola.',
+      'signing in':
+        "Finisci nella finestra che si è aperta. Se il browser non si apre da solo, tieni premuto Ctrl e fai clic sull'indirizzo in quella finestra, o copialo nel tuo browser. Se il browser ti dà un codice, incollalo nella finestra e premi Invio. Poi questa pagina va avanti da sola. Per smettere, chiudi la finestra.",
       unexpected: "L'ambiente chiuso non ha risposto come doveva. Ricontrolla tra poco.",
     },
     prepare: "Prepara l'ambiente",

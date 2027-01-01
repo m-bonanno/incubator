@@ -32,6 +32,7 @@ import { ProfileForm } from '../profile-form.tsx';
 import { RunPage } from '../run-page.tsx';
 import { StartPage } from '../start-page.tsx';
 import { Stopped } from '../stopped.tsx';
+import { TrialNotice } from '../trial-notice.tsx';
 import { TrialPage, type TrialPageProps } from '../trial-page.tsx';
 import { english, type Words } from './english.ts';
 import { italian } from './italian.ts';
@@ -159,6 +160,7 @@ const factory = (told: Partial<State> | undefined, wide: boolean) => (
     onAdd={NOTHING}
     onProfile={NOTHING}
     onChecks={NOTHING}
+    onTrial={NOTHING}
     onRemove={NOTHING}
     onJournal={NOTHING}
     onNewIdea={NOTHING}
@@ -248,10 +250,14 @@ describe('every word of a page is of its language', () => {
     const idea = (now: IdeaNow, trouble?: IdeaTrouble) => (
       <IdeaPage
         idea={ideaIn(now, trouble ? { trouble } : {})}
-        name="NAME"
+        repositories={[added(2, 'ACME/OTHER')]}
+        names={new Map([[1, 'NAME']])}
         environment="signed out"
+        unsent={undefined}
         onEnvironment={NOTHING}
+        onUnsent={NOTHING}
         onAct={NOTHING}
+        onAdd={NOTHING}
         onBack={NOTHING}
       />
     );
@@ -268,7 +274,18 @@ describe('every word of a page is of its language', () => {
         onBack={NOTHING}
       />,
       idea({ is: 'working', waits: false, first: true }),
+      idea({ is: 'working', waits: false, first: false, change: 'CHANGE' }),
+      idea({ is: 'held' }),
       idea({ is: 'held' }, { why: 'signed out' }),
+      idea({ is: 'held' }, { why: 'not listed' }),
+      idea({ is: 'creating', proposal }, { why: 'not listed' }),
+      ...(['answer', 'certainty'] as const).map((why) =>
+        idea({ is: 'creating', proposal, waits: { for: why } }),
+      ),
+      idea({
+        ...{ is: 'creating', proposal },
+        waits: { for: 'github', failure: { kind: 'no network' } },
+      }),
       idea({ is: 'question', question }),
       idea({ is: 'to read', proposal, found: {} }),
       idea({ is: 'to read', proposal, found }),
@@ -331,7 +348,7 @@ describe('every word of a page is of its language', () => {
       { what: 'packages', is: 'red', ms: 70_000, printed: 'TEXT' },
       ...all.map((is) => ({ what: 'check', name: is.toUpperCase(), is }) as const),
     ] as const;
-    const trial = { repository: 1, base: 'BRANCH', commit: 'ABCDEFGH', steps };
+    const trial = { at: YESTERDAY, repository: 1, base: 'BRANCH', commit: 'ABCDEFGH', steps };
     const pages = [
       page({}),
       page({ view: 'choice' }),
@@ -341,6 +358,8 @@ describe('every word of a page is of its language', () => {
       page({ view: 'choice', told: { problem: { kind: 'no network' } } }),
       ...(['running', 'stopping', 'over'] as const).map((is) => page({ trial: { ...trial, is } })),
       page({ trial: { ...trial, is: 'over', trouble: { why: 'too large' } } }),
+      page({ cut: { repository: 1, at: AT } }),
+      <TrialNotice key="notice" trial={{ ...trial, is: 'running' }} name="NAME" onOpen={NOTHING} />,
     ];
     const words = pages.flatMap(strangers).filter((word) => word !== word.toUpperCase());
     expect(words).toEqual([]);

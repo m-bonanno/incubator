@@ -1,4 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -148,6 +149,82 @@ describe('a container', () => {
     box.close();
     await led.ended;
     expect(() => box.start(what, () => undefined)).toThrow('closed');
+  });
+});
+
+describe('the window of the sign-in', () => {
+  let open: ChildProcess | undefined;
+  const signingIn = (more: Partial<Parameters<typeof createBox>[0]> = {}) =>
+    create({
+      window: ([program = '', ...args], env, at) => {
+        open = spawn(program, args, { env, cwd: at, stdio: 'ignore' });
+        return open;
+      },
+      ...more,
+    });
+  const there = () => readdirSync(join(folder, 'containers'));
+  const isOpen = () =>
+    waitFor(() => {
+      expect(there()).toHaveLength(1);
+    });
+  afterEach(() => open?.kill('SIGKILL'));
+
+  it('has its container ended when it is closed', async () => {
+    box = signingIn();
+    const signedIn = box.signIn();
+    await isOpen();
+    // As the real one, which goes on with nobody at the window.
+    open?.kill('SIGKILL');
+    await signedIn;
+    expect(there()).toEqual([]);
+    expect(readdirSync(cwd)).not.toContain('sign-in-open');
+  });
+
+  it('is ended with the program, or at its next start when it was killed', async () => {
+    box = signingIn();
+    const signedIn = box.signIn().catch(() => undefined);
+    await isOpen();
+    await create().endSignIn();
+    expect(there()).toEqual([]);
+
+    writeFileSync(join(folder, 'containers', 'monster-oven-sign-in-of-another'), '');
+    open?.kill('SIGKILL');
+    await signedIn;
+    const again = box.signIn().catch(() => undefined);
+    await waitFor(() => {
+      expect(there()).toHaveLength(2);
+    });
+    box.close();
+    await waitFor(() => {
+      expect(there()).toEqual(['monster-oven-sign-in-of-another']);
+    });
+    open?.kill('SIGKILL');
+    await again;
+  });
+
+  it('is left alone when it is not its own', async () => {
+    const name = `monster-oven-sign-in-${id(3)}`;
+    writeFileSync(join(folder, 'containers', name), '');
+    await box.endSignIn();
+    writeFileSync(join(cwd, 'sign-in-open'), '--all');
+    await box.endSignIn();
+    expect(there()).toEqual([name]);
+    writeFileSync(join(cwd, 'sign-in-open'), name);
+    says({ fails: 'remove' });
+    await expect(box.endSignIn()).rejects.toThrow('refused');
+    expect(readdirSync(cwd)).toContain('sign-in-open');
+  });
+
+  it('does not begin with a warning of Node', async () => {
+    box = signingIn();
+    const signedIn = box.signIn();
+    await isOpen();
+    const run = calls().find(({ args }) => args.includes('sign-in'))?.args ?? [];
+    expect(run[run.indexOf('-e') + 1]).toBe(
+      'NODE_OPTIONS=--disable-warning=MODULE_TYPELESS_PACKAGE_JSON',
+    );
+    open?.kill('SIGKILL');
+    await signedIn;
   });
 });
 

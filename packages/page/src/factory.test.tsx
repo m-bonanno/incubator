@@ -1,4 +1,4 @@
-import type { State } from '@monster-oven/core';
+import type { State, Trial } from '@monster-oven/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Factory } from './factory.tsx';
 import { ideaIn, question } from './fixtures/idea.ts';
@@ -18,7 +18,11 @@ afterEach(() => {
 
 function factory(
   told: Partial<State> | undefined,
-  { chosen, wide = true }: { readonly chosen?: number; readonly wide?: boolean } = {},
+  {
+    chosen,
+    wide = true,
+    trialSeen,
+  }: { readonly chosen?: number; readonly wide?: boolean; readonly trialSeen?: number } = {},
 ) {
   const state = told && { ...NOTHING, ...told };
   const { html, text } = shown(
@@ -30,6 +34,8 @@ function factory(
       onAdd={vi.fn()}
       onProfile={vi.fn()}
       onChecks={vi.fn()}
+      trialSeen={trialSeen}
+      onTrial={vi.fn()}
       onRemove={vi.fn()}
       onJournal={vi.fn()}
       onNewIdea={vi.fn()}
@@ -62,6 +68,42 @@ const read = open([issue(25, 'Fix <b>it</b>'), issue(24, 'Add it')], [pull(62)])
 const shop = added(1, 'acme/shop', { open: read });
 const site = added(2, 'acme/site', {
   open: open([issue(3, 'Draw it')], [pull(9, { conflict: 'yes' })]),
+});
+
+describe('the checks that run', () => {
+  const trial: Trial = {
+    ...{ repository: 1, base: 'main', at: AT, is: 'running' },
+    steps: [
+      { what: 'packages', is: 'green' },
+      { what: 'check', name: 'lint', is: 'running' },
+    ],
+  } as const;
+  const over = {
+    ...trial,
+    is: 'over',
+    steps: [{ what: 'check', name: 'lint', is: 'red' }],
+  } as const;
+  const repositories = [shop, site];
+
+  it('are told on the board, also of another repository, with a way to them', () => {
+    for (const chosen of [1, 2]) {
+      const { html, text } = factory({ repositories, trial }, { chosen });
+      expect(text).toContain('I controlli di shop In corso. Adesso: lint Vedili');
+      expect(html).toContain('aria-label="Vedili: I controlli di shop"');
+    }
+  });
+
+  it('are told when they end, until the person has seen them', () => {
+    const { text } = factory({ repositories, trial: over });
+    expect(text).toContain("I controlli di shop C'è del rosso Vedili");
+    expect(factory({ repositories, trial: over }, { trialSeen: AT }).text).not.toContain('Vedili');
+    // What was seen is the one before.
+    expect(factory({ repositories, trial: over }, { trialSeen: AT - 1 }).text).toContain('Vedili');
+  });
+
+  it('are not there when none was tried', () => {
+    expect(factory({ repositories }).text).not.toContain('I controlli di');
+  });
 });
 
 describe('the factory with no repository', () => {
@@ -239,6 +281,8 @@ describe('the issues that come next', () => {
     marked(25, { title: 'Fix <b>it</b>' }),
   ];
   const state = { repositories: [shop, site], next: ORDER };
+  const SHARED =
+    "L'ordine è uno solo per tutti i repository. Per vederlo e cambiarlo intero, scegli «Tutti».";
 
   it('are first, with their place, and only the short one can start', () => {
     expect(station(factory(state), 'Issue')).toBe(
@@ -250,6 +294,11 @@ describe('the issues that come next', () => {
   it('keep their place among all when one repository is shown', () => {
     const text = station(factory(state, { chosen: 1 }), 'Issue');
     expect(text).toContain('Posto 2, #25 Da valutare Add it #24');
+    // Or its place, and a step that is off, would have no reason.
+    expect(text).toContain(SHARED);
+    expect(station(factory(state), 'Issue')).not.toContain(SHARED);
+    const alone = { repositories: [shop, site], next: ORDER.slice(1) };
+    expect(station(factory(alone, { chosen: 1 }), 'Issue')).not.toContain(SHARED);
     expect(text).not.toContain('Draw it');
   });
 

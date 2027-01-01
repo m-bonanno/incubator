@@ -1,4 +1,11 @@
-import type { Closed, IdeaNow, IdeaState, IdeaTrouble, Refused } from '@monster-oven/core';
+import type {
+  Closed,
+  IdeaNow,
+  IdeaState,
+  IdeaTrouble,
+  NewIdea as IdeaDraft,
+  Refused,
+} from '@monster-oven/core';
 import { describe, expect, it, vi } from 'vitest';
 import { Environment } from './environment.tsx';
 import { allCreated, halfCreated, ideaIn, proposal, question } from './fixtures/idea.ts';
@@ -8,20 +15,34 @@ import { IdeaPage, placeOf } from './idea-page.tsx';
 import { answerOf } from './idea-question.tsx';
 import { ideaName, lineOfIdea, troubleOf } from './idea-words.ts';
 import { italian } from './languages/italian.ts';
-import { draftFor, NewIdea, type IdeaDraft } from './new-idea.tsx';
+import { createKeeper } from './keeper.ts';
+import { draftFor, NewIdea } from './new-idea.tsx';
 import { problem } from './words.ts';
 
-const page = (now: IdeaNow, more?: Partial<IdeaState>, environment: Closed = 'ready') =>
+const page = (
+  now: IdeaNow,
+  more?: Partial<IdeaState>,
+  environment: Closed = 'ready',
+  listed = [added(1, 'acme/orto')],
+) =>
   shown(
     <IdeaPage
       idea={ideaIn(now, more)}
-      name="orto"
+      repositories={listed}
+      names={new Map(listed.map(({ id, name }) => [id, name]))}
       environment={environment}
+      unsent={more?.unsent}
       onEnvironment={vi.fn()}
+      onUnsent={vi.fn()}
       onAct={vi.fn()}
+      onAdd={vi.fn()}
       onBack={vi.fn()}
     />,
   );
+const unsentFor = ({ is }: IdeaNow) => ({
+  at: is === 'question' ? question.id : proposal.id,
+  text: 'HALF WRI',
+});
 /** Each button by its words, and whether it can be pressed. */
 const buttonsOf = (html: string) =>
   [...html.matchAll(/<button([^>]*)>(.*?)<\/button>/gs)].map(([, signs = '', inside = '']) => [
@@ -96,7 +117,7 @@ describe('what is missing before Claude can be asked', () => {
     ['preparing', /Preparo l'ambiente/, []],
     ['preparing failed', /non si è potuto preparare/, ["Prepara l'ambiente"]],
     ['signed out', /si apre una finestra/, ['Accedi a Claude']],
-    ['signing in', /Finisci nella finestra/, []],
+    ['signing in', /Finisci nella finestra.*Se il browser non si apre da solo.*Ctrl/, []],
     ['unexpected', /non ha risposto come doveva/, ['Ricontrolla']],
   ])('is said, with what to press: %s', (environment, text, buttons) => {
     expect(missing(environment).text).toMatch(text);
@@ -200,6 +221,135 @@ describe('an idea', () => {
   });
 });
 
+describe('an idea that cannot go on where it is', () => {
+  const gone = { trouble: { why: 'not listed' } } as const;
+  const other = [added(2, 'acme/shop')];
+  const pressable = (html: string) =>
+    buttonsOf(html)
+      .filter(([, can]) => can)
+      .map(([words]) => words);
+
+  it('has the name of its repository, and ways out that are not throwing it away', () => {
+    const { html, text } = page({ is: 'held' }, gone, 'ready', other);
+    expect(text).toContain('Idea per acme/orto.');
+    expect(text).toContain('aggiungilo di nuovo');
+    expect(text).toContain("Puoi spostare l'idea su un altro repository.");
+    expect(pressable(html)).toContain('Aggiungi un repository');
+    expect(buttonsOf(html)).toContainEqual(["Sposta lì l'idea", false]);
+    expect(pressable(html)).not.toContain('Riprendi');
+  });
+
+  it.each<[IdeaNow]>([[{ is: 'question', question }], [{ is: 'to read', proposal, found: {} }]])(
+    'shows what it has, and lets nothing of it be sent (%#)',
+    (now) => {
+      const { html } = page(now, { ...gone, unsent: unsentFor(now) }, 'ready', []);
+      expect(html).toContain('HALF WRI');
+      expect(pressable(html)).toEqual(['Indietro', "Butta l'idea…", 'Aggiungi un repository']);
+    },
+  );
+
+  it('can be moved also when GitHub has no such repository, and not for other reasons', () => {
+    const both = [added(1, 'acme/orto'), ...other];
+    const because = (trouble: IdeaTrouble) =>
+      page({ is: 'held' }, { trouble }, 'ready', both).text.includes("Sposta lì l'idea");
+    expect(because({ why: 'github', failure: { kind: 'not found' } })).toBe(true);
+    expect(because({ why: 'too large' })).toBe(true);
+    expect(because({ why: 'github', failure: { kind: 'no network' } })).toBe(false);
+    expect(because({ why: 'limit' })).toBe(false);
+  });
+
+  it('stays with the issues that are there when some were created', () => {
+    const now = { is: 'to read', proposal: halfCreated, found: {} } as const;
+    const { text, html } = page(now, gone, 'ready', other);
+    expect(text).not.toContain("Sposta lì l'idea");
+    expect(pressable(html)).toContain('Aggiungi un repository');
+  });
+});
+
+describe('what the page says of GitHub while the issues are created', () => {
+  it.each<[IdeaNow & { is: 'creating' }, string]>([
+    [{ is: 'creating', proposal, waits: { for: 'answer' } }, 'GitHub ci mette più del solito'],
+    [{ is: 'creating', proposal, waits: { for: 'certainty' } }, 'così non nasce due volte'],
+    [
+      { is: 'creating', proposal, waits: { for: 'github', failure: { kind: 'no network' } } },
+      `${italian.problem['no network']} Continuo a provare da solo.`,
+    ],
+  ])('is why it waits (%#)', (now, words) => {
+    const { text } = page(now);
+    expect(text).toContain('Aspetto GitHub');
+    expect(text).toContain(words);
+    expect(text).not.toContain('Creo le issue');
+  });
+
+  it('is that no other is created once the repository is taken off', () => {
+    const now = { is: 'creating', proposal } as const;
+    const { text } = page(now, { trouble: { why: 'not listed' } });
+    expect(text).toContain('Non ne nascono altre.');
+    expect(text).not.toContain('Creo le issue');
+  });
+});
+
+describe('a change that was asked for', () => {
+  it('can be seen while Claude works on it', () => {
+    const { text } = page({ is: 'working', waits: false, first: false, change: 'ONLY <b>one</b>' });
+    expect(text).toContain('Hai chiesto di cambiare ONLY <b>one</b>');
+  });
+
+  it('is there with the issues when Claude is not ready, and what to do about it', () => {
+    const now = { is: 'to read', proposal, found: {}, change: 'ONLY ONE' } as const;
+    const { html, text } = page(now, { trouble: { why: 'not ready' } }, 'signed out');
+    expect(text).toContain('LIST Non dipende da altre');
+    expect(html).toContain('ONLY ONE</textarea>');
+    expect(buttonsOf(html).slice(2)).toEqual([
+      ['Accedi a Claude', true],
+      ['Crea le 2 issue', true],
+      ['Chiedi la modifica', true],
+    ]);
+  });
+});
+
+describe('what was written and not sent', () => {
+  it('is in its place again, with the answer that was chosen', () => {
+    const now = { is: 'question', question } as const;
+    const { html } = page(now, { unsent: { ...unsentFor(now), chosen: '1' } });
+    expect(html).toContain('HALF WRI</textarea>');
+    expect(buttonsOf(html)).toContainEqual(['Manda la risposta', true]);
+  });
+
+  it('is sent one at a time, and the last one always', async () => {
+    const keeper = createKeeper();
+    const first = Promise.withResolvers<undefined>();
+    const sent: string[] = [];
+    const send = ({ text }: { text: string }) => {
+      sent.push(text);
+      return sent.length === 1 ? first.promise : Promise.resolve();
+    };
+    const write = (text: string) => {
+      keeper.keep(question.id, { at: question.id, text }, send);
+    };
+    write('H');
+    write('HA');
+    write('HAL');
+    expect(sent).toEqual(['H']);
+    // The state is older than what was written.
+    const idea = ideaIn({ is: 'question', question }, { unsent: { at: question.id, text: 'H' } });
+    expect(keeper.unsentOf(idea)?.text).toBe('HAL');
+    first.reject(new Error('made up'));
+    await vi.waitFor(() => {
+      expect(sent).toEqual(['H', 'HAL']);
+    });
+  });
+
+  it('is only for the question or the issues that it was written for', () => {
+    const keeper = createKeeper();
+    const unsent = { at: question.id, text: 'H' };
+    expect(keeper.unsentOf(ideaIn({ is: 'question', question }, { unsent }))).toBe(unsent);
+    const now = { is: 'to read', proposal, found: {} } as const;
+    expect(keeper.unsentOf(ideaIn(now, { unsent }))).toBeUndefined();
+    expect(keeper.unsentOf(ideaIn({ is: 'held' }, { unsent }))).toBeUndefined();
+  });
+});
+
 it('is in another place with each question and each proposal, and while it waits', () => {
   const nows: IdeaNow[] = [
     { is: 'question', question },
@@ -216,7 +366,10 @@ describe('the words of an idea', () => {
     const now = { is: 'held' } as const;
     expect(ideaName(ideaIn(now))).toBe('TITLE');
     const text = '\nUna lista\ncon altro';
-    const unnamed: IdeaState = { ...{ id: 'a', repository: 1, now }, text, decided: [] };
+    const unnamed: IdeaState = {
+      ...{ id: 'a', repository: 1, name: 'acme/orto', now },
+      ...{ text, decided: [] },
+    };
     expect(ideaName(unnamed)).toBe('Una lista');
     expect(ideaName({ ...unnamed, text: 'x'.repeat(200) })).toHaveLength(80);
   });
@@ -229,9 +382,19 @@ describe('the words of an idea', () => {
     [{ is: 'question', question }, 'Una domanda ti aspetta'],
     [{ is: 'to read', proposal: halfCreated, found: {} }, '1 issue da leggere'],
     [{ is: 'creating', proposal }, 'Le issue stanno nascendo'],
+    [{ is: 'creating', proposal, waits: { for: 'certainty' } }, 'Aspetto GitHub'],
     [{ is: 'created', proposal: allCreated }, 'Sono nate 2 issue'],
   ])('say where it is in one line (%#)', (now, line) => {
     expect(lineOfIdea(italian, ideaIn(now))).toBe(line);
+  });
+
+  it('say that it has stopped when its repository was taken off, whatever it waits for', () => {
+    const trouble = { why: 'not listed' } as const;
+    for (const now of [
+      { is: 'question', question } as const,
+      { is: 'creating', proposal } as const,
+    ])
+      expect(lineOfIdea(italian, ideaIn(now, { trouble }))).toBe('Si è fermata');
   });
 
   it('say when the limit ends, and what GitHub answered', () => {

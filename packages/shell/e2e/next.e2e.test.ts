@@ -247,3 +247,63 @@ it('shows what somebody else wrote as text, always full, in a narrow window', as
   await page.getByRole('combobox', { name: 'Posto' }).waitFor();
   expect(await fits()).toBe(true);
 });
+
+/** As a person does: at the place where it is drawn, and only if it is what is seen there. */
+async function pressWhereDrawn(page: Page, role: 'button' | 'menuitem', name: string) {
+  const one = page.getByRole(role, { name, exact: true }).last();
+  await one.waitFor();
+  await one.scrollIntoViewIfNeeded();
+  const box = await one.boundingBox();
+  if (!box) throw new Error(`"${name}" is not drawn`);
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const onTop = await one.evaluate(
+    (element, at) => element.contains(document.elementFromPoint(at.x, at.y)),
+    { x, y },
+  );
+  expect(onTop, `"${name}" is covered by something else`).toBe(true);
+  await page.mouse.click(x, y);
+}
+
+it.each([
+  ['wide', WIDE],
+  ['narrow', NARROW],
+])('opens the menu of a card over the panel, by mouse, in a %s window', async (_, size) => {
+  const issues = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'].map((title) => ({
+    ...{ title, body: 'Made-up words.' },
+  }));
+  const { page } = await withShop(issues, size);
+  const panel = page.getByRole('dialog');
+
+  // The last one is where there is the least room under it.
+  for (const title of ['Eight', 'Three', 'Four', 'Five']) {
+    await page
+      .getByRole('button', { name: /^Mostra le altre/ })
+      .last()
+      .click();
+    await panel.waitFor();
+    await pressWhereDrawn(page, 'button', `Cosa fare di «${title}»`);
+    await pressWhereDrawn(page, 'menuitem', 'Leggi e metti in «Prossime»…');
+    await page.getByRole('heading', { level: 1, name: title }).waitFor();
+    await button(page, 'Metti in «Prossime»').click();
+    await button(page, 'Indietro').waitFor({ state: 'detached' });
+  }
+
+  await button(page, 'Mostra le altre 2').first().click();
+  await panel.waitFor();
+  await pressWhereDrawn(page, 'button', 'Cosa fare di «Five», posto 4');
+  await pressWhereDrawn(page, 'menuitem', 'Sposta su');
+  await expect
+    .poll(() => panel.getByRole('link').allInnerTexts())
+    .toEqual(['Eight', 'Three', 'Five', 'Four']);
+  await pressWhereDrawn(page, 'button', 'Cosa fare di «Five», posto 3');
+  await pressWhereDrawn(page, 'menuitem', 'Riporta in «Da valutare»');
+  await expect.poll(async () => (await lists(page)).next).toEqual(['Eight', 'Three', 'Four']);
+
+  await pressWhereDrawn(page, 'button', 'Azioni per acme/made-up-shop');
+  await pressWhereDrawn(page, 'menuitem', 'Togli');
+  await panel
+    .getByText(
+      'Le sue 3 issue escono da «Prossime»: se lo aggiungi di nuovo, le devi rimettere tu.',
+    )
+    .waitFor();
+});
