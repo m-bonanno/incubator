@@ -61,6 +61,7 @@ describe('the profile to confirm', () => {
       'Ramo di base',
       'Come si unisce',
       'Quando esce una versione',
+      'Come si chiamano rami e PR',
       'Altri controlli',
     ]);
     expect(told).toMatchObject({
@@ -83,6 +84,14 @@ describe('the profile to confirm', () => {
     expect(page(looked(), { way: 'squash' }).text).toContain('Come si unisce Scelto da te');
     expect(at(page(looked()).text)).toMatch(/^Proposto/);
     expect(at(page(looked(), { release: { how: 'by hand' } }).text)).toBe('Scelto da te');
+  });
+
+  it('says with an example how branches and pull requests are called', () => {
+    const { text } = page(looked());
+    expect(text).toContain('Come si chiamano rami e PR Proposto Una PR è «Correggi il totale»');
+    expect(page(looked(), { names: 'conventional' }).text).toContain(
+      'Scelto da te Una PR è «fix: correggi il totale»',
+    );
   });
 
   it('says of another base neither that it is supposed nor that it is the default one', () => {
@@ -123,7 +132,9 @@ describe('the profile to confirm', () => {
   });
 
   describe('once it was confirmed', () => {
-    const choices: Choices = { base: 'dev', way: 'merge', checks: [], release: { how: 'never' } };
+    const choices: Choices = {
+      ...{ base: 'dev', way: 'merge', checks: [], release: { how: 'never' }, names: 'free' },
+    };
     const dev = (more: Partial<Looked> = {}) =>
       of({ base: { name: 'dev', is: 'there' } }, { choices, ...more });
     const origins = ({ html }: ReturnType<typeof page>) =>
@@ -136,7 +147,7 @@ describe('the profile to confirm', () => {
 
     it('says so of each value, and not that it is proposed or still to choose', () => {
       const shownPage = page(dev());
-      expect(origins(shownPage)).toEqual(Array(4).fill('Confermato'));
+      expect(origins(shownPage)).toEqual(Array(5).fill('Confermato'));
       expect(shownPage.text).toContain('È come lo hai confermato.');
       expect(shownPage.text).toContain('Le tue scelte');
       expect(shownPage.text).not.toContain('Da controllare');
@@ -144,9 +155,10 @@ describe('the profile to confirm', () => {
 
     it('says what the person has changed since, also to what would be proposed', () => {
       const draft = { way: 'squash', release: { how: 'by hand' }, checks: ['Lint'] } as const;
-      expect(origins(page(dev(), draft))).toEqual([
+      const names = 'conventional';
+      expect(origins(page(dev(), { ...draft, names }))).toEqual([
         'Confermato',
-        ...['Scelto da te', 'Scelto da te', 'Scelto da te'],
+        ...['Scelto da te', 'Scelto da te', 'Scelto da te', 'Scelto da te'],
       ]);
       const main = of({}, { choices });
       expect(origins(page(main))[0]).toBe('Scelto da te');
@@ -160,6 +172,7 @@ describe('the profile to confirm', () => {
         'Confermato',
         'Confermato',
         'Scelto da te',
+        'Confermato',
         'Confermato',
       ]);
     });
@@ -213,7 +226,7 @@ describe('the button', () => {
   });
 
   it('asks for the release when none could be supposed', () => {
-    const now = of({ workflows: { told: false } }, { supposed: { base: 'main' } });
+    const now = of({ workflows: { told: false } }, { supposed: { base: 'main', names: 'free' } });
     const { reason, text } = page(now, { way: 'squash' });
     expect(reason).toBe('Prima scegli quando esce una versione');
     expect(text).toContain('Quando esce una versione Scegli tu Non si sa quali workflow ci sono.');
@@ -292,7 +305,7 @@ describe('the release', () => {
 
   it('asks which workflow, and shows the one that is off as one that cannot be chosen', () => {
     const release = { how: 'by itself', workflow: '.github/workflows/release.yml' } as const;
-    const now = of(facts, { supposed: { base: 'main', release } });
+    const now = of(facts, { supposed: { base: 'main', release, names: 'free' } });
     expect(page(now).text).toContain("Da sola, dopo un'unione");
     expect(page(now).html).toContain('aria-label="Workflow che rilascia"');
     expect(workflowsToChoose(italian, now.facts)).toEqual([

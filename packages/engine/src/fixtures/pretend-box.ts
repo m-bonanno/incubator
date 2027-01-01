@@ -92,11 +92,13 @@ export function pretendBox() {
       return Promise.resolve();
     }),
     forget: vi.fn<Box['forget']>(() => Promise.resolve()),
+    forgetAll: vi.fn<Box['forgetAll']>(() => Promise.resolve()),
     trials: copies(),
     issues: {
       ...copies(),
       end: vi.fn<IssueBox['end']>(() => Promise.resolve()),
       hand: vi.fn<IssueBox['hand']>(() => Promise.resolve(true)),
+      only: vi.fn<IssueBox['only']>(() => Promise.resolve('a'.repeat(40))),
       keep: vi.fn<IssueBox['keep']>(() => Promise.resolve()),
       read: vi.fn<IssueBox['read']>(() => Promise.resolve({ tree: 'a'.repeat(40), files: [] })),
       put: vi.fn<IssueBox['put']>(() => Promise.resolve()),

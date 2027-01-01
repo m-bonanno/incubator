@@ -13,13 +13,14 @@ const flow = (path: string, off = false) => ({
 
 describe('the first draft', () => {
   it('has what is supposed, no way chosen and no check ticked', () => {
-    expect(draftOf(looked())).toEqual({ base: 'main', checks: [], release: { how: 'never' } });
+    expect(draftOf(looked())).toEqual({
+      ...{ base: 'main', checks: [], release: { how: 'never' }, names: 'free' },
+    });
   });
 
   it('has no release when none can be supposed', () => {
-    expect(draftOf(looked({}, { supposed: { base: 'main' } }))).toEqual({
-      base: 'main',
-      checks: [],
+    expect(draftOf(looked({}, { supposed: { base: 'main', names: 'free' } }))).toEqual({
+      ...{ base: 'main', checks: [], names: 'free' },
     });
   });
 
@@ -29,12 +30,19 @@ describe('the first draft', () => {
       way: 'rebase',
       checks: ['Lint', 'Gone'],
       release: { how: 'by hand' },
+      names: 'conventional',
     } as const;
     expect(draftOf(looked({}, { choices }))).toEqual({
       base: 'main',
       checks: ['Lint'],
       release: { how: 'by hand' },
+      names: 'conventional',
     });
+  });
+
+  it('proposes how things are called to who confirmed before it was asked', () => {
+    const choices = { base: 'main', checks: [], release: { how: 'never' } } as const;
+    expect(draftOf(looked({}, { choices })).names).toBe('free');
   });
 
   it('has no base when the one confirmed is gone', () => {
@@ -49,6 +57,7 @@ describe('the draft of a repository whose rules changed', () => {
     way: 'squash',
     checks: ['Lint'],
     release: { how: 'never' },
+    names: 'free',
   } as const;
   const { ways } = looked().facts;
   const release = {
@@ -63,12 +72,15 @@ describe('the draft of a repository whose rules changed', () => {
       base: 'main',
       way: 'squash',
       checks: ['Lint'],
+      names: 'free',
     });
     const now = looked(
       { ways: more },
       { choices, changes: [{ point: 'ways', before: ways, after: more }] },
     );
-    expect(draftOf(now)).toEqual({ base: 'main', checks: ['Lint'], release: { how: 'never' } });
+    expect(draftOf(now)).toEqual({
+      ...{ base: 'main', checks: ['Lint'], release: { how: 'never' }, names: 'free' },
+    });
   });
 
   it('keeps what was chosen since, unless they change once more', () => {
@@ -112,7 +124,7 @@ describe('the draft on another base', () => {
     const release = { how: 'by itself', workflow: 'a.yml' } as const;
     const now = on(
       { workflows: { told: true, value: [flow('a.yml')] } },
-      { base: 'main', release },
+      { base: 'main', release, names: 'free' },
     );
     expect(redraft(draftOf(before), before, now)).toMatchObject({ release });
   });

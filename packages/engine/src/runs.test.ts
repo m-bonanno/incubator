@@ -14,6 +14,7 @@ import {
   WHOLE,
   type Now,
 } from './fixtures/made-up-run.ts';
+import type { Given } from '../container/copies.ts';
 import { asked } from './fixtures/made-up-idea.ts';
 import { issueReply, repository } from './fixtures/made-up-github.ts';
 import { pretendBox } from './fixtures/pretend-box.ts';
@@ -54,7 +55,7 @@ afterEach(async () => {
     expect(opened.runs.isAtWork()).toBe(false);
   });
   vi.restoreAllMocks();
-  rmSync(dataDir, { recursive: true, force: true });
+  rmSync(dataDir, { recursive: true, force: true, maxRetries: 5 });
 });
 
 const run = () => opened.runs.state().runs[0];
@@ -75,6 +76,9 @@ const held = async (why: RunTrouble['why']) => {
 };
 const begun = () =>
   made.runs.flatMap(({ told }) => told.flatMap((one) => (one.do === 'begin' ? [one] : [])));
+/** Of the two tasks alone: the review and the text have sessions of their own. */
+const ofClaude = <Call extends readonly [string, ...unknown[]]>(calls: readonly Call[]) =>
+  calls.filter(([session]) => session === id());
 /** A check that ends when it is stopped, and not before. */
 const stays = (name: string) => {
   const real = made.box.issues.check.getMockImplementation();
@@ -96,7 +100,8 @@ describe('an issue that is done', () => {
     await until('ready');
     expect(steps()).toEqual([
       ...['copy green', 'packages green', 'lint green', 'test green', 'test green', 'fails green'],
-      ...['change green', 'lint green', 'test green'],
+      ...['change green', 'lint green', 'test green', 'review green', 'fails again not run'],
+      ...['lint green', 'test green', 'text green'],
     ]);
     expect(run()).toMatchObject({
       ...{ ...ISSUE, title: 'Made-up issue', name: 'acme/made-up-shop', base: 'main' },
@@ -116,10 +121,10 @@ describe('an issue that is done', () => {
     await begin();
     await until('ready');
     const { issues, fill } = made.box;
-    expect(fill).toHaveBeenCalledOnce();
+    expect(ofClaude(fill.mock.calls)).toHaveLength(1);
     const files = fill.mock.calls[0]?.[1];
-    expect(files).toMatchObject({ issue: id(), plan: { name: '12.PLAN.md' } });
-    const { text } = (files as { plan: { text: string } }).plan;
+    expect(files).toMatchObject({ issue: id(), plan: [{ name: '12.PLAN.md' }] });
+    const text = (files as Given).plan[0]?.text;
     expect(text).toContain('> Made-up issue\n>\n> Made-up text');
     expect(text).toContain('`npm run lint`, `npm run test` pass');
     const order = [issues.copy, issues.keep, issues.packages, issues.check, fill];
@@ -131,6 +136,8 @@ describe('an issue that is done', () => {
     expect(begun()).toMatchObject([
       { does: 'issue', model: 'sonnet', skill: RUN_SKILL, resume: false },
       { does: 'issue', resume: true },
+      { does: 'review', model: 'opus', skill: 'self-review', resume: false },
+      { does: 'text', model: 'sonnet', skill: 'handover', resume: false },
     ]);
   });
 
@@ -138,11 +145,13 @@ describe('an issue that is done', () => {
     claude.gives({ does: TEST }, { does: WHOLE });
     await begin();
     await until('ready');
-    expect(made.box.issues.read.mock.calls.map(([, , locked]) => locked)).toEqual([
+    expect(made.box.issues.read.mock.calls.slice(0, 2).map(([, , locked]) => locked)).toEqual([
       undefined,
       TEST.tree,
     ]);
-    expect(made.box.issues.put.mock.calls.map(([, tree]) => tree)).toEqual([TEST.tree, WHOLE.tree]);
+    expect(made.box.issues.put.mock.calls.map(([, tree]) => tree)).toEqual([
+      ...[TEST.tree, WHOLE.tree, WHOLE.tree],
+    ]);
   });
 
   it('has no process of Claude while the program tries what it did', async () => {
@@ -155,7 +164,7 @@ describe('an issue that is done', () => {
     });
     await begin();
     await until('ready');
-    expect(there).toEqual([0, 0]);
+    expect(there).toEqual([0, 0, 0]);
   });
 
   it('is in the journal with the fingerprint of its text, and never with the text', async () => {
@@ -178,7 +187,9 @@ describe('an issue that is done', () => {
     claude.red[WHOLE.tree] = ['lint'];
     await begin();
     await held('failed twice');
-    expect(run()?.steps.at(-2)).toMatchObject({ name: 'lint', is: 'red', printed: 'lint printed' });
+    expect(run()?.steps.find(({ is }) => is === 'red')).toMatchObject({
+      ...{ what: 'after', name: 'lint', printed: 'lint printed' },
+    });
     expect(readFileSync(join(dataDir, 'run.json'), 'utf8')).not.toContain('printed');
   });
 });
@@ -247,7 +258,7 @@ describe('before Claude does anything', () => {
     claude.gives({ does: TEST }, { does: WHOLE });
     await again();
     await until('ready');
-    expect(made.box.issues.takeAway).toHaveBeenCalledTimes(2);
+    expect(made.box.issues.takeAway.mock.calls.filter(([one]) => one === id())).toHaveLength(2);
   });
 
   it.each<[RunTrouble['why'], () => void]>([
@@ -370,7 +381,8 @@ describe('what Claude says', () => {
     expect(claude.heard[1]).toBe(
       'You asked:\n\nWho sees it?\n\nThe person answers:\n\n/all\n\nGo on with the same task.',
     );
-    expect(new Set(made.runs.map(({ what }) => what.session))).toEqual(new Set([id()]));
+    const sessions = made.runs.slice(0, 3).map(({ what }) => what.session);
+    expect(new Set(sessions)).toEqual(new Set([id()]));
     await expect(opened.runs.answer(answer)).rejects.toThrow('moved on');
   });
 
@@ -431,7 +443,7 @@ describe('what Claude says', () => {
     await opened.runs.answer({ run: id(), question: question.id, text: 'All' });
     await until('ready');
     expect(claude.heard[2]).toMatch(new RegExp(`^${FIRST}\n\nYou asked:`));
-    expect(made.box.fill).toHaveBeenCalledOnce();
+    expect(ofClaude(made.box.fill.mock.calls)).toHaveLength(1);
     expect(begun().map((one) => one.resume)).toContain(false);
   });
 
@@ -515,7 +527,7 @@ describe('a pause', () => {
     claude.gives({ does: TEST }, { does: WHOLE });
     await again();
     await until('ready');
-    expect(steps()?.filter((step) => !step.endsWith(' green'))).toEqual([]);
+    expect(steps()?.filter((step) => !step.endsWith(' green'))).toEqual(['fails again not run']);
   });
 
   it('is a pause also among the packages', async () => {
@@ -636,7 +648,7 @@ describe('what an issue rests on', () => {
   };
   const OTHERS: [string, () => unknown][] = [
     ['text', toOther],
-    ['base', () => opened.has({ profile: { choices: { base: 'develop' } } })],
+    ['base', () => opened.has({ profile: { choices: { base: 'develop', names: 'free' } } })],
     ['checks', () => opened.has({ ownChecks: ['test'] })],
   ];
 
@@ -711,7 +723,10 @@ describe('what an issue rests on', () => {
     claude.red[''] = ['lint'];
     await begin();
     await held('not green before');
-    opened.has({ ownChecks: ['test'], profile: { choices: { base: 'develop' } } });
+    opened.has({
+      ownChecks: ['test'],
+      profile: { choices: { base: 'develop', names: 'free' } },
+    });
     gh.says({
       ...onGitHub(),
       ...repository({ id: 7, name: 'acme/made-up-shop', branches: { main: {}, develop: {} } }),
@@ -896,7 +911,7 @@ describe('a stop', () => {
     await opened.runs.begin({ ...ISSUE, from: 'there' });
     await until('ready');
     expect(id()).toBe(was);
-    expect(made.box.fill).toHaveBeenCalledOnce();
+    expect(ofClaude(made.box.fill.mock.calls)).toHaveLength(1);
     expect(claude.heard[1]).toMatch(/^You were interrupted/);
     expect(opened.journal.memory().decisions()).toHaveLength(2);
   });
@@ -911,7 +926,7 @@ describe('a stop', () => {
     expect(opened.runs.state().runs).toHaveLength(1);
     expect(id()).not.toBe(was);
     await waitFor(() => {
-      expect(made.box.forget.mock.calls).toEqual([[was]]);
+      expect(made.box.forget).toHaveBeenCalledWith(was);
       expect(made.box.issues.takeAway).toHaveBeenCalledWith(was);
     });
   });
@@ -923,7 +938,7 @@ describe('a stop', () => {
         gh.says(onGitHub({ body: 'Another text' }));
       },
     ],
-    ['base', () => opened.has({ profile: { choices: { base: 'develop' } } })],
+    ['base', () => opened.has({ profile: { choices: { base: 'develop', names: 'free' } } })],
     ['checks', () => opened.has({ ownChecks: ['test'] })],
   ])('cannot go on from there with another: %s', async (of, arrange) => {
     await stopped();
@@ -1058,7 +1073,7 @@ describe('the next start of the program', () => {
     await opened.close();
     made = pretendBox();
     claude = pretendWork(made);
-    made.box.issues.left.mockResolvedValue([was, 'left']);
+    made.box.issues.left.mockResolvedValue([was, ISSUE_LEFT]);
     opened = await openRuns({ dataDir, made, gh });
     await opened.sessions.look();
     await held('interrupted');
@@ -1067,9 +1082,9 @@ describe('the next start of the program', () => {
     expect(run()?.isOld).toBe(true);
     expect(steps()).toContain('fails green');
     await waitFor(() => {
-      expect(made.box.issues.takeAway.mock.calls).toEqual([['left']]);
-      // The copy of Claude too: nobody else can reach it.
-      expect(made.box.forget.mock.calls).toEqual([['left']]);
+      expect(made.box.issues.takeAway.mock.calls).toEqual([[ISSUE_LEFT]]);
+      // The copies of Claude too, by how their names begin: nobody else can reach them.
+      expect(made.box.forgetAll.mock.calls).toEqual([[ISSUE_LEFT.slice(0, 24)]]);
     });
     expect(run()?.isOld).toBe(true);
     expect(made.runs).toEqual([]);
@@ -1077,7 +1092,7 @@ describe('the next start of the program', () => {
     await again();
     await until('ready');
     expect(id()).toBe(was);
-    expect(made.box.fill).not.toHaveBeenCalled();
+    expect(ofClaude(made.box.fill.mock.calls)).toEqual([]);
     expect(made.box.issues.packages).not.toHaveBeenCalled();
     expect(claude.heard).toEqual([expect.stringMatching(/^You were interrupted[^]*1\.2$/)]);
   });
@@ -1093,7 +1108,7 @@ describe('the next start of the program', () => {
     // What is there can be of the works that the file tells.
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(made.box.issues.takeAway).not.toHaveBeenCalled();
-    expect(made.box.forget).not.toHaveBeenCalled();
+    expect(made.box.forgetAll).not.toHaveBeenCalled();
     expect(opened.runs.state()).toEqual({
       ...{ runs: [], unreadableRun: join(dataDir, 'run.json') },
     });

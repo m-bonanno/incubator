@@ -2,6 +2,7 @@ import type {
   Facts,
   FailureKind,
   JournalState,
+  Names,
   NotYet,
   Origin,
   Refused,
@@ -236,6 +237,8 @@ export const english = {
     'no environment': 'The closed environment is not ready: make it first, on this page.',
     'already trying':
       'The checks of a repository are already running: wait for them to end, or stop them.',
+    'no names':
+      'The profile of this repository does not say how branches and PRs are called. You choose it once.',
     'no checks':
       'Nobody has confirmed yet which checks of this repository run here. Without them I could not see that the work is good.',
     'no test':
@@ -325,6 +328,15 @@ export const english = {
       released: 'There are tags or releases already.',
       none: 'No sign of a release.',
     },
+    names: 'How branches and PRs are called',
+    namesAre: {
+      conventional: 'With the type in front',
+      free: 'With no rule',
+    } satisfies Each<Names>,
+    namesLike: {
+      conventional: 'A PR is “fix: round the total”, and its branch “fix/12-round-the-total”.',
+      free: 'A PR is “Round the total”, and its branch “12-round-the-total”.',
+    } satisfies Each<Names>,
     otherChecks: 'Other checks',
     checksThatCount: 'Checks that count',
     checksCount: 'They count like those of GitHub.',

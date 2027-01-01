@@ -186,8 +186,8 @@ describe('the copies of an issue', () => {
   });
 
   it('go to Claude by one that is found again and ended, when the program was killed', async () => {
-    const plan = { name: '12.PLAN.md', text: 'made-up plan' };
-    expect(await issue().hand(id(1), id(2), plan)).toBe(true);
+    const plan = [{ name: '12.PLAN.md', text: 'made-up plan' }];
+    expect(await issue().hand(id(1), id(2), { plan })).toBe(true);
     const { args } = { args: calls().at(-1) ?? [] };
     expect(args.join(' ')).toContain(
       `--name made-up-issue-${id(1)} -l monster-oven.issues=made-up`,

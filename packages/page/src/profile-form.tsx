@@ -8,6 +8,7 @@ import {
   type Draft,
   type Facts,
   type Looked,
+  type Names,
   type Origin,
   type Release,
   type RequiredCheck,
@@ -303,6 +304,39 @@ function ReleaseRow(props: ProfileFormProps) {
   );
 }
 
+function NamesRow(props: ProfileFormProps) {
+  const { looked, draft, onDraft } = props;
+  const { form } = useWords();
+  const items = entriesOf(form.namesAre, ['conventional', 'free']);
+  const { names } = draft;
+  const confirmed = confirmedOf(props)?.names;
+  return (
+    <Row
+      name={form.names}
+      origin={originOf(names, confirmed ? undefined : looked.supposed.names, confirmed)}
+      line={names && form.namesLike[names]}
+    >
+      {(nameId) => (
+        <Select
+          aria-labelledby={nameId}
+          placeholder={form.pick}
+          items={items}
+          value={names ?? null}
+          onValueChange={(chosen) => {
+            onDraft({ ...draft, names: chosen as Names });
+          }}
+        >
+          {items.map(({ value, label }) => (
+            <Select.Option key={value} value={value}>
+              {label}
+            </Select.Option>
+          ))}
+        </Select>
+      )}
+    </Row>
+  );
+}
+
 function ChecksRow(props: ProfileFormProps) {
   const { looked, draft, onDraft } = props;
   const { form } = useWords();
@@ -567,6 +601,7 @@ export function ProfileForm(props: ProfileFormProps) {
           <BaseRow {...props} />
           {known && facts.ways.list.length > 1 && <WayRow {...props} />}
           {known && <ReleaseRow {...props} />}
+          {known && <NamesRow {...props} />}
           {known && <ChecksRow {...props} />}
           {own && <OwnRow {...own} />}
         </Group>

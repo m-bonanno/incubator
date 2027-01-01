@@ -151,6 +151,41 @@ it('has the files of the repository that are in such a folder as the change has 
   expect(existsSync(join(checked, name))).toBe(false);
 });
 
+it('gives a change with a git of its own, in which there is nothing but before and after', () => {
+  write(mine, { 'src/a.ts': 'changed\n', 'src/a.test.ts': 'new\n' });
+  const { tree } = copies.read(mine);
+  const other = join(folder, 'other');
+  copies.hand(other, tree);
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: other }).toString().trim();
+  expect(git('branch', '--format=%(refname:short)').split('\n')).toEqual(['base', 'change']);
+  expect(git('status', '--porcelain')).toBe('');
+  expect(git('branch', '--show-current')).toBe('change');
+  expect(git('diff', '--name-only', 'base', 'change').split('\n')).toEqual([
+    ...['src/a.test.ts', 'src/a.ts'],
+  ]);
+  expect(git('log', '--format=%an %ae %s', 'change').split('\n')).toEqual([
+    'program program@localhost The change',
+    'program program@localhost The files as they were',
+  ]);
+  expect(git('remote')).toBe('');
+  expect(read(other, 'node_modules/p/index.js')).toBe('a package\n');
+  // What its git says is not believed when it is read again.
+  expect(copies.read(other).tree).toBe(tree);
+});
+
+it('makes the files as they came with the tests alone of a change', () => {
+  write(mine, { 'src/a.ts': 'changed\n', 'src/a.test.ts': 'new\n', 'src/c.test.ts': 'c\n' });
+  rmSync(join(mine, 'src/b.ts'));
+  const { tree } = copies.read(mine);
+  const only = copies.only(tree, ['src/a.test.ts', 'src/b.ts']);
+  copies.put(only);
+  expect([read(checked, 'src/a.ts'), read(checked, 'src/a.test.ts')]).toEqual([
+    ...['one\ntwo\nthree\n', 'new\n'],
+  ]);
+  const left = ['src/b.ts', 'src/c.test.ts'].filter((name) => existsSync(join(checked, name)));
+  expect(left).toEqual([]);
+});
+
 it('leaves the files that are locked as they were seen', () => {
   write(mine, { 'src/a.test.ts': 'fails\n' });
   const { tree } = copies.read(mine);

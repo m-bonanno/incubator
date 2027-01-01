@@ -60,3 +60,28 @@ it('hears why Claude gives an issue up, with few words', () => {
     said,
   ]);
 });
+
+const finding = { where: 'a.ts:1', what: 'Made up', serious: true, is: 'left', why: 'Made up' };
+const reviewed = (...findings: object[]) => ({
+  is: 'reviewed',
+  review: { findings, notTried: '' },
+});
+const wrote = (more: object = {}) => ({
+  is: 'wrote',
+  written: { title: 'Made up', body: 'Made up', language: 'it', ...more },
+});
+
+it('hears what a review found and the text of a pull request', () => {
+  const good = [reviewed(), reviewed(finding), wrote()];
+  const bad = [
+    reviewed({ ...finding, is: 'made up' }),
+    reviewed({ ...finding, serious: 'no' }),
+    reviewed({ ...finding, what: 'x'.repeat(10_000) }),
+    reviewed(...Array<object>(31).fill(finding)),
+    wrote({ title: '' }),
+    wrote({ title: 'x'.repeat(201) }),
+    wrote({ body: 'x'.repeat(20_001) }),
+    wrote({ language: 'made up' }),
+  ];
+  expect(heard([...good, ...bad].map((one) => `${JSON.stringify(one)}\n`).join(''))).toEqual(good);
+});
