@@ -24,7 +24,7 @@ export function Step({
           {above}
         </Text>
       )}
-      <Title size="4" ref={heading} render={<h2 tabIndex={-1} />}>
+      <Title size="4" trim="both" trimType="cap text" ref={heading} render={<h2 tabIndex={-1} />}>
         {title}
       </Title>
       {children}

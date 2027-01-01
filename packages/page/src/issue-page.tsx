@@ -24,6 +24,7 @@ import type { Answer } from './ask.ts';
 import { nameOf } from './cards.tsx';
 import type { Issue } from './issue-lists.tsx';
 import { useWords } from './languages/speak.tsx';
+import { Named } from './named.tsx';
 import { before, keyOf, visible } from './next-order.ts';
 import { WholePage } from './whole-page.tsx';
 import { problem as wordsOf, type Problem } from './words.ts';
@@ -109,20 +110,24 @@ function Chosen({
           </Text>
         )}
         {others.length > 0 && (
-          <Select
-            label={say.placeLabel}
-            items={places}
-            value={after ? keyOf(after) : FIRST}
-            onValueChange={(value) => {
-              setPicked(value ?? undefined);
-            }}
-          >
-            {places.map(({ value, label }) => (
-              <Select.Option key={value} value={value}>
-                {label}
-              </Select.Option>
-            ))}
-          </Select>
+          <Named name={say.placeLabel}>
+            {(nameId) => (
+              <Select
+                aria-labelledby={nameId}
+                items={places}
+                value={after ? keyOf(after) : FIRST}
+                onValueChange={(value) => {
+                  setPicked(value ?? undefined);
+                }}
+              >
+                {places.map(({ value, label }) => (
+                  <Select.Option key={value} value={value}>
+                    {label}
+                  </Select.Option>
+                ))}
+              </Select>
+            )}
+          </Named>
         )}
         {problem && <Text render={<p role="alert" />}>{wordsOf(words, problem)}</Text>}
         <Stack direction="row">

@@ -282,3 +282,17 @@ After seeing another software factory that already goes from a request to the me
 160. **While the journal cannot be used, what comes next cannot be changed.** It is a yes, like those that the journal will hold.
 161. **Each of the two lists of the station shows two cards, and the rest in a panel.** Three, as before, pushed the stations below out of the window.
 162. **A repository that is taken off takes its issues out of "next", and the question before it says how many.** Added again, it starts with none there. Recommended: a yes to an old text should not come back by itself.
+
+## The stations say only what is true, 1 January 2027
+
+Recommended answers of [issue 77](https://github.com/m-bonanno/monster-oven/issues/77), taken while the owner was away. They have still to see them.
+
+200. **A PR is in "Your OK" when its checks are green and nothing is missing but the person.** So is one with no required check, which the page says. Any other stays in Checks, and says what it waits for.
+201. **A PR that misses the approval of someone else is in "Your OK" only when the person is an administrator of the repository**, with what is missing beside it. GitHub does not tell who may go past its rules, so the page says "if the rules allow it", and never that the merge will pass.
+202. **A PR that waits for an approval which the person can give is in "Your OK".** The person's own PR is not: nobody approves their own.
+203. **Until the app can merge ([issue 18](https://github.com/m-bonanno/monster-oven/issues/18)), the card in "Your OK" has a link to GitHub**, and no button that looks like a merge.
+204. **A station that is not built says "Questa parte non c'è ancora"**, on the first page too. "Nothing here" is only for one that was read and is empty.
+205. **A value of a confirmed profile says "Confermato".** One that is not confirmed yet says "Proposto", in place of "Supposto", or "Scegli tu".
+206. **A rule of GitHub that is not handled is told in plain words, with GitHub's name for it beside.** One that is not known says so, and still gives the name.
+207. **When the saved profiles cannot be read, the page says to put back a copy, or to take the file away and add the repositories again**, and what is lost by that. It never takes the file away by itself.
+208. **The label of a field starts at the edge of the field.** It is made of ViraUI's texts, as the names in the profile were already, because ViraUI's own label is set in by half a corner. None of its styles is changed.

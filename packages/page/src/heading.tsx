@@ -108,7 +108,14 @@ export function Heading({
       render={<header />}
     >
       <Stack rowGap="m" minWidth="0">
-        <Title size="3" wrap="balance" ref={title} render={<h1 tabIndex={-1} />}>
+        <Title
+          size="3"
+          wrap="balance"
+          trim="both"
+          trimType="cap text"
+          ref={title}
+          render={<h1 tabIndex={-1} />}
+        >
           {all || !one ? page.allTitle : names.get(one.id)}
         </Title>
         <Stack direction="row" columnGap="m" rowGap="s" vAlign="safe center" wrap>

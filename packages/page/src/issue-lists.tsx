@@ -56,7 +56,13 @@ function Part({
 }) {
   return (
     <Stack rowGap="s">
-      <Title size="6" {...(heading && { ref: heading })} render={<h3 tabIndex={-1} />}>
+      <Title
+        size="6"
+        trim="both"
+        trimType="cap text"
+        {...(heading && { ref: heading })}
+        render={<h3 tabIndex={-1} />}
+      >
         {title}
       </Title>
       {children}

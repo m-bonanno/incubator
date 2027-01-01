@@ -59,6 +59,8 @@ function Card({
               size="s"
               weight="semibold"
               lineHeight="m"
+              trim="both"
+              trimType="cap text"
               render={<a href={url} target="_blank" rel="noreferrer" data-no-link-style />}
             >
               {title}

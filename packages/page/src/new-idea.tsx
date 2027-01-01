@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import type { EnvironmentAct } from './ask.ts';
 import { Environment } from './environment.tsx';
 import { useWords } from './languages/speak.tsx';
+import { Named } from './named.tsx';
 import { OwnWords } from './own-words.tsx';
 import { WholePage } from './whole-page.tsx';
 import { problem as wordsOf, type Problem } from './words.ts';
@@ -74,21 +75,25 @@ export function NewIdea({
     <WholePage title={idea.new} sentence={idea.newSentence} onBack={onBack}>
       <Stack rowGap="l">
         <Environment environment={environment} onAct={onEnvironment} />
-        <Select
-          label={page.repository}
-          placeholder={idea.pick}
-          items={repositories.map((one) => ({ value: String(one.id), label: nameOf(one) }))}
-          value={repository === undefined ? null : String(repository)}
-          onValueChange={(value) => {
-            onDraft({ ...draft, repository: value === null ? undefined : Number(value) });
-          }}
-        >
-          {repositories.map((one) => (
-            <Select.Option key={one.id} value={String(one.id)} disabled={isToConfirm(one)}>
-              {nameOf(one)}
-            </Select.Option>
-          ))}
-        </Select>
+        <Named name={page.repository}>
+          {(nameId) => (
+            <Select
+              aria-labelledby={nameId}
+              placeholder={idea.pick}
+              items={repositories.map((one) => ({ value: String(one.id), label: nameOf(one) }))}
+              value={repository === undefined ? null : String(repository)}
+              onValueChange={(value) => {
+                onDraft({ ...draft, repository: value === null ? undefined : Number(value) });
+              }}
+            >
+              {repositories.map((one) => (
+                <Select.Option key={one.id} value={String(one.id)} disabled={isToConfirm(one)}>
+                  {nameOf(one)}
+                </Select.Option>
+              ))}
+            </Select>
+          )}
+        </Named>
         <OwnWords
           label={idea.yours}
           rows={7}

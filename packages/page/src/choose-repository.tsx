@@ -1,6 +1,7 @@
 import type { Offered } from '@monster-oven/core';
 import { Button, Combobox, Stack, Text } from '@viraui/react';
 import { useWords } from './languages/speak.tsx';
+import { Named } from './named.tsx';
 import { WholePage } from './whole-page.tsx';
 import { lineOf, problem as wordsOf, type Problem } from './words.ts';
 
@@ -20,29 +21,32 @@ function Choice({
   const words = useWords();
   const { choose, page } = words;
   return (
-    <Combobox
-      label={page.repository}
-      description={choose.how}
-      items={repositories}
-      itemToStringLabel={({ name }: Offered) => name}
-      autoHighlight
-      value={null}
-      onValueChange={(one: Offered | null) => {
-        if (one) onChoose(one);
-      }}
-    >
-      <Combobox.Input placeholder={choose.search} />
-      <Combobox.Popup>
-        <Combobox.Empty>{choose.noMatch}</Combobox.Empty>
-        <Combobox.List>
-          {(one: Offered) => (
-            <Combobox.Item key={one.id} value={one} disabled={one.whyNot !== undefined}>
-              {lineOf(words, one)}
-            </Combobox.Item>
-          )}
-        </Combobox.List>
-      </Combobox.Popup>
-    </Combobox>
+    <Named name={page.repository} description={choose.how}>
+      {(nameId, helpId) => (
+        <Combobox
+          aria-labelledby={nameId}
+          items={repositories}
+          itemToStringLabel={({ name }: Offered) => name}
+          autoHighlight
+          value={null}
+          onValueChange={(one: Offered | null) => {
+            if (one) onChoose(one);
+          }}
+        >
+          <Combobox.Input placeholder={choose.search} aria-describedby={helpId} />
+          <Combobox.Popup>
+            <Combobox.Empty>{choose.noMatch}</Combobox.Empty>
+            <Combobox.List>
+              {(one: Offered) => (
+                <Combobox.Item key={one.id} value={one} disabled={one.whyNot !== undefined}>
+                  {lineOf(words, one)}
+                </Combobox.Item>
+              )}
+            </Combobox.List>
+          </Combobox.Popup>
+        </Combobox>
+      )}
+    </Named>
   );
 }
 
