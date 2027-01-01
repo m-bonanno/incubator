@@ -65,7 +65,7 @@ beforeEach(() => {
   github = pretendGitHub();
   added = some(3);
   rules.mockReset().mockResolvedValue({});
-  merged.mockReset().mockResolvedValue({ list: [], rate: undefined });
+  merged.mockReset().mockResolvedValue({ list: [], versions: {}, rate: undefined });
   reading = createReading(github, () => added, rules, noWatch, merged);
 });
 afterEach(() => {
@@ -242,7 +242,7 @@ describe('what was merged', () => {
     const late = (list: readonly ReadMerged[]) =>
       merged.mockImplementation(async () => {
         await new Promise((resolve) => setTimeout(resolve, 500));
-        return { list, rate: undefined };
+        return { list, versions: {}, rate: undefined };
       });
     added = some(1);
     late([]);
@@ -261,7 +261,7 @@ describe('what was merged', () => {
   });
 
   it('is read with what is open, and stays when a read fails', async () => {
-    merged.mockResolvedValue({ list: [one], rate: undefined });
+    merged.mockResolvedValue({ list: [one], versions: {}, rate: undefined });
     reading.start();
     await pass(4_000);
     expect(reading.of(1)).toMatchObject({ open: { readAt: START + 1_000 }, merged: [one] });
@@ -269,7 +269,7 @@ describe('what was merged', () => {
     await pass(MINUTE);
     expect(reading.of(1)).toMatchObject({ merged: [one], failure: { kind: 'unexpected' } });
     expect(readAt(1)).toBe(START + MINUTE + 1_000);
-    merged.mockResolvedValue({ list: [], rate: undefined });
+    merged.mockResolvedValue({ list: [], versions: {}, rate: undefined });
     await pass(MINUTE);
     expect(reading.of(1)).toMatchObject({ merged: [] });
     expect(reading.of(1)).not.toHaveProperty('failure');
@@ -278,7 +278,7 @@ describe('what was merged', () => {
   it('makes the pauses longer by what it costs', async () => {
     added = some(40);
     const rate = { cost: 2, remaining: LIMIT, limit: LIMIT, resetsAt: START + HOUR };
-    merged.mockResolvedValue({ list: [], rate });
+    merged.mockResolvedValue({ list: [], versions: {}, rate });
     reading.start();
     await pass(3 * HOUR);
     const last = github.asked.filter(({ at }) => at >= START + 2 * HOUR);

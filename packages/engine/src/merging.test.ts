@@ -247,6 +247,7 @@ describe('the press of the person', () => {
   let merges: ReturnType<typeof createMerges>;
   const readSoon = vi.fn();
   const pull = { ...listedPull, commit: COMMIT, title: 'made up', headline: 'feat: made up (#12)' };
+  const toRead = { body: 'Made-up text', files: 2, changedAt: 5, closing: [] };
   const pressed = { repository: 7, number: 12, commit: COMMIT, round: false };
   const last = () => merges.state().merges[0];
 
@@ -264,7 +265,12 @@ describe('the press of the person', () => {
         readSoon,
         pullNow: () =>
           Promise.resolve({
-            ...{ pull, press: now, profile: { facts: { ways: { list: [] } }, choices } },
+            ...{
+              pull: { ...pull, ...toRead },
+              required: ['Tests'],
+              press: now,
+              profile: { facts: { ways: { list: [] } }, choices },
+            },
             facts: { releaseFiles: ['.releaserc.json'] },
           } as unknown as PullNow),
       },
@@ -279,7 +285,10 @@ describe('the press of the person', () => {
 
   it('merges, and says so until the list of GitHub does', async () => {
     await merges.merge(pressed);
-    expect(last()).toEqual({ repository: 7, number: 12, commit: COMMIT, is: 'merging' });
+    expect(last()).toEqual({
+      ...{ repository: 7, number: 12, commit: COMMIT, is: 'merging' },
+      since: expect.any(Number) as number,
+    });
     await waitFor(() => {
       expect(last()).toEqual({ repository: 7, number: 12, commit: COMMIT, is: 'merged' });
     });
@@ -338,6 +347,7 @@ describe('the press of the person', () => {
     const shown = { number: 12, title: 'made up', commit: COMMIT };
     expect(await merges.look(pressed)).toEqual({
       ...{ pull: shown, way: 'squash', round: false, comesOut: 'version' },
+      ...{ toRead, required: ['Tests'] },
     });
     now = { ...now, waits: 'your ok, with no approval' };
     expect(await merges.look(pressed)).toMatchObject({ round: true });

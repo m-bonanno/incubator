@@ -1,4 +1,4 @@
-import type { Failure, FailureKind } from '@monster-oven/core';
+import type { Failure, FailureKind, LastVersions } from '@monster-oven/core';
 import { GhFailure, type Gh } from './gh.ts';
 import type { Watch } from './next.ts';
 import type { Rate, Spent } from './rate.ts';
@@ -22,6 +22,7 @@ const OF_ONE: ReadonlySet<FailureKind> = new Set(['not found', 'unexpected']);
 export interface Known {
   readonly open?: ReadOpen & { readonly readAt: number };
   readonly merged?: readonly ReadMerged[];
+  readonly versions?: LastVersions;
   readonly failure?: Failure;
   /** Its rules could not be read again: they can have changed. */
   readonly rulesNotRead?: true;
@@ -70,6 +71,7 @@ export function createReading<T extends Ids>(
   watch: Pick<Watch, 'ask'>,
   readMerged: (one: T) => Promise<{
     readonly list: readonly ReadMerged[];
+    readonly versions: LastVersions;
     readonly rate: Rate | undefined;
   }>,
 ): Reading {
@@ -135,7 +137,7 @@ export function createReading<T extends Ids>(
       try {
         const merged = await readMerged(one);
         cost = merged.rate?.cost ?? 0;
-        known.set(id, { open, merged: merged.list });
+        known.set(id, { open, merged: merged.list, versions: merged.versions });
       } catch (error) {
         known.set(id, { ...known.get(id), open });
         throw error;

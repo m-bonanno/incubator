@@ -568,7 +568,8 @@ describe('a profile that changes on GitHub', () => {
     await vi.advanceTimersByTimeAsync(5 * MINUTE);
     expect(first(repositories)).not.toHaveProperty('changes');
 
-    // What it costs, for the docs: what is open and what was merged are a query each, and the rules take one and four other calls each time.
+    // What it costs, for the docs: what is open and what was merged are a query each, and the
+    // rules take one and four other calls each time.
     gh.ask.mockClear();
     await vi.advanceTimersByTimeAsync(60 * MINUTE);
     const names = gh.ask.mock.calls.map(([{ name }]) => name);
@@ -785,10 +786,11 @@ describe('one pull request, asked for now', () => {
   it('has its last commit, and waits for the person when it is green', async () => {
     const repositories = await withShop();
     says({});
-    const { press, pull, profile } = await repositories.pullNow(7, 12);
+    const { press, pull, profile, required } = await repositories.pullNow(7, 12);
     expect(press).toEqual({ is: 'open', commit, waits: 'your ok', isToConfirm: false });
     expect(pull).toMatchObject({ commit, state: { is: 'green' }, headline: 'made up (#12)' });
     expect(profile.choices.way).toBe('squash');
+    expect(required).toEqual(['Build', 'Lint']);
   });
 
   it('counts the checks of GitHub and those of the profile', async () => {
@@ -859,4 +861,8 @@ it('says what became of those that were merged, by the workflow of the profile',
     ],
   ]);
   expect(all[2]?.release).toMatchObject({ version: { name: 'v1.0.0-beta.1' } });
+  expect(all[2]).toMatchObject({ author: 'made-up-person' });
+  expect(repositories.state().repositories[0]?.versions).toMatchObject({
+    beta: { name: 'v1.0.0-beta.1' },
+  });
 });

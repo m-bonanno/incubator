@@ -260,6 +260,7 @@ export function createMerges(options: {
 }): Merges {
   const { repositories, journal, acts, merging } = options;
   const decisions = () => journal.memory().decisions();
+  const pressedAt = new Map<string, number>();
   merging.now = (repository, number) => repositories.pullNow(repository, number);
   merging.commitOf = (id) => decisions().find(({ decision }) => decision === id)?.commit;
   merging.onMerged = (repository) => {
@@ -270,7 +271,7 @@ export function createMerges(options: {
     repositories.state().repositories.some(({ id }) => id === repository);
 
   /** Decided and not begun, or begun and with no end known. */
-  function underWay(): readonly { readonly on: Thing; readonly commit: string }[] {
+  function underWay() {
     const open = new Set(
       journal
         .memory()
@@ -279,7 +280,7 @@ export function createMerges(options: {
     );
     return decisions().flatMap(({ decision, on, commit }) =>
       commit !== undefined && (open.has(decision) || merging.presses.has(decision)) && isListed(on)
-        ? [{ on, commit }]
+        ? [{ on, commit, since: pressedAt.get(decision) }]
         : [],
     );
   }
@@ -299,10 +300,11 @@ export function createMerges(options: {
       .find((name) => name !== undefined);
 
   function states(): readonly MergeState[] {
-    const now = underWay().map(({ on, commit }): MergeState => {
+    const now = underWay().map(({ on, commit, since }): MergeState => {
       const unanswered = merging.unanswered.get(thingKey(on));
       return {
         ...{ repository: on.repository, number: Number(on.id), commit, is: 'merging' },
+        ...(since !== undefined && { since }),
         ...(unanswered && { unanswered }),
       };
     });
@@ -326,13 +328,15 @@ export function createMerges(options: {
     state: () => ({ merges: states() }),
 
     async look({ repository, number }) {
-      const { pull, press, profile, facts } = await repositories.pullNow(repository, number);
-      const { headline, ...shown } = pull;
+      const { pull, press, profile, facts, required } = await repositories.pullNow(
+        ...[repository, number],
+      );
+      const { headline, body, files, changedAt, closing, ...shown } = pull;
       const way = wayOf(profile);
       const round = goesRound(press);
       const whyNot = whyNotMerge(press, { commit: press.commit, round });
       return {
-        ...{ pull: shown, round },
+        ...{ pull: shown, toRead: { body, files, changedAt, closing }, required, round },
         ...(way ? { way } : {}),
         comesOut: comesOut(profile.choices.release, {
           releaseFiles: facts.releaseFiles,
@@ -357,6 +361,7 @@ export function createMerges(options: {
         merging.presses.delete(decision);
         throw new Refusal('not written');
       }
+      pressedAt.set(decision, Date.now());
       return Promise.resolve();
     },
   };

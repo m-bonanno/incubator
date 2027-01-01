@@ -6,7 +6,7 @@ import type { JournalState } from './journal.ts';
 import type { MergeState } from './merging.ts';
 import type { IssueRef, NextIssue, OpenIssue } from './next.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
-import type { ReleaseState } from './release.ts';
+import type { ReleaseState, Version } from './release.ts';
 import type { RunState, WhyNotStart } from './run.ts';
 import type { Closed } from './session.ts';
 import type { CutTrial, Trial } from './trial.ts';
@@ -15,6 +15,8 @@ import type { WaitsFor } from './waits.ts';
 export interface OpenPull extends OpenIssue {
   /** Not there when the account was deleted. */
   readonly author?: string;
+  /** Of the account that is signed in to `gh`. */
+  readonly mine?: true;
   /** The last one of its branch. Not there when GitHub did not give it. */
   readonly commit?: string;
   readonly draft: boolean;
@@ -41,10 +43,16 @@ export interface Open {
 }
 
 /** One that was merged into the base branch of the profile. */
-export interface MergedPull extends OpenIssue {
+export interface MergedPull extends OpenIssue, Pick<OpenPull, 'author' | 'mine'> {
   /** When, in milliseconds. */
   readonly at: number;
   readonly release: ReleaseState;
+}
+
+/** The last that came out. A beta only when it is newer than the one for everybody. */
+export interface LastVersions {
+  readonly all?: Version;
+  readonly beta?: Version;
 }
 
 export interface RepositoryState {
@@ -61,6 +69,8 @@ export interface RepositoryState {
   readonly open?: Open;
   /** The last ones that were merged, the newest first. Not there until they were read once. */
   readonly merged?: readonly MergedPull[];
+  /** Not there until they were read. */
+  readonly versions?: LastVersions;
   /** Why the last read of this repository failed. What was read before stays. */
   readonly failure?: Failure;
 }

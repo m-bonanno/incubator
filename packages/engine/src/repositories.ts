@@ -17,6 +17,7 @@ import {
   type Offered,
   type Open,
   type OpenPull,
+  type PullText,
   type Profile,
   type Refused,
   type RepositoryState,
@@ -50,10 +51,12 @@ export interface Confirmed {
 
 /** One pull request and the rules of its repository, as GitHub has them now. */
 export interface PullNow {
-  readonly pull: OpenPull & Pick<OnePull, 'commit' | 'headline'>;
+  readonly pull: OpenPull & PullText & Pick<OnePull, 'commit' | 'headline'>;
   readonly press: ToPress;
   readonly profile: Profile;
   readonly facts: Facts;
+  /** The names of the checks that count. */
+  readonly required: readonly string[];
 }
 
 export interface Repositories {
@@ -126,8 +129,8 @@ const mergedOf = (
   list: readonly ReadMerged[],
   { choices: { release } }: Profile,
 ): readonly MergedPull[] =>
-  list.map(({ number, title, url, at, version, runs, whole }) => ({
-    ...{ number, title, url, at },
+  list.map(({ version, runs, whole, commit: _, ...pull }) => ({
+    ...pull,
     release: releaseOf(release, {
       ...{ version, whole },
       run: runs.find(({ path }) => release.how === 'by itself' && path === release.workflow),
@@ -240,7 +243,7 @@ export async function createRepositories(options: {
 
   function stateOf(one: Kept): RepositoryState {
     const { id, name, profile, ownChecks } = one;
-    const { open, merged, failure, rulesNotRead } = reading.of(id);
+    const { open, merged, versions, failure, rulesNotRead } = reading.of(id);
     return {
       id,
       name: open?.name ?? name,
@@ -250,6 +253,7 @@ export async function createRepositories(options: {
       ...(rulesNotRead ? { rulesNotRead } : {}),
       ...(open ? { open: openOf(open, one, latest.get(id)?.mayGoRound) } : {}),
       ...(merged ? { merged: mergedOf(merged, profile) } : {}),
+      ...(versions ? { versions } : {}),
       ...(failure ? { failure } : {}),
     };
   }
@@ -297,6 +301,7 @@ export async function createRepositories(options: {
         press: { is, commit, waits, isToConfirm: isToConfirm(changesOf(one)) },
         profile: one.profile,
         facts: one.now ?? one.profile.facts,
+        required: requiredOf(one.profile, one.now).list.map(({ name }) => name),
       };
     },
 

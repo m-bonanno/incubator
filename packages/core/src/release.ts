@@ -30,7 +30,12 @@ export function supposeRelease(facts: Facts): Release | undefined {
 export interface Version {
   readonly name: string;
   readonly url: string;
+  /** When it came out, in milliseconds. Not there when the tag has no release. */
+  readonly at?: number;
 }
+
+/** As semantic versions have it: only those who ask for it get it. */
+export const isBeta = (name: string): boolean => name.includes('-');
 
 /** What GitHub tells of the release of one commit. */
 export interface ToldRelease {
@@ -38,23 +43,35 @@ export interface ToldRelease {
   readonly version?: Version | undefined;
   /** The one that the merge started, of the workflow in the profile. */
   readonly run?:
-    { readonly is: 'running' | 'ended' | 'failed' | 'cancelled'; readonly url: string } | undefined;
+    | {
+        readonly is: 'running' | 'ended' | 'failed' | 'cancelled';
+        readonly url: string;
+        /** In milliseconds. */
+        readonly began: number;
+        /** When it last changed: the end, for one that is over. */
+        readonly ended: number;
+      }
+    | undefined;
   /** Nothing was left out: what is not there is not there. */
   readonly whole: boolean;
 }
 
 export type ReleaseState =
-  | { readonly is: 'out'; readonly version: Version }
-  /** It ended, and no version holds the change. */
-  | { readonly is: 'at work' | 'failed' | 'cancelled' | 'nothing'; readonly url: string }
+  /** `hadFailed`: its own release failed, and a later one brought it out. */
+  | { readonly is: 'out'; readonly version: Version; readonly hadFailed?: true }
+  | { readonly is: 'at work'; readonly url: string; readonly since: number }
+  | { readonly is: 'failed'; readonly url: string; readonly at: number }
+  /** `nothing`: it ended, and no version holds the change. */
+  | { readonly is: 'cancelled' | 'nothing'; readonly url: string }
   | { readonly is: 'not started' | 'by hand' | 'never' | 'not known' };
 
 /** A tag says it, and not the run of the change: a later release can hold one that failed. */
 export function releaseOf(release: Release, { version, run, whole }: ToldRelease): ReleaseState {
-  if (version) return { is: 'out', version };
+  if (version) return { is: 'out', version, ...(run?.is === 'failed' && { hadFailed: true }) };
   if (release.how !== 'by itself') return { is: release.how };
-  if (run?.is === 'running') return { is: 'at work', url: run.url };
-  if (run?.is === 'failed' || run?.is === 'cancelled') return { is: run.is, url: run.url };
+  if (run?.is === 'running') return { is: 'at work', url: run.url, since: run.began };
+  if (run?.is === 'failed') return { is: 'failed', url: run.url, at: run.ended };
+  if (run?.is === 'cancelled') return { is: 'cancelled', url: run.url };
   if (!whole) return { is: 'not known' };
   return run ? { is: 'nothing', url: run.url } : { is: 'not started' };
 }
@@ -90,5 +107,5 @@ export function comesOut(
     return 'not known';
   }
   if (breaking === undefined && !RELEASES.has(type)) return 'nothing';
-  return last?.includes('-') ? 'beta' : 'version';
+  return last !== undefined && isBeta(last) ? 'beta' : 'version';
 }

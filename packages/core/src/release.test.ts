@@ -57,24 +57,32 @@ describe('the release that is supposed', () => {
 describe('the release of a change that was merged', () => {
   const byItself = { how: 'by itself', workflow: release.path } as const;
   const url = 'https://github.com/acme/made-up/actions/runs/1';
-  const run = (is: 'running' | 'ended' | 'failed' | 'cancelled') => ({ is, url });
+  const run = (is: 'running' | 'ended' | 'failed' | 'cancelled') => ({
+    is,
+    url,
+    began: 1,
+    ended: 2,
+  });
   const version = { name: 'v1.2.0-beta.3', url: 'https://github.com/acme/made-up/releases' };
 
   it('is out when a version has it, whatever its own run says', () => {
-    for (const one of [run('failed'), run('running'), run('cancelled'), undefined]) {
+    for (const one of [run('running'), run('cancelled'), undefined]) {
       expect(releaseOf(byItself, { version, run: one, whole: true })).toEqual({
         is: 'out',
         version,
       });
     }
+    expect(releaseOf(byItself, { version, run: run('failed'), whole: true })).toEqual({
+      ...{ is: 'out', version, hadFailed: true },
+    });
     expect(releaseOf({ how: 'never' }, { version, whole: true })).toEqual({ is: 'out', version });
   });
 
   it('is what its run says, when no version has it', () => {
     const is = (one: ReturnType<typeof run> | undefined, whole = true) =>
       releaseOf(byItself, { run: one, whole });
-    expect(is(run('running'))).toEqual({ is: 'at work', url });
-    expect(is(run('failed'))).toEqual({ is: 'failed', url });
+    expect(is(run('running'))).toEqual({ is: 'at work', url, since: 1 });
+    expect(is(run('failed'))).toEqual({ is: 'failed', url, at: 2 });
     expect(is(run('cancelled'))).toEqual({ is: 'cancelled', url });
     expect(is(run('ended'))).toEqual({ is: 'nothing', url });
     expect(is(undefined)).toEqual({ is: 'not started' });
@@ -84,8 +92,7 @@ describe('the release of a change that was merged', () => {
     expect(releaseOf(byItself, { whole: false })).toEqual({ is: 'not known' });
     expect(releaseOf(byItself, { run: run('ended'), whole: false })).toEqual({ is: 'not known' });
     expect(releaseOf(byItself, { run: run('failed'), whole: false })).toEqual({
-      is: 'failed',
-      url,
+      ...{ is: 'failed', url, at: 2 },
     });
   });
 

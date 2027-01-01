@@ -321,6 +321,18 @@ describe('a pull request that is asked for alone', () => {
     });
   });
 
+  it('has what there is to read of it', async () => {
+    const pull = {
+      ...{ title: 'made up', body: 'One\r\ntwo', files: 7, at: '2027-01-01T14:20:00Z', mine: true },
+      closes: [44, { number: 3, of: 8 }],
+    };
+    expect(await of(pull)).toMatchObject({
+      ...{ body: 'One\ntwo', files: 7, changedAt: Date.UTC(2027, 0, 1, 14, 20), mine: true },
+      ...{ closes: [44], closing: [{ number: 44, title: 'Made-up issue 44' }] },
+    });
+    expect(await of({ title: 'made up' })).not.toHaveProperty('mine');
+  });
+
   it('can be closed, or merged', async () => {
     expect(await of({ title: 'made up', state: 'CLOSED' })).toMatchObject({ is: 'closed' });
     expect(await of({ title: 'made up', state: 'MERGED' })).toMatchObject({ is: 'merged' });

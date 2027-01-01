@@ -47,9 +47,24 @@ export function whyNotMerge(now: ToPress, { commit, round }: Press): WhyNotMerge
   return goesRound(now) && !round ? 'not told' : undefined;
 }
 
+/** What there is to read of a pull request, beside what its card says. */
+export interface PullText {
+  /** As its author wrote it. */
+  readonly body: string;
+  /** How many files it changes. */
+  readonly files: number;
+  /** When its last commit was made, in milliseconds. */
+  readonly changedAt: number;
+  /** The issues of the same repository that it closes. */
+  readonly closing: readonly { readonly number: number; readonly title: string }[];
+}
+
 /** What the person sees before they say yes, asked of GitHub at that moment. */
 export interface PullLook {
   readonly pull: OpenPull & { readonly commit: string };
+  readonly toRead: PullText;
+  /** The names of the checks that count: those of GitHub, and those of the profile. */
+  readonly required: readonly string[];
   readonly way?: Way;
   /** It goes round an approval that is missing. */
   readonly round: boolean;
@@ -71,6 +86,8 @@ export type MergeTrouble =
 export type MergeState = IssueRef & { readonly commit: string } & (
     | {
         readonly is: 'merging';
+        /** When the person pressed, in milliseconds. Not known after a restart. */
+        readonly since?: number;
         /** GitHub does not say whether it is done. It is asked again. */
         readonly unanswered?: Failure;
       }

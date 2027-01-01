@@ -1,4 +1,10 @@
-import type { OpenIssue, ToldRelease, Version } from '@monster-oven/core';
+import {
+  isBeta,
+  type LastVersions,
+  type MergedPull,
+  type ToldRelease,
+  type Version,
+} from '@monster-oven/core';
 import * as calls from './calls.ts';
 import { GhFailure, type Gh } from './gh.ts';
 import { nodeOf } from './graphql.ts';
@@ -8,11 +14,10 @@ import type { Ids } from './read-profile.ts';
 type Run = NonNullable<ToldRelease['run']> & { readonly path: string };
 
 /** A pull request that was merged, and what GitHub tells of its commit since. */
-export interface ReadMerged extends OpenIssue, Pick<ToldRelease, 'version' | 'whole'> {
+export interface ReadMerged
+  extends Omit<MergedPull, 'release'>, Pick<ToldRelease, 'version' | 'whole'> {
   /** The one that its merge made, or the last of them. */
   readonly commit: string;
-  /** When, in milliseconds. */
-  readonly at: number;
   /** The last run of each workflow that the merge began. */
   readonly runs: readonly Run[];
 }
@@ -24,6 +29,8 @@ interface Commit {
 interface Suite {
   readonly status: string;
   readonly conclusion: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
   readonly workflowRun: {
     readonly url: string;
     readonly event: string;
@@ -35,8 +42,13 @@ interface MergedNode {
   readonly databaseId: number;
   readonly nameWithOwner: string;
   readonly pullRequests: {
-    readonly nodes: readonly (OpenIssue & {
+    readonly nodes: readonly {
+      readonly number: number;
+      readonly title: string;
+      readonly url: string;
       readonly mergedAt: string;
+      readonly author: { readonly login: string } | null;
+      readonly viewerDidAuthor: boolean;
       readonly mergeCommit:
         | (Required<Commit> & {
             readonly checkSuites: {
@@ -45,8 +57,11 @@ interface MergedNode {
             } | null;
           })
         | null;
-    })[];
+    }[];
   };
+  readonly releases: {
+    readonly nodes: readonly { readonly tagName: string; readonly publishedAt: string | null }[];
+  } | null;
   readonly refs: {
     readonly nodes: readonly {
       readonly name: string;
@@ -70,15 +85,16 @@ const ENDS: Readonly<Record<string, Run['is']>> = {
 
 function runsOf(suites: readonly Suite[]): readonly Run[] {
   const last = new Map<string, Run & { readonly number: number }>();
-  for (const { status, conclusion, workflowRun: run } of suites) {
+  for (const { status, conclusion, createdAt, updatedAt, workflowRun: run } of suites) {
     if (run?.event !== 'push' || !run.file) continue;
     const { path } = run.file;
     if ((last.get(path)?.number ?? 0) > run.runNumber) continue;
     const isOver = status === 'COMPLETED' && conclusion !== null;
     const is = isOver ? (ENDS[conclusion] ?? 'failed') : 'running';
-    last.set(path, { path, is, url: run.url, number: run.runNumber });
+    const [began, ended] = [Date.parse(createdAt), Date.parse(updatedAt)];
+    last.set(path, { path, is, url: run.url, began, ended, number: run.runNumber });
   }
-  return [...last.values()].map(({ path, is, url }) => ({ path, is, url }));
+  return [...last.values()].map(({ number: _, ...run }) => run);
 }
 
 /** Reads the last ones that were merged in a branch, each with the first version that holds it. */
@@ -102,7 +118,11 @@ export function createReadMerged(gh: Pick<Gh, 'ask'>) {
   return async (
     { id, nodeId }: Ids,
     base: string,
-  ): Promise<{ readonly list: readonly ReadMerged[]; readonly rate: Rate | undefined }> => {
+  ): Promise<{
+    readonly list: readonly ReadMerged[];
+    readonly versions: LastVersions;
+    readonly rate: Rate | undefined;
+  }> => {
     const answer = await gh.ask(calls.merged(nodeId, base));
     const node = nodeOf(answer) as MergedNode;
     if (node.databaseId !== id) throw new GhFailure('not found');
@@ -112,6 +132,15 @@ export function createReadMerged(gh: Pick<Gh, 'ask'>) {
       .map(({ name, oid, committedDate = '' }) => ({ name, oid, at: Date.parse(committedDate) }))
       .sort((one, other) => one.at - other.at);
 
+    const outAt = new Map(
+      node.releases?.nodes.map(({ tagName, publishedAt }) => [tagName, publishedAt]),
+    );
+    function version(name: string): Version {
+      const url = `https://github.com/${node.nameWithOwner}/releases/tag/${encodeURIComponent(name)}`;
+      const at = outAt.get(name);
+      return { name, url, ...(typeof at === 'string' && { at: Date.parse(at) }) };
+    }
+
     async function versionOf(commit: Required<Commit>): Promise<Version | undefined | 'unknown'> {
       const since = Date.parse(commit.committedDate);
       const later = tags.filter(({ at }) => at >= since);
@@ -119,22 +148,29 @@ export function createReadMerged(gh: Pick<Gh, 'ask'>) {
       const own = later.find(({ oid }) => oid === commit.oid);
       for (const { name, oid } of own ? [own] : later.slice(0, MOST_TAGS)) {
         if (!(await isIn(id, commit.oid, oid))) continue;
-        const url = `https://github.com/${node.nameWithOwner}/releases/tag/${encodeURIComponent(name)}`;
-        return { name, url };
+        return version(name);
       }
       return later.length > MOST_TAGS ? 'unknown' : undefined;
     }
 
     const last = node.pullRequests.nodes
-      .flatMap(({ mergeCommit, mergedAt, number, title, url }) =>
-        mergeCommit ? [{ number, title, url, at: Date.parse(mergedAt), mergeCommit }] : [],
+      .flatMap(({ mergeCommit, mergedAt, number, title, url, author, viewerDidAuthor }) =>
+        mergeCommit
+          ? [
+              {
+                ...{ number, title, url, at: Date.parse(mergedAt), mergeCommit },
+                ...(author && { author: author.login }),
+                ...(viewerDidAuthor && { mine: true as const }),
+              },
+            ]
+          : [],
       )
       .sort((one, other) => other.at - one.at)
       .slice(0, MOST);
     const list: ReadMerged[] = [];
     for (const { mergeCommit, ...pull } of last) {
       const { nodes: suites = [], totalCount = 0 } = mergeCommit.checkSuites ?? {};
-      const version = await versionOf(mergeCommit).catch((error: unknown) => {
+      const first = await versionOf(mergeCommit).catch((error: unknown) => {
         // One that holds for all of them is told by the next question.
         if (error instanceof GhFailure) return 'unknown' as const;
         throw error;
@@ -144,10 +180,18 @@ export function createReadMerged(gh: Pick<Gh, 'ask'>) {
         ...pull,
         commit: mergeCommit.oid,
         runs: runsOf(suites),
-        ...(typeof version === 'object' ? { version } : {}),
-        whole: version !== 'unknown' && suites.length === totalCount && isNamed,
+        ...(typeof first === 'object' ? { version: first } : {}),
+        whole: first !== 'unknown' && suites.length === totalCount && isNamed,
       });
     }
-    return { list, rate: graphqlRate(answer.body) };
+
+    const all = tags.findLast(({ name }) => !isBeta(name));
+    const beta = tags.findLast(({ name }) => isBeta(name));
+    const isNewer = beta && (!all || beta.at > all.at);
+    const versions = {
+      ...(all && { all: version(all.name) }),
+      ...(isNewer && { beta: version(beta.name) }),
+    };
+    return { list, versions, rate: graphqlRate(answer.body) };
   };
 }

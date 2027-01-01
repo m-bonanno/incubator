@@ -122,8 +122,8 @@ const CONTEXTS = `contexts(first:100){totalCount nodes{
 /** What is asked of a pull request, in a list and alone. */
 const PULL = `number title url isDraft mergeable baseRefName author{login}
   mergeStateStatus reviewDecision viewerDidAuthor viewerLatestReview{state}
-  closingIssuesReferences(first:10){nodes{number repository{databaseId}}}
-  commits(last:1){nodes{commit{oid statusCheckRollup{${CONTEXTS}}}}}
+  closingIssuesReferences(first:10){nodes{number title repository{databaseId}}}
+  commits(last:1){nodes{commit{oid committedDate statusCheckRollup{${CONTEXTS}}}}}
   potentialMergeCommit{statusCheckRollup{state}}`;
 
 const OPEN = `query open($id:ID!,$next:[ID!]!){${RATE}
@@ -175,7 +175,7 @@ export const manifest = (nodeId: string, base: string): Call =>
   });
 
 const ONE_PULL = `query pull($id:ID!,$number:Int!){${RATE}
-  node(id:$id){... on Repository{databaseId pullRequest(number:$number){state
+  node(id:$id){... on Repository{databaseId pullRequest(number:$number){state body changedFiles
     viewerMergeHeadlineText(mergeType:SQUASH) ${PULL}}}}}`;
 
 export const pull = (nodeId: string, number: number): Call =>
@@ -190,8 +190,10 @@ const MERGED = `query merged($id:ID!,$base:String!){${RATE}
   node(id:$id){... on Repository{databaseId nameWithOwner
     pullRequests(states:MERGED,baseRefName:$base,first:10,
       orderBy:{field:UPDATED_AT,direction:DESC}){nodes{
-      number title url mergedAt mergeCommit{oid committedDate checkSuites(first:30){totalCount nodes{
-        status conclusion workflowRun{url event runNumber file{path}}}}}}}
+      number title url mergedAt author{login} viewerDidAuthor
+      mergeCommit{oid committedDate checkSuites(first:30){totalCount nodes{
+        status conclusion createdAt updatedAt workflowRun{url event runNumber file{path}}}}}}}
+    releases(first:20,orderBy:{field:CREATED_AT,direction:DESC}){nodes{tagName publishedAt}}
     refs(refPrefix:"refs/tags/",first:20,orderBy:{field:TAG_COMMIT_DATE,direction:DESC}){nodes{
       name target{oid ... on Commit{committedDate}
         ... on Tag{target{oid ... on Commit{committedDate}}}}}}}}}`;

@@ -153,6 +153,10 @@ export interface MadeUpPull {
   readonly approvedByMe?: boolean;
   /** The issues that it closes, of this repository or of the one with that number. */
   readonly closes?: readonly (number | { readonly number: number; readonly of: number })[];
+  readonly body?: string;
+  readonly files?: number;
+  /** When its last commit was made. */
+  readonly at?: string;
 }
 
 const MERGE_STATES = { MERGEABLE: 'CLEAN', CONFLICTING: 'DIRTY', UNKNOWN: 'UNKNOWN' } as const;
@@ -225,11 +229,14 @@ function pullNode(one: MadeUp, pull: MadeUpPull, number: number) {
     viewerDidAuthor: pull.mine ?? false,
     viewerLatestReview: pull.approvedByMe ? { state: 'APPROVED' } : null,
     viewerMergeHeadlineText: `${pull.title} (#${String(number)})`,
+    body: pull.body ?? 'Made-up text',
+    changedFiles: pull.files ?? 1,
     closingIssuesReferences: {
       nodes: (pull.closes ?? []).map((closed) => {
         const { number: issue, of } =
           typeof closed === 'number' ? { number: closed, of: one.id } : closed;
-        return { number: issue, repository: { databaseId: of } };
+        const closing = `Made-up issue ${String(issue)}`;
+        return { number: issue, title: closing, repository: { databaseId: of } };
       }),
     },
     author: author === null ? null : { login: author },
@@ -238,6 +245,7 @@ function pullNode(one: MadeUp, pull: MadeUpPull, number: number) {
         {
           commit: {
             oid: pull.commit ?? SHA,
+            committedDate: pull.at ?? '2027-01-01T09:00:00Z',
             statusCheckRollup: checks
               ? { contexts: { totalCount: pull.totalChecks ?? checks.length, nodes: checks } }
               : null,
@@ -282,11 +290,14 @@ export interface MadeUpMerged {
     readonly number?: number;
   }[];
   readonly totalRuns?: number;
+  readonly mine?: boolean;
 }
 export interface MadeUpTag {
   readonly name: string;
   readonly commit: string;
   readonly at: string;
+  /** When its release came out. Without it, it is a tag alone. */
+  readonly out?: string;
   /** A tag with a text of its own: GitHub puts the commit inside it. */
   readonly annotated?: boolean;
 }
@@ -307,8 +318,9 @@ export function mergedReply(
             databaseId: one.id,
             nameWithOwner: nameOf(one),
             pullRequests: {
-              nodes: all.map(({ number, commit, at, runs = [], totalRuns }) => ({
+              nodes: all.map(({ number, commit, at, runs = [], totalRuns, mine = false }) => ({
                 ...{ number, title: 'made up', url: `${url}/pull/${String(number)}`, mergedAt: at },
+                ...{ author: { login: 'made-up-person' }, viewerDidAuthor: mine },
                 mergeCommit: {
                   ...{ oid: commit, committedDate: at },
                   checkSuites: {
@@ -317,6 +329,8 @@ export function mergedReply(
                       ({ path, event = 'push', word = 'SUCCESS', number: run = 1 }) => ({
                         status: word in conclusions ? word : 'COMPLETED',
                         conclusion: word in conclusions ? null : word,
+                        createdAt: at,
+                        updatedAt: new Date(Date.parse(at) + 60_000).toISOString(),
                         workflowRun: {
                           ...{ url: `${url}/actions/runs/${String(run)}`, event, runNumber: run },
                           file: path === undefined ? null : { path },
@@ -326,6 +340,11 @@ export function mergedReply(
                   },
                 },
               })),
+            },
+            releases: {
+              nodes: tags.flatMap(({ name, out }) =>
+                out === undefined ? [] : [{ tagName: name, publishedAt: out }],
+              ),
             },
             refs: {
               nodes: tags.map(({ name, commit, at, annotated }) => {
