@@ -389,5 +389,12 @@ The owner's own words, in [issue 92](https://github.com/m-bonanno/monster-oven/i
 276. **A change is out when a tag holds its commit**, not when its own release is green. So one whose release failed is out with the next version that succeeds, and one whose release ended with no version is "merged", and nothing more.
 277. **What comes out is said before only as what usually happens**, and only where the repository uses semantic-release and a version has come out of that branch before. Elsewhere the page says that it is not known.
 278. **The last ten merged PRs of each repository are shown.** The first page tells at its top of a release that is at work or that failed, and for twelve hours of a version that is out, until its page is opened.
-279. **A release that has not started an hour after the merge is said not to have started**, or better that GitHub shows none. Until then it is waited for.
+279. **A release that has not started an hour after the merge is not waited for any more.** The page says that GitHub shows none. Until then it is waited for.
 280. **The page does not restart a release that failed.** It has the link to do it on GitHub, and a button that opens "New idea" with the address of what failed.
+
+## Trying the app as a person, 1 January 2027
+
+**The owner said yes to [issue 87](https://github.com/m-bonanno/monster-oven/issues/87)**: a skill to try the app before a pull request. What follows are recommended answers, which they have still to see.
+
+260. **The tests of the app and the app that a session tries wait for each other by themselves, in the order they came.** Recommended over a script that each session has to remember: the place in the row is held by the system, so one that is killed leaves it.
+261. **An app that a session has opened to try closes after ten minutes with no act.** Recommended, since a forgotten one would keep all the others waiting.
