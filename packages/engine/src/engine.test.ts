@@ -283,7 +283,7 @@ describe('a repository, asked rightly', () => {
     const open = { readAt: expect.any(Number) as number, issues: none, pulls: none };
     await waitFor(async () => {
       expect(await state()).toEqual({
-        repositories: [{ id: 7, name: 'acme/made-up-7', profile, open }],
+        repositories: [{ id: 7, name: 'acme/made-up-7', profile, open, merged: [] }],
         ...{ journal: 'usable', ideas: [], environment: 'not known' },
         ...{ next: [], changedIssues: [], runs: [], merges: [] },
       });

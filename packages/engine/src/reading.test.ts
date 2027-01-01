@@ -3,6 +3,7 @@ import type { Call } from './calls.ts';
 import { GhFailure, type Answer } from './gh.ts';
 import { nodeIdOf, repository } from './fixtures/made-up-github.ts';
 import type { Spent } from './rate.ts';
+import type { ReadMerged } from './read-merged.ts';
 import { noWatch } from './fixtures/no-watch.ts';
 import { createReading, type Reading } from './reading.ts';
 
@@ -57,13 +58,15 @@ let github: ReturnType<typeof pretendGitHub>;
 let added: { id: number; nodeId: string }[];
 let reading: Reading;
 const rules = vi.fn<(one: { readonly id: number }) => Promise<Spent>>();
+const merged = vi.fn<Parameters<typeof createReading>[4]>();
 
 beforeEach(() => {
   vi.useFakeTimers({ now: START });
   github = pretendGitHub();
   added = some(3);
   rules.mockReset().mockResolvedValue({});
-  reading = createReading(github, () => added, rules, noWatch);
+  merged.mockReset().mockResolvedValue({ list: [], rate: undefined });
+  reading = createReading(github, () => added, rules, noWatch, merged);
 });
 afterEach(() => {
   reading.stop();
@@ -85,7 +88,7 @@ describe('the issues that wait', () => {
       },
     };
     const ask = vi.spyOn(github, 'ask');
-    reading = createReading(github, () => some(1), rules, watch);
+    reading = createReading(github, () => some(1), rules, watch, merged);
     reading.start();
     expect(asked.mock.calls).toEqual([[1]]);
     expect(told).not.toHaveBeenCalled();
@@ -226,6 +229,46 @@ describe('a repository that is added or taken off', () => {
     await pass(MINUTE);
     expect(reading.of(1)).toEqual({});
     expect(reading.of(2)).toEqual({});
+  });
+});
+
+describe('what was merged', () => {
+  const one: ReadMerged = {
+    ...{ number: 1, title: 'made up', url: 'made-up', commit: 'a', at: START },
+    ...{ runs: [], whole: true },
+  };
+
+  it('is read with what is open, and stays when a read fails', async () => {
+    merged.mockResolvedValue({ list: [one], rate: undefined });
+    reading.start();
+    await pass(4_000);
+    expect(reading.of(1)).toMatchObject({ open: { readAt: START + 1_000 }, merged: [one] });
+    merged.mockRejectedValue(new GhFailure('unexpected'));
+    await pass(MINUTE);
+    expect(reading.of(1)).toMatchObject({ merged: [one], failure: { kind: 'unexpected' } });
+    expect(readAt(1)).toBe(START + MINUTE + 1_000);
+    merged.mockResolvedValue({ list: [], rate: undefined });
+    await pass(MINUTE);
+    expect(reading.of(1)).toMatchObject({ merged: [] });
+    expect(reading.of(1)).not.toHaveProperty('failure');
+  });
+
+  it('makes the pauses longer by what it costs', async () => {
+    added = some(40);
+    const rate = { cost: 2, remaining: LIMIT, limit: LIMIT, resetsAt: START + HOUR };
+    merged.mockResolvedValue({ list: [], rate });
+    reading.start();
+    await pass(3 * HOUR);
+    const last = github.asked.filter(({ at }) => at >= START + 2 * HOUR);
+    expect(last.length * 4).toBeLessThanOrEqual(LIMIT / 4);
+  });
+
+  it('can be read at once, for one that was changed here', async () => {
+    reading.start();
+    await pass(10_000);
+    reading.readSoon(2);
+    await pass(2_000);
+    expect([1, 2, 3].map((id) => github.times(id))).toEqual([1, 2, 1]);
   });
 });
 

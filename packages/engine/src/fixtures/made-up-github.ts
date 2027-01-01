@@ -529,6 +529,8 @@ export function repository(one: MadeUp): Replies {
     },
   };
   replies[`open ${nodeIdOf(one.id)}`] = openReply(one);
+  replies[`merged ${nodeIdOf(one.id)}`] =
+    Object.values(mergedReply(one, 'any', []))[0] ?? NOT_FOUND;
   const paths = new Set(
     Object.values(branches).flatMap(({ workflows = {} }) =>
       Object.keys(workflows).map((file) => `.github/workflows/${file}`),

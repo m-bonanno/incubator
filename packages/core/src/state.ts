@@ -6,6 +6,7 @@ import type { JournalState } from './journal.ts';
 import type { MergeState } from './merging.ts';
 import type { IssueRef, NextIssue, OpenIssue } from './next.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
+import type { ReleaseState } from './release.ts';
 import type { RunState, WhyNotStart } from './run.ts';
 import type { Closed } from './session.ts';
 import type { CutTrial, Trial } from './trial.ts';
@@ -39,6 +40,13 @@ export interface Open {
   readonly pulls: Newest<OpenPull>;
 }
 
+/** One that was merged into the base branch of the profile. */
+export interface MergedPull extends OpenIssue {
+  /** When, in milliseconds. */
+  readonly at: number;
+  readonly release: ReleaseState;
+}
+
 export interface RepositoryState {
   readonly id: number;
   readonly name: string;
@@ -51,6 +59,8 @@ export interface RepositoryState {
   readonly rulesNotRead?: true;
   /** Not there until it was read once. */
   readonly open?: Open;
+  /** The last ones that were merged, the newest first. Not there until they were read once. */
+  readonly merged?: readonly MergedPull[];
   /** Why the last read of this repository failed. What was read before stays. */
   readonly failure?: Failure;
 }

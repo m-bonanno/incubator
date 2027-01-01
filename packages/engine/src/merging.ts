@@ -291,6 +291,13 @@ export function createMerges(options: {
       .repositories.find(({ id }) => id === repository)
       ?.open?.pulls.list.some((pull) => pull.number === number) ?? false;
 
+  const lastVersion = (repository: number) =>
+    repositories
+      .state()
+      .repositories.find(({ id }) => id === repository)
+      ?.merged?.map(({ release }) => (release.is === 'out' ? release.version.name : undefined))
+      .find((name) => name !== undefined);
+
   function states(): readonly MergeState[] {
     const now = underWay().map(({ on, commit }): MergeState => {
       const unanswered = merging.unanswered.get(thingKey(on));
@@ -331,7 +338,7 @@ export function createMerges(options: {
           releaseFiles: facts.releaseFiles,
           // With the other ways the commits of the branch tell it, and not the title.
           title: way === 'squash' ? headline : undefined,
-          last: undefined,
+          last: lastVersion(repository),
         }),
         ...(whyNot ? { whyNot } : {}),
       };

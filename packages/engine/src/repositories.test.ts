@@ -8,6 +8,7 @@ import {
   answered,
   checkRun,
   checksRule,
+  mergedReply,
   mineOf,
   NOT_FOUND,
   pullReply,
@@ -567,13 +568,14 @@ describe('a profile that changes on GitHub', () => {
     await vi.advanceTimersByTimeAsync(5 * MINUTE);
     expect(first(repositories)).not.toHaveProperty('changes');
 
-    // What it costs, for the docs: the rules take one query and four other calls each time.
+    // What it costs, for the docs: what is open and what was merged are a query each, and the rules take one and four other calls each time.
     gh.ask.mockClear();
     await vi.advanceTimersByTimeAsync(60 * MINUTE);
     const names = gh.ask.mock.calls.map(([{ name }]) => name);
     const times = (name: string) => names.filter((one) => one === name).length;
     expect(times('open')).toBe(60);
-    expect(names).toHaveLength(60 + 5 * 15);
+    expect(times('merged')).toBe(60);
+    expect(names).toHaveLength(2 * 60 + 5 * 15);
     expect(['profile', 'branch', 'protection', 'rules', 'workflows'].map(times)).toEqual(
       Array(5).fill(15),
     );
@@ -829,4 +831,32 @@ describe('one pull request, asked for now', () => {
     const repositories = await open();
     await expect(repositories.pullNow(7, 12)).rejects.toMatchObject({ kind: 'not listed' });
   });
+});
+
+it('says what became of those that were merged, by the workflow of the profile', async () => {
+  const release = { how: 'by itself', workflow: '.github/workflows/release.yml' } as const;
+  const repositories = await withShop({ release });
+  const at = (hour: number) => `2027-01-01T${String(hour)}:00:00Z`;
+  const run = { path: release.workflow, word: 'IN_PROGRESS' };
+  const merged = [
+    { number: 3, commit: 'c'.repeat(40), at: at(12), runs: [run] },
+    { number: 2, commit: 'b'.repeat(40), at: at(11), runs: [{ path: 'another.yml' }] },
+    { number: 1, commit: 'a'.repeat(40), at: at(10) },
+  ];
+  const tag = { name: 'v1.0.0-beta.1', commit: 'a'.repeat(40), at: at(10) };
+  gh.says({ ...github(SHOP, TOOLS, OLD), ...mergedReply(SHOP, 'main', merged, [tag]) });
+  repositories.start();
+  await waitFor(() => {
+    expect(repositories.state().repositories[0]?.merged).toHaveLength(3);
+  });
+  repositories.stop();
+  const all = repositories.state().repositories[0]?.merged ?? [];
+  expect(all.map((one) => [one.number, one.release.is])).toEqual([
+    ...[
+      [3, 'at work'],
+      [2, 'not started'],
+      [1, 'out'],
+    ],
+  ]);
+  expect(all[2]?.release).toMatchObject({ version: { name: 'v1.0.0-beta.1' } });
 });

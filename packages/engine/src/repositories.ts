@@ -3,6 +3,7 @@ import {
   changesBetween,
   isToConfirm,
   pullState,
+  releaseOf,
   requiredOf,
   settled,
   supposeRelease,
@@ -12,6 +13,7 @@ import {
   type Choices,
   type Facts,
   type Looked,
+  type MergedPull,
   type Offered,
   type Open,
   type OpenPull,
@@ -25,6 +27,7 @@ import type { Gh } from './gh.ts';
 import type { Watch } from './next.ts';
 import type { Kept, ProfilesFile } from './profiles-file.ts';
 import { bothOf } from './rate.ts';
+import { createReadMerged, type ReadMerged } from './read-merged.ts';
 import { readPull, type OnePull, type ReadPull } from './read-open.ts';
 import { readMine, type Mine } from './read-mine.ts';
 import { readBranches, readProfile, readSeen, type Ids } from './read-profile.ts';
@@ -118,6 +121,19 @@ function openOf(
   return { readAt, issues, pulls: { total: pulls.total, list } };
 }
 
+/** What became of each follows from the workflow that the person chose. */
+const mergedOf = (
+  list: readonly ReadMerged[],
+  { choices: { release } }: Profile,
+): readonly MergedPull[] =>
+  list.map(({ number, title, url, at, version, runs, whole }) => ({
+    ...{ number, title, url, at },
+    release: releaseOf(release, {
+      ...{ version, whole },
+      run: runs.find(({ path }) => release.how === 'by itself' && path === release.workflow),
+    }),
+  }));
+
 /** More than a person can have open: the oldest is forgotten, and has to be looked at again. */
 const MOST_SEEN = 50;
 
@@ -135,6 +151,7 @@ export async function createRepositories(options: {
   const latest = new Map<number, Latest>();
   let turns = 0;
 
+  const readMerged = createReadMerged(gh);
   const reading = createReading(
     gh,
     () => kept,
@@ -152,6 +169,7 @@ export async function createRepositories(options: {
       return bothOf(first.spent, renamed.spent);
     },
     watch,
+    (one) => readMerged(one, one.profile.choices.base),
   );
 
   let last: Promise<unknown> = Promise.resolve();
@@ -222,7 +240,7 @@ export async function createRepositories(options: {
 
   function stateOf(one: Kept): RepositoryState {
     const { id, name, profile, ownChecks } = one;
-    const { open, failure, rulesNotRead } = reading.of(id);
+    const { open, merged, failure, rulesNotRead } = reading.of(id);
     return {
       id,
       name: open?.name ?? name,
@@ -231,6 +249,7 @@ export async function createRepositories(options: {
       ...changesOf(one),
       ...(rulesNotRead ? { rulesNotRead } : {}),
       ...(open ? { open: openOf(open, one, latest.get(id)?.mayGoRound) } : {}),
+      ...(merged ? { merged: mergedOf(merged, profile) } : {}),
       ...(failure ? { failure } : {}),
     };
   }
