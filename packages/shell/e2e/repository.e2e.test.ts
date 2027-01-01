@@ -12,6 +12,7 @@ import {
 } from '../../engine/src/fixtures/made-up-github.ts';
 import { filesWith } from './files.ts';
 import { cleanUp, NARROW, openApp, pageOf, type OpenedApp } from './open-app.ts';
+import { pressWhereDrawn } from './press.ts';
 import { leftAfter } from './processes.ts';
 import type { Reply, Scenario } from './stand-in/make.ts';
 
@@ -55,8 +56,8 @@ const told = (page: Page, name: string) =>
 
 /** In the menu beside the name of the repository. */
 async function act(page: Page, name: string): Promise<void> {
-  await page.getByRole('button', { name: 'Azioni per' }).click();
-  await page.getByRole('menuitem', { name }).click();
+  await pressWhereDrawn(page, 'button', /^Azioni per/);
+  await pressWhereDrawn(page, 'menuitem', name);
 }
 
 async function stations(app: OpenedApp, size?: typeof NARROW): Promise<Page> {
@@ -68,13 +69,13 @@ async function stations(app: OpenedApp, size?: typeof NARROW): Promise<Page> {
 async function openForm(page: Page, name: string): Promise<void> {
   await button(page, ADD).click();
   await page.getByRole('combobox', { name: 'Repository' }).fill(name);
-  await page.getByRole('option', { name }).click();
+  await pressWhereDrawn(page, 'option', new RegExp(name));
   await page.getByRole('heading', { name: 'Da controllare' }).waitFor();
 }
 
 async function pick(page: Page, field: string, option: string): Promise<void> {
-  await page.getByRole('combobox', { name: field }).click();
-  await page.getByRole('option', { name: option }).click();
+  await pressWhereDrawn(page, 'combobox', field);
+  await pressWhereDrawn(page, 'option', new RegExp(option));
 }
 
 async function add(page: Page, name: string, way?: string): Promise<void> {
@@ -289,7 +290,6 @@ describe('in a narrow page', () => {
   it('a repository is added, chosen and taken off, with nothing out of sight', async () => {
     const page = await stations(await openApp({ github: github(SHOP, SITE) }), NARROW);
     const title = page.getByRole('heading', { level: 1 });
-    const list = page.getByRole('combobox', { name: 'Repository' });
     const fits = () =>
       page.evaluate(() => document.documentElement.scrollWidth <= document.body.clientWidth);
 
@@ -308,8 +308,7 @@ describe('in a narrow page', () => {
       ['Tutti', 'Tutti i repository'],
       ['made-up-shop', 'made-up-shop'],
     ] as const) {
-      await list.click();
-      await page.getByRole('option', { name: option }).click();
+      await pick(page, 'Repository', option);
       await expect.poll(() => title.innerText()).toBe(words);
     }
     for (const left of ['made-up-site', 'Aggiungi il primo repository']) {

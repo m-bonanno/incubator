@@ -9,6 +9,7 @@ import {
   type MadeUp,
 } from '../../engine/src/fixtures/made-up-github.ts';
 import { cleanUp, NARROW, openApp, pageOf, type OpenedApp } from './open-app.ts';
+import { pressWhereDrawn } from './press.ts';
 import { leftAfter } from './processes.ts';
 import type { Scenario } from './stand-in/make.ts';
 
@@ -28,8 +29,8 @@ const lang = (page: Page) => page.evaluate(() => document.documentElement.lang);
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 async function choose(page: Page, now: string, next: string): Promise<void> {
-  await button(page, now).click();
-  await page.getByRole('menuitemradio', { name: next }).click();
+  await pressWhereDrawn(page, 'button', now);
+  await pressWhereDrawn(page, 'menuitemradio', next);
 }
 
 async function close(app: OpenedApp): Promise<void> {
@@ -94,7 +95,7 @@ it('adds, shows and takes off a repository in English, and leaves what GitHub wr
   const page = await pageOf(app);
   await button(page, 'Add a repository').click();
   await page.getByRole('combobox', { name: 'Repository' }).fill('shop');
-  await page.getByRole('option', { name: 'made-up-shop' }).click();
+  await pressWhereDrawn(page, 'option', /made-up-shop/);
   await page.getByRole('heading', { name: 'To check' }).waitFor();
   await button(page, 'Confirm and add').click();
   await page.getByRole('link', { name: 'Un titolo inventato' }).waitFor();
@@ -102,8 +103,8 @@ it('adds, shows and takes off a repository in English, and leaves what GitHub wr
   expect(all).toMatch(/Read at \d\d:\d\d/);
   expect(all).not.toMatch(/Letto|aperte|Controlli/);
 
-  await page.getByRole('button', { name: 'Actions for' }).click();
-  await page.getByRole('menuitem', { name: 'Remove' }).click();
+  await pressWhereDrawn(page, 'button', /^Actions for/);
+  await pressWhereDrawn(page, 'menuitem', 'Remove');
   await page.getByRole('dialog', { name: /^Remove .*made-up-shop\?$/ }).waitFor();
   await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
   await page.getByRole('heading', { level: 1, name: 'Add your first repository' }).waitFor();

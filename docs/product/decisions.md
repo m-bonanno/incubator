@@ -295,6 +295,16 @@ After seeing another software factory that already goes from a request to the me
 177. **While the program waits for GitHub, the page says for what**: an answer that is slow, half a minute to be sure after an interruption, or a GitHub that cannot be reached.
 178. **Closing the window of the sign-in ends the sign-in.** Recommended over leaving it open unseen.
 
+## The tests from end to end, 1 January 2027
+
+**The owner asked for these tests, and left the tool to the team.** What follows are the recommended answers of [issue 80](https://github.com/m-bonanno/monster-oven/issues/80), not the owner's words. The owner has still to see them, and can change each one.
+
+215. **The tool stays Playwright.** Recommended over Cypress, which drives pages in a browser: this is an Electron program, and Playwright drives it in the gates already.
+216. **The whole way is tried twice, not four times**: in Italian in a wide window, and in English in a narrow one. Recommended, since each language and each width is there once, and each takes about twenty seconds.
+217. **Of a test that fails, a picture of the window and what its page logged are kept, and the log of the app itself is not.** Recommended, since anybody can download them: that log is about the computer it runs on. Paths are taken out of both, and a test with the real GitHub keeps nothing.
+218. **They stay on GitHub for 14 days.** Recommended over the 90 that GitHub proposes: a failure is looked at soon or never.
+219. **The gates may take fifteen minutes, no longer ten.** Recommended, since Windows was already over eight: a slow computer of GitHub would have stopped a good change.
+
 ## The stations say only what is true, 1 January 2027
 
 Recommended answers of [issue 77](https://github.com/m-bonanno/monster-oven/issues/77), taken while the owner was away. They have still to see them.

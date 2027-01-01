@@ -10,6 +10,7 @@ import {
 } from '../../engine/src/fixtures/made-up-github.ts';
 import { filesWith } from './files.ts';
 import { cleanUp, NARROW, openApp, pageOf, type OpenedApp } from './open-app.ts';
+import { pressWhereDrawn } from './press.ts';
 import { leftAfter } from './processes.ts';
 import type { Scenario } from './stand-in/make.ts';
 
@@ -307,8 +308,8 @@ describe('the place of the stations', () => {
     // Back from a profile the focus is on the menu, but not each time after that.
     const focused = () =>
       page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? 'none');
-    await page.getByRole('button', { name: 'Azioni per' }).click();
-    await page.getByRole('menuitem', { name: 'Vedi il profilo' }).click();
+    await pressWhereDrawn(page, 'button', /^Azioni per/);
+    await pressWhereDrawn(page, 'menuitem', 'Vedi il profilo');
     await page.getByRole('button', { name: 'Indietro' }).click();
     await expect.poll(focused).toBe('Azioni per acme/made-up-shop');
     await page.getByRole('button', { name: /^made-up-site/ }).press('Enter');
@@ -318,8 +319,8 @@ describe('the place of the stations', () => {
     expect(await focused()).toBe('none');
 
     await page.setViewportSize(NARROW);
-    await page.getByRole('combobox', { name: 'Repository' }).click();
-    await page.getByRole('option', { name: 'made-up-site' }).click();
+    await pressWhereDrawn(page, 'combobox', 'Repository');
+    await pressWhereDrawn(page, 'option', /made-up-site/);
     await expect.poll(() => title.innerText()).toBe('made-up-site');
   });
 });
