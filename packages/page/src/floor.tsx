@@ -8,6 +8,7 @@ import { IssueLists, type Waiting } from './issue-lists.tsx';
 import { useWords } from './languages/speak.tsx';
 import { doesWords } from './open-words.ts';
 import { RunList, type Running } from './run-card.tsx';
+import { JustOpened } from './run-out.tsx';
 import { byAttention } from './shown-repositories.ts';
 import { NOT_THERE, STATIONS, type StationName } from './stations.ts';
 
@@ -37,6 +38,18 @@ function Station({
   }
   if (name === 'work') return <RunList {...running} />;
   const forYou = name === 'your ok';
+  // In the list of GitHub it has its own card.
+  const justOpened = running.runs.filter(
+    ({ now, repository }) =>
+      name === 'checks' &&
+      now.is === 'opened' &&
+      !repositories
+        .find(({ id }) => id === repository)
+        ?.open?.pulls.list.some(({ number }) => number === now.number),
+  );
+  const opened = justOpened.length > 0 && (
+    <JustOpened runs={justOpened} repositoryOf={({ repository }) => names?.get(repository)} />
+  );
   const groups = (NOT_THERE.has(name) ? [] : repositories).flatMap(({ id, open }) => {
     if (!open) return [];
     const { list, total } = open.pulls;
@@ -46,6 +59,7 @@ function Station({
     return [{ id, name: names?.get(id), open: { list: here, total: here.length + rest } }];
   });
   if (!groups.some(({ open }) => open.total > 0)) {
+    if (opened) return opened;
     const known = NOT_THERE.has(name) || repositories.every(({ open }) => open);
     const isElsewhere = !forYou && repositories.some(({ open }) => open && open.pulls.total > 0);
     const nothing =
@@ -58,6 +72,7 @@ function Station({
   }
   return (
     <Stack rowGap="m">
+      {opened}
       <CardList
         title={forYou ? cards.forYou : cards.pulls}
         most={MOST_PULLS}
@@ -65,6 +80,11 @@ function Station({
         order={attention}
         card={(card) => <PullCard {...card} forYou={forYou} />}
       />
+      {groups.some(({ open }) => open.list.some(({ state }) => state?.is === 'red')) && (
+        <Text size="xs" lineHeight="m">
+          {pull.whenRed}
+        </Text>
+      )}
       {forYou && (
         <Text size="xs" lineHeight="m">
           {pull.mergeThere}

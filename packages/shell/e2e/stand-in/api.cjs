@@ -2,6 +2,7 @@
 // `api.js` of the folder it is started in, which the test has made to call this one.
 const { appendFileSync, existsSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
+const { answerOf } = require('../../../engine/src/fixtures/made-up-remote.cjs');
 
 const LIMIT = 5000;
 
@@ -52,6 +53,16 @@ function issuesOf(folder, args, input) {
   return { status: 201, body: issue };
 }
 
+/** What can be written, which the test has given under this name. */
+function writtenOf(folder, scenario, args, input) {
+  if (!scenario.remote) return undefined;
+  const file = join(folder, 'remote.json');
+  const state = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : scenario.remote.remote;
+  const reply = answerOf(state, args, input);
+  writeFileSync(file, JSON.stringify(state));
+  return reply;
+}
+
 module.exports = function answer(folder) {
   const args = process.argv.slice(2);
   const input = args.includes('--input') ? readFileSync(0, 'utf8') : undefined;
@@ -63,7 +74,9 @@ module.exports = function answer(folder) {
   const scenario = JSON.parse(readFileSync(join(folder, 'scenario.json'), 'utf8'));
   const found = namesOf(args, input).find((name) => Object.hasOwn(scenario, name));
   const said = scenario['*'] ?? (found === undefined ? nothing(args) : scenario[found]);
-  const reply = said.issues ? issuesOf(folder, args, input) : said;
+  const reply =
+    (scenario['*'] ? undefined : writtenOf(folder, scenario, args, input)) ??
+    (said.issues ? issuesOf(folder, args, input) : said);
   if (reply.never) {
     setInterval(() => undefined, 1_000);
     return;

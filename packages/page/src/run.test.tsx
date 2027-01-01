@@ -119,7 +119,7 @@ describe('before an issue starts', () => {
     const { html, text } = page();
     expect(text).toContain('Title 12⟨U+202E⟩');
     expect(text).toMatch(
-      /senza cambiare niente: lint, test\..*lo vedo fallire.*Su GitHub non va niente/,
+      /senza cambiare niente: lint, test\..*lo vedo fallire.*Va su GitHub, come pull request, solo se lo dici tu/,
     );
     expect(canBegin(html)).toBe(true);
   });

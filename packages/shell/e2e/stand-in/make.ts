@@ -1,6 +1,8 @@
 import { copyFile, link, mkdir, readFile, rename, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import type { Remote } from '../../../engine/src/fixtures/made-up-remote.cjs';
+import type { Told } from '../../../engine/src/outgoing.ts';
 import type { Asked, Ended, GaveUp, Proposed, ReadChange } from '@monster-oven/core';
 
 const WINDOWS = process.platform === 'win32';
@@ -27,7 +29,9 @@ export type Reply =
   | { readonly exit: number; readonly stderr?: string }
   | { readonly never: true }
   /** Those that the app creates, which are there from then on. */
-  | { readonly issues: true };
+  | { readonly issues: true }
+  /** Under the name `remote`: what is there and can be written, as it was at first. */
+  | { readonly remote: Remote };
 
 /** By the address, or by the query's name and what it is asked of. `*` is for every call. */
 export type Scenario = Readonly<Record<string, Reply>>;
@@ -51,6 +55,8 @@ export interface Closed {
   readonly trialMs?: number;
   /** The checks that are red, by the tree of the files that they are tried on. */
   readonly red?: Readonly<Record<string, readonly string[]>>;
+  /** The objects of git of a change that goes out. */
+  readonly outgoing?: Told;
 }
 
 /** What a turn of the made-up Claude ends with. */
@@ -98,6 +104,8 @@ export interface StandIn {
   /** Can be called while the app runs. */
   readonly says: (scenario: Scenario) => Promise<void>;
   readonly calls: () => Promise<Called[]>;
+  /** What was written on it until now. */
+  readonly remote: () => Promise<Remote>;
 }
 
 /** `folder` is outside the app's data, which must hold nothing of a scenario. */
@@ -118,6 +126,7 @@ export async function prepareStandIn(
   );
   return {
     says,
+    remote: async () => JSON.parse(await readFile(join(folder, 'remote.json'), 'utf8')) as Remote,
     calls: async () =>
       (await readFile(join(folder, 'calls.jsonl'), 'utf8'))
         .split('\n')

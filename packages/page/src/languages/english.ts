@@ -126,6 +126,8 @@ export const english = {
     rules:
       'By the rules you confirmed and those that GitHub has now, read again about every five minutes.',
     onGitHub: 'Open on GitHub',
+    whenRed:
+      'When one is red, open it on GitHub: there you see what the check printed, and can run it again, put it right or close it. For now Monster Oven does not put it right by itself.',
     mergeThere: 'For now you merge them yourself, on GitHub.',
     /** What is still missing when its checks are over. */
     waits: {
@@ -227,7 +229,7 @@ export const english = {
       'The journal cannot be used: to be safe, nothing starts. The first page says why.',
     'not ready': 'Claude is not ready on this computer yet.',
     'moved on': 'It has moved on meanwhile: here it is as it is now.',
-    private: 'There is private data in the issues: decide about it first.',
+    private: 'There is private data: decide about it first.',
     'not saved': 'It could not be written to the disk, and nothing has changed. Try again.',
     'not open': 'This issue is no longer open on GitHub: it was closed, deleted or moved.',
     'read again': 'This text has to be read again before you choose. Go back and open it again.',

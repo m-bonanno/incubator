@@ -99,6 +99,7 @@ export function pretendBox() {
       keep: vi.fn<IssueBox['keep']>(() => Promise.resolve()),
       read: vi.fn<IssueBox['read']>(() => Promise.resolve({ tree: 'a'.repeat(40), files: [] })),
       put: vi.fn<IssueBox['put']>(() => Promise.resolve()),
+      outgoing: vi.fn<IssueBox['outgoing']>(() => Promise.resolve({ base: '', objects: {} })),
     },
     close: vi.fn<Box['close']>(() => {
       for (const run of runs) run.ends();

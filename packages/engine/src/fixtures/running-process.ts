@@ -52,7 +52,7 @@ const shop = {
 };
 const runs = await createRuns({
   file: stepping(file, 'write'),
-  ...{ gh, next, ...work, box: box.issues, againMs: 50, trial: () => undefined },
+  ...{ gh, next, ...work, box: box.issues, againMs: 50, own: [], trial: () => undefined },
   repositories: {
     idsOf: () => ({ id: 7, nodeId: 'R_7' }),
     state: () => ({ repositories: [shop] }) as never,

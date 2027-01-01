@@ -44,8 +44,10 @@ import {
   undoWords,
 } from './plan.ts';
 import { Refusal, type Repositories } from './repositories.ts';
+import { createRunSending, notSent, type RunSending } from './run-sending.ts';
 import { NO_RUNS, type KeptRun, type KeptRuns } from './run-file.ts';
 import type { Sessions, Turned } from './sessions.ts';
+import type { Sendings } from './sending.ts';
 import type { Held, IssueBox } from './trial-box.ts';
 import type { WholeFile } from './whole-file.ts';
 import { without } from './without.ts';
@@ -75,6 +77,8 @@ export interface Runs {
   readonly again: (what: OfRun) => Promise<void>;
   /** The one way in which what was done is deleted, with a new beginning. */
   readonly throwAway: (what: OfRun) => Promise<void>;
+  /** Opens its pull request. `notPrivate`: the person has seen what was found, and says that. */
+  readonly send: RunSending['send'];
   /** What changed, with its lines. */
   changes(what: OfRun): readonly ChangedFile[];
   /** The repository was taken off. */
@@ -123,10 +127,13 @@ export async function createRuns(options: {
   readonly gh: Pick<Gh, 'ask' | 'fetch'>;
   readonly repositories: Pick<Repositories, 'state' | 'idsOf'>;
   readonly next: Pick<Next, 'marked' | 'toStart' | 'toTriage'>;
-  readonly journal: Pick<Journal, 'state' | 'onUsable'>;
+  readonly journal: Pick<Journal, 'state' | 'onUsable' | 'memory'>;
   readonly acts: Pick<Acts, 'decide'>;
   readonly sessions: Pick<Sessions, 'environment' | 'turn' | 'end' | 'forget' | 'sweep'>;
   readonly box: IssueBox;
+  readonly sendings: Sendings;
+  /** The names of the computer and of its person, which nothing public should have. */
+  readonly own: readonly string[];
   readonly trial: () => Trial | undefined;
   readonly againMs?: number;
 }): Promise<Runs> {
@@ -239,6 +246,14 @@ export async function createRuns(options: {
     }
   }
 
+  /** In one writing with what is still to be deleted of it. */
+  const takeOut = (run: KeptRun) =>
+    save({
+      ...kept,
+      runs: kept.runs.filter((one) => one !== run),
+      gone: [...kept.gone, { id: run.id, repository: run.repository }],
+    });
+
   /** A stop is written first, so that one that is cut in the middle still comes to its end. */
   async function leave(run: KeptRun): Promise<void> {
     await next.toTriage(run);
@@ -247,6 +262,21 @@ export async function createRuns(options: {
     });
   }
 
+  const sending = createRunSending({
+    ...{ gh, box, journal, acts, repositories, next },
+    ...{ sendings: options.sendings, own: options.own },
+    runs: {
+      ...{ all: () => kept.runs, stepsOf: (id) => liveOf(id).steps, inTurn, note },
+      change: ({ id }, patch) => save(withRun(id, patch)),
+      forget: (id) =>
+        inTurn(async () => {
+          const run = runOf(id);
+          if (run) await takeOut(run);
+          clean();
+        }),
+    },
+  });
+
   // Not while another engine leads: what is there can be its own.
   journal.onUsable(() => {
     // What is at work is its own, and is not on the disk yet.
@@ -254,6 +284,7 @@ export async function createRuns(options: {
       if (kept.runs.length > 0) void sessions.sweep();
       clean();
       for (const run of kept.runs) if (run.stopped === 'leaving') void untilDone(() => leave(run));
+      sending.resume();
       void untilDone(async () => {
         for (const id of await box.left()) {
           if (!runOf(id) && !cleaning.has(id)) await box.takeAway(id);
@@ -571,6 +602,8 @@ export async function createRuns(options: {
       return { is: drive.waits ? 'waiting' : 'at work' };
     }
     if (waiting.includes(run.id)) return { is: 'waiting' };
+    const now = run.stopped ? undefined : sending.nowOf(run);
+    if (now) return now;
     if (run.stopped) {
       const cannot = whyNotGoOn(run);
       return { is: 'stopped', ...(cannot && { cannot }) };
@@ -590,6 +623,7 @@ export async function createRuns(options: {
       steps: liveOf(id).steps.map(shownStep),
       again: run.missed > 0 && run.at !== 'ready',
       files: run.files.map((one) => without(one, 'lines')),
+      ...sending.outOf(run),
       now: nowOf(run),
     };
   };
@@ -673,8 +707,9 @@ export async function createRuns(options: {
     async stop({ run: id }) {
       const run = asked(id);
       if (run.stopped) return;
+      if (run.out?.opened) throw new Refusal('moved on');
       try {
-        await inTurn(() => change(run, { stopped: 'leaving' }));
+        await inTurn(() => change(run, { ...notSent(run), stopped: 'leaving' }));
       } finally {
         // It ends also when the disk refuses it: then it is a pause.
         waiting = waiting.filter((one) => one !== id);
@@ -701,13 +736,16 @@ export async function createRuns(options: {
         const run = runOf(id);
         // The same press, twice.
         if (!run) return;
-        if (isActive(id)) throw new Refusal('moved on');
+        if (isActive(id) || run.out?.yes !== undefined || run.out?.opened) {
+          throw new Refusal('moved on');
+        }
         // It comes back only when the person puts it in what comes next. A stopped one went already.
         if (run.stopped !== 'kept') await next.toTriage(run);
-        const gone = [...kept.gone, { id, repository: run.repository }];
-        await save({ ...kept, runs: kept.runs.filter((one) => one !== run), gone });
+        await takeOut(run);
         clean();
       }),
+
+    send: sending.send,
 
     changes: ({ run }) => asked(run).files,
 
@@ -717,6 +755,7 @@ export async function createRuns(options: {
 
     close() {
       closed = true;
+      sending.close();
       drive?.stop.abort();
     },
   };

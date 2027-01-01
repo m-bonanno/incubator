@@ -1,11 +1,27 @@
-import type { GaveUp, Missed, RunNow, RunStep, RunTrouble, WhyNotGoOn } from '@monster-oven/core';
+import type {
+  GaveUp,
+  Missed,
+  PrivateIn,
+  RunNow,
+  RunStep,
+  RunTrouble,
+  SendStep,
+  WhyNotGoOn,
+} from '@monster-oven/core';
 import { formatsOf } from './formats.ts';
 import { ideaEnglish } from './idea-english.ts';
 
 type Each<T extends string> = Readonly<Record<T, string>>;
 type Said = Exclude<
   RunTrouble['why'],
-  'limit' | 'github' | 'not green before' | 'gave up' | 'protected' | 'failed twice'
+  | 'limit'
+  | 'github'
+  | 'not green before'
+  | 'gave up'
+  | 'protected'
+  | 'failed twice'
+  | 'cannot send'
+  | 'not taken'
 >;
 
 const { number, time, day } = formatsOf('en-GB', { day: 'numeric', month: 'short' });
@@ -23,7 +39,7 @@ export const runEnglish = {
     `First I run the checks of the repository with nothing changed: ${names}. If one is not green, it stops there.`,
   test: 'Claude writes a test that asks for what the issue says, and I see it fail.',
   change: 'Claude writes the change, and I see the test and all the checks pass.',
-  end: 'You read what changed. Nothing goes to GitHub: that part is not there yet.',
+  end: 'You read what changed. It goes to GitHub, as a pull request, only if you say so.',
   uses: 'It uses your Claude plan. You can pause it or stop it at any time.',
   begin: 'Start',
   toChecks: 'See its checks',
@@ -52,7 +68,7 @@ export const runEnglish = {
     'A copy of the files of this repository, in a closed environment, and Claude’s own service. It cannot reach GitHub, the rest of the internet or the rest of this computer.',
   stays: 'What stays',
   staysText:
-    'The copy with the change stays on this computer until you throw it away. On GitHub nothing changes.',
+    'The copy with the change stays on this computer until you throw it away, or until its pull request is on GitHub.',
 
   open: 'Open',
   openOf: (title: string) => `Open the work on “${title}”`,
@@ -68,6 +84,8 @@ export const runEnglish = {
     question: 'A question for you',
     held: 'It has stopped',
     ready: 'Ready to read',
+    sending: 'I am sending it to GitHub…',
+    opened: 'Its pull request is open',
     stopped: 'You stopped it',
   } satisfies Each<RunNow['is']>,
   /** In place of `held`, when it was the person. */
@@ -89,11 +107,46 @@ export const runEnglish = {
   readyNext:
     'For now it stays here: the pull request is not there yet. You can start another issue meanwhile.',
 
+  send: 'Open the pull request',
+  sendText: (branch: string) =>
+    `The branch ${branch}, one commit with these files and the pull request go to GitHub: whoever sees the repository reads them. Nothing is merged without you. Once the pull request is in the list, the copies on this computer are deleted.`,
+  privateText: 'I sent nothing. Whoever sees the repository reads what goes to GitHub. You decide.',
+  privateIn: {
+    title: 'In the title of the pull request',
+    text: 'In the text of the pull request',
+    branch: 'In the name of the branch',
+    file: 'In a file',
+  } satisfies Each<PrivateIn['where']>,
+  notPrivate: 'It is not private: open the pull request',
+  sendingText: 'I look once more that all is as it was when I tried the checks, then I send it.',
+  sendingWaits:
+    'A request had already left. I keep asking by myself whether it arrived, so that nothing is made twice.',
+  openedText:
+    'It is on GitHub, which now runs its checks. In about a minute you find it in “Checks”, and once they are green in “Your OK”.',
+  justOpened: 'PRs just opened',
+  justOpenedText: 'GitHub has just received it. I read its checks in about a minute.',
+  cannotSend: {
+    mode: (files: string) =>
+      `I cannot send files that are programs or links: ${files}. Nothing went to GitHub. Do this issue by hand, or throw it away.`,
+    rewritten: (files: string) =>
+      `GitHub has these files otherwise than it gave them to me: ${files}. To send them would undo something, so nothing went. Do this issue by hand, or throw it away.`,
+  },
+  notTaken: {
+    branch: 'GitHub did not take the branch, so nothing went.',
+    commit: 'GitHub did not take the commit. The branch is already there, without the change.',
+    pull: 'GitHub did not take the pull request. The branch with the change is already there.',
+  } satisfies Each<SendStep>,
+  gitHubSays: (words: string) => `It says: “${words}”.`,
+  notTakenNext: 'When you have put it right, resume: what is there already is not made twice.',
+
   steps: 'The steps',
   step: {
     test: 'Claude writes the test',
     fails: 'I see the test fail',
     change: 'Claude writes the change',
+    branch: 'I create the branch on GitHub',
+    commit: 'I put the change in it, as one commit',
+    pull: 'I open the pull request',
   } satisfies Each<Exclude<RunStep['what'], 'copy' | 'packages' | 'before' | 'after'>>,
   checkBefore: (name: string) => `${name}, with nothing changed`,
   checkAfter: (name: string) => `${name}, with the change`,
@@ -145,6 +198,8 @@ export const runEnglish = {
       'Some of its packages do not come from npm’s own address. For now I do not download them, so it cannot be tried here.',
     'to confirm':
       'The rules of this repository have changed on GitHub. Confirm them again on the first page, then resume.',
+    'not ours':
+      'In the branch of this issue, on GitHub, there is something that I did not put there. I do not write over it. Look at it there, then decide whether to do this issue by hand or to throw it away.',
     'not listed': 'Its repository is no longer in Monster Oven. Add it again, then resume.',
     'change too large':
       'The change is larger than a small issue: more than 10 files or 400 lines. Read it, then throw it away and make the issue smaller.',

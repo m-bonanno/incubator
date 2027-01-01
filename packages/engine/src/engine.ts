@@ -88,8 +88,9 @@ const isMoved = fields({ idea: uuid, repository: id }) as Of<'move'>;
 const isKept = fields({ idea: uuid, at: uuid, text }, { chosen: text }) as Of<'keep'>;
 const isNewIdea = fields({ id: uuid, text }, { repository: id }) as Of<'keepNew'>;
 
-type OfRun<Name extends 'begin' | 'answer' | 'pause'> = Shape<Parameters<Runs[Name]>[0]>;
+type OfRun<Name extends 'begin' | 'answer' | 'pause' | 'send'> = Shape<Parameters<Runs[Name]>[0]>;
 const isRun = fields({ run: uuid }) as OfRun<'pause'>;
+const isSend = fields({ run: uuid, notPrivate: flag }) as OfRun<'send'>;
 const isRunAnswer = fields({ run: uuid, question: uuid, text: isWords }) as OfRun<'answer'>;
 
 type OfNext<Name extends 'mark' | 'move' | 'toTriage'> = Shape<Parameters<Next[Name]>[0]>;
@@ -135,7 +136,7 @@ export async function startEngine(options: {
   readonly own: readonly string[];
 }): Promise<Engine> {
   const { gh, own } = options;
-  const { journal, acts, sessions, drafts, trialBox, issueBox } = options.work;
+  const { journal, acts, sessions, drafts, sendings, trialBox, issueBox } = options.work;
   const page = await readPage(options.pageDir);
   const next = await createNext({ gh, file: await openNextFile(options.dataDir), journal });
   const repositories = await createRepositories({
@@ -155,7 +156,7 @@ export async function startEngine(options: {
   });
   const runs = await createRuns({
     file: await openRunFile(options.dataDir),
-    ...{ gh, repositories, next, journal, acts, sessions },
+    ...{ gh, repositories, next, journal, acts, sessions, sendings, own },
     box: issueBox,
     trial: () => trials.state().trial,
   });
@@ -251,6 +252,7 @@ export async function startEngine(options: {
     'POST /api/run/pause': then(isRun, runs.pause),
     'POST /api/run/stop': then(isRun, runs.stop),
     'POST /api/run/again': then(isRun, runs.again),
+    'POST /api/run/send': then(isSend, runs.send),
     'POST /api/run/throw-away': then(isRun, runs.throwAway),
     'POST /api/run/changes': checked(isRun, (what) =>
       Promise.resolve({ status: 200, body: runs.changes(what) }),

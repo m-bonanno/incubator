@@ -40,6 +40,10 @@ function isMadeUp(address: string): boolean {
 
 const escaped = (name: string) => name.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
+/** A person's name is often in that of their repository, where everybody sees it. */
+export const notPublic = (own: readonly string[], repository: string): readonly string[] =>
+  own.filter((one) => !repository.toLowerCase().includes(one.toLowerCase()));
+
 /** What should not be read by others. It can be wrong: the person has the last word. */
 export function findPrivate(text: string, own: readonly string[]): readonly PrivateFound[] {
   const names = own.filter((name) => name.length > 2).map(escaped);

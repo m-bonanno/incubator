@@ -1,0 +1,148 @@
+import type { PrivateIn, RunNow, RunState, RunTrouble, State } from '@monster-oven/core';
+import { describe, expect, it, vi } from 'vitest';
+import { Factory } from './factory.tsx';
+import { added, issue, NOTHING, open, pull } from './fixtures/open.ts';
+import { runIn } from './fixtures/run.ts';
+import { shown } from './fixtures/shown.tsx';
+import { RunPage } from './run-page.tsx';
+
+const BRANCH = '12-title-3f9a1c2b';
+const PULL = { title: 'PULL TITLE', body: 'BODY' };
+const out = (...found: PrivateIn[]) => ({ pull: PULL, out: { branch: BRANCH, found } });
+const page = (now: RunNow, more: Partial<RunState> = {}) =>
+  shown(
+    <RunPage
+      {...{ run: runIn(now, more), name: 'shop', environment: 'signed out', told: undefined }}
+      {...{ onEnvironment: vi.fn(), onAct: vi.fn(), onLines: vi.fn(), onBack: vi.fn() }}
+    />,
+  );
+const held = (trouble: RunTrouble) => page({ is: 'held', trouble }, out()).text;
+
+describe('a change that is ready to go', () => {
+  it('goes only with a press, which says what will be public', () => {
+    const { text } = page({ is: 'ready' }, out());
+    expect(text).toContain(' Apri la pull request ');
+    expect(text).toContain(`il ramo ${BRANCH}, un commit con questi file e la pull request`);
+    expect(text).not.toContain('Per ora resta qui');
+    // It is not Claude who sends it.
+    expect(text).not.toContain('Accedi a Claude');
+  });
+
+  it('has no such button while it has no text', () => {
+    const { text } = page({ is: 'ready' });
+    expect(text).not.toContain('Apri la pull request');
+    expect(text).toContain('Per ora resta qui');
+  });
+
+  it('asks first about what is private, and says where it is', () => {
+    const { text, html } = page(
+      { is: 'ready' },
+      out(
+        { where: 'text', found: [{ kind: 'computer', text: 'gino' }] },
+        { where: 'file', path: 'src/a\u202e.ts', found: [{ kind: 'email', text: 'a<b>@c.it' }] },
+      ),
+    );
+    expect(text).toContain('Ho trovato 2 dati privati Non ho mandato niente.');
+    expect(text).toContain(
+      'Il nome di questo computer o di chi lo usa: gino Nel testo della pull request',
+    );
+    expect(text).toContain('Un indirizzo email: a<b>@c.it src/a⟨U+202E⟩.ts');
+    expect(html).not.toContain('<b>@c.it');
+    expect(text).toContain(' Non è privato: apri la pull request ');
+    expect(text).not.toMatch(/ Apri la pull request /);
+  });
+});
+
+describe('a change that goes out', () => {
+  it('shows at what it is, and cannot be thrown away', () => {
+    const steps = [
+      { what: 'branch', is: 'green' },
+      { what: 'commit', is: 'running' },
+      { what: 'pull', is: 'waiting' },
+    ] as const;
+    const { text } = page({ is: 'sending' }, { ...out(), steps });
+    expect(text).toContain('La sto mandando su GitHub…');
+    expect(text).toMatch(/Creo il ramo su GitHub Fatto Ci metto la modifica.* In corso Apro/);
+    expect(text).toContain(' Ferma ');
+    expect(text).not.toMatch(/Butta il lavoro|Metti in pausa|Apri la pull request/);
+  });
+
+  it('says that GitHub cannot be asked, and that nothing is made twice', () => {
+    const { text } = page({ is: 'sending', waits: { kind: 'no network' } }, out());
+    expect(text).toMatch(/GitHub non si raggiunge.*niente nasce due volte/);
+  });
+
+  it('leads to its pull request when it is there', () => {
+    const { text, html } = page({ is: 'opened', number: 300, url: 'https://github.com/x' }, out());
+    expect(text).toContain('La sua pull request è aperta');
+    expect(html).toContain('href="https://github.com/x"');
+    expect(html).toContain('aria-label="Apri su GitHub: PR 300"');
+    expect(text).not.toMatch(/Ferma |Butta il lavoro/);
+  });
+
+  it.each<[RunTrouble, string, boolean]>([
+    [{ why: 'github', failure: { kind: 'signed out' } }, 'gh', true],
+    [{ why: 'not taken', of: 'branch' }, 'non è andato niente. Quando', true],
+    [
+      { why: 'not taken', of: 'commit', said: 'NO <b>' },
+      'senza la modifica. Dice: «NO <b>».',
+      true,
+    ],
+    [{ why: 'not taken', of: 'pull', said: 'NO' }, 'Il ramo con la modifica è già lì.', true],
+    [{ why: 'not ours' }, 'Non ci scrivo sopra', false],
+    [{ why: 'cannot send', of: 'mode', files: ['run.sh'] }, 'collegamenti: run.sh.', false],
+    [{ why: 'cannot send', of: 'rewritten', files: ['v.ts'] }, 'li ha dati: v.ts.', false],
+  ])('says why it did not go, and whether it can: %o', (trouble, words, canGo) => {
+    const text = held(trouble);
+    expect(text).toContain(words);
+    expect(text.includes(' Riprendi ')).toBe(canGo);
+    expect(text).toContain('Butta il lavoro…');
+    expect(text).not.toContain('Accedi a Claude');
+  });
+});
+
+describe('the stations', () => {
+  const factory = (told: Partial<State>, chosen?: number) => {
+    const { html, text } = shown(
+      <Factory
+        {...{ state: { ...NOTHING, ...told }, wide: true, chosen }}
+        {...{ onChoose: vi.fn(), onAdd: vi.fn(), onProfile: vi.fn(), onChecks: vi.fn() }}
+        {...{ onRemove: vi.fn(), onJournal: vi.fn(), onNewIdea: vi.fn(), onIdea: vi.fn() }}
+        {...{ onRun: vi.fn(), onTrial: vi.fn() }}
+        issues={{ onRead: vi.fn(), onStart: vi.fn(), onMove: vi.fn(), onTriage: vi.fn() }}
+      />,
+    );
+    const [, after = ''] = text.split('Un passo alla volta, sempre provato');
+    const [work = '', checks = ''] = after.split('Le modifiche proposte (PR)');
+    return { html, work, checks };
+  };
+  const now = { is: 'opened', number: 300, url: 'https://github.com/x' } as const;
+  const opened = runIn(now, out());
+
+  it('have one that was just opened among the checks, before GitHub gives it', () => {
+    const shop = added(1, 'acme/shop', { open: open([issue(12, 'Title 12')]) });
+    const { work, checks, html } = factory({ repositories: [shop], runs: [opened] });
+    expect(work).toContain('Niente qui');
+    expect(checks).toContain('Non si sa ancora PULL TITLE');
+    expect(checks).toContain("GitHub l'ha appena ricevuta");
+    expect(checks).not.toContain('Nessuna PR aperta');
+    expect(html).toContain('href="https://github.com/x"');
+  });
+
+  it('have it once when GitHub gives it', () => {
+    const one = pull(300, { title: 'PULL TITLE' });
+    const shop = added(1, 'acme/shop', { open: open([], [one]) });
+    const { checks } = factory({ repositories: [shop], runs: [opened] });
+    expect(checks.match(/PULL TITLE/g)).toHaveLength(1);
+    expect(checks).not.toContain("GitHub l'ha appena ricevuta");
+  });
+
+  it('say what to do with a red one, once and only then', () => {
+    const red = (n: number) =>
+      pull(n, { state: { is: 'red', failed: [{ name: 'test', word: 'FAILURE' }] } });
+    const withPulls = (...pulls: ReturnType<typeof red>[]) =>
+      factory({ repositories: [added(1, 'acme/shop', { open: open([], pulls) })] }).checks;
+    expect(withPulls(red(1), red(2)).match(/Se una è rossa, aprila su GitHub/g)).toHaveLength(1);
+    expect(withPulls(pull(1))).not.toContain('Se una è rossa');
+  });
+});

@@ -88,4 +88,5 @@ Also seen there: a test that fails alone and passes with the change; a test made
 - A green check proves what the repository tests, and no more.
 - Only a repository that can be tried (ADR 0007) and has a confirmed check named `test`.
 - The packages are there twice, so a work takes twice their space on the disk until it is thrown away, also when it was stopped. The list under Work is what reminds of it.
+- What is ready goes to GitHub with a press of the person: [ADR 0009](./0009-a-change-goes-to-github.md).
 - The image has other files, so it has another name and is made once more.

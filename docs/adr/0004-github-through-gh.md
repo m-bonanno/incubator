@@ -13,7 +13,7 @@ Monster Oven has to read the person's repositories, their issues, their pull req
 
 **`gh` is a process of the engine, one for each call.** It starts in one place, `packages/engine/src/gh.ts`, never through a shell, and it is given 30 seconds at most.
 
-**What it can be asked is a closed list**, `packages/engine/src/calls.ts`, on `github.com` only. All of it reads, but for one: a new issue, which is [an act of the journal](./0005-the-journal.md#a-new-issue) and follows the person's yes. It is never asked for its credential. A query is constant, and its values travel beside it on the standard input. A name in an address is encoded. So nothing that GitHub or the person wrote is ever an argument, and `gh` replaces nothing in it.
+**What it can be asked is a closed list**, `packages/engine/src/calls.ts`, on `github.com` only. All of it reads, but for four, each an act of the journal that follows the person's yes: [a new issue](./0005-the-journal.md#a-new-issue), and [a branch, a commit and a pull request](./0009-a-change-goes-to-github.md). None of them changes or deletes what is there. A test lists them all. It is never asked for its credential. A query is constant, and its values travel beside it on the standard input. A name in an address is encoded. So nothing that GitHub or the person wrote is ever an argument, and `gh` replaces nothing in it.
 
 **A repository is asked for by GitHub's number, never by its name**: a renamed one is still found, and another that takes its old name is never read in its place.
 

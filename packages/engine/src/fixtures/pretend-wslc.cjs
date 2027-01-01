@@ -111,7 +111,7 @@ function answer(folder) {
  * One container of a trial, taken away as it ends. `says.trial` has, by the name of a step, its
  * `code`, what it `prints`, `waits` for one that has no end, or `silent` for one that ends with
  * no word. `says.trialMs` is how long each takes. Of an issue the volume holds the content that
- * was put there, and `says.red` the checks that are red for it.
+ * was put there, `says.red` the checks that are red for it, and `says.outgoing` what goes out.
  */
 function trial({ args, says, containers, volumes }) {
   const [name] = valuesOf(args, '--name');
@@ -123,7 +123,12 @@ function trial({ args, says, containers, volumes }) {
   const said = says.trial?.[step] ?? {};
   const isRed = ours === -1 && says.red?.[content]?.includes(step);
   const { code = isRed ? 1 : 0, waits = false, silent = false } = said;
-  const prints = step === 'read' && ours !== -1 ? changeIn(mine) : (said.prints ?? '');
+  const isOutgoing = step === 'outgoing' && ours !== -1;
+  const prints = isOutgoing
+    ? JSON.stringify(says.outgoing ?? { base: '', objects: {} })
+    : step === 'read' && ours !== -1
+      ? changeIn(mine)
+      : (said.prints ?? '');
   writeFileSync(join(containers, name), valuesOf(args, '-l').join(','));
   writeFileSync(volume, step === 'put' && ours !== -1 ? args.at(-1) : content);
   const end = (exit, word) => {

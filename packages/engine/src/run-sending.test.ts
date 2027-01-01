@@ -1,0 +1,313 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { RunNow, RunTrouble } from '@monster-oven/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Call } from './calls.ts';
+import { toldOf } from './fixtures/made-up-objects.cjs';
+import { answerOf, remoteWith, type Remote } from './fixtures/made-up-remote.cjs';
+import { changed, ISSUE, onGitHub, openRuns, type Now } from './fixtures/made-up-run.ts';
+import { pretendBox } from './fixtures/pretend-box.ts';
+import { pretendGh } from './fixtures/pretend-gh.ts';
+import { waitFor } from './fixtures/wait-for.ts';
+import { GhFailure, type Answer } from './gh.ts';
+import type { KeptRun } from './run-file.ts';
+
+const RUN = '3f9a1c2b-0000-4000-8000-000000000001';
+const BRANCH = '12-round-the-total-3f9a1c2b';
+const BEFORE = { 'src/a.ts': 'one\n', 'README.md': 'Made up\n' };
+const AFTER = { ...BEFORE, 'src/a.ts': 'two\n' };
+const { told, tree } = toldOf(BEFORE, AFTER);
+const PULL = { title: 'Round the total', body: 'Made-up words.\n\nCloses #12\n' };
+const READY: KeptRun = {
+  ...{ ...ISSUE, id: RUN, title: 'Made-up issue', url: 'https://github.com/acme/made-up-shop' },
+  ...{ name: 'acme/made-up-shop', body: 'Made-up text', base: 'main', commit: 'a'.repeat(40) },
+  ...{ checks: ['lint', 'test'], at: 'ready', steps: [{ what: 'copy', is: 'green' }] },
+  ...{ filled: true, begun: true, told: false, missed: 0 },
+  ...{ files: [changed('src/a.ts')], tree, pull: PULL },
+};
+
+let dataDir: string;
+let remote: Remote;
+let made: ReturnType<typeof pretendBox>;
+let opened: Awaited<ReturnType<typeof openRuns>>;
+/** What happens to a call before GitHub has it. */
+let first: (call: Call) => Answer | undefined;
+let own: string[];
+
+async function open(): Promise<void> {
+  made = pretendBox();
+  made.box.issues.outgoing.mockResolvedValue(told);
+  const gh = pretendGh(onGitHub());
+  const ask = async (call: Call): Promise<Answer> => {
+    const early = first(call);
+    if (early) return early;
+    const reply = answerOf(remote, call.args, call.input);
+    if (!reply) return gh.ask(call);
+    const { status = 200, body } = structuredClone(reply) as { status?: number; body: unknown };
+    return { status, headers: new Map(), body };
+  };
+  opened = await openRuns({ dataDir, made, gh: { ...gh, ask }, own });
+}
+const kept = (run: KeptRun) => {
+  writeFileSync(join(dataDir, 'run.json'), JSON.stringify({ version: 1, runs: [run], gone: [] }));
+};
+
+beforeEach(async () => {
+  dataDir = mkdtempSync(join(tmpdir(), 'monster-oven-out-'));
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  remote = remoteWith({ id: 7, files: BEFORE });
+  first = () => undefined;
+  own = [];
+  kept(READY);
+  await open();
+});
+afterEach(async () => {
+  await opened.close();
+  vi.restoreAllMocks();
+  rmSync(dataDir, { recursive: true, force: true });
+});
+
+const run = () => opened.runs.state().runs[0];
+const send = (notPrivate = false) => opened.runs.send({ run: RUN, notPrivate });
+const until = <Is extends RunNow['is']>(is: Is): Promise<Now<Is>> =>
+  waitFor(() => {
+    const now = run()?.now;
+    expect(now?.is).toBe(is);
+    return now as Now<Is>;
+  });
+const held = async (): Promise<RunTrouble> => (await until('held')).trouble;
+const steps = () => run()?.steps.map(({ what, is }) => `${what} ${is}`);
+/** What the read of GitHub gives, with these pull requests open. */
+const reads = (readAt: number, ...numbers: readonly number[]) => {
+  const list = numbers.map((number) => ({ number }));
+  const open = { readAt, pulls: { total: list.length, list } } as unknown;
+  opened.has({ open });
+};
+
+describe('a change that is ready', () => {
+  it('shows all that would be public, and sends nothing by itself', () => {
+    expect(run()).toMatchObject({
+      now: { is: 'ready' },
+      pull: PULL,
+      out: { branch: BRANCH, found: [] },
+    });
+    expect(Object.keys(remote.refs)).toEqual(['main']);
+  });
+
+  it('is a pull request after one press, and after two', async () => {
+    await Promise.all([send(), send()]);
+    await send();
+    expect(await until('opened')).toEqual({
+      ...{ is: 'opened', number: 300 },
+      url: 'https://github.com/acme/made-up-shop/pull/300',
+    });
+    expect(steps()).toEqual(['copy green', 'branch green', 'commit green', 'pull green']);
+    expect(Object.keys(remote.refs)).toEqual(['main', BRANCH]);
+    expect(remote.pulls).toMatchObject([{ ...PULL, head: BRANCH, base: 'main' }]);
+  });
+
+  it('says that it goes out while it does, and at what', async () => {
+    const answers = Promise.withResolvers<undefined>();
+    const real = made.box.issues.outgoing;
+    await send();
+    real.mockImplementation(async () => {
+      await answers.promise;
+      return told;
+    });
+    await waitFor(() => {
+      expect(steps()?.slice(1)).toEqual(['branch green', 'commit running', 'pull waiting']);
+    });
+    expect(run()?.now).toEqual({ is: 'sending' });
+    answers.resolve(undefined);
+    await until('opened');
+  });
+
+  it('cannot go without its text, nor when it is at work, stopped or taken off', async () => {
+    const all: readonly [Partial<KeptRun>, string][] = [
+      [{ pull: undefined } as never, 'moved on'],
+      [{ at: 'change' }, 'moved on'],
+      [{ stopped: 'kept' }, 'moved on'],
+      [{ trouble: { why: 'cannot send', of: 'mode', files: ['a'] } }, 'moved on'],
+    ];
+    for (const [more, why] of all) {
+      await opened.close();
+      kept({ ...READY, ...more });
+      await open();
+      await expect(send()).rejects.toThrow(why);
+    }
+    await opened.close();
+    kept(READY);
+    await open();
+    opened.has({ changes: [{}] });
+    await expect(send()).rejects.toThrow('to confirm');
+    opened.now.repositories = [];
+    await expect(send()).rejects.toThrow('not listed');
+    expect(Object.keys(remote.refs)).toEqual(['main']);
+  });
+});
+
+describe('what is private', () => {
+  beforeEach(async () => {
+    await opened.close();
+    own = ['gino'];
+    kept({ ...READY, pull: { ...PULL, body: 'As gino asked.\n\nCloses #12\n' } });
+    await open();
+  });
+  const FOUND = [{ where: 'text', found: [{ kind: 'computer', text: 'gino' }] }];
+
+  it('is asked first, and nothing leaves', async () => {
+    await expect(send()).rejects.toThrow('private');
+    expect(run()).toMatchObject({ now: { is: 'ready' }, out: { found: FOUND } });
+    expect(Object.keys(remote.refs)).toEqual(['main']);
+    await opened.close();
+    await open();
+    expect(run()).toMatchObject({ now: { is: 'ready' }, out: { found: FOUND } });
+  });
+
+  it('goes when the person says that it is not', async () => {
+    await expect(send()).rejects.toThrow('private');
+    await send(true);
+    await until('opened');
+    expect(remote.pulls).toHaveLength(1);
+  });
+});
+
+describe('a change that does not go out', () => {
+  it('keeps the work, says why, and goes at the next press', async () => {
+    first = (call) => {
+      if (call.name === 'create commit') throw new GhFailure('signed out');
+      return undefined;
+    };
+    await send();
+    expect(await held()).toEqual({ why: 'github', failure: { kind: 'signed out' } });
+    expect(steps()?.slice(1)).toEqual(['branch green', 'commit red', 'pull waiting']);
+    expect(run()?.out?.branch).toBe(BRANCH);
+    await opened.close();
+    await open();
+    expect(await held()).toEqual({ why: 'github', failure: { kind: 'signed out' } });
+    first = () => undefined;
+    await send();
+    await until('opened');
+    expect(Object.keys(remote.refs)).toEqual(['main', BRANCH]);
+  });
+
+  it('keeps its branch when the person calls them another way meanwhile', async () => {
+    first = (call) => {
+      if (call.name === 'create commit') throw new GhFailure('signed out');
+      return undefined;
+    };
+    await send();
+    await held();
+    first = () => undefined;
+    opened.has({ profile: { choices: { base: 'main', names: 'conventional' } } });
+    await send();
+    await until('opened');
+    expect(Object.keys(remote.refs)).toEqual(['main', BRANCH]);
+  });
+
+  it('says that it was taken off, when that was why', async () => {
+    first = (call) => {
+      if (call.name === 'create commit') opened.now.repositories = [];
+      return undefined;
+    };
+    await send();
+    expect(await held()).toEqual({ why: 'not listed' });
+    expect(remote.pulls).toEqual([]);
+  });
+
+  it('tells the files that GitHub has otherwise', async () => {
+    remote = remoteWith({ id: 7, files: { ...BEFORE, 'src/a.ts': '$Id$' } });
+    await send();
+    expect(await held()).toEqual({ why: 'cannot send', of: 'rewritten', files: ['src/a.ts'] });
+    await expect(send()).rejects.toThrow('moved on');
+  });
+
+  it('does not go when what the container gives is another thing', async () => {
+    made.box.issues.outgoing.mockResolvedValue({ ...told, objects: {} });
+    await send();
+    expect(await held()).toEqual({ why: 'unexpected' });
+    expect(Object.keys(remote.refs)).toEqual(['main']);
+  });
+
+  it('can be stopped while GitHub does not answer, and goes on from there', async () => {
+    let isLost = true;
+    first = ({ name }) => {
+      if (isLost && name === 'create branch') throw new GhFailure('no answer');
+      return undefined;
+    };
+    await send();
+    await until('sending');
+    await opened.runs.stop({ run: RUN });
+    expect(run()?.now).toEqual({ is: 'stopped' });
+    isLost = false;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(Object.keys(remote.refs)).toEqual(['main']);
+    const { seen } = await opened.next.read({ id: 7, nodeId: 'R_7' }, 12);
+    await opened.next.mark({ seen, size: 'short', after: null });
+    await opened.sessions.look();
+    await opened.runs.begin({ ...ISSUE, from: 'there' });
+    await until('ready');
+    await send();
+    await until('opened');
+    expect(remote.pulls).toHaveLength(1);
+  });
+});
+
+describe('a pull request that is there', () => {
+  it('has its card here until GitHub gives it, and then nothing of it stays', async () => {
+    await send();
+    await until('opened');
+    await expect(opened.runs.stop({ run: RUN })).rejects.toThrow('moved on');
+    await expect(opened.runs.throwAway({ run: RUN })).rejects.toThrow('moved on');
+    reads(Date.now(), 299);
+    await new Promise((resolve) => setTimeout(resolve, 1_200));
+    expect(run()?.now.is).toBe('opened');
+    expect(made.box.issues.takeAway).not.toHaveBeenCalled();
+    reads(Date.now(), 300, 299);
+    await waitFor(() => {
+      expect(run()).toBeUndefined();
+      expect(made.box.issues.takeAway).toHaveBeenCalledWith(RUN);
+    });
+    expect(readFileSync(join(dataDir, 'run.json'), 'utf8')).not.toContain('Round the total');
+  });
+
+  it('leaves also when it was merged before it was ever read', async () => {
+    await send();
+    await until('opened');
+    reads(Date.now() + 200_000);
+    await waitFor(() => {
+      expect(run()).toBeUndefined();
+    });
+  });
+
+  it('is followed again by a program that starts', async () => {
+    await send();
+    await until('opened');
+    await opened.close();
+    await open();
+    expect(run()?.now.is).toBe('opened');
+    reads(Date.now(), 300);
+    await waitFor(() => {
+      expect(run()).toBeUndefined();
+    });
+  });
+
+  it('is there once also when the program was closed half way, and its journal is lost', async () => {
+    first = ({ name }) => {
+      if (name === 'open pull') throw new GhFailure('no answer');
+      return undefined;
+    };
+    await send();
+    await waitFor(() => {
+      expect(steps()).toContain('commit green');
+    });
+    await opened.close();
+    rmSync(join(dataDir, 'journal.jsonl'));
+    first = () => undefined;
+    await open();
+    await until('opened');
+    expect(remote.pulls).toHaveLength(1);
+    expect(Object.keys(remote.refs)).toEqual(['main', BRANCH]);
+  });
+});

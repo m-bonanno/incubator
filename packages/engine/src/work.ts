@@ -5,6 +5,7 @@ import { createDrafts, type Drafts } from './ideas.ts';
 import { CREATE_ISSUE, issueKind } from './issues.ts';
 import { createJournal, type Journal } from './journal.ts';
 import { START_ISSUE } from './runs.ts';
+import { createSendings, SEND_CHANGE, sendKinds, type Sendings } from './sending.ts';
 import type { IssueBox, TrialBox } from './trial-box.ts';
 import { createSessions, sessionKinds, type Sessions } from './sessions.ts';
 
@@ -14,6 +15,7 @@ export interface Work {
   readonly acts: Acts;
   readonly sessions: Sessions;
   readonly drafts: Drafts;
+  readonly sendings: Sendings;
   readonly trialBox: TrialBox;
   readonly issueBox: IssueBox;
 }
@@ -30,7 +32,9 @@ export function createWork(options: {
   const drafts = createDrafts();
   const kinds = sessionKinds(box);
   const issue = issueKind({ gh, drafts });
-  const all = [kinds.start, kinds.stop, issue] as readonly ActKind<unknown>[];
+  const sendings = createSendings();
+  const sending = sendKinds({ gh, box: box.issues, sendings });
+  const all = [kinds.start, kinds.stop, issue, ...sending] as readonly ActKind<unknown>[];
   const journal = createJournal({
     dataDir,
     ...(more.log ? { log: more.log } : {}),
@@ -39,10 +43,11 @@ export function createWork(options: {
       decisions: new Map([
         [CREATE_ISSUE, ['text']],
         [START_ISSUE, ['size', 'text']],
+        [SEND_CHANGE, ['text']],
       ]),
     },
   });
   const acts = createActs({ journal, kinds: all, ...more });
   const sessions = createSessions({ box, kinds, acts });
-  return { journal, acts, sessions, drafts, trialBox: box.trials, issueBox: box.issues };
+  return { journal, acts, sessions, drafts, sendings, trialBox: box.trials, issueBox: box.issues };
 }

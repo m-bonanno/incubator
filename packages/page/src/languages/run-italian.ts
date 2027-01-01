@@ -17,7 +17,7 @@ export const runItalian: RunWords = {
     `Prima faccio girare i controlli del repository senza cambiare niente: ${names}. Se uno non è verde, mi fermo lì.`,
   test: "Claude scrive un test che chiede quello che dice l'issue, e io lo vedo fallire.",
   change: 'Claude scrive la modifica, e io vedo passare il test e tutti i controlli.',
-  end: "Tu leggi cosa è cambiato. Su GitHub non va niente: quella parte non c'è ancora.",
+  end: 'Tu leggi cosa è cambiato. Va su GitHub, come pull request, solo se lo dici tu.',
   uses: 'Usa il tuo piano Claude. Puoi metterla in pausa o fermarla in ogni momento.',
   begin: 'Inizia',
   toChecks: 'Vedi i suoi controlli',
@@ -45,7 +45,7 @@ export const runItalian: RunWords = {
     'Una copia dei file di questo repository, in un ambiente chiuso, e il servizio di Claude. Non raggiunge GitHub, il resto di internet o il resto di questo computer.',
   stays: 'Che cosa resta',
   staysText:
-    'La copia con la modifica resta su questo computer finché non la butti. Su GitHub non cambia niente.',
+    'La copia con la modifica resta su questo computer finché non la butti, o finché la sua pull request non è su GitHub.',
 
   open: 'Apri',
   openOf: (title) => `Apri il lavoro su «${title}»`,
@@ -61,6 +61,8 @@ export const runItalian: RunWords = {
     question: 'Una domanda per te',
     held: 'Si è fermata',
     ready: 'Pronta da leggere',
+    sending: 'La sto mandando su GitHub…',
+    opened: 'La sua pull request è aperta',
     stopped: "L'hai fermata",
   },
   paused: 'In pausa',
@@ -80,11 +82,48 @@ export const runItalian: RunWords = {
   readyNext:
     "Per ora resta qui: la pull request non c'è ancora. Intanto puoi iniziare un'altra issue.",
 
+  send: 'Apri la pull request',
+  sendText: (branch) =>
+    `Su GitHub vanno il ramo ${branch}, un commit con questi file e la pull request: li legge chiunque veda il repository. Niente si unisce senza di te. Quando la pull request è nell'elenco, le copie su questo computer si cancellano.`,
+  privateText:
+    'Non ho mandato niente. Quello che va su GitHub lo legge chiunque veda il repository. Decidi tu.',
+  privateIn: {
+    title: 'Nel titolo della pull request',
+    text: 'Nel testo della pull request',
+    branch: 'Nel nome del ramo',
+    file: 'In un file',
+  },
+  notPrivate: 'Non è privato: apri la pull request',
+  sendingText:
+    'Guardo ancora una volta che sia tutto come quando ho provato i controlli, poi la mando.',
+  sendingWaits:
+    'Una richiesta era già partita. Continuo a chiedere da solo se è arrivata: così niente nasce due volte.',
+  openedText:
+    'È su GitHub, che ora fa girare i suoi controlli. Tra circa un minuto la trovi nei «Controlli», e quando sono verdi in «Il tuo ok».',
+  justOpened: 'PR appena aperte',
+  justOpenedText: "GitHub l'ha appena ricevuta. I suoi controlli li leggo tra circa un minuto.",
+  cannotSend: {
+    mode: (files) =>
+      `Non posso mandare file che sono programmi o collegamenti: ${files}. Su GitHub non è andato niente. Fai questa issue a mano, oppure buttala.`,
+    rewritten: (files) =>
+      `GitHub ha questi file diversi da come me li ha dati: ${files}. Mandarli cancellerebbe qualcosa, quindi non è andato niente. Fai questa issue a mano, oppure buttala.`,
+  },
+  notTaken: {
+    branch: 'GitHub non ha voluto il ramo, quindi non è andato niente.',
+    commit: 'GitHub non ha voluto il commit. Il ramo è già lì, senza la modifica.',
+    pull: 'GitHub non ha voluto la pull request. Il ramo con la modifica è già lì.',
+  },
+  gitHubSays: (words) => `Dice: «${words}».`,
+  notTakenNext: 'Quando hai sistemato, riprendi: quello che è già lì non lo faccio due volte.',
+
   steps: 'I passi',
   step: {
     test: 'Claude scrive il test',
     fails: 'Vedo il test fallire',
     change: 'Claude scrive la modifica',
+    branch: 'Creo il ramo su GitHub',
+    commit: 'Ci metto la modifica, in un commit',
+    pull: 'Apro la pull request',
   },
   checkBefore: (name) => `${name}, senza cambiare niente`,
   checkAfter: (name) => `${name}, con la modifica`,
@@ -136,6 +175,8 @@ export const runItalian: RunWords = {
       "Alcuni suoi pacchetti non vengono dall'indirizzo di npm. Per ora non li scarico, quindi qui non si può provare.",
     'to confirm':
       'Le regole di questo repository sono cambiate su GitHub. Riconfermale dalla prima pagina, poi riprendi.',
+    'not ours':
+      "Nel ramo di questa issue, su GitHub, c'è qualcosa che non ho messo io. Non ci scrivo sopra. Guardalo lì, poi decidi se fare questa issue a mano o buttarla.",
     'not listed': 'Il suo repository non è più in Monster Oven. Aggiungilo di nuovo, poi riprendi.',
     'change too large':
       "La modifica è più grande di un'issue piccola: più di 10 file o di 400 righe. Leggila, poi buttala e rendi l'issue più piccola.",

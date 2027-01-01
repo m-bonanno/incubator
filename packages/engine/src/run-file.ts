@@ -1,12 +1,15 @@
 import { join } from 'node:path';
+import { SEND_STEPS } from '@monster-oven/core';
 import type {
   ChangedFile,
   IdeaQuestion,
   OpenIssue,
+  PullText,
   IssueRef,
   RunStep,
   RunTrouble,
 } from '@monster-oven/core';
+import type { KeptOut } from './run-sending.ts';
 import { fields, flag, id, list, oneOf, text, time, uuid, type Shape } from './shapes.ts';
 import { isReadChange, isTree } from './trial-box.ts';
 import { openWhole, type WholeFile } from './whole-file.ts';
@@ -42,6 +45,9 @@ export interface KeptRun extends OpenIssue, IssueRef {
   readonly files: readonly ChangedFile[];
   /** Of the change that is ready. */
   readonly tree?: string;
+  /** What its pull request says. */
+  readonly pull?: PullText;
+  readonly out?: KeptOut;
   readonly question?: IdeaQuestion;
   readonly trouble?: RunTrouble;
   /** By the person, for good. `leaving`: its issue has still to go back to triage. */
@@ -60,7 +66,7 @@ export const NO_RUNS: KeptRuns = { version: 1, runs: [], gone: [] };
 const names = list(text);
 const isStep = fields(
   {
-    what: oneOf('copy', 'packages', 'before', 'test', 'fails', 'change', 'after'),
+    what: oneOf('copy', 'packages', 'before', 'test', 'fails', 'change', 'after', ...SEND_STEPS),
     is: oneOf(
       ...['waiting', 'running', 'green', 'red', 'too long', 'stopped', 'unclear', 'not run'],
     ),
@@ -68,6 +74,23 @@ const isStep = fields(
   { name: text, ms: (value) => value === 0 || time(value) },
 );
 const areFiles = (files: unknown) => isReadChange({ tree: 'a'.repeat(40), files });
+
+const isOut = fields(
+  {
+    branch: text,
+    files: list(fields({ path: text }, { blob: isTree })),
+    found: list(
+      fields(
+        {
+          where: oneOf('title', 'text', 'branch', 'file'),
+          found: list(fields({ kind: text, text })),
+        },
+        { path: text },
+      ),
+    ),
+  },
+  { yes: uuid, opened: fields({ number: id, at: time }) },
+);
 
 const isRun = fields(
   {
@@ -79,6 +102,7 @@ const isRun = fields(
   {
     ...{ commit: isTree, owed: text, tests: isTree, tree: isTree },
     stopped: oneOf('leaving', 'kept'),
+    ...{ pull: fields({ title: text, body: text }), out: isOut },
     question: fields({
       ...{ id: uuid, title: text, question: text, why: text },
       options: list(fields({ label: text, description: text })),
@@ -86,7 +110,7 @@ const isRun = fields(
     trouble: fields(
       { why: text },
       {
-        ...{ until: time, names, files: names, of: text },
+        ...{ until: time, names, files: names, of: text, said: text },
         failure: fields({ kind: text }, { until: time }),
         gaveUp: fields({ why: text, words: text }),
       },

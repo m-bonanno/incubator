@@ -1,0 +1,32 @@
+import type { PrivateFound } from './private-data.ts';
+
+/** What the program does on GitHub with a change that is ready, in this order. */
+export const SEND_STEPS = ['branch', 'commit', 'pull'] as const;
+export type SendStep = (typeof SEND_STEPS)[number];
+
+/** What should perhaps not be read by others, in something that is about to be public. */
+export interface PrivateIn {
+  readonly where: 'title' | 'text' | 'branch' | 'file';
+  /** Of a file: it can be in its name too. */
+  readonly path?: string;
+  readonly found: readonly PrivateFound[];
+}
+
+/** Why a change that is ready did not go out, or not whole. What was done is kept. */
+export type SendTrouble =
+  /** GitHub cannot be told how these are, or it has them otherwise than in the copy that came. */
+  | {
+      readonly why: 'cannot send';
+      readonly of: 'mode' | 'rewritten';
+      readonly files: readonly string[];
+    }
+  /** Something else is in the branch that is the program's own. */
+  | { readonly why: 'not ours' }
+  /** `said`: GitHub's own words. */
+  | { readonly why: 'not taken'; readonly of: SendStep; readonly said?: string };
+
+/** The pull request that was opened. */
+export interface Opened {
+  readonly number: number;
+  readonly url: string;
+}

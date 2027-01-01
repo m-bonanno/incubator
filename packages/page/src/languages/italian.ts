@@ -104,6 +104,8 @@ export const italian: Words = {
     rules:
       'Secondo le regole che hai confermato e quelle che GitHub ha adesso, rilette circa ogni cinque minuti.',
     onGitHub: 'Apri su GitHub',
+    whenRed:
+      'Se una è rossa, aprila su GitHub: lì vedi cosa ha stampato il controllo, e puoi farlo ripartire, correggerla o chiuderla. Per ora Monster Oven non la corregge da solo.',
     mergeThere: 'Per ora le unisci tu, su GitHub.',
     waits: {
       'its author': 'È una bozza: aspetta chi la scrive',
@@ -201,7 +203,7 @@ export const italian: Words = {
       'Il diario non si può usare: per sicurezza non parte nulla. La prima pagina dice perché.',
     'not ready': 'Claude non è ancora pronto su questo computer.',
     'moved on': "Intanto è andata avanti: eccola com'è adesso.",
-    private: "Nelle issue c'è un dato privato: prima decidi cosa farne.",
+    private: "C'è un dato privato: prima decidi cosa farne.",
     'not saved': 'Non si è potuto scrivere sul disco, e niente è cambiato. Riprova.',
     'not open': 'Su GitHub questa issue non è più aperta: è stata chiusa, cancellata o spostata.',
     'read again': "Questo testo va riletto prima di scegliere. Torna indietro e riapri l'issue.",

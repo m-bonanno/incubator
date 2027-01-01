@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { proven } from '../src/outgoing.ts';
 import { createCopies } from './copies.ts';
 
 // Each of them is a dozen processes.
@@ -128,4 +129,26 @@ it('leaves the files that are locked as they were seen', () => {
   ]);
   rmSync(join(mine, 'src/a.test.ts'));
   expect(copies.read(mine, tree).files.map(({ path }) => path)).toContain('src/a.test.ts');
+});
+
+it('gives what goes out as it was checked, so that each file can be proven', () => {
+  const bytes = Buffer.from([0, 255, 10, 13]);
+  write(mine, { 'src/a.ts': 'one\r\n2\n', 'src/deep/è.ts': 'new\n' });
+  writeFileSync(join(mine, 'a.bin'), bytes);
+  rmSync(join(mine, 'src/b.ts'));
+  const { tree, files } = copies.read(mine);
+  copies.put(tree);
+  write(checked, { 'src/a.ts': 'changed by a check\n' });
+  write(mine, { 'src/a.ts': 'changed by Claude since\n' });
+
+  const out = proven(copies.outgoing(tree), tree);
+  expect(out.map(({ path }) => path)).toEqual(files.map(({ path }) => path));
+  expect(Object.fromEntries(out.map(({ path, after }) => [path, after?.bytes]))).toEqual({
+    'a.bin': bytes,
+    'src/a.ts': Buffer.from('one\r\n2\n'),
+    'src/b.ts': undefined,
+    'src/deep/è.ts': Buffer.from('new\n'),
+  });
+  expect(out.map(({ after }) => after?.mode)).toEqual(['100644', '100644', undefined, '100644']);
+  expect(proven(copies.outgoing('base'), copies.outgoing('base').base)).toEqual([]);
 });

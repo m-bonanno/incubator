@@ -2,6 +2,7 @@ import { createActs } from '../acts.ts';
 import { createBox } from '../box.ts';
 import { createDrafts } from '../ideas.ts';
 import type { Journal } from '../journal.ts';
+import { createSendings } from '../sending.ts';
 import { createSessions, sessionKinds } from '../sessions.ts';
 import type { Work } from '../work.ts';
 
@@ -10,5 +11,12 @@ export function noWork(journal: Journal, dataDir: string): Omit<Work, 'journal'>
   const box = createBox({ env: {}, cwd: dataDir, program: 'made-up-and-not-there' });
   const acts = createActs({ journal, kinds: [] });
   const sessions = createSessions({ box, kinds: sessionKinds(box), acts });
-  return { acts, sessions, drafts: createDrafts(), trialBox: box.trials, issueBox: box.issues };
+  return {
+    acts,
+    sessions,
+    drafts: createDrafts(),
+    sendings: createSendings(),
+    trialBox: box.trials,
+    issueBox: box.issues,
+  };
 }

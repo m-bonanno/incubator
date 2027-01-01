@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ChangedFile, ReadChange } from '@monster-oven/core';
+import type { Told } from '../src/outgoing.ts';
 
 /** More than what a small change has: of what goes beyond there is no need to see each line. */
 const MOST_SHOWN = 200_000;
@@ -38,10 +39,11 @@ export function createCopies({
 }) {
   const temp = mkdtempSync(join(tmpdir(), 'monster-oven-copies-'));
 
-  function git(
+  const git = (...asked: Parameters<typeof bytesOf>): string => bytesOf(...asked).toString();
+  function bytesOf(
     args: readonly string[],
     { tree = checked, index = join(temp, 'index'), input = '', alsoOne = false } = {},
-  ): string {
+  ): Buffer {
     try {
       return execFileSync('git', args, {
         cwd: tree,
@@ -54,10 +56,10 @@ export function createCopies({
           ...{ GIT_DIR: base, GIT_WORK_TREE: tree, GIT_INDEX_FILE: index, GIT_ATTR_SOURCE: EMPTY },
           ...{ GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(temp, 'none'), HOME: temp },
         },
-      }).toString();
+      });
     } catch (error) {
       const { status, stdout } = error as { status?: number; stdout?: Buffer };
-      if (alsoOne && status === 1) return String(stdout ?? '');
+      if (alsoOne && status === 1) return stdout ?? Buffer.alloc(0);
     }
     // What git says can hold a name of the repository.
     throw new Error(`git ${args[0] ?? ''} failed`);
@@ -175,6 +177,30 @@ export function createCopies({
       return { tree, files: filesOf('base', tree) };
     },
 
+    /**
+     * Every object of git that is in one of the two and not in the other, as they are kept. Whoever
+     * gets them can prove each by its own name, down from that of `tree`.
+     */
+    outgoing(tree: string): Told {
+      const base = git(['rev-parse', 'base']).trim();
+      const raw = ['diff-tree', '--raw', '-r', '-t', '-z', '--no-renames', '--no-abbrev'];
+      const names = split(git([...raw, base, tree])).flatMap((line, at) =>
+        at % 2 === 1 ? [] : line.split(' ').slice(2, 4),
+      );
+      const wanted = [...new Set([base, tree, ...names])].filter((name) => !/^0+$/.test(name));
+      const input = wanted.map((name) => `${name}\n`).join('');
+      const out = bytesOf(['cat-file', '--batch'], { input });
+      const objects: Record<string, string> = {};
+      for (let at = 0; at < out.length;) {
+        const end = out.indexOf('\n', at);
+        const [name = '', , size = ''] = out.toString('latin1', at, end).split(' ');
+        const bytes = out.subarray(end + 1, end + 1 + Number(size));
+        objects[name] = bytes.toString('base64');
+        at = end + 1 + bytes.length + 1;
+      }
+      return { base, objects };
+    },
+
     end(): void {
       rmSync(temp, { recursive: true, force: true });
     },
@@ -193,6 +219,7 @@ if (import.meta.main) {
     own('/work/repository');
   }
   if (what === 'read') process.stdout.write(JSON.stringify(copies.read(mine, one)));
+  if (what === 'outgoing') process.stdout.write(JSON.stringify(copies.outgoing(one ?? '')));
   if (what === 'hand') {
     for (const name of ['said', 'plan']) rmSync(`/mine/${name}`, { recursive: true, force: true });
     if (!existsSync('/mine')) throw new Error('No copy to fill');

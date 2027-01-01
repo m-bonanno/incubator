@@ -1,4 +1,5 @@
 import type { ChangedFile, FromLead, ReadChange, RunNow, State } from '@monster-oven/core';
+import type { Gh } from '../gh.ts';
 import { createNext } from '../next.ts';
 import { openNextFile } from '../next-file.ts';
 import { openRunFile } from '../run-file.ts';
@@ -6,7 +7,6 @@ import { createRuns } from '../runs.ts';
 import { createWork } from '../work.ts';
 import { issueReply, repository, type MadeUpIssue } from './made-up-github.ts';
 import type { pretendBox } from './pretend-box.ts';
-import type { pretendGh } from './pretend-gh.ts';
 
 export const SHOP = repository({ id: 7, name: 'acme/made-up-shop' });
 export const ISSUE = { repository: 7, number: 12 };
@@ -23,7 +23,8 @@ const listed = (more: object = {}) =>
 export async function openRuns(options: {
   readonly dataDir: string;
   readonly made: ReturnType<typeof pretendBox>;
-  readonly gh: ReturnType<typeof pretendGh>;
+  readonly gh: Gh;
+  readonly own?: readonly string[];
 }) {
   const { dataDir, made, gh } = options;
   /** What the test changes. */
@@ -38,6 +39,7 @@ export async function openRuns(options: {
   const runs = await createRuns({
     file: await openRunFile(dataDir),
     ...{ gh, next, ...work, box: made.box.issues, againMs: 20 },
+    own: options.own ?? [],
     repositories: {
       state: () => ({ repositories: now.repositories, mine: [] }) as never,
       idsOf: (id) => ({ id, nodeId: `R_${String(id)}` }),

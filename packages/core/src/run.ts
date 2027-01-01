@@ -4,6 +4,7 @@ import type { Failure } from './failure.ts';
 import type { IdeaQuestion } from './idea.ts';
 import type { JournalState } from './journal.ts';
 import type { IssueRef, OpenIssue, Size } from './next.ts';
+import type { PrivateIn, SendStep, SendTrouble } from './sending.ts';
 import type { Closed, Ended, GaveUp } from './session.ts';
 import type { RepositoryState } from './state.ts';
 import type { Trial, TrialStep, TrialTrouble } from './trial.ts';
@@ -22,7 +23,8 @@ export interface RunStep {
     /** Claude writes the change. */
     | 'change'
     /** A check of the repository, with the change. */
-    | 'after';
+    | 'after'
+    | SendStep;
   /** Of the check. */
   readonly name?: string;
   readonly is: TrialStep['is'];
@@ -66,11 +68,12 @@ export type RunTrouble =
   | { readonly why: 'gave up'; readonly gaveUp: GaveUp }
   | { readonly why: 'protected'; readonly files: readonly string[] }
   | { readonly why: 'change too large' }
-  | { readonly why: 'failed twice'; readonly of: Missed };
+  | { readonly why: 'failed twice'; readonly of: Missed }
+  | SendTrouble;
 
 /** Whether to take it up again can help. */
 export const canGoOn = (trouble: RunTrouble): boolean =>
-  trouble.why !== 'change too large' &&
+  !['change too large', 'cannot send', 'not ours'].includes(trouble.why) &&
   !(trouble.why === 'gave up' && trouble.gaveUp.why !== 'blocked');
 
 export type RunNow =
@@ -80,6 +83,10 @@ export type RunNow =
   | { readonly is: 'waiting' }
   | { readonly is: 'question'; readonly question: IdeaQuestion }
   | { readonly is: 'held'; readonly trouble: RunTrouble }
+  /** To GitHub. `waits`: why GitHub cannot say whether it has it. */
+  | { readonly is: 'sending'; readonly waits?: Failure }
+  /** Its pull request is there. From the next read of GitHub that is its card. */
+  | { readonly is: 'opened'; readonly number: number; readonly url: string }
   /** Its issue went back to triage, and what was done is still on the computer. */
   | { readonly is: 'stopped'; readonly cannot?: WhyNotGoOn };
 
@@ -92,6 +99,12 @@ export type StartFrom = 'there' | 'zero';
 const WITH_PLACE: readonly RunNow['is'][] = ['at work', 'pausing', 'stopping', 'waiting'];
 /** What only waits for the person leaves the place to the others. */
 export const hasPlace = ({ is }: RunNow): boolean => WITH_PLACE.includes(is);
+
+/** What the pull request says: all of it, as it would be on GitHub. */
+export interface PullText {
+  readonly title: string;
+  readonly body: string;
+}
 
 /** An issue that Claude does. */
 export interface RunState extends OpenIssue, IssueRef {
@@ -106,6 +119,10 @@ export interface RunState extends OpenIssue, IssueRef {
   readonly again: boolean;
   /** As they were when the program looked last. Their lines are asked for apart. */
   readonly files: readonly Omit<ChangedFile, 'lines'>[];
+  /** Once it is written: always there when it is `ready`. */
+  readonly pull?: PullText;
+  /** What else of it would be public, and what the person is asked about first. */
+  readonly out?: { readonly branch: string; readonly found: readonly PrivateIn[] };
   readonly now: RunNow;
 }
 

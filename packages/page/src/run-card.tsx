@@ -14,6 +14,8 @@ const VARIANTS = {
   question: 'yellow',
   held: 'yellow',
   ready: 'green',
+  sending: 'secondary',
+  opened: 'green',
   stopped: 'outline',
 } as const satisfies Readonly<Record<RunNow['is'], ChipProps['variant']>>;
 
@@ -106,10 +108,13 @@ function Cards({
   );
 }
 
-/** The issues that Claude does, and what is really happening. Under them those that were stopped. */
+/**
+ * The issues that Claude does, and what is really happening. Under them those that were stopped.
+ * Those whose pull request is there are among the checks.
+ */
 export function RunList({ runs, isKnown, ...shown }: Running) {
   const { run: say, station, empty } = useWords();
-  const inWork = runs.filter(({ now }) => now.is !== 'stopped');
+  const inWork = runs.filter(({ now }) => now.is !== 'stopped' && now.is !== 'opened');
   const stopped = runs.filter(({ now }) => now.is === 'stopped');
   return (
     <Stack rowGap="l">

@@ -1,0 +1,165 @@
+import type { PrivateIn, RunNow, RunState } from '@monster-oven/core';
+import { ButtonLink, Chip, Stack, Text, Title } from '@viraui/react';
+import { TriangleAlert } from 'lucide-react';
+import type { RunAct } from './ask.ts';
+import { CardList } from './card-list.tsx';
+import { Card } from './cards.tsx';
+import { useWords } from './languages/speak.tsx';
+import { visible } from './next-order.ts';
+import { sendingWaits } from './run-words.ts';
+import { Acts } from './trial-page.tsx';
+import type { Problem } from './words.ts';
+
+type Opened = Extract<RunNow, { is: 'opened' }>;
+const nameOfPull = ({ number }: Opened) => `PR ${String(number)}`;
+
+function Link({ now }: { readonly now: Opened }) {
+  const { pull } = useWords();
+  return (
+    <Stack direction="row">
+      <ButtonLink
+        size="s"
+        variant="secondary"
+        href={now.url}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={`${pull.onGitHub}: ${nameOfPull(now)}`}
+      >
+        {pull.onGitHub}
+      </ButtonLink>
+    </Stack>
+  );
+}
+
+/** What should perhaps not be read by others, and where it is. */
+function Found({ found }: { readonly found: readonly PrivateIn[] }) {
+  const { run: say, idea } = useWords();
+  const all = found.flatMap(({ where, path, found: these }) =>
+    these.map(({ kind, text }) => ({
+      place: path === undefined ? say.privateIn[where] : visible(path),
+      words: `${idea.privateKind[kind]}: ${visible(text)}`,
+    })),
+  );
+  return (
+    <Stack rowGap="m">
+      <Title size="5" render={<h3 />}>
+        {idea.privateTitle(all.length)}
+      </Title>
+      <Text maxWidth="72ch" render={<p role="alert" />}>
+        {say.privateText}
+      </Text>
+      <Stack rowGap="s" render={<ul />}>
+        {all.map(({ place, words }) => (
+          <Stack
+            key={`${place} ${words}`}
+            direction="row"
+            columnGap="s"
+            vAlign="start"
+            render={<li />}
+          >
+            <TriangleAlert size={16} aria-hidden />
+            <Stack rowGap="xs" minWidth="0">
+              <Text weight="semibold" render={<p />}>
+                {words}
+              </Text>
+              <Text size="s" tone="muted" render={<p />}>
+                {place}
+              </Text>
+            </Stack>
+          </Stack>
+        ))}
+      </Stack>
+    </Stack>
+  );
+}
+
+/** The person's yes: without it nothing leaves this computer. */
+export function Send({
+  out: { branch, found },
+  again = false,
+  onAct,
+}: {
+  readonly out: NonNullable<RunState['out']>;
+  /** It did not go the last time. */
+  readonly again?: boolean;
+  readonly onAct: (act: RunAct) => Promise<Problem | undefined>;
+}) {
+  const { run: say, idea } = useWords();
+  const isPrivate = found.length > 0;
+  return (
+    <Stack rowGap="l">
+      {isPrivate && <Found found={found} />}
+      <Stack rowGap="m">
+        <Acts
+          secondary={isPrivate}
+          act={isPrivate ? say.notPrivate : again ? idea.resume : say.send}
+          onAct={() => onAct({ act: 'send', notPrivate: isPrivate })}
+        />
+        <Text size="s" tone="muted" maxWidth="72ch" render={<p />}>
+          {say.sendText(visible(branch))}
+        </Text>
+      </Stack>
+    </Stack>
+  );
+}
+
+export function Sending({ now }: { readonly now: Extract<RunNow, { is: 'sending' }> }) {
+  const words = useWords();
+  return (
+    <Text maxWidth="72ch" render={<p role="status" />}>
+      {now.waits ? sendingWaits(words, now.waits) : words.run.sendingText}
+    </Text>
+  );
+}
+
+export function IsOpened({ now }: { readonly now: Opened }) {
+  const { run: say } = useWords();
+  return (
+    <>
+      <Text maxWidth="72ch" render={<p role="status" />}>
+        {say.openedText}
+      </Text>
+      <Link now={now} />
+    </>
+  );
+}
+
+const MOST = 5;
+
+/** Those that GitHub has, and that its list does not have yet: the next read brings their checks. */
+export function JustOpened({
+  runs,
+  repositoryOf,
+}: {
+  readonly runs: readonly RunState[];
+  /** Undefined when only one is shown. */
+  readonly repositoryOf: (run: RunState) => string | undefined;
+}) {
+  const { run: say, pull } = useWords();
+  const all = runs.flatMap((run) => (run.now.is === 'opened' ? [{ run, now: run.now }] : []));
+  const list = all.map(({ run, now }) => ({
+    ...{ number: now.number, title: run.pull?.title ?? run.title, url: now.url },
+    ...{ run, now },
+  }));
+  return (
+    <CardList
+      title={say.justOpened}
+      most={MOST}
+      groups={[{ id: 0, name: undefined, open: { total: list.length, list } }]}
+      card={({ of, whole }) => (
+        <Card
+          of={of}
+          whole={whole}
+          line={[repositoryOf(of.run), nameOfPull(of.now)].filter(Boolean).join(', ')}
+          above={
+            <Stack direction="row">
+              <Chip variant="secondary">{pull.unknownYet}</Chip>
+            </Stack>
+          }
+          below={say.justOpenedText}
+          act={<Link now={of.now} />}
+        />
+      )}
+    />
+  );
+}
