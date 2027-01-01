@@ -146,6 +146,8 @@ it('asks about what is private before anything leaves, in a narrow window too', 
   await button(page, 'Apri la pull request').press('Enter');
   await page.getByText('Ho trovato un dato privato').waitFor({ timeout: 40_000 });
   await page.getByText('Un indirizzo email: mail@made-up.org').waitFor();
+  await button(page, 'Non è privato: apri la pull request').waitFor();
+  expect(await page.getByText('prima decidi cosa farne').count()).toBe(0);
   const writes = async () =>
     (await app.github.calls()).filter(({ args }) => args.includes('--method'));
   expect(await writes()).toEqual([]);

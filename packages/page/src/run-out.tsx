@@ -86,6 +86,11 @@ export function Send({
 }) {
   const { run: say, idea } = useWords();
   const isPrivate = found.length > 0;
+  async function send() {
+    const problem = await onAct({ act: 'send', notPrivate: isPrivate });
+    // What was found says it above, with each of its places.
+    return problem?.kind === 'private' ? undefined : problem;
+  }
   return (
     <Stack rowGap="l">
       {isPrivate && <Found found={found} />}
@@ -93,7 +98,7 @@ export function Send({
         <Acts
           secondary={isPrivate}
           act={isPrivate ? say.notPrivate : again ? idea.resume : say.send}
-          onAct={() => onAct({ act: 'send', notPrivate: isPrivate })}
+          onAct={send}
         />
         <Text size="s" tone="muted" maxWidth="72ch" render={<p />}>
           {say.sendText(visible(branch))}
