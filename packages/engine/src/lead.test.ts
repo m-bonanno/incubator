@@ -88,5 +88,5 @@ describe('the lead of a process that is killed', () => {
       first = second;
     }
     expect(await readdir(dataDir)).toEqual([]);
-  }, 30_000);
+  });
 });

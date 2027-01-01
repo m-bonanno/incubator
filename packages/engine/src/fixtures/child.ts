@@ -1,6 +1,10 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
+import { vi } from 'vitest';
+
+// For every test of a file that starts processes: on a computer that is busy each start takes seconds.
+vi.setConfig({ testTimeout: 60_000 });
 
 export interface Child {
   readonly pid: number;

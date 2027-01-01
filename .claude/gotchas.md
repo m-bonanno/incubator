@@ -22,3 +22,4 @@ Read before every push. An entry is one or two sentences: the rule, and where it
 - A ViraUI `Select` with no `items` shows the value that was chosen, not its words: an internal number was on the page, and only a picture told. Give it `items` (issue 32, 1 January 2027).
 - The kinds of act are given before the journal starts, and what they ask must be read before it too: an idea that was not loaded yet looked like one no longer wanted, and its issue was never made (same issue).
 - ViraUI's `Radio` needs Base UI's `Field.Root` around its group, and Base UI says so only when the page is drawn: the types and the lint were green (issue 69, 1 January 2027).
+- A test that starts processes takes half a second here and over five on a busy computer of GitHub, where the same file had been green: Vitest's five seconds are not for it. Start them with `fixtures/child.ts`, which brings its own limit (issue 69, 1 January 2027).

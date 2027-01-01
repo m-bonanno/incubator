@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import type { Said } from '@monster-oven/core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { killChildren, startChild } from './fixtures/child.ts';
 import { at, id, kinds, yes } from './fixtures/entries.ts';
 import type { Stop } from './fixtures/made-up-act.ts';
@@ -12,7 +12,6 @@ import { readJournal, seal } from './journal-file.ts';
 
 const QUIET = 400;
 // A process has to start meanwhile, on a computer that can be busy.
-vi.setConfig({ testTimeout: 30_000 });
 const poll = <T>(value: () => T) => expect.poll(value, { timeout: 15_000 });
 const DECISION = id(1);
 
@@ -97,7 +96,8 @@ const steps: [string, () => Promise<void>][] = [
 async function goOn(): Promise<void> {
   const engine = start();
   await engine.said(said('usable'));
-  await poll(() => read().memory.open()).toEqual([]);
+  // Before the act begins nothing is open either.
+  await poll(() => readFileSync(path(), 'latin1')).toContain('"outcome":"done"');
   await wait(QUIET + 200);
   await engine.kill();
 }
