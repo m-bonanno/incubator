@@ -860,6 +860,25 @@ describe('a stop', () => {
     expect(opened.next.state().next).toHaveLength(1);
   });
 
+  it('answers at once, and its issue leaves as soon as that can be written', async () => {
+    claude.gives({ does: TEST }, { does: WHOLE });
+    await begin();
+    await until('ready');
+    let isWritten = false;
+    const real = opened.next.toTriage;
+    vi.spyOn(opened.next, 'toTriage').mockImplementation((what) =>
+      isWritten ? real(what) : Promise.reject(new Error('made up')),
+    );
+    await opened.runs.stop({ run: id() });
+    expect(run()?.now.is).toBe('stopped');
+    expect(opened.next.state().next).toHaveLength(1);
+    await expect(begin()).rejects.toThrow('moved on');
+    isWritten = true;
+    await waitFor(() => {
+      expect(opened.next.state().next).toEqual([]);
+    });
+  });
+
   it('can be thrown away, and the issue stays where the person put it', async () => {
     await stopped();
     await mark(12);

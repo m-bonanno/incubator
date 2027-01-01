@@ -240,13 +240,12 @@ export async function createRuns(options: {
   }
 
   /** A stop is written first, so that one that is cut in the middle still comes to its end. */
-  const leave = (run: KeptRun) =>
-    untilDone(async () => {
-      await next.toTriage(run);
-      await inTurn(async () => {
-        if (runOf(run.id)) await save(withRun(run.id, { stopped: 'kept' }));
-      });
+  async function leave(run: KeptRun): Promise<void> {
+    await next.toTriage(run);
+    await inTurn(async () => {
+      if (runOf(run.id)) await save(withRun(run.id, { stopped: 'kept' }));
     });
+  }
 
   // Not while another engine leads: what is there can be its own.
   journal.onUsable(() => {
@@ -254,7 +253,7 @@ export async function createRuns(options: {
     void inTurn(() => (drive ? Promise.resolve() : load())).then(() => {
       if (kept.runs.length > 0) void sessions.sweep();
       clean();
-      for (const run of kept.runs) if (run.stopped === 'leaving') void leave(run);
+      for (const run of kept.runs) if (run.stopped === 'leaving') void untilDone(() => leave(run));
       void untilDone(async () => {
         for (const id of await box.left()) {
           if (!runOf(id) && !cleaning.has(id)) await box.takeAway(id);
@@ -681,7 +680,7 @@ export async function createRuns(options: {
         waiting = waiting.filter((one) => one !== id);
         if (drive?.id === id) drive.stop.abort();
       }
-      await leave(run);
+      await leave(run).catch(() => void untilDone(() => leave(run)));
     },
 
     again: ({ run: id }) =>
