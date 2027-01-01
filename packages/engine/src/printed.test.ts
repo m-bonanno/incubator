@@ -33,11 +33,20 @@ it('has the end of a line that is too long by itself', () => {
   expect(after('x'.repeat(500_000), 'end')).toBe(`${'x'.repeat(19_997)}end`);
 });
 
-it.each(['\u001b[', '\u001b[1;', '\u001b]8;;', '\r', 'x\r', ' ', '\n'])(
-  'does not hold the engine, also when it is full of %j',
-  (piece) => {
-    const from = performance.now();
-    after(piece.repeat(200_000));
-    expect(performance.now() - from).toBeLessThan(2_000);
-  },
-);
+it('is without the codes of a terminal, also those of a link', () => {
+  const link = (to: string) => `\u001b]8;;${to}\u0007`;
+  expect(after(`see ${link('https://made-up.example')}here${link('')}\nend`)).toBe('see here\nend');
+  expect(after('100%\r\u001b[K\n')).toBe('100%');
+});
+
+const LINK = '\u001b]8;;';
+it.each([
+  ...['\u001b[', '\u001b[1;', LINK, '\r', 'x\r', ' ', '\n'].map((piece) => [piece, 1] as const),
+  // In lines, each as long as one can be.
+  [LINK, 3_999] as const,
+])('does not hold the engine, also when it is full of %j, %i in a line', (piece, times) => {
+  const line = times === 1 ? piece : `${piece.repeat(times)}\n`;
+  const from = performance.now();
+  after(line.repeat(Math.ceil(1_000_000 / line.length)));
+  expect(performance.now() - from).toBeLessThan(2_000);
+});

@@ -17,9 +17,12 @@ export function createPrinted() {
       length = MOST_BYTES;
     },
     end: (): string => {
-      const text = stripVTControlCharacters(Buffer.concat(parts).toString())
+      const text = Buffer.concat(parts)
+        .toString()
         .split('\n')
-        .map((line) => line.trimEnd())
+        // Each line is cut first: for a code that does not end, what strips them looks for its end
+        // up to the end of the text, once for each of them.
+        .map((line) => stripVTControlCharacters(line.slice(-MOST_LETTERS)).trimEnd())
         // Without what a program writes over, as a percentage.
         .map((line) => line.slice(line.lastIndexOf('\r') + 1))
         .join('\n')
