@@ -23,7 +23,7 @@ const OLD = ['Mend the roof', 'Sweep the yard', 'Oil the gate'].map((title) => (
 const NEW = ['List the seeds to offer', 'Invite a neighbour'].map((title) => ({
   ...{ title, body: `Made-up words of: ${title}`, after: [] },
 }));
-const [, INVITE] = NEW.map(({ title }) => title) as [string, string];
+const [LIST, INVITE] = NEW.map(({ title }) => title) as [string, string];
 const IDEA = 'Swap seeds with the neighbours';
 
 const who: Asked = {
@@ -140,7 +140,7 @@ it.each([
     ({ page } = await open(now));
     await heading(page, 'made-up-shop');
     await expect.poll(() => cards(page, next.title)).toEqual([INVITE]);
-    expect(await cards(page, next.triage)).not.toContain(INVITE);
+    expect(await cards(page, next.triage)).toEqual([LIST, 'Mend the roof']);
     expect(await page.getByText(idea.list).count()).toBe(0);
   },
   120_000,

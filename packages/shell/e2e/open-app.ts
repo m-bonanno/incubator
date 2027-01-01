@@ -4,7 +4,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { _electron, type ElectronApplication, type Page } from 'playwright-core';
-import { keepFailure, watch } from './failures.ts';
+import { forget, keepFailure, watch } from './failures.ts';
 import { endThem, processTree } from './processes.ts';
 import { prepareStandIn, type Scenario, type StandIn } from './stand-in/make.ts';
 
@@ -25,6 +25,7 @@ export async function cleanUp(): Promise<void> {
   await keepFailure().catch((error: unknown) => {
     console.error(error);
   });
+  forget();
   for (const clean of cleanUps.splice(0).reverse()) await clean();
 }
 

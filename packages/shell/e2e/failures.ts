@@ -72,9 +72,13 @@ export async function keep({ electron, logged }: Watched, to: string): Promise<v
   await writeFile(`${to}.log`, `${lines.map(withoutPaths).join('\n')}\n`);
 }
 
+/** The next test has apps of its own. */
+export function forget(): void {
+  watched.length = 0;
+}
+
 /** Before the apps of a test are ended: a picture of each window and what its page logged. */
 export async function keepFailure(): Promise<void> {
-  const apps = watched.splice(0);
   // None after a whole file, where there is no test any more.
   const test = TestRunner.getCurrentTest();
   if (test?.result?.state !== 'fail') return;
@@ -82,5 +86,7 @@ export async function keepFailure(): Promise<void> {
     .replace(/\W+/g, '-')
     .slice(0, 100);
   await mkdir(FAILURES, { recursive: true });
-  await Promise.all(apps.map((app, at) => keep(app, join(FAILURES, `${name}-${String(at + 1)}`))));
+  await Promise.all(
+    watched.map((app, at) => keep(app, join(FAILURES, `${name}-${String(at + 1)}`))),
+  );
 }
