@@ -72,7 +72,8 @@ describe('a container', () => {
   async function started() {
     const said: FromLead[] = [];
     const led = box.start(what, (one) => said.push(one));
-    led.tell({ do: 'begin', session: id(1), resume: false, model: 'made-up', skill: 'made-up' });
+    const made = { model: 'made-up', skill: 'made-up', material: '' };
+    led.tell({ do: 'begin', session: id(1), resume: false, ...made });
     await vi.waitFor(
       () => {
         expect(said).toEqual([{ is: 'ready' }]);

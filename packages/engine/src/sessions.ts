@@ -12,6 +12,8 @@ export interface Turn {
   readonly text: string;
   /** The files of the repository, for a session that begins. One that goes on has them already. */
   readonly files?: () => Promise<Buffer>;
+  /** Read anew each time that its container starts. */
+  readonly material: () => Promise<string>;
   /** Asked when its place is free and when its files are there: it can have waited for long. */
   readonly isMeant?: () => boolean;
   /** From now on it is at work. */
@@ -29,10 +31,10 @@ export interface Sessions {
   /** Ends what a program that was killed has left. */
   sweep(): Promise<void>;
   /** Looks at what is there on the computer, once no session is at work. */
-  look(): Promise<void>;
+  readonly look: () => Promise<void>;
   /** Makes the closed environment. It answers at once: how it goes is in `environment`. */
-  prepare(): void;
-  signIn(): void;
+  readonly prepare: () => void;
+  readonly signIn: () => void;
   /** One turn of a session, from what is said to Claude to the end of its work. */
   turn(turn: Turn): Promise<Turned>;
   /** Ends its processes. It can be taken up again. */
@@ -42,7 +44,8 @@ export interface Sessions {
   stop(): void;
 }
 
-interface StartInput extends Turn {
+interface StartInput extends Omit<Turn, 'material'> {
+  readonly material: string;
   readonly onLed: (led: Live) => void;
 }
 type StopInput = Pick<Boxed, 'repository' | 'session'>;
@@ -84,7 +87,7 @@ export function sessionKinds(box: Box, limits = LIMITS): SessionKinds {
       name: 'start session',
       on,
       async do(input, act) {
-        const { repository, session, model, skill, files } = input;
+        const { repository, session, model, skill, material, files } = input;
         // What a run before this one left. Two containers of one session cannot be there together:
         // they would have the same name.
         await box.end(session);
@@ -105,7 +108,8 @@ export function sessionKinds(box: Box, limits = LIMITS): SessionKinds {
           live.hear({ is: 'ended', how: 'unexpected' });
         });
         const late = setTimeout(first.resolve, limits.readyMs, false);
-        live.led.tell({ do: 'begin', session, resume: files === undefined, model, skill });
+        const resume = files === undefined;
+        live.led.tell({ do: 'begin', session, resume, model, skill, material });
         const isReady = await first.promise;
         clearTimeout(late);
         if (!isReady) {
@@ -225,6 +229,7 @@ export function createSessions(options: {
 
     if (environment !== 'ready') await lookInPlace();
     if (environment !== 'ready') return { how: 'not ready' };
+    const material = await turn.material();
     if (files) {
       await box.end(session);
       if (!(await box.fill(session, await files()))) return { how: 'not filled' };
@@ -234,6 +239,7 @@ export function createSessions(options: {
     let why: Turned['how'] = 'unexpected';
     const ran = await acts.run(kinds.start, {
       ...turn,
+      material,
       onSaid: (said) => {
         if (said.is === 'ended' && why === 'unexpected') why = said.how;
         if (said.is === 'refused' && said.why === 'no skill') why = 'no skill';

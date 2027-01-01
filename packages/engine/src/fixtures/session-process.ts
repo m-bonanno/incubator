@@ -42,6 +42,7 @@ if (what === 'turn') {
   const { how } = await sessions.turn({
     ...{ repository: 7, session, model: 'made-up', skill: 'made-up', text: 'made-up' },
     files,
+    material: () => Promise.resolve(''),
   });
   say(`turn: ${how}`);
 }

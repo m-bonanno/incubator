@@ -1,7 +1,7 @@
 import { createInterface } from 'node:readline';
 import { createSdkMcpServer, query, tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
-import { createInterview, INSTRUCTIONS } from './interview.ts';
+import { createInterview, withMaterial } from './interview.ts';
 import { createLead } from './lead.ts';
 import { LIMITS } from './limits.ts';
 
@@ -79,7 +79,7 @@ const tools = createSdkMcpServer({
 
 const lead = createLead({
   tell,
-  start: ({ session, resume, model }, prompt) =>
+  start: ({ session, resume, model, material }, prompt) =>
     query({
       prompt,
       options: {
@@ -89,7 +89,7 @@ const lead = createLead({
         ...(resume ? { resume: session } : { sessionId: session }),
         // Not the repository's own settings: its hooks would run.
         settingSources: ['user'],
-        systemPrompt: { type: 'preset', preset: 'claude_code', append: INSTRUCTIONS },
+        systemPrompt: { type: 'preset', preset: 'claude_code', append: withMaterial(material) },
         mcpServers: { page: tools },
         strictMcpConfig: true,
         tools: ['Read', 'Glob', 'Grep'],

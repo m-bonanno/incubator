@@ -1,6 +1,7 @@
 import { writeSync } from 'node:fs';
 import { startEngine } from '@monster-oven/engine';
 import { createActing, type Acting } from '../../../engine/src/fixtures/made-up-act.ts';
+import { noWork } from '../../../engine/src/fixtures/no-work.ts';
 
 /** The real engine with a made-up act. What it does is in the program that a test writes. */
 export async function startActingEngine(options: Omit<Acting, 'dataDir'>): Promise<void> {
@@ -17,7 +18,8 @@ export async function startActingEngine(options: Omit<Acting, 'dataDir'>): Promi
       fetch: () => Promise.reject(new Error('made up')),
       close: () => undefined,
     },
-    journal,
+    work: { ...noWork(journal, dataDir), journal, acts },
+    own: [],
   });
   process.parentPort.postMessage({ port, secret });
   await stopped;

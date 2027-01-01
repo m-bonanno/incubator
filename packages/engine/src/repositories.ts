@@ -44,7 +44,7 @@ export interface Repositories {
   start(): void;
   stop(): void;
   /** What any part of the engine reads, with no page. */
-  state(): Omit<State, 'journal'>;
+  state(): Omit<State, 'journal' | 'ideas' | 'unreadableIdeas' | 'environment'>;
   /** Looks again at a file that could not be read. */
   refresh(): Promise<void>;
   mine(): Promise<{ readonly repositories: readonly Offered[]; readonly whole: boolean }>;

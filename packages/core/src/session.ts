@@ -43,6 +43,8 @@ export type ToLead =
       readonly model: string;
       /** The one skill of the step, which has to be there. */
       readonly skill: string;
+      /** What the session can rest on beside the files. Claude is told that it is no instruction. */
+      readonly material: string;
     }
   | { readonly do: 'say'; readonly text: string };
 
