@@ -1,4 +1,4 @@
-import { isToConfirm, type IssueRef, type State } from '@monster-oven/core';
+import { isToConfirm, type State } from '@monster-oven/core';
 import { useBreakpoints } from '@viraui/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AddRepository, ProfilePage, type One } from './add-repository.tsx';
@@ -16,7 +16,7 @@ import {
   type Answer,
   type EnvironmentAct,
 } from './ask.ts';
-import { Factory } from './factory.tsx';
+import { Factory, type FactoryProps } from './factory.tsx';
 import { IdeaPage } from './idea-page.tsx';
 import type { Issue } from './issue-lists.tsx';
 import { IssueReader } from './issue-page.tsx';
@@ -27,8 +27,10 @@ import type { Problem } from './words.ts';
 
 const EVERY_MS = 2_000;
 
+type Back = NonNullable<FactoryProps['back']>;
+
 type Shown =
-  | { readonly page: 'stations'; readonly back?: number | 'add' | 'idea' | IssueRef }
+  | { readonly page: 'stations'; readonly back?: Back }
   | { readonly page: 'adding' }
   | { readonly page: 'profile'; readonly one: One }
   | { readonly page: 'new idea' }
@@ -63,7 +65,7 @@ export function App({ first }: { readonly first: State | undefined }) {
     };
   }, [refresh]);
 
-  async function leave(back: number | 'add') {
+  async function leave(back: number | 'added') {
     await refresh();
     setShown({ page: 'stations', back });
   }
@@ -160,7 +162,7 @@ export function App({ first }: { readonly first: State | undefined }) {
         }}
         onAdded={(id) => {
           setChosen(id);
-          void leave('add');
+          void leave('added');
         }}
       />
     );

@@ -82,7 +82,7 @@ export function IssueLists({
   readonly waiting: Waiting;
 }) {
   const words = useWords();
-  const { next: say, page, empty } = words;
+  const { next: say, page, empty, cards } = words;
   const { next, changedIssues, unreadableNext } = order;
   const heading = useRef<HTMLElement>(null);
   /** What was done last, or why it was not. */
@@ -117,6 +117,14 @@ export function IssueLists({
     const total = Math.max((open?.issues.total ?? 0) - own.length, list.length);
     return [{ id, name: names?.get(id), open: { total, list } }];
   });
+  /** Somebody can be at work on it already. */
+  const closedBy = (issue: IssueRef) => {
+    const { open } = repositories.find(({ id }) => id === issue.repository) ?? {};
+    const pulls = (open?.pulls.list ?? []).filter(({ closes }) => closes?.includes(issue.number));
+    return pulls.length === 0
+      ? undefined
+      : cards.closedBy(pulls.length, pulls.map(({ number }) => `PR ${String(number)}`).join(', '));
+  };
   const isChanged = (issue: Issue) => changedIssues.some((one) => isSameIssue(one, issue));
   const changedFirst = (list: readonly Issue[]) =>
     list.toSorted((one, other) => Number(isChanged(other)) - Number(isChanged(one)));
@@ -163,6 +171,7 @@ export function IssueLists({
                   whole={whole}
                   repository={names?.get(of.repository)}
                   place={say.place(place)}
+                  below={closedBy(of)}
                   above={
                     <Stack direction="row">
                       <Chip variant="secondary">{say.size[of.size]}</Chip>
@@ -207,7 +216,11 @@ export function IssueLists({
               return (
                 <IssueCard
                   {...card}
-                  below={hasChanged ? say.changedText : undefined}
+                  below={
+                    [hasChanged ? say.changedText : undefined, closedBy(of)]
+                      .filter(Boolean)
+                      .join(' ') || undefined
+                  }
                   above={
                     hasChanged && (
                       <Stack direction="row">

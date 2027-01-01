@@ -4,6 +4,7 @@ import {
   whyNotConfirm,
   workflowsOn,
   type Change,
+  type Choices,
   type Draft,
   type Facts,
   type Looked,
@@ -66,6 +67,18 @@ export interface ProfileFormProps {
 const entriesOf = <T extends string>(words: Readonly<Record<T, string>>, only: readonly T[]) =>
   only.map((value) => ({ value, label: words[value] }));
 
+/** What was confirmed for this base, without the rules that have changed since. */
+function confirmedOf({
+  looked,
+  changes = looked.changes ?? [],
+}: ProfileFormProps): Partial<Choices> | undefined {
+  const { choices, facts, renamed } = looked;
+  if (choices?.base !== (renamed?.from ?? facts.base.name)) return undefined;
+  const points: Partial<Record<Change['point'], string>> = { ways: 'way', release: 'release' };
+  const old = new Set(changes.map(({ point }) => points[point]));
+  return Object.fromEntries(Object.entries(choices).filter(([name]) => !old.has(name)));
+}
+
 /** The title of the page, and the sentence under it. */
 export function headOf(
   { form, changed }: Words,
@@ -75,7 +88,7 @@ export function headOf(
   if (is.changed) return { title: changed.title(name), sentence: changed.sentence };
   return {
     title: is.added ? form.titleAdded(name) : form.titleNew(name),
-    sentence: is.asBefore ? changed.asBefore : form.sentence,
+    sentence: is.asBefore ? changed.asBefore : is.added ? form.sentenceAdded : form.sentence,
   };
 }
 
@@ -147,8 +160,10 @@ function BaseRow({ looked, base, draft, onBase }: ProfileFormProps) {
   if (read && facts.base.is === 'gone') line = form.baseGone(base);
   if (read && renamed) line = form.baseRenamed(renamed.from, renamed.to);
   const value = read ? (draft.base ?? null) : base;
+  const confirmed = looked.choices?.base;
+  const proposed = confirmed === undefined || renamed ? supposed.base : undefined;
   return (
-    <Row name={form.base} origin={originOf(value ?? undefined, supposed.base)} line={line}>
+    <Row name={form.base} origin={originOf(value ?? undefined, proposed, confirmed)} line={line}>
       {(nameId) => (
         <Combobox
           aria-labelledby={nameId}
@@ -176,14 +191,15 @@ function BaseRow({ looked, base, draft, onBase }: ProfileFormProps) {
   );
 }
 
-function WayRow({ looked, draft, onDraft }: ProfileFormProps) {
+function WayRow(props: ProfileFormProps) {
+  const { looked, draft, onDraft } = props;
   const { form } = useWords();
   const { list, whole } = looked.facts.ways;
   const items = entriesOf(form.ways, list);
   return (
     <Row
       name={form.way}
-      origin={originOf(draft.way, undefined)}
+      origin={originOf(draft.way, undefined, confirmedOf(props)?.way)}
       line={whole ? form.waysAllowed(list.length) : form.waysPerhaps(list.length)}
     >
       {(nameId) => (
@@ -207,8 +223,14 @@ function WayRow({ looked, draft, onDraft }: ProfileFormProps) {
   );
 }
 
-function ReleaseRow({ looked: { facts, supposed }, draft, onDraft }: ProfileFormProps) {
+function ReleaseRow(props: ProfileFormProps) {
+  const {
+    looked: { facts, supposed },
+    draft,
+    onDraft,
+  } = props;
   const words = useWords();
+  const confirmed = confirmedOf(props);
   const { form } = words;
   const { release } = draft;
   const flows = workflowsToChoose(words, facts);
@@ -223,7 +245,7 @@ function ReleaseRow({ looked: { facts, supposed }, draft, onDraft }: ProfileForm
   return (
     <Row
       name={form.release}
-      origin={originOf(release, supposed.release)}
+      origin={originOf(release, confirmed ? undefined : supposed.release, confirmed?.release)}
       line={signsOf(words, facts)}
     >
       {(nameId) => (
@@ -272,8 +294,13 @@ function ReleaseRow({ looked: { facts, supposed }, draft, onDraft }: ProfileForm
   );
 }
 
-function ChecksRow({ looked, draft, onDraft }: ProfileFormProps) {
+function ChecksRow(props: ProfileFormProps) {
+  const { looked, draft, onDraft } = props;
   const { form } = useWords();
+  const confirmed = confirmedOf(props)?.checks;
+  const isConfirmed =
+    confirmed?.length === draft.checks.length &&
+    draft.checks.every((name) => confirmed.includes(name));
   const { list, whole } = looked.facts.checks;
   const required = new Set(list.map(({ name }) => name));
   const names = looked.offered.filter((name) => !required.has(name));
@@ -286,7 +313,7 @@ function ChecksRow({ looked, draft, onDraft }: ProfileFormProps) {
   return (
     <Row
       name={none ? form.checksThatCount : form.otherChecks}
-      origin={draft.checks.length === 0 ? 'to choose' : 'chosen'}
+      origin={isConfirmed ? 'confirmed' : draft.checks.length === 0 ? 'to choose' : 'chosen'}
       optional
       line={line}
     >
@@ -509,7 +536,7 @@ export function ProfileForm(props: ProfileFormProps) {
             <Separator />
           </>
         )}
-        <Group title={form.toCheck}>
+        <Group title={added && !changed ? form.yourChoices : form.toCheck}>
           <BaseRow {...props} />
           {known && facts.ways.list.length > 1 && <WayRow {...props} />}
           {known && <ReleaseRow {...props} />}

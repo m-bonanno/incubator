@@ -372,7 +372,7 @@ describe('with a file that cannot be read', () => {
 
 describe('what is open in the repositories that were added', () => {
   const pulls = [
-    { title: 'Ready', checks: [answered('Build'), answered('Lint')] },
+    { title: 'Ready', closes: [12], checks: [answered('Build'), answered('Lint')] },
     { title: 'Broken', checks: [answered('Build', 'FAILURE'), answered('Lint')] },
     { title: 'Elsewhere', base: 'next', checks: [answered('Build')] },
   ];
@@ -392,11 +392,12 @@ describe('what is open in the repositories that were added', () => {
     const { issues, pulls: read, readAt } = stateOf(repositories)?.open ?? {};
     expect(issues).toMatchObject({ total: 3, list: [{ title: 'A made-up issue' }] });
     expect(Date.now() - (readAt ?? 0)).toBeLessThan(10_000);
-    expect(read?.list.map(({ title, state }) => [title, state?.is])).toEqual([
-      ['Ready', 'green'],
-      ['Broken', 'red'],
-      ['Elsewhere', undefined],
+    expect(read?.list.map(({ title, state, waits }) => [title, state?.is, waits])).toEqual([
+      ['Ready', 'green', 'your ok'],
+      ['Broken', 'red', 'its state'],
+      ['Elsewhere', undefined, 'its state'],
     ]);
+    expect(read?.list[0]).toMatchObject({ closes: [12] });
     expect(JSON.stringify(read)).not.toContain('checks');
     repositories.stop();
   });

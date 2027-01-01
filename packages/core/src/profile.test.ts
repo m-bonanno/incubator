@@ -127,6 +127,11 @@ describe('where a value comes from', () => {
     expect(originOf({ workflow: 'a.yml', how: 'by itself' }, byItself)).toBe('supposed');
     expect(originOf({ how: 'by itself' }, byItself)).toBe('chosen');
     expect(originOf('squash', undefined)).toBe('chosen');
+    expect(originOf('main', 'main', 'main')).toBe('confirmed');
+    expect(originOf('main', 'main', 'dev')).toBe('supposed');
+    expect(originOf({ workflow: 'a.yml', how: 'by itself' }, undefined, byItself)).toBe(
+      'confirmed',
+    );
   });
 
   it('supposes the default branch, or the new name of one renamed', () => {

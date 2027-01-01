@@ -19,8 +19,11 @@ export interface FactoryProps {
   readonly wide: boolean;
   /** Undefined is all of them. */
   readonly chosen: number | undefined;
-  /** The control that opened the page before this one, which gets the focus back. */
-  readonly back?: number | 'add' | 'idea' | IssueRef | undefined;
+  /**
+   * The control that opened the page before this one, which gets the focus back. After a repository
+   * was added it is its title: that is what is new.
+   */
+  readonly back?: number | 'add' | 'added' | 'idea' | IssueRef | undefined;
   readonly onChoose: (id: number | undefined) => void;
   readonly onAdd: () => void;
   readonly onProfile: (repository: RepositoryState) => void;
@@ -132,6 +135,7 @@ export function Factory(props: FactoryProps) {
               next={state.next}
               focused={back === one.id}
               ideaFocused={back === 'idea'}
+              titleFocused={back === 'added'}
               onIdea={props.onNewIdea}
               onProfile={onProfile}
               onRemove={async (id) => {

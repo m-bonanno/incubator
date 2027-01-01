@@ -5,6 +5,7 @@ import {
   requiredOf,
   settled,
   supposeRelease,
+  waitsFor,
   whyNot,
   whyNotConfirm,
   type Choices,
@@ -77,10 +78,14 @@ function openOf(
   { profile, now }: { readonly profile: Profile; readonly now?: Facts },
 ): Open {
   const required = requiredOf(profile, now);
-  const list = pulls.list.map(({ checks, ...pull }) => ({
-    ...pull,
-    ...(pull.base === profile.choices.base ? { state: pullState(required, checks) } : {}),
-  }));
+  const { account } = now ?? profile.facts;
+  const list = pulls.list.map(({ checks, merge, review, ...pull }) => {
+    const known = {
+      ...pull,
+      ...(pull.base === profile.choices.base ? { state: pullState(required, checks) } : {}),
+    };
+    return { ...known, waits: waitsFor({ ...known, merge, review }, account) };
+  });
   return { readAt, issues, pulls: { total: pulls.total, list } };
 }
 

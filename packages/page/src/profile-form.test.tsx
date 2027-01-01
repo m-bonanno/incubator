@@ -1,4 +1,4 @@
-import type { Draft, Facts, Looked } from '@monster-oven/core';
+import type { Choices, Draft, Facts, Looked } from '@monster-oven/core';
 import { describe, expect, it, vi } from 'vitest';
 import { draftOf } from './draft.ts';
 import { looked } from './fixtures/looked.ts';
@@ -78,10 +78,10 @@ describe('the profile to confirm', () => {
 
   it('says where each value comes from', () => {
     const at = (text: string) => /Quando esce una versione (\S+ ?\S* ?\S*)/.exec(text)?.[1];
-    expect(page(looked()).text).toContain('Ramo di base Supposto È quello predefinito su GitHub.');
+    expect(page(looked()).text).toContain('Ramo di base Proposto È quello predefinito su GitHub.');
     expect(page(looked()).text).toContain('Come si unisce Scegli tu GitHub permette 2 modi.');
     expect(page(looked(), { way: 'squash' }).text).toContain('Come si unisce Scelto da te');
-    expect(at(page(looked()).text)).toMatch(/^Supposto/);
+    expect(at(page(looked()).text)).toMatch(/^Proposto/);
     expect(at(page(looked(), { release: { how: 'by hand' } }).text)).toBe('Scelto da te');
   });
 
@@ -120,6 +120,49 @@ describe('the profile to confirm', () => {
     expect(text).toContain('Se esci adesso Resta il profilo che hai confermato.');
     expect(text).not.toContain('Conferma e aggiungi');
     expect(canConfirm).toBe(true);
+  });
+
+  describe('once it was confirmed', () => {
+    const choices: Choices = { base: 'dev', way: 'merge', checks: [], release: { how: 'never' } };
+    const dev = (more: Partial<Looked> = {}) =>
+      of({ base: { name: 'dev', is: 'there' } }, { choices, ...more });
+    const origins = ({ html }: ReturnType<typeof page>) =>
+      [...html.matchAll(/<h3[^>]*>([^<]*)<\/h3>(.*?)(?=<h3|<dl|$)/gs)].flatMap(
+        ([, , rest = '']) => {
+          const said = /Scegli tu|Proposto|Scelto da te|Confermato/.exec(textOf(rest));
+          return said ? [said[0]] : [];
+        },
+      );
+
+    it('says so of each value, and not that it is proposed or still to choose', () => {
+      const shownPage = page(dev());
+      expect(origins(shownPage)).toEqual(Array(4).fill('Confermato'));
+      expect(shownPage.text).toContain('È come lo hai confermato.');
+      expect(shownPage.text).toContain('Le tue scelte');
+      expect(shownPage.text).not.toContain('Da controllare');
+    });
+
+    it('says what the person has changed since, also to what would be proposed', () => {
+      const draft = { way: 'squash', release: { how: 'by hand' }, checks: ['Lint'] } as const;
+      expect(origins(page(dev(), draft))).toEqual([
+        'Confermato',
+        ...['Scelto da te', 'Scelto da te', 'Scelto da te'],
+      ]);
+      const main = of({}, { choices });
+      expect(origins(page(main))[0]).toBe('Scelto da te');
+    });
+
+    it('does not say it of a rule that has changed on GitHub since', () => {
+      const changes = [
+        { point: 'release', before: choices.release, after: { is: 'possible', by: ['a.yml'] } },
+      ] as const;
+      expect(origins(page(dev({ changes }), { release: choices.release }))).toEqual([
+        'Confermato',
+        'Confermato',
+        'Scelto da te',
+        'Confermato',
+      ]);
+    });
   });
 
   it('shows markup and shell characters as they are', () => {
@@ -292,8 +335,10 @@ describe('the other checks', () => {
     );
     expect(none.ticked).toBe(0);
     expect(none.told['Controlli richiesti']).toBe('Nessuno');
-    expect(none.text).toContain('Nessuna PR di questo repository sarà detta verde.');
-    expect(page(now, { checks: ['Lint'] }).text).not.toContain('sarà detta verde');
+    expect(none.text).toContain(
+      'Nessun controllo è richiesto, quindi nessuna PR di questo repository diventa verde.',
+    );
+    expect(page(now, { checks: ['Lint'] }).text).not.toContain('diventa verde');
   });
 
   it('says that GitHub may require more', () => {
@@ -327,7 +372,7 @@ describe('what GitHub tells', () => {
 
   it('does not say that no PR will be green when it does not know the checks', () => {
     const { text } = page(of({ checks: { list: [], whole: false } }));
-    expect(text).not.toContain('sarà detta verde');
+    expect(text).not.toContain('diventa verde');
   });
 
   it('says "at least" for the checks that it does not know whole', () => {
@@ -346,9 +391,9 @@ describe('what GitHub tells', () => {
   it('names what is there and not handled, only when there is some', () => {
     const rule = { source: 'ruleset', rule: 'required_signatures' } as const;
     expect(page(of({ unhandled: { list: [rule], whole: true } })).text).toContain(
-      "Presente, ma non gestito Commit firmati: la regola c'è, ma Monster Oven non la gestisce. GitHub potrebbe rifiutare l'unione.",
+      "Altri limiti di GitHub, che Monster Oven non controlla I commit devono essere firmati (required_signatures) GitHub potrebbe rifiutare l'unione.",
     );
-    expect(page(looked()).text).not.toContain('non gestito');
+    expect(page(looked()).text).not.toContain('Altri limiti');
   });
 });
 

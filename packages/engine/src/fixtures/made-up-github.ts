@@ -145,7 +145,16 @@ export interface MadeUpPull {
   readonly checks?: readonly object[];
   readonly totalChecks?: number;
   readonly mergeChecks?: boolean;
+  /** GitHub's own words. */
+  readonly mergeState?: string;
+  readonly review?: 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED';
+  readonly mine?: boolean;
+  readonly approvedByMe?: boolean;
+  /** The issues that it closes, of this repository or of the one with that number. */
+  readonly closes?: readonly (number | { readonly number: number; readonly of: number })[];
 }
+
+const MERGE_STATES = { MERGEABLE: 'CLEAN', CONFLICTING: 'DIRTY', UNKNOWN: 'UNKNOWN' } as const;
 
 export interface MadeUpOpen {
   readonly issues?: readonly string[];
@@ -230,6 +239,17 @@ function openReply(one: MadeUp): Reply {
                 isDraft: pull.draft ?? false,
                 mergeable,
                 baseRefName: pull.base ?? one.defaultBranch ?? 'main',
+                mergeStateStatus: pull.mergeState ?? MERGE_STATES[mergeable],
+                reviewDecision: pull.review ?? null,
+                viewerDidAuthor: pull.mine ?? false,
+                viewerLatestReview: pull.approvedByMe ? { state: 'APPROVED' } : null,
+                closingIssuesReferences: {
+                  nodes: (pull.closes ?? []).map((closed) => {
+                    const { number, of } =
+                      typeof closed === 'number' ? { number: closed, of: one.id } : closed;
+                    return { number, repository: { databaseId: of } };
+                  }),
+                },
                 author: author === null ? null : { login: author },
                 commits: {
                   nodes: [

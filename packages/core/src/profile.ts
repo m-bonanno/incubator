@@ -130,23 +130,23 @@ export function supposeBase(facts: Facts): string {
   return facts.base.is === 'renamed' ? facts.base.to : facts.defaultBranch;
 }
 
-export type Origin = 'to choose' | 'supposed' | 'chosen';
+export type Origin = 'to choose' | 'supposed' | 'chosen' | 'confirmed';
 
 const sameRelease = (one: object, other: object) => {
   const all = new Set([...Object.keys(one), ...Object.keys(other)]);
   return [...all].every((key) => Reflect.get(one, key) === Reflect.get(other, key));
 };
 
+type Value = string | object | undefined;
+
+const isSame = (one: Value, other: Value) =>
+  typeof one === 'object' && typeof other === 'object' ? sameRelease(one, other) : one === other;
+
 /** Computed, not kept: a value chosen by hand that is the one supposed is "supposed". */
-export function originOf(
-  value: string | object | undefined,
-  supposed: string | object | undefined,
-): Origin {
+export function originOf(value: Value, supposed: Value, confirmed?: Value): Origin {
   if (value === undefined) return 'to choose';
-  if (typeof value === 'object' && typeof supposed === 'object') {
-    return sameRelease(value, supposed) ? 'supposed' : 'chosen';
-  }
-  return value === supposed ? 'supposed' : 'chosen';
+  if (isSame(value, confirmed)) return 'confirmed';
+  return isSame(value, supposed) ? 'supposed' : 'chosen';
 }
 
 /** The way chosen, or the only one that GitHub leaves. */

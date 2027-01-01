@@ -62,10 +62,11 @@ export function atLeast(
   return whole ? String(count) : form.atLeast(count);
 }
 
+/** What it asks for, with GitHub's own name beside. */
 export function ruleName({ form }: Words, { rule, setting }: Unhandled): string {
   const known: Readonly<Partial<Record<string, string>>> = form.rules;
   const own = setting ?? rule;
-  return known[own] ?? own;
+  return `${known[own] ?? form.unknownRule} (${own})`;
 }
 
 const NEVER_STOPS_A_MERGE = new Set([
@@ -75,13 +76,10 @@ const NEVER_STOPS_A_MERGE = new Set([
   'copilot_code_review',
 ]);
 
-/** One line for each rule or setting, and what follows from them. */
+/** One line for each rule or setting, and what may follow from them. */
 export function notHandled(words: Words, list: readonly Unhandled[]): string[] {
   const { form } = words;
-  const lines = list.map((one) => {
-    const name = ruleName(words, one);
-    return one.setting === undefined ? form.ruleNotHandled(name) : form.settingNotHandled(name);
-  });
+  const lines = list.map((one) => ruleName(words, one));
   const stops = list.some(({ rule }) => !NEVER_STOPS_A_MERGE.has(rule));
   return [...new Set(lines), ...(stops ? [form.mayRefuse] : [])];
 }

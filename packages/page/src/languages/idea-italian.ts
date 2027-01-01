@@ -11,7 +11,13 @@ export const ideaItalian: IdeaWords = {
   toConfirm: (name) => `${name} (regole da riconfermare)`,
   yours: 'La tua idea',
   begin: 'Comincia le domande',
-  inTheEnd: 'Alla fine nascono una o più issue. Prima le leggi tu. Nessuna parte da sola.',
+  missing: {
+    claude: 'Prima Claude deve essere pronto: guarda qui sopra.',
+    repository: 'Prima scegli un repository.',
+    text: 'Prima scrivi la tua idea.',
+    shorter: 'Prima accorcia la tua idea.',
+  },
+  inTheEnd: 'Alla fine nascono una o più issue. Prima le leggi tu. Nessuna comincia da sola.',
   tooLong: (here, most) =>
     `Troppo lungo: ${number(here)} caratteri, e il massimo è ${number(most)}.`,
 
@@ -90,7 +96,7 @@ export const ideaItalian: IdeaWords = {
 
   creating: "Creo le issue su GitHub, una dopo l'altra.",
   created: (many) => (many === 1 ? 'È nata 1 issue' : `Sono nate ${issues(many)}`),
-  createdText: 'Sono su GitHub, tra le issue da valutare. Nessuna parte da sola.',
+  createdText: 'Sono su GitHub, tra le issue da valutare. Nessuna comincia da sola.',
   openOnGitHub: (name) => `Apri ${name}`,
   done: 'Fatto',
   doneText: "L'idea sparisce da qui. Le issue restano su GitHub.",

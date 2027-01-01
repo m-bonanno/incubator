@@ -17,6 +17,7 @@ afterEach(cleanUp);
 
 const TITLES = ['Made-up title of an issue', 'Made-up title of a change'];
 const passed = [answered('Tests'), answered('Build')];
+const missing = { mergeState: 'BLOCKED', review: 'REVIEW_REQUIRED' } as const;
 
 const SHOP: MadeUp = {
   id: 7,
@@ -92,7 +93,7 @@ describe('what is open on GitHub', () => {
     expect((await page.locator('body').innerText()).match(/Letto alle/g)).toHaveLength(1);
 
     expect(await cardsOf(station(page, 'Controlli'))).toHaveLength(5);
-    await page.getByRole('button', { name: 'Mostra le altre 3' }).click();
+    await page.getByRole('button', { name: 'Mostra le altre 2' }).click();
 
     const by = (number: number, author = 'made-up-person') => `PR ${String(number)}, di ${author}`;
     const some: unknown = expect.any(String);
@@ -103,8 +104,11 @@ describe('what is open on GitHub', () => {
       ['In attesa', 'Update a tool', by(197, 'dependabot'), 'Non partiti: Build'],
       ['Non si sa', 'Not all told', by(196), some],
       ['Non si sa ancora', 'Still tried', by(195), some],
-      ['Verde', 'Made-up title of a change', by(200)],
       ['Altro ramo', 'For later', by(193), expect.stringMatching(/^Va nel ramo next/)],
+    ]);
+    await page.keyboard.press('Escape');
+    expect(await cardsOf(station(page, 'Il tuo OK'))).toEqual([
+      ['Verde', 'Made-up title of a change', by(200), 'Apri su GitHub'],
     ]);
   });
 
@@ -130,7 +134,10 @@ describe('what is open on GitHub', () => {
         window.open(other);
     });
     await page.getByRole('link', { name: 'It breaks' }).press('Enter');
-    await expect.poll(opened).toEqual([issue, 'https://github.com/acme/made-up-shop/pull/199']);
+    const pull = 'https://github.com/acme/made-up-shop/pull';
+    await expect.poll(opened).toEqual([issue, `${pull}/199`]);
+    await page.getByRole('link', { name: 'Apri su GitHub: PR 200' }).click();
+    await expect.poll(opened).toEqual([issue, `${pull}/199`, `${pull}/200`]);
     expect(page.url()).toBe(address);
     expect(app.electron.windows()).toHaveLength(1);
   });
@@ -147,6 +154,40 @@ describe('what is open on GitHub', () => {
     }
     expect(app.log()).toContain('The engine listens');
   });
+});
+
+it('puts each pull request where it waits, and says which issue has one already', async () => {
+  const shop: MadeUp = {
+    ...{ ...SHOP, permission: 'WRITE' },
+    open: {
+      issues: ['Fix the door', 'Paint the wall'],
+      pulls: [
+        { title: 'Close the door', checks: passed, closes: [100] },
+        { title: 'Not read by others', checks: passed, mine: true, ...missing },
+        { title: 'To be read by you', checks: passed, ...missing },
+        { title: 'Too old', checks: passed, mergeState: 'BEHIND' },
+      ],
+    },
+  };
+  const app = await openApp({ github: github(shop) });
+  const page = await pageOf(app);
+  await openForm(page, 'made-up-shop');
+  await confirm(page);
+  await page.getByRole('link', { name: 'Fix the door' }).waitFor();
+  const cards = async (name: string) =>
+    (await cardsOf(station(page, name))).map(([, title, , why]) => [title, why]);
+  expect(await cards('Il tuo OK')).toEqual([
+    ['Close the door', 'Apri su GitHub'],
+    ['To be read by you', "Su GitHub manca un'approvazione: puoi darla tu"],
+  ]);
+  expect(await cards('Controlli')).toEqual([
+    ['Not read by others', "Aspetta l'approvazione di un'altra persona"],
+    ['Too old', 'Prima va aggiornata con il ramo di base'],
+  ]);
+  const issues = await station(page, 'Issue').innerText();
+  expect(issues).toMatch(
+    /#100\s+C'è già una PR aperta che la chiude: PR 200\s+Paint the wall\s+#99$/,
+  );
 });
 
 describe('when GitHub cannot be read any more', () => {

@@ -4,7 +4,7 @@ import logo from '../../../docs/brand/logo.svg';
 import { Diamond } from './drawn.tsx';
 import { useWords } from './languages/speak.tsx';
 import { doesWords } from './open-words.ts';
-import { STATIONS } from './stations.ts';
+import { NOT_THERE, STATIONS } from './stations.ts';
 
 export function NoRepository({
   wide,
@@ -65,6 +65,11 @@ export function NoRepository({
                 <Text size="xs" tone="muted" lineHeight="m">
                   {doesWords(words, name, [])}
                 </Text>
+                {NOT_THERE.has(name) && (
+                  <Text size="xs" lineHeight="m">
+                    {page.notThere}
+                  </Text>
+                )}
               </Stack>
             </Stack>
           </Grid.Item>

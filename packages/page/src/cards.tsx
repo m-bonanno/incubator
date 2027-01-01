@@ -1,5 +1,5 @@
 import type { IssueRef, OpenIssue, OpenPull, PullState } from '@monster-oven/core';
-import { Chip, ClampText, Stack, Surface, Text, type ChipProps } from '@viraui/react';
+import { ButtonLink, Chip, ClampText, Stack, Surface, Text, type ChipProps } from '@viraui/react';
 import { GitMerge, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useWords } from './languages/speak.tsx';
@@ -13,6 +13,7 @@ function Card({
   whole,
   above,
   below,
+  act,
   menu,
   place,
 }: {
@@ -21,6 +22,8 @@ function Card({
   readonly whole: boolean;
   readonly above?: ReactNode;
   readonly below?: string | undefined;
+  /** What the person is to do with it. */
+  readonly act?: ReactNode;
   /** What can be done with it, beside its title. */
   readonly menu?: ReactNode;
   /** By which the page finds it again. */
@@ -76,6 +79,7 @@ function Card({
           {below}
         </Text>
       )}
+      {act}
     </Stack>
   );
 }
@@ -116,14 +120,20 @@ const VARIANTS = {
   unknown: 'secondary',
 } as const satisfies Readonly<Record<PullState['is'], ChipProps['variant']>>;
 
-export function PullCard({ of, repository, whole }: CardProps<OpenPull>) {
+export function PullCard({
+  of,
+  repository,
+  whole,
+  forYou,
+}: CardProps<OpenPull> & { readonly forYou: boolean }) {
   const { number, author, draft, conflict, state } = of;
   const words = useWords();
   const { label, why } = pullWords(words, of);
+  const nameOfPull = `PR ${String(number)}`;
   const red = conflict === 'yes' || state?.is === 'red';
   const line = [
     ...(repository === undefined ? [] : [repository]),
-    `PR ${String(number)}`,
+    nameOfPull,
     author === undefined ? words.pull.noAuthor : words.pull.by(author),
   ].join(', ');
   return (
@@ -132,6 +142,22 @@ export function PullCard({ of, repository, whole }: CardProps<OpenPull>) {
       whole={whole}
       line={line}
       below={why}
+      act={
+        forYou && (
+          <Stack direction="row">
+            <ButtonLink
+              size="s"
+              variant="secondary"
+              href={of.url}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`${words.pull.onGitHub}: ${nameOfPull}`}
+            >
+              {words.pull.onGitHub}
+            </ButtonLink>
+          </Stack>
+        )
+      }
       above={
         <Stack direction="row" columnGap="xs" rowGap="xs" wrap>
           <Chip
