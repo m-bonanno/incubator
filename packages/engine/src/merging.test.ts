@@ -29,7 +29,10 @@ const end = (merged: boolean, sha = COMMIT) => ({
   body: { merged, head: { sha }, merge_commit_sha: MADE },
 });
 const at = (status: string, more: object = {}) => ({
-  ...{ status: 202, body: { status, message: 'Made-up words', details: { uuid: 'u-1' }, ...more } },
+  ...{
+    status: 202,
+    body: { status, details: { message: 'Made-up words\n\n', uuid: 'u-1' }, ...more },
+  },
 });
 
 let gh: ReturnType<typeof ghByName>;
@@ -149,10 +152,16 @@ describe('a merge', () => {
   });
 
   it.each([400, 403, 404, 422])('is refused with the words of GitHub: %i', async (status) => {
-    press();
-    gh.says('merge pull', { status, body: { message: `No. ${'x'.repeat(400)}` } });
-    expect(await kind.do(input, id(2))).toEqual({ outcome: 'failed', reason: 'refused' });
-    expect(why()).toEqual({ why: 'refused', said: `No. ${'x'.repeat(296)}` });
+    // Its own, and the one that all of its calls can give.
+    for (const body of [
+      { status: 'failed', details: { message: `No. ${'x'.repeat(400)}` } },
+      { message: `No. ${'x'.repeat(400)}` },
+    ]) {
+      press();
+      gh.says('merge pull', { status, body });
+      expect(await kind.do(input, id(2))).toEqual({ outcome: 'failed', reason: 'refused' });
+      expect(why()).toEqual({ why: 'refused', said: `No. ${'x'.repeat(296)}` });
+    }
   });
 
   it('is refused when GitHub says so after it began', async () => {

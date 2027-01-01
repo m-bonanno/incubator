@@ -72,9 +72,13 @@ const MOST_SAID = 300;
 interface Result {
   readonly status?: unknown;
   readonly message?: unknown;
-  readonly details?: { readonly uuid?: unknown } | null;
+  readonly details?: { readonly uuid?: unknown; readonly message?: unknown } | null;
 }
 const resultOf = ({ body }: Answer) => (body ?? {}) as Result;
+function refusedWith({ details, message = details?.message }: Result): MergeTrouble {
+  const said = text(message) ? message.trim().slice(0, MOST_SAID) : '';
+  return { why: 'refused', ...(said !== '' && { said }) };
+}
 
 /** A merge on GitHub, as an act of the journal. It follows the person's yes to that one commit. */
 export function mergeKind(options: {
@@ -110,8 +114,7 @@ export function mergeKind(options: {
       merging.troubles.set(key, { commit, trouble });
       return { outcome: 'failed', reason: trouble.why === 'other commit' ? 'moved' : 'refused' };
     };
-    const refused = ({ message }: Result): Did =>
-      failed({ why: 'refused', ...(text(message) && { said: message.slice(0, MOST_SAID) }) });
+    const refused = (result: Result) => failed(refusedWith(result));
 
     let call: calls.Call;
     try {
@@ -183,13 +186,10 @@ export function mergeKind(options: {
     }
     const uuid = merging.requests.get(key);
     if (now.is === 'open' && uuid !== undefined) {
-      const { status, message } = resultOf(
-        await gh.ask(calls.mergeResult(repository, number, uuid)),
-      );
-      if (status === 'pending') return 'running';
-      if (status === 'failed') {
-        const said = text(message) && { said: message.slice(0, MOST_SAID) };
-        merging.troubles.set(key, { commit, trouble: { why: 'refused', ...said } });
+      const result = resultOf(await gh.ask(calls.mergeResult(repository, number, uuid)));
+      if (result.status === 'pending') return 'running';
+      if (result.status === 'failed') {
+        merging.troubles.set(key, { commit, trouble: refusedWith(result) });
       }
     }
     if (now.is === 'another') {
