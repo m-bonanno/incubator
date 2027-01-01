@@ -7,10 +7,12 @@ import { GhFailure, type Gh } from './gh.ts';
 import { hasEngineHost, isAllowed } from './guard.ts';
 import { createIdeas, isWords, type Ideas } from './ideas.ts';
 import { openIdeasFolder } from './ideas-file.ts';
+import { createNext, type Next } from './next.ts';
+import { openNextFile } from './next-file.ts';
 import { readPage } from './page-files.ts';
 import { openProfilesFile } from './profiles-file.ts';
 import { createRepositories, Refusal, type Confirmed } from './repositories.ts';
-import { fields, flag, id, isChoices, text, uuid, type Shape } from './shapes.ts';
+import { fields, flag, id, isChoices, oneOf, text, uuid, type Shape } from './shapes.ts';
 import type { Work } from './work.ts';
 
 export interface Engine {
@@ -38,6 +40,11 @@ const REFUSED: Readonly<Record<Refused, number>> = {
   'moved on': 409,
   private: 409,
   'not saved': 500,
+  'not open': 409,
+  'read again': 409,
+  'other order': 409,
+  'too many': 409,
+  'unreadable next': 409,
 };
 const DONE: Reply = { status: 204 };
 /** The state says why. */
@@ -61,6 +68,16 @@ const isEnough = fields({ idea: uuid, question: uuid }) as Of<'enough'>;
 const isChange = fields({ idea: uuid, proposal: uuid, text: isWords }) as Of<'change'>;
 const isCreate = fields({ idea: uuid, proposal: uuid, notPrivate: flag }) as Of<'create'>;
 const isIdea = fields({ idea: uuid }) as Of<'again'>;
+
+type OfNext<Name extends 'mark' | 'move' | 'toTriage'> = Shape<Parameters<Next[Name]>[0]>;
+const issue = { repository: id, number: id };
+const isIssue = fields(issue) as OfNext<'toTriage'>;
+/** Nothing is before the first place. */
+const isAfter = (value: unknown) => value === null || isIssue(value);
+const isMove = fields({ ...issue, after: isAfter }) as OfNext<'move'>;
+const isMark = fields({
+  ...{ seen: uuid, size: oneOf('full', 'short'), after: isAfter },
+}) as OfNext<'mark'>;
 
 /** The body as JSON, or the status that refuses it. */
 async function jsonOf(
@@ -96,9 +113,11 @@ export async function startEngine(options: {
   const { gh, own } = options;
   const { journal, acts, sessions, drafts } = options.work;
   const page = await readPage(options.pageDir);
+  const next = await createNext({ gh, file: await openNextFile(options.dataDir), journal });
   const repositories = await createRepositories({
     gh,
     file: await openProfilesFile(options.dataDir),
+    watch: next,
   });
   // Before the journal starts, which asks at once whether each issue is still wanted.
   const ideas = await createIdeas({
@@ -130,7 +149,8 @@ export async function startEngine(options: {
     server.closeAllConnections();
   }
 
-  const toIdea = <T>(shape: Shape<T>, act: (what: T) => Promise<void>) =>
+  /** The state says what follows. */
+  const then = <T>(shape: Shape<T>, act: (what: T) => Promise<void>) =>
     checked(shape, async (what) => {
       await act(what);
       return DONE;
@@ -148,6 +168,7 @@ export async function startEngine(options: {
       const state: State = {
         ...repositories.state(),
         ...ideas.state(),
+        ...next.state(),
         journal: journal.state(),
         environment: sessions.environment(),
       };
@@ -169,16 +190,23 @@ export async function startEngine(options: {
       await repositories.remove(what.id);
       return DONE;
     }),
+    'POST /api/issue/read': checked(isIssue, async ({ repository, number }) => ({
+      status: 200,
+      body: await next.read(repositories.idsOf(repository), number),
+    })),
+    'POST /api/issue/mark': then(isMark, next.mark),
+    'POST /api/issue/move': then(isMove, next.move),
+    'POST /api/issue/to-triage': then(isIssue, next.toTriage),
     'POST /api/environment/look': toEnvironment(sessions.look),
     'POST /api/environment/prepare': toEnvironment(sessions.prepare),
     'POST /api/environment/sign-in': toEnvironment(sessions.signIn),
-    'POST /api/idea/begin': toIdea(isBegun, ideas.begin),
-    'POST /api/idea/answer': toIdea(isAnswer, ideas.answer),
-    'POST /api/idea/enough': toIdea(isEnough, ideas.enough),
-    'POST /api/idea/change': toIdea(isChange, ideas.change),
-    'POST /api/idea/create': toIdea(isCreate, ideas.create),
-    'POST /api/idea/again': toIdea(isIdea, ideas.again),
-    'POST /api/idea/throw-away': toIdea(isIdea, ideas.throwAway),
+    'POST /api/idea/begin': then(isBegun, ideas.begin),
+    'POST /api/idea/answer': then(isAnswer, ideas.answer),
+    'POST /api/idea/enough': then(isEnough, ideas.enough),
+    'POST /api/idea/change': then(isChange, ideas.change),
+    'POST /api/idea/create': then(isCreate, ideas.create),
+    'POST /api/idea/again': then(isIdea, ideas.again),
+    'POST /api/idea/throw-away': then(isIdea, ideas.throwAway),
     'POST /api/journal/set-aside': checked(isNothing, () =>
       Promise.resolve(journal.setAside() ? DONE : NOT_DONE),
     ),

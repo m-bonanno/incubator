@@ -3,6 +3,7 @@ import {
   answered,
   NOT_FOUND,
   repository,
+  withNext,
   type MadeUpOpen,
   type MadeUpPull,
   type Replies,
@@ -167,6 +168,46 @@ describe('the answers on a pull request', () => {
     );
     expect(answer.pulls.total).toBe(2);
     expect(answer.pulls.list.map(({ title }) => title)).toEqual(['two']);
+  });
+});
+
+describe('the issues that wait, in the same read', () => {
+  const ASKED = ['I_7_1', 'I_7_2', 'I_7_3', 'I_7_4'];
+  const next = async (replies: Replies, asked = ASKED) =>
+    (await readOpen(pretendGh(replies), IDS, asked)).next;
+  const shop = repository({ id: 7 });
+
+  it('are as they are now, and gone when they are closed or moved', async () => {
+    const replies = withNext(shop, 7, [
+      { number: 1, title: 'One', body: 'a\r\nb' },
+      { number: 2, open: false },
+      { number: 3, movedTo: 8 },
+    ]);
+    expect(await next(replies, ASKED.slice(0, 3))).toEqual([
+      { nodeId: 'I_7_1', is: 'open', title: 'One', body: 'a\nb' },
+      { nodeId: 'I_7_2', is: 'gone' },
+      { nodeId: 'I_7_3', is: 'gone' },
+    ]);
+  });
+
+  it('are gone when GitHub says so, and nothing is said of any other that it does not give', async () => {
+    const name = 'open R_7';
+    const { data } = shop[name]?.body as { data: object };
+    const errors = [
+      { type: 'NOT_FOUND', path: ['nodes', 1] },
+      { type: 'FORBIDDEN', path: ['nodes', 2] },
+    ];
+    const body = { data: { ...data, nodes: [null, null, null, null] }, errors };
+    expect(await next({ [name]: { body } })).toEqual([{ nodeId: 'I_7_2', is: 'gone' }]);
+  });
+
+  it('are asked for by the ids alone', async () => {
+    const gh = pretendGh(shop);
+    await readOpen(gh, IDS, ['I_7_1']);
+    const { variables } = JSON.parse(gh.ask.mock.calls[0]?.[0].input ?? '') as {
+      variables: object;
+    };
+    expect(variables).toEqual({ id: 'R_7', next: ['I_7_1'] });
   });
 });
 

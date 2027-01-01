@@ -83,6 +83,7 @@ describe('what is open on GitHub', () => {
   it('is in its two stations, and a change is green only when it is', async () => {
     const { page } = await withShop();
     const issues = await station(page, 'Issue').innerText();
+    expect(issues).toContain('Ancora nessuna.');
     expect(issues).toMatch(/#100\s+Another <b>one<\/b>\s+#99\s+Qui ci sono le 2 più nuove su 118$/);
     const heading = await page.locator('header').innerText();
     expect(heading).toMatch(
@@ -235,8 +236,8 @@ describe('the place of the stations', () => {
     const add = await page.getByRole('button', { name: 'Aggiungi un repository' }).boundingBox();
     expect((list?.x ?? 0) + (list?.width ?? 0)).toBeLessThan(add?.x ?? 0);
 
-    await page.getByRole('button', { name: 'Mostra le altre 97' }).click();
-    const panel = page.getByRole('dialog', { name: 'Issue aperte' });
+    await page.getByRole('button', { name: 'Mostra le altre 98' }).click();
+    const panel = page.getByRole('dialog', { name: 'Da valutare' });
     await expect.poll(() => panel.getByRole('link').count()).toBe(100);
     // It stays in sight at the end of the list, and gives the focus back.
     await panel.getByRole('link').last().scrollIntoViewIfNeeded();
@@ -247,7 +248,7 @@ describe('the place of the stations', () => {
     await panel.waitFor({ state: 'hidden' });
     await expect
       .poll(() => page.evaluate(() => document.activeElement?.textContent))
-      .toBe('Mostra le altre 97');
+      .toBe('Mostra le altre 98');
   });
 
   it('changes with the repository that is chosen, from the sidebar and from the list', async () => {

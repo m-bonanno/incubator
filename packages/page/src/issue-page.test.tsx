@@ -1,0 +1,77 @@
+import type { IssueToRead, NextIssue } from '@monster-oven/core';
+import { describe, expect, it, vi } from 'vitest';
+import type { Answer } from './ask.ts';
+import { issue, marked } from './fixtures/open.ts';
+import { shown } from './fixtures/shown.tsx';
+import { IssuePage } from './issue-page.tsx';
+
+const HERE = { ...issue(25, 'Fix it'), repository: 1 };
+const READ: IssueToRead = {
+  ...HERE,
+  ...{ seen: 'made-up', body: 'One\n\n<script>alert(1)</script> <!-- hidden -->', mine: true },
+};
+
+const page = (told: Answer<IssueToRead> | undefined, next: readonly NextIssue[] = []) =>
+  shown(
+    <IssuePage
+      issue={HERE}
+      told={told}
+      next={next}
+      names={new Map([[1, 'shop']])}
+      onChoose={vi.fn()}
+      onAgain={vi.fn()}
+      onBack={vi.fn()}
+    />,
+  );
+const read = (change: Partial<IssueToRead> = {}, next?: readonly NextIssue[]) =>
+  page({ value: { ...READ, ...change } }, next);
+
+describe('the page where an issue is read', () => {
+  it('says that it reads, and then why it could not', () => {
+    expect(page(undefined).text).toMatch(/Fix it shop #25 Leggo l'issue da GitHub…$/);
+    const { text, html } = page({ problem: { kind: 'no network' } });
+    expect(text).toMatch(/GitHub non si raggiunge.* Riprova$/);
+    expect(html).toContain('role="alert"');
+    expect(text).not.toContain('La tua scelta');
+  });
+
+  it('shows all the text as text, what HTML would hide too', () => {
+    const { html, text } = read();
+    expect(html).not.toContain('<script');
+    expect(text).toContain('shop #25, scritta da te');
+    expect(text).toContain('One <script>alert(1)</script> <!-- hidden -->');
+    expect(text).toContain('I commenti non sono qui');
+    expect(read({ body: 'a\u202eb', title: 'c\u200bd' }).text).toMatch(/c⟨U\+200B⟩d.*a⟨U\+202E⟩b/);
+    expect(read({ body: ' ' }).text).toContain('Non ha un testo, solo il titolo.');
+  });
+
+  it('lets the person choose the size of their own, full at first', () => {
+    const { html, text } = read();
+    expect(html.match(/role="radio"/g)).toHaveLength(2);
+    expect(html).toMatch(/aria-checked="true"[^>]*>.*Completa/);
+    expect(text).toContain('Breve Per una correzione piccola: salta la Preparazione.');
+    expect(text).toContain('Metti in «Prossime»');
+    expect(text).toContain("Non parte niente: la Preparazione non c'è ancora.");
+  });
+
+  it.each([
+    ['somebody', 'shop #25, scritta da somebody'],
+    [undefined, 'shop #25, scritta da un account cancellato'],
+  ])('says why the size of an issue by %s is always full', (author, sentence) => {
+    const { html, text } = read({ mine: false, ...(author === undefined ? {} : { author }) });
+    expect(html).not.toContain('role="radio"');
+    expect(text).toContain("Sempre completa, perché non l'hai scritta tu.");
+    expect(text).toContain(sentence);
+  });
+
+  it('offers a place only among others: the last at first, or where it is', () => {
+    expect(read().html).not.toContain('role="combobox"');
+    const others = [marked(1, { title: 'One' }), marked(2, { title: 'Two' })];
+    expect(read({}, others).text).toContain('Posto 3. Dopo shop #2 «Two»');
+    const [one, two] = others as [NextIssue, NextIssue];
+    const { text } = read({}, [one, marked(25, { size: 'short' }), two]);
+    expect(text).toContain('Posto 2. Dopo shop #1 «One»');
+    expect(text).toContain('Salva');
+    expect(read({}, [marked(25), one]).text).toContain('Posto 1. Prima di tutte le altre');
+  });
+});

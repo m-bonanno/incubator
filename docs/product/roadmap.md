@@ -24,7 +24,7 @@ The rules it follows: [the flow](./flow.md).
 - 🟡 Add a repository, and check that it has what the flow needs. Today: it is added with a profile that the owner confirms. Its open issues and PRs are read about every minute. Its rules are read again within five minutes, and when they have changed the owner is asked to confirm them again ([issue 12](https://github.com/m-bonanno/monster-oven/issues/12)). What the flow needs is not checked yet ([issue 22](https://github.com/m-bonanno/monster-oven/issues/22))
 - 🟡 Start, stop and resume a session in a worktree of its own. Today: a session starts, stops and is taken up again in a closed container of its own, where it can only read its repository ([ADR 0006](../adr/0006-a-session-in-its-container.md)). The interview of an idea is the first to use it. A whole turn with Claude in there was not seen yet: it needs the owner's sign-in
 - 🟡 An idea becomes one or more issues, through an interview ([issue 32](https://github.com/m-bonanno/monster-oven/issues/32)). Today: it is all there, and was tried in two halves. It is done when the owner has gone from an idea to its issues
-- ⬜ A queue that takes the next marked issue
+- 🟡 A queue that takes the next marked issue. Today: the owner reads an issue in the app and puts it in "next", with its size and its place. The order and the text that was read are kept, and nothing starts yet ([issue 69](https://github.com/m-bonanno/monster-oven/issues/69)). After it comes the first whole run, one small issue up to an open PR, started by a button ([issue 70](https://github.com/m-bonanno/monster-oven/issues/70)), then the rest of [issue 14](https://github.com/m-bonanno/monster-oven/issues/14) and [issue 15](https://github.com/m-bonanno/monster-oven/issues/15)
 - ⬜ Questions and answers
 - 🟡 A journal, so that nothing is lost when the program or the computer stops: the app starts with it, and says so when it cannot be used. Its first real acts are the start and the stop of a session, and a new issue ([ADR 0005](../adr/0005-the-journal.md))
 - ⬜ Merge what the owner approved, one or several
@@ -34,7 +34,7 @@ The rules it follows: [the flow](./flow.md).
 
 - ✅ The app that opens: one command, the engine, the page and the window ([ADR 0003](../adr/0003-the-engine-the-page-and-the-window.md))
 - 🟡 The bar: steps and checks (`packages/core`, `progressOf`)
-- 🟡 The factory, still when nothing runs, with the cards that can be moved, from their menu first and by dragging after ([issue 57](https://github.com/m-bonanno/monster-oven/issues/57)). Today: it looks as it was drawn, with a sidebar, the six stations and the lines between them ([issue 59](https://github.com/m-bonanno/monster-oven/issues/59)). The open issues and PRs are real cards. The other four stations are empty, and nothing moves
+- 🟡 The factory, still when nothing runs, with the cards that can be moved, from their menu first and by dragging after ([issue 57](https://github.com/m-bonanno/monster-oven/issues/57)). Today: it looks as it was drawn, with a sidebar, the six stations and the lines between them ([issue 59](https://github.com/m-bonanno/monster-oven/issues/59)). The open issues and PRs are real cards, and those of the issues have a menu that puts them in "next" and in order. The other four stations are empty, and nothing moves by itself
 - ⬜ One session up close
 - ⬜ What waits for the owner
 - ⬜ "Il tuo account": the sign-ins, the settings and the true numbers in one place ([issue 44](https://github.com/m-bonanno/monster-oven/issues/44))

@@ -97,6 +97,8 @@ A kind that does not say its thing, or how the world is asked, is refused before
 
 Whoever reads GitHub, for whatever reason, compares what it says with the journal.
 
+**"Next" is not in the journal yet.** Putting an issue there is a decision that no act follows today, and its order changes often. It is in a file of its own ([ADR 0004](./0004-github-through-gh.md#what-comes-next)), and the yes, with the fingerprint of the text, enters the journal with the first act that follows it: the start of the work.
+
 ### A new issue
 
 It is on an issue that has no number yet, by the id that Monster Oven gave to its draft. It follows the person's yes to that one issue, which holds a fingerprint of the title and the text that they read: another text needs another yes.

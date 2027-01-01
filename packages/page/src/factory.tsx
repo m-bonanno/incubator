@@ -1,9 +1,10 @@
-import { isToConfirm, type RepositoryState, type State } from '@monster-oven/core';
+import { isToConfirm, type IssueRef, type RepositoryState, type State } from '@monster-oven/core';
 import { Stack, Text } from '@viraui/react';
 import { useEffect, useRef, useState } from 'react';
 import { RulesHeld } from './changed-rules.tsx';
 import { Floor } from './floor.tsx';
 import { Heading, type Remove } from './heading.tsx';
+import type { IssueActs } from './issue-lists.tsx';
 import { IdeaList } from './idea-list.tsx';
 import { JournalNotice, type JournalAct } from './journal-notice.tsx';
 import { NoRepository } from './no-repository.tsx';
@@ -19,13 +20,14 @@ export interface FactoryProps {
   /** Undefined is all of them. */
   readonly chosen: number | undefined;
   /** The control that opened the page before this one, which gets the focus back. */
-  readonly back?: number | 'add' | 'idea' | undefined;
+  readonly back?: number | 'add' | 'idea' | IssueRef | undefined;
   readonly onChoose: (id: number | undefined) => void;
   readonly onAdd: () => void;
   readonly onProfile: (repository: RepositoryState) => void;
   readonly onRemove: Remove;
   readonly onNewIdea: () => void;
   readonly onIdea: (idea: string) => void;
+  readonly issues: IssueActs;
   /** Whether the journal can be used now. */
   readonly onJournal: (act: JournalAct) => Promise<boolean>;
 }
@@ -127,6 +129,7 @@ export function Factory(props: FactoryProps) {
               repositories={shown.repositories}
               all={shown.all}
               names={names}
+              next={state.next}
               focused={back === one.id}
               ideaFocused={back === 'idea'}
               onIdea={props.onNewIdea}
@@ -147,7 +150,16 @@ export function Factory(props: FactoryProps) {
             ))}
             <Notices state={state} repositories={shown.repositories} names={onCards} />
             <IdeaList ideas={ideas ?? []} names={onCards} onOpen={props.onIdea} />
-            <Floor repositories={shown.repositories} names={onCards} wide={wide} />
+            <Floor
+              repositories={shown.repositories}
+              names={onCards}
+              wide={wide}
+              waiting={{
+                ...props.issues,
+                order: state,
+                focused: typeof back === 'object' ? back : undefined,
+              }}
+            />
           </>
         )}
       </Stack>

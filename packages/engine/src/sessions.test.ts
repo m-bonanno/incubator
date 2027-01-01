@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createActs, type Acts } from './acts.ts';
 import { id } from './fixtures/entries.ts';
 import { pretendBox } from './fixtures/pretend-box.ts';
+import { waitFor } from './fixtures/wait-for.ts';
 import { createJournal, type Journal } from './journal.ts';
 import { createSessions, LIMITS, sessionKinds, type Sessions, type Turn } from './sessions.ts';
 
@@ -87,7 +88,7 @@ describe('the closed environment', () => {
     await sessions.look();
     expect(sessions.environment()).toBe('preparing');
     isMade.resolve(true);
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(sessions.environment()).toBe('signed out');
     });
     expect(made.box.prepare).toHaveBeenCalledOnce();
@@ -96,7 +97,7 @@ describe('the closed environment', () => {
   it('says that it could not be made', async () => {
     made.box.prepare.mockRejectedValue(new Error('made-up'));
     sessions.prepare();
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(sessions.environment()).toBe('preparing failed');
     });
   });
@@ -106,11 +107,11 @@ describe('the closed environment', () => {
     made.box.signIn.mockResolvedValueOnce();
     sessions.signIn();
     expect(sessions.environment()).toBe('signing in');
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(sessions.environment()).toBe('signed out');
     });
     sessions.signIn();
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(sessions.environment()).toBe('ready');
     });
   });
@@ -133,7 +134,7 @@ describe('the one sign-in that the sessions share', () => {
       return Promise.resolve();
     });
     sessions.signIn();
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(left).toHaveBeenCalledWith(0);
     });
   });
@@ -164,7 +165,7 @@ describe('a turn of a session', () => {
       await isEnded.promise;
       await end?.(session);
     });
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(made.box.end).toHaveBeenCalled();
     });
     const answered = sessions.turn(turn(1));
@@ -269,7 +270,7 @@ describe('a turn of a session', () => {
     };
     expect(await sessions.turn(turn(1, { files }))).toEqual({ how, until: 5 });
     expect(sessions.environment()).toBe(environment);
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(made.there.size).toBe(0);
     });
   });
@@ -296,14 +297,14 @@ describe('a turn of a session', () => {
     const second = sessions.turn(turn(2, { files }));
     const third = sessions.turn(turn(3, { files, onWork }));
     const notMeant = sessions.turn(turn(4, { files, isMeant: () => false }));
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(answers).toHaveLength(1);
     });
     expect(made.runs.map((run) => run.runs())).toEqual([false, true]);
     expect(onWork).not.toHaveBeenCalled();
     answers[0]?.();
     await second;
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(answers).toHaveLength(2);
     });
     answers[1]?.();
@@ -316,7 +317,7 @@ describe('a turn of a session', () => {
     await close();
     await open({ idleMs: 10 });
     await sessions.turn(turn(1, { files }));
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(made.there.size).toBe(0);
     });
     expect(await sessions.turn(turn(1))).toEqual({ how: 'done' });
@@ -328,7 +329,7 @@ describe('a turn of a session', () => {
       if (what === 'begin') run.says({ is: 'ready' });
     };
     const last = sessions.turn(turn(1, { files }));
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(made.runs[0]?.told).toHaveLength(2);
     });
     sessions.stop();
@@ -350,7 +351,7 @@ describe('a session that is not wanted any more', () => {
     made.box.fill.mockReturnValueOnce(isFilled.promise);
     let isMeant = true;
     const turned = sessions.turn(turn(1, { files, isMeant: () => isMeant }));
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(made.box.fill).toHaveBeenCalled();
     });
     isMeant = false;
