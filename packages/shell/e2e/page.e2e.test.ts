@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import type { Page } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { keepFailure } from './failures.ts';
 import {
   cleanUp,
   electronPath,
@@ -24,6 +25,7 @@ describe('the page of the real app', () => {
     page = await app.page();
     await page.getByText('Aggiungi il primo repository').waitFor();
   });
+  afterEach(keepFailure);
   afterAll(cleanUp);
 
   it('shows the logo and the six steps, claims nothing of them, and has one control beside the language', async () => {
