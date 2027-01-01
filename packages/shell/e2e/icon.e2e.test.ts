@@ -4,7 +4,7 @@ import { iconsOf, type WindowIcon } from './window-icon.ts';
 
 afterEach(cleanUp);
 
-/** The colours of docs/brand/README.md, where both versions of the logo have them. */
+/** The colours of docs/brand/README.md, at points of one colour at every size and in both versions. */
 function expectTheMonster(icon: WindowIcon): void {
   const near = (x: number, y: number, colour: readonly number[]) => {
     icon.at(x, y).forEach((value, part) => {
@@ -12,8 +12,8 @@ function expectTheMonster(icon: WindowIcon): void {
     });
   };
   near(36, 84, [0xf2, 0x60, 0x2f, 255]);
-  near(12, 76, [0x3f, 0x7a, 0xb5, 255]);
-  near(64, 52, [0xff, 0xff, 0xff, 255]);
+  near(60, 108, [0x3f, 0x7a, 0xb5, 255]);
+  near(64, 49, [0xff, 0xff, 0xff, 255]);
   expect(icon.at(2, 2)[3]).toBe(0);
 }
 
