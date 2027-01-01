@@ -13,6 +13,7 @@ import { readPage } from './page-files.ts';
 import { openProfilesFile } from './profiles-file.ts';
 import { createRepositories, Refusal, type Confirmed } from './repositories.ts';
 import { fields, flag, id, isChoices, list, oneOf, text, uuid, type Shape } from './shapes.ts';
+import { openTrialFile } from './trial-file.ts';
 import { createTrials } from './trials.ts';
 import type { Work } from './work.ts';
 
@@ -130,7 +131,10 @@ export async function startEngine(options: {
     folder: openIdeasFolder(options.dataDir),
     ...{ gh, repositories, journal, acts, sessions, drafts, own },
   });
-  const trials = createTrials({ gh, repositories, journal, sessions, box: trialBox });
+  const trials = createTrials({
+    ...{ gh, repositories, journal, sessions, box: trialBox },
+    file: await openTrialFile(options.dataDir),
+  });
   const secret = randomBytes(32).toString('base64url');
   const stopped = Promise.withResolvers<undefined>();
 
@@ -144,12 +148,12 @@ export async function startEngine(options: {
   function stop(): void {
     repositories.stop();
     ideas.stop();
-    trials.close();
-    sessions.stop();
+    const cleared = trials.close();
+    sessions.stop(cleared);
     acts.stop();
     gh.close();
     server.close(() => {
-      void journal.stop().then(() => {
+      void Promise.all([cleared, journal.stop()]).then(() => {
         stopped.resolve(undefined);
       });
     });

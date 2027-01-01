@@ -33,12 +33,22 @@ The program reads `package.json` at the root of the base branch, and proposes it
 ### The end, however it comes
 
 - The first program watches its own input, which the engine holds. When the engine stops it, or is killed, the input closes, and the whole container ends with its first program, with what had left its parent too. Windows then takes the container away by itself (`--rm`).
+- **When the window is closed, the volume goes too**: the engine waits for it before it ends, at most three seconds. It was measured at about half a second with the files and the packages of this repository.
 - The volume stays after a kill. It is taken away at the next start, once the journal says that no other engine leads, and is looked for again when a trial begins. One that cannot be taken away is tried again until it is gone, and does not hold up a new trial.
 - **A trial is not an act of the journal.** The journal is for what must not be done twice or lost ([ADR 0005](./0005-the-journal.md)). A trial changes nothing outside its own volume, and doing it again is right. So nothing starts again by itself: the person presses the button.
 
 ### What is kept
 
 How a trial goes is in the memory of the engine, until the program closes or another trial begins. Of what a step printed there is only the end, at most 200 lines, and only when it was not green. It goes to the page of this computer, as text. It is in no file, no log, and is not sent.
+
+That a trial runs, of which repository and since when, is in `trial.json` until it is over. So the page can say that one was cut by the end of the program, until another begins. How it was going is not there.
+
+### What the page shows
+
+- While a trial runs the stations say so, whichever repository is shown, with a way to it. They tell its end too, until the person has seen it.
+- **A red check is never hidden by one that is not known.** Beside each red one the page says that the closed environment can be the reason.
+- What a check printed opens at its end, in a box of its own.
+- **Nothing moves while a check runs, but its seconds.** The small animation of ViraUI beside it took 30% of a processor, for as long as the page was open: measured in a plain window of Electron, and about 1% without it.
 
 ## What was tried
 

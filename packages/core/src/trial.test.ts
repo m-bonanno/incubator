@@ -61,7 +61,7 @@ describe('the checks that a repository has written', () => {
 
 describe('the result of a trial', () => {
   const trial = (is: Trial['is'], ...steps: TrialStep['is'][]): Trial => ({
-    ...{ repository: 7, base: 'main', is },
+    ...{ at: 1, repository: 7, base: 'main', is },
     steps: steps.map((one) => ({ what: 'check', name: 'made-up', is: one })),
   });
 
@@ -74,7 +74,10 @@ describe('the result of a trial', () => {
     expect(resultOf(trial('over', 'green', 'green'))).toBe('green');
     expect(resultOf(trial('over', 'green', 'red', 'green'))).toBe('red');
     expect(resultOf(trial('over', 'green', 'too long'))).toBe('red');
-    expect(resultOf(trial('over', 'green', 'unclear', 'red'))).toBe('unclear');
+    expect(resultOf(trial('over', 'green', 'unclear'))).toBe('unclear');
+    // What is certain is said first.
+    expect(resultOf(trial('over', 'unclear', 'red'))).toBe('red');
+    expect(resultOf(trial('over', 'too long', 'unclear'))).toBe('red');
     expect(resultOf(trial('over', 'green', 'stopped', 'not run'))).toBe('stopped');
   });
 

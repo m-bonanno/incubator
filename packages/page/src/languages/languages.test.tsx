@@ -22,6 +22,7 @@ import { IssuePage } from '../issue-page.tsx';
 import { NewIdea } from '../new-idea.tsx';
 import { ProfileForm } from '../profile-form.tsx';
 import { Stopped } from '../stopped.tsx';
+import { TrialNotice } from '../trial-notice.tsx';
 import { TrialPage, type TrialPageProps } from '../trial-page.tsx';
 import { english, type Words } from './english.ts';
 import { italian } from './italian.ts';
@@ -149,6 +150,7 @@ const factory = (told: Partial<State> | undefined, wide: boolean) => (
     onAdd={NOTHING}
     onProfile={NOTHING}
     onChecks={NOTHING}
+    onTrial={NOTHING}
     onRemove={NOTHING}
     onJournal={NOTHING}
     onNewIdea={NOTHING}
@@ -319,7 +321,7 @@ describe('every word of a page is of its language', () => {
       { what: 'packages', is: 'red', ms: 70_000, printed: 'TEXT' },
       ...all.map((is) => ({ what: 'check', name: is.toUpperCase(), is }) as const),
     ] as const;
-    const trial = { repository: 1, base: 'BRANCH', commit: 'ABCDEFGH', steps };
+    const trial = { at: YESTERDAY, repository: 1, base: 'BRANCH', commit: 'ABCDEFGH', steps };
     const pages = [
       page({}),
       page({ view: 'choice' }),
@@ -329,6 +331,8 @@ describe('every word of a page is of its language', () => {
       page({ view: 'choice', told: { problem: { kind: 'no network' } } }),
       ...(['running', 'stopping', 'over'] as const).map((is) => page({ trial: { ...trial, is } })),
       page({ trial: { ...trial, is: 'over', trouble: { why: 'too large' } } }),
+      page({ cut: { repository: 1, at: AT } }),
+      <TrialNotice key="notice" trial={{ ...trial, is: 'running' }} name="NAME" onOpen={NOTHING} />,
     ];
     const words = pages.flatMap(strangers).filter((word) => word !== word.toUpperCase());
     expect(words).toEqual([]);

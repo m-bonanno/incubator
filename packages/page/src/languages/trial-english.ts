@@ -1,8 +1,11 @@
 import type { Closed, OwnChecks, TrialResult, TrialStep, TrialTrouble } from '@monster-oven/core';
+import { formatsOf } from './formats.ts';
 import { ideaEnglish } from './idea-english.ts';
 
 type Each<T extends string> = Readonly<Record<T, string>>;
 
+// The month in letters: 01/12 is not the same day everywhere.
+const { time, day } = formatsOf('en-GB', { day: 'numeric', month: 'short' });
 const closed = ideaEnglish.environment;
 
 /** The checks that a repository has written, and a run of them. */
@@ -21,7 +24,7 @@ export const trialEnglish = {
     'They run in a closed environment. They see neither this computer, nor your sign-ins, nor the internet. The packages are downloaded first, only from npm, and their install scripts do not run.',
   stays: 'What is kept',
   staysText:
-    'What they print stays on this computer, until you close Monster Oven. The copy is deleted at the end.',
+    'What they print stays on this computer, until you close Monster Oven. The copy is deleted at the end, or when you close Monster Oven. If the program is cut off, at its next start.',
 
   choose: 'Which ones run?',
   chooseText: 'I ticked those that look like checks by their name. You confirm once.',
@@ -30,14 +33,16 @@ export const trialEnglish = {
   chooseNone: 'Tick at least one.',
   confirm: 'Confirm',
   reading: 'Reading the checks from GitHub…',
-  noScripts: 'Its package.json has no command to run.',
+  noScripts:
+    'This project has no commands to check itself. They go in its file package.json. Once there is one on GitHub, come back here.',
   cannot: {
     'no branch': 'The branch of its profile is no longer on GitHub. Choose another in the profile.',
     'not node':
-      'For now I can only try Node repositories, and this one has no package.json among its first files.',
+      'For now I can only try projects made with JavaScript and npm, and this does not look like one. You have nothing to do: the rest of Monster Oven works all the same.',
     'no lockfile':
-      'For now I can only try repositories with a package-lock.json among their first files, and here it is missing.',
-    'not readable': 'Its package.json cannot be read.',
+      'The file package-lock.json is missing: it says which packages to download. The project can make it with npm install. Once it is on GitHub, come back here. Projects that use pnpm or yarn cannot be tried for now.',
+    'not readable':
+      'The file package.json, where its commands are, cannot be read. It may have a mistake in it. Once it is put right on GitHub, come back here.',
   } satisfies Each<Exclude<OwnChecks['is'], 'there'>>,
 
   ready: 'To be tried',
@@ -58,7 +63,15 @@ export const trialEnglish = {
     stopped: 'Stopped',
     'not begun': 'The checks did not run',
   } satisfies Each<TrialResult>,
-  tried: (commit: string, base: string) => `Tried on commit ${commit} of ${base}.`,
+  today: (at: number) => `today at ${time(at)}`,
+  on: (at: number) => `on ${day(at)} at ${time(at)}`,
+  onCommit: (commit: string, base: string) => `on commit ${commit} of ${base}`,
+  tried: (when: string, on: string | undefined) =>
+    `Tried ${when}${on === undefined ? '' : ` ${on}`}.`,
+  /** It begins with when. */
+  cut: (when: string) =>
+    `${when} the checks were cut off: Monster Oven was closed before their end. It is not known how they went.`,
+  see: 'See them',
 
   copy: 'Copy of the files',
   packages: 'Packages from npm',
@@ -81,6 +94,8 @@ export const trialEnglish = {
     const minutes = Math.floor(seconds / 60);
     return `${minutes === 0 ? '' : `${String(minutes)} min `}${String(seconds % 60)} s`;
   },
+  maybeClosed:
+    'It can be red only because of the closed environment: there is no internet in there, and the install scripts of the packages do not run.',
   printed: 'The end of what it printed',
   printedNothing: 'It printed nothing.',
 

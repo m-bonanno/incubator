@@ -4,6 +4,7 @@ import {
   isToConfirm,
   ownChecksOf,
   type Closed,
+  type CutTrial,
   type OwnChecks,
   type State,
   type Trial,
@@ -18,10 +19,12 @@ import type { Journal } from './journal.ts';
 import { Refusal, type Repositories } from './repositories.ts';
 import type { Sessions } from './sessions.ts';
 import type { Held, TrialBox } from './trial-box.ts';
+import { NO_TRIAL, type KeptTrial } from './trial-file.ts';
+import type { WholeFile } from './whole-file.ts';
 
 /** The repository's own checks: which ones there are, which ones run, and a run of them. */
 export interface Trials {
-  state(): Pick<State, 'trial'>;
+  state(): Pick<State, 'trial' | 'cutTrial'>;
   /** What the repository has written, as GitHub has it now. */
   look(id: number): Promise<OwnChecks>;
   readonly confirm: (what: {
@@ -33,7 +36,8 @@ export interface Trials {
   readonly stop: () => Promise<void>;
   /** The repository was taken off. */
   drop(id: number): void;
-  close(): void;
+  /** Ends what runs, and answers once nothing of it is left, or when that takes too long. */
+  close(): Promise<void>;
 }
 
 interface Manifest {
@@ -49,6 +53,7 @@ interface Running {
   readonly id: string;
   readonly repository: number;
   readonly base: string;
+  readonly at: number;
   commit?: string;
   is: Trial['is'];
   readonly steps: readonly Step[];
@@ -59,6 +64,8 @@ interface Running {
 /** A container without a sign-in is enough: the checks have no use for one. */
 const CAN_RUN: ReadonlySet<Closed> = new Set(['ready', 'signed out', 'signing in']);
 const AGAIN_MS = 5_000;
+/** It takes half a second. The window ends the engine by force after five. */
+const END_MS = 3_000;
 
 class Trouble extends Error {
   readonly trouble: TrialTrouble;
@@ -75,10 +82,16 @@ export function createTrials(options: {
   readonly journal: Pick<Journal, 'state' | 'onUsable'>;
   readonly sessions: Pick<Sessions, 'environment'>;
   readonly box: TrialBox;
+  readonly file: WholeFile<KeptTrial>;
   readonly againMs?: number;
+  readonly endMs?: number;
 }): Trials {
-  const { gh, repositories, journal, sessions, box, againMs = AGAIN_MS } = options;
+  const { gh, repositories, journal, sessions, box, file } = options;
+  const { againMs = AGAIN_MS, endMs = END_MS } = options;
   let now: Running | undefined;
+  /** Of the last one, until nothing of it is left. */
+  let ended: Promise<void> = Promise.resolve();
+  let cut: CutTrial | undefined;
   let closed = false;
   /** What the page was shown of each repository. */
   const shown = new Map<number, readonly string[]>();
@@ -93,15 +106,27 @@ export function createTrials(options: {
     return one;
   };
 
+  /** Once at least: the end of the program waits for what it can still take away. */
   async function untilDone(work: () => Promise<void>): Promise<void> {
-    while (!isClosed()) {
+    for (;;) {
       try {
         await work();
         return;
       } catch {
+        if (isClosed()) return;
         await wait(againMs, undefined, { ref: false });
       }
     }
+  }
+
+  /** A trial runs also when this cannot be written: only its cut would not be told. */
+  const keep = (content: KeptTrial) =>
+    file.write(content).catch(() => {
+      console.error('That a trial runs could not be written');
+    });
+  async function tellCut(): Promise<void> {
+    const read = await file.read();
+    if (read.readable && !now) cut = read.content.running;
   }
 
   /** Until nothing of it is there. Who asks for one that is going waits for the same end. */
@@ -121,7 +146,10 @@ export function createTrials(options: {
       for (const trial of await box.left()) if (trial !== now?.id) void takeAway(trial);
     });
   // Not while another engine leads: what is there can be its own.
-  journal.onUsable(() => void sweep());
+  journal.onUsable(() => {
+    void tellCut();
+    void sweep();
+  });
 
   /** One step, from the moment in which it begins to its end. */
   async function perform(running: Running, step: Step, work: () => Promise<Held>) {
@@ -178,24 +206,30 @@ export function createTrials(options: {
       check: ({ name = '' }) => box.check(id, name, signal),
     };
     void sweep();
+    void keep({ ...NO_TRIAL, running: { repository: running.repository, at: running.at } });
     for (const step of steps) {
       const is = await perform(running, step, () => works[step.what](step));
       // A red check says nothing of those after it. Without the packages none can run.
       if (is === 'stopped' || (step.what !== 'check' && is !== 'green')) break;
     }
     for (const step of steps) if (step.is === 'waiting') step.is = 'not run';
-    if (!signal.aborted) running.is = 'over';
+    const over = async () => {
+      // One that was dropped can end after another began.
+      if (!isClosed() && (!now || now === running)) await keep(NO_TRIAL);
+      running.is = 'over';
+    };
+    if (!signal.aborted) await over();
     await takeAway(id);
-    running.is = 'over';
+    if (running.is !== 'over') await over();
   }
 
   return {
     state() {
-      if (!now) return {};
-      const { repository, base, commit, is, steps, trouble } = now;
+      if (!now) return cut ? { cutTrial: cut } : {};
+      const { repository, base, at, commit, is, steps, trouble } = now;
       return {
         trial: {
-          ...{ repository, base, is },
+          ...{ repository, base, at, is },
           ...(commit === undefined ? {} : { commit }),
           steps: steps.map(({ from, ...step }) =>
             step.is === 'running' && from !== undefined
@@ -239,9 +273,10 @@ export function createTrials(options: {
         if (isToConfirm(one)) throw new Refusal('to confirm');
         if (!one.ownChecks?.length) throw new Refusal('no checks');
         if (journal.state() !== 'usable') throw new Refusal('no journal');
-        if (!CAN_RUN.has(sessions.environment())) throw new Refusal('no environment');
+        if (isClosed() || !CAN_RUN.has(sessions.environment())) throw new Refusal('no environment');
+        cut = undefined;
         now = {
-          ...{ id: randomUUID(), repository: id, base: one.profile.choices.base },
+          ...{ id: randomUUID(), repository: id, base: one.profile.choices.base, at: Date.now() },
           ...{ is: 'running', stop: new AbortController() },
           steps: [
             { what: 'copy', is: 'waiting' },
@@ -249,7 +284,7 @@ export function createTrials(options: {
             ...one.ownChecks.map((name): Step => ({ what: 'check', name, is: 'waiting' })),
           ],
         };
-        void run(now);
+        ended = Promise.all([ended, run(now)]).then(() => undefined);
       });
     },
 
@@ -263,14 +298,19 @@ export function createTrials(options: {
 
     drop(id) {
       shown.delete(id);
+      if (cut?.repository === id) {
+        cut = undefined;
+        void keep(NO_TRIAL);
+      }
       if (now?.repository !== id) return;
       now.stop.abort();
       now = undefined;
     },
 
-    close() {
+    async close() {
       closed = true;
       now?.stop.abort();
+      await Promise.race([ended, wait(endMs, undefined, { ref: false })]);
     },
   };
 }

@@ -23,7 +23,8 @@ const shop = (change: Partial<MadeUp> = {}): Scenario => {
   };
 };
 const MISTAKE = 'made-up mistake in <b>seeds</b>';
-const RED: Closed = { trial: { test: { code: 1, prints: `one\n${MISTAKE}\n` } } };
+const MANY = Array.from({ length: 150 }, (_, at) => `line ${String(at)}`).join('\n');
+const RED: Closed = { trial: { test: { code: 1, prints: `${MANY}\n${MISTAKE}\n` } } };
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const heading = (page: Page, name: string) =>
@@ -92,9 +93,18 @@ it('confirms the checks of a repository once, and shows which one is red and why
     expect.stringMatching(/^Pacchetti da npm .* Fatto$/),
     expect.stringMatching(/^lint .* Verde$/),
   ]);
-  expect(told[3]).toMatch(/^test .* Rosso La fine di quello che ha stampato one /);
+  expect(told[3]).toMatch(/^test .* Rosso Può essere rosso .* La fine di quello che ha stampato /);
   expect(told[3]).toContain(MISTAKE);
-  await page.getByText('Provati sul commit aaaaaaa di main.').waitFor();
+  await page.getByText(/^Provati oggi alle \d\d:\d\d sul commit aaaaaaa di main\.$/).waitFor();
+  // It opens where the reason is, and goes back with the wheel.
+  const printed = page.getByRole('group', { name: 'La fine di quello che ha stampato' });
+  const fromTheEnd = () =>
+    printed.evaluate((one) => one.scrollHeight - one.clientHeight - one.scrollTop);
+  expect(await fromTheEnd()).toBeLessThan(2);
+  expect(await printed.evaluate((one) => one.clientHeight)).toBeLessThan(400);
+  await printed.hover();
+  await page.mouse.wheel(0, -400);
+  await expect.poll(fromTheEnd).toBeGreaterThan(100);
   await expect.poll(left, { timeout: 20_000 }).toEqual([]);
 
   // Green once it is mended, with one press.
@@ -125,13 +135,20 @@ it('shows what runs now, and stops it when it is asked to', async () => {
   const [before] = await now();
   await expect.poll(async () => (await now())[0], { timeout: 15_000 }).not.toBe(before);
 
-  // It goes on while the person is elsewhere.
+  await page.getByText('Sul commit aaaaaaa di main.').waitFor();
+
+  // It goes on while the person is elsewhere, and the stations say so.
   await button(page, 'Indietro').click();
-  await toChecks(page);
+  await page.getByText('In corso. Adesso: lint').waitFor();
+  await button(page, 'Vedili: I controlli di acme/made-up-shop').click();
   await button(page, 'Ferma').click();
   await heading(page, 'Fermati');
   expect(await now()).toEqual([expect.stringMatching(/^lint .* Fermato$/), 'test Non partito']);
   expect(await left()).toEqual([]);
+  // What the person has seen is told no more.
+  await button(page, 'Indietro').click();
+  await button(page, 'Nuova idea').waitFor();
+  expect(await page.getByText('I controlli di').count()).toBe(0);
 });
 
 it('leaves nothing when it is closed or killed while a check runs, and can try again', async () => {
@@ -146,15 +163,18 @@ it('leaves nothing when it is closed or killed while a check runs, and can try a
   await button(again, 'Azioni per acme/made-up-shop').waitFor();
   await expect.poll(left, { timeout: 20_000 }).toEqual([]);
   await toChecks(again);
+  await again.getByText('i controlli si sono interrotti').waitFor();
   await begin(again);
   await again.getByText('Adesso: lint').waitFor({ timeout: 40_000 });
+  expect(await left()).not.toEqual([]);
   await close(second);
+  // At once, and not at the next start.
+  expect(await left()).toEqual([]);
 
   await closed.says({});
   const third = await pageOf(await openApp({ github: shop(), userData }));
-  await button(third, 'Azioni per acme/made-up-shop').waitFor();
-  await expect.poll(left, { timeout: 20_000 }).toEqual([]);
   await toChecks(third);
+  await third.getByText('i controlli si sono interrotti').waitFor();
   await begin(third);
   await heading(third, 'Tutti verdi');
 });
@@ -172,11 +192,11 @@ it('makes the closed environment first, with no word of Claude', async () => {
 it('says so when the repository is not of Node, or has no list of its packages', async () => {
   const { app, page } = await open({}, shop({ branches: { main: { root: ['Cargo.toml'] } } }));
   await toChecks(page);
-  await page.getByText('Per ora provo solo repository Node').waitFor();
+  await page.getByText('Non devi fare niente').waitFor();
   await button(page, 'Indietro').click();
   await app.github.says(shop({ branches: { main: { root: ['package.json'] } } }));
   await toChecks(page);
-  await page.getByText('con un package-lock.json tra i primi file, e qui manca').waitFor();
+  await page.getByText('Qui manca il file package-lock.json').waitFor();
 });
 
 it('is whole by keyboard in a narrow window, with long words', async () => {

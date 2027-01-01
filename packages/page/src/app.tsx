@@ -33,7 +33,7 @@ import type { Problem } from './words.ts';
 const EVERY_MS = 2_000;
 
 type Shown =
-  | { readonly page: 'stations'; readonly back?: number | 'add' | 'idea' | IssueRef }
+  | { readonly page: 'stations'; readonly back?: number | 'add' | 'idea' | 'trial' | IssueRef }
   | { readonly page: 'adding' }
   | { readonly page: 'profile'; readonly one: One }
   | { readonly page: 'checks'; readonly id: number; readonly from: Shown }
@@ -47,6 +47,7 @@ export function App({ first }: { readonly first: State | undefined }) {
   const [state, setState] = useState(first);
   const [shown, setShown] = useState<Shown>({ page: 'stations' });
   const [chosen, setChosen] = useState<number>();
+  const [trialSeen, setTrialSeen] = useState<number>();
   // Here, so that it is still there when the person leaves its page and comes back.
   const [draft, setDraft] = useState(emptyDraft);
   const wide = useBreakpoints('wide');
@@ -166,6 +167,7 @@ export function App({ first }: { readonly first: State | undefined }) {
         repository={tried}
         name={namesOf(state.repositories).get(id) ?? tried.name}
         trial={state.trial}
+        cut={state.cutTrial}
         environment={state.environment}
         onLook={() => lookAtChecks(id)}
         onConfirm={(names) => done(confirmChecks(id, names))}
@@ -173,6 +175,8 @@ export function App({ first }: { readonly first: State | undefined }) {
         onStop={() => done(stopChecks())}
         onEnvironment={onEnvironment}
         onBack={() => {
+          const { trial } = state;
+          if (trial?.repository === id && trial.is === 'over') setTrialSeen(trial.at);
           setShown(shown.from);
         }}
       />
@@ -247,6 +251,10 @@ export function App({ first }: { readonly first: State | undefined }) {
       }}
       onChecks={(id) => {
         setShown({ page: 'checks', id, from: { page: 'stations', back: id } });
+      }}
+      trialSeen={trialSeen}
+      onTrial={(id) => {
+        setShown({ page: 'checks', id, from: { page: 'stations', back: 'trial' } });
       }}
       onRemove={(id) => done(remove(id))}
       onJournal={async (act) => {
