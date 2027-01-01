@@ -15,7 +15,7 @@ export const onGitHub = (one: MadeUpIssue = {}) => ({ ...SHOP, ...issueReply(7, 
 const listed = (more: object = {}) =>
   ({
     ...{ id: 7, name: 'acme/made-up-shop', facts: {}, ownChecks: ['lint', 'test'] },
-    profile: { choices: { base: 'main' } },
+    profile: { choices: { base: 'main', names: 'free' } },
     ...more,
   }) as unknown as State['repositories'][number];
 

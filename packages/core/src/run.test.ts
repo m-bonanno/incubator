@@ -3,7 +3,10 @@ import { canGoOn, hasPlace, whyNotStart, type RunNow, type RunTrouble } from './
 import type { RepositoryState } from './state.ts';
 import type { Trial } from './trial.ts';
 
-const repository = { id: 7, ownChecks: ['lint', 'test'] } as unknown as RepositoryState;
+const repository = {
+  ...{ id: 7, ownChecks: ['lint', 'test'] },
+  profile: { choices: { names: 'free' } },
+} as unknown as RepositoryState;
 const ready = {
   size: 'short',
   repository,
@@ -24,6 +27,7 @@ describe('an issue', () => {
     ['at work', { runs: [{ now: { is: 'held' } }, { now: { is: 'at work' } }] }],
     ['not listed', { repository: undefined }],
     ['to confirm', { repository: { ...repository, changes: [{}] } }],
+    ['no names', { repository: { ...repository, profile: { choices: {} } } }],
     ['no checks', { repository: { ...repository, ownChecks: undefined } }],
     ['no checks', { repository: { ...repository, ownChecks: [] } }],
     ['no test', { repository: { ...repository, ownChecks: ['lint'] } }],

@@ -4,6 +4,7 @@ import {
   pullState,
   requiredOf,
   settled,
+  supposeNames,
   supposeRelease,
   waitsFor,
   whyNot,
@@ -182,11 +183,11 @@ export async function createRepositories(options: {
   const added = (id: number) => kept.find((one) => one.id === id);
 
   async function read(ids: { readonly id: number; readonly nodeId: string }, base: string) {
-    const [{ name, facts }, { names, apps }] = await Promise.all([
+    const [{ name, facts }, { titles, names, apps }] = await Promise.all([
       readProfile(gh, ids, base),
       readSeen(gh, ids, base),
     ]);
-    return { name, facts, names, apps };
+    return { name, facts, titles, names, apps };
   }
 
   function stateOf(one: Kept): RepositoryState {
@@ -261,7 +262,7 @@ export async function createRepositories(options: {
       const turn = turns;
       const [first, branches] = await Promise.all([read(ids, asked), readBranches(gh, ids)]);
       const to = first.facts.base.is === 'renamed' ? first.facts.base.to : undefined;
-      const { name, facts, names, apps } = to === undefined ? first : await read(ids, to);
+      const { name, facts, titles, names, apps } = to === undefined ? first : await read(ids, to);
       // It is a read of the rules like any other, and what the person sees agrees with the mark.
       if (before && asked === confirmed) {
         await noteRules(before, { facts: { ...facts, base: first.facts.base }, turn });
@@ -284,7 +285,11 @@ export async function createRepositories(options: {
         name,
         facts,
         ...(to === undefined ? {} : { renamed: { from: asked, to } }),
-        supposed: { base: to ?? facts.defaultBranch, ...(release ? { release } : {}) },
+        supposed: {
+          base: to ?? facts.defaultBranch,
+          ...(release ? { release } : {}),
+          names: supposeNames(titles),
+        },
         offered,
         apps,
         branches,

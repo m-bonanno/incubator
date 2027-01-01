@@ -101,6 +101,7 @@ describe('a look at a repository', () => {
         checks: { list: [{ name: 'Build', app: 15368 }], whole: true },
       }) as object,
       supposed: {
+        names: 'conventional',
         base: 'main',
         release: { how: 'by itself', workflow: '.github/workflows/release.yml' },
       },

@@ -151,6 +151,8 @@ export type WhyNotStart =
   | 'not listed'
   /** The rules of its repository are to confirm again. */
   | 'to confirm'
+  /** The person has not said how its branches and its pull requests are called. */
+  | 'no names'
   /** The person has not said which checks run. */
   | 'no checks'
   /** None of them runs the tests. */
@@ -177,6 +179,7 @@ export function whyNotStart({
   if (now.runs?.some((run) => hasPlace(run.now))) return 'at work';
   if (!repository) return 'not listed';
   if (isToConfirm(repository)) return 'to confirm';
+  if (!repository.profile.choices.names) return 'no names';
   if (!repository.ownChecks?.length) return 'no checks';
   if (!repository.ownChecks.some(isTestCheck)) return 'no test';
   if (now.trial && now.trial.is !== 'over') return 'already trying';
