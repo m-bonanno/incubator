@@ -14,6 +14,7 @@ afterEach(cleanUp);
 const SHOP: MadeUp = {
   id: 7,
   name: 'acme/made-up-shop',
+  ways: ['squash'],
   branches: { main: { rules: [checksRule(['Tests'])] } },
   open: {
     issues: ['Repair the gate'],
