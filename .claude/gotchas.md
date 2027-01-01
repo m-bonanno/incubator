@@ -28,3 +28,5 @@ Read before every push. An entry is one or two sentences: the rule, and where it
 - A window that changes its size closes an open menu of ViraUI: in a test of the app, open the menu after `setViewportSize` has settled, or before it (same issue).
 - ViraUI's `Spinner` is an SVG that is drawn again at each frame: it takes 30% of a processor for as long as it is on the page. Not beside what lasts for minutes: a chip, and the seconds that go on, say the same (issue 72, 1 January 2027).
 - A window that nobody sees (the screen is locked, or another window is over it) draws nothing: its processor time says nothing. Measure with `--disable-features=CalculateNativeWinOcclusion` (same issue).
+- `wslc run --rm -it` does not end its container when its window is closed: it goes on with its volumes, also after the app is closed. Give it a name, and take it away by that name (issue 76, 1 January 2027).
+- "Is it still wanted?" was asked of the idea's text only, so its issues were created after the repository had been taken off. Ask it of all that the act rests on, and again after each wait, just before what cannot be undone (same issue).

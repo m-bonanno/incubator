@@ -1,6 +1,6 @@
-import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { spawn, type ChildProcess } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FromLead, ToLead } from '@monster-oven/core';
 import { fromLead } from './from-lead.ts';
@@ -32,6 +32,8 @@ export interface Box {
   isSignedIn(): Promise<boolean>;
   /** Opens a window with Claude Code's own sign-in, and waits for its end. */
   signIn(): Promise<void>;
+  /** Ends the sign-in that this program left open when it was killed, and that of nobody else. */
+  endSignIn(): Promise<void>;
   /** Puts the files of a repository where the session reads them, in place of those there. */
   fill(session: string, archive: Buffer): Promise<boolean>;
   start(what: Boxed, hear: (said: FromLead) => void): Led;
@@ -61,16 +63,35 @@ function versionOf(folder: string): string {
 
 const MINUTE = 60_000;
 
+type Env = Readonly<Record<string, string>>;
+
+/** A window of its own, which the person types in: what they type never comes here. */
+function openWindow(command: readonly string[], env: Env, cwd: string): ChildProcess {
+  const shell = `${env.SystemRoot ?? 'C:\\Windows'}\\System32\\cmd.exe`;
+  return spawn(shell, ['/d', '/c', 'start', '"Monster Oven"', '/wait', ...command], {
+    env,
+    cwd,
+    windowsHide: true,
+    windowsVerbatimArguments: true,
+    stdio: 'ignore',
+  });
+}
+
 export function createBox(options: {
-  readonly env: Readonly<Record<string, string>>;
-  /** Not where the app was started: a program there would be taken before PATH's. */
+  readonly env: Env;
+  /**
+   * Not where the app was started: a program there would be taken before PATH's. Of one program
+   * only: here it finds what it left.
+   */
   readonly cwd: string;
   /** Of every name that is given here. */
   readonly prefix?: string;
   readonly program?: string;
   readonly timeoutMs?: number;
+  readonly window?: typeof openWindow;
 }): Box {
   const { env, cwd, prefix = 'monster-oven', program = 'wslc', timeoutMs = MINUTE } = options;
+  const { window = openWindow } = options;
   const image = `${prefix}-session:${versionOf(FILES)}`;
   const nameOf = (session: string) => `${prefix}-${session}`;
   const wslc = createWslc({ env, cwd, program, timeoutMs });
@@ -92,6 +113,27 @@ export function createBox(options: {
     wslc.takeAway(['remove', '--force', nameOf(session)], async () =>
       (await list()).every((one) => one.session !== session),
     );
+
+  /** Written before its container starts, so that a kill at any moment leaves its name. */
+  const signInFile = join(cwd, 'sign-in-open');
+  function openSignIn(): string | undefined {
+    try {
+      const name = readFileSync(signInFile, 'utf8');
+      return /^[a-z-]+-sign-in-[0-9a-f-]{36}$/.test(name) ? name : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  /** Its container goes on when its window is closed, and holds the sign-in's volume. */
+  async function endSignIn(): Promise<void> {
+    const name = openSignIn();
+    if (name === undefined) return;
+    await wslc.takeAway(['remove', '--force', name], async () => {
+      const all = await wslc.must(['list', '--all', '--no-trunc', '--format', 'json']);
+      return !all.includes(name);
+    });
+    rmSync(signInFile, { force: true });
+  }
 
   return {
     async canRun() {
@@ -124,25 +166,28 @@ export function createBox(options: {
       return said.trim() === 'yes';
     },
 
-    signIn: () =>
-      new Promise((resolve, reject) => {
-        // A window of its own, which the person types in: what they type never comes here.
-        const command = [program, ...closedRun, '--rm', '-it', ...signInVolume, image, 'sign-in'];
-        const shell = `${env.SystemRoot ?? 'C:\\Windows'}\\System32\\cmd.exe`;
-        const child = spawn(shell, ['/d', '/c', 'start', '"Monster Oven"', '/wait', ...command], {
-          env,
-          cwd,
-          windowsHide: true,
-          windowsVerbatimArguments: true,
-          stdio: 'ignore',
-        });
+    async signIn() {
+      await endSignIn();
+      const name = `${prefix}-sign-in-${randomUUID()}`;
+      writeFileSync(signInFile, name, { mode: 0o600, flush: true });
+      // Node's own warning on a file of the image would be the first thing that the person reads.
+      const quiet = ['-e', 'NODE_OPTIONS=--disable-warning=MODULE_TYPELESS_PACKAGE_JSON'];
+      const command = [
+        ...[program, ...closedRun, '--rm', '-it', '--name', name, ...quiet],
+        ...[...signInVolume, image, 'sign-in'],
+      ];
+      await new Promise<void>((resolve, reject) => {
+        const child = window(command, env, cwd);
         child.on('error', () => {
           reject(new BoxFailure('not started'));
         });
         child.on('exit', () => {
           resolve();
         });
-      }),
+      });
+      await endSignIn();
+    },
+    endSignIn,
 
     async fill(session, archive) {
       // Of a start that failed nothing is left, so the session can have the same id again.
@@ -208,6 +253,10 @@ export function createBox(options: {
     },
 
     trials: createTrialBox({ wslc, image, prefix }),
-    close: wslc.close,
+    close() {
+      // Nobody waits for the end of a window's container: if it fails, the next start does it.
+      const name = openSignIn();
+      wslc.close(name === undefined ? undefined : ['remove', '--force', name]);
+    },
   };
 }

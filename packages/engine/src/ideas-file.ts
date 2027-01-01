@@ -1,7 +1,14 @@
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { Decided, IdeaQuestion, IdeaTrouble, Proposal } from '@monster-oven/core';
-import { fields, flag, id, list, oneOf, text, time, uuid } from './shapes.ts';
+import type {
+  Decided,
+  IdeaQuestion,
+  IdeaTrouble,
+  NewIdea,
+  Proposal,
+  Unsent,
+} from '@monster-oven/core';
+import { fields, flag, id, list, oneOf, text, time, uuid, type Shape } from './shapes.ts';
 import { codeOf, writeWhole } from './whole-file.ts';
 
 /** An idea, as it is kept to be taken up again. It has what was said, so it is apart from the rest. */
@@ -20,6 +27,10 @@ export interface KeptIdea {
   readonly owed?: string;
   readonly question?: IdeaQuestion;
   readonly proposal?: Proposal;
+  /** What the person asked to change in the proposal, which stays until there is a new one. */
+  readonly change?: string;
+  readonly unsent?: Unsent;
+  /** With it nothing goes on by itself. */
   readonly trouble?: IdeaTrouble;
   /** The person's yes, when it was given and not all the issues are there. */
   readonly yes?: number;
@@ -31,9 +42,15 @@ export interface KeptIdea {
 export interface IdeasFolder {
   readonly path: string;
   /** `whole` is false when one could not be read: it is left where it is. */
-  read(): Promise<{ readonly ideas: readonly KeptIdea[]; readonly whole: boolean }>;
+  read(): Promise<{
+    readonly ideas: readonly KeptIdea[];
+    readonly whole: boolean;
+    readonly newIdea?: NewIdea;
+  }>;
   write(idea: KeptIdea): Promise<void>;
   remove(idea: string): Promise<void>;
+  /** What is being written, before it is an idea. Undefined takes it away. */
+  writeNew(idea: NewIdea | undefined): Promise<void>;
 }
 
 const VERSION = 1;
@@ -49,7 +66,8 @@ const isOurs = fields({
       decided: list(fields({ question: text, answer: text })),
     },
     {
-      ...{ title: text, owed: text, yes: time, gone: oneOf(true) },
+      ...{ title: text, owed: text, change: text, yes: time, gone: oneOf(true) },
+      unsent: fields({ at: uuid, text }, { chosen: text }),
       question: fields({
         ...{ id: uuid, title: text, question: text, why: text },
         options: list(fields({ label: text, description: text })),
@@ -65,10 +83,24 @@ const isOurs = fields({
     },
   ),
 }) as (value: unknown) => value is { readonly idea: KeptIdea };
+const isNew = fields({
+  version: oneOf(VERSION),
+  newIdea: fields({ id: uuid, text }, { repository: id }),
+}) as Shape<{ readonly newIdea: NewIdea }>;
 
 export function openIdeasFolder(dataDir: string): IdeasFolder {
   const path = join(dataDir, 'ideas');
   const fileOf = (idea: string) => join(path, `${idea}.json`);
+  const ofNew = join(path, 'new-idea.unsent');
+
+  async function readNew(): Promise<{ readonly newIdea?: NewIdea }> {
+    try {
+      const content: unknown = JSON.parse(await readFile(ofNew, 'utf8'));
+      return isNew(content) ? { newIdea: content.newIdea } : {};
+    } catch {
+      return {};
+    }
+  }
 
   return {
     path,
@@ -94,12 +126,18 @@ export function openIdeasFolder(dataDir: string): IdeasFolder {
           whole = false;
         }
       }
-      return { ideas: ideas.sort((one, other) => one.createdAt - other.createdAt), whole };
+      ideas.sort((one, other) => one.createdAt - other.createdAt);
+      return { ideas, whole, ...(await readNew()) };
     },
     async write(idea) {
       await mkdir(path, { recursive: true, mode: 0o700 });
       await writeWhole(fileOf(idea.id), { version: VERSION, idea });
     },
     remove: (idea) => rm(fileOf(idea), { force: true, maxRetries: 5 }),
+    async writeNew(idea) {
+      if (!idea) return rm(ofNew, { force: true, maxRetries: 5 });
+      await mkdir(path, { recursive: true, mode: 0o700 });
+      await writeWhole(ofNew, { version: VERSION, newIdea: idea });
+    },
   };
 }

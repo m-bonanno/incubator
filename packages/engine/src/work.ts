@@ -27,11 +27,7 @@ export function createWork(options: {
   const { dataDir, gh, box, ...more } = options;
   const drafts = createDrafts();
   const kinds = sessionKinds(box);
-  const issue = issueKind({
-    gh,
-    draftOf: (draft) => drafts.of(draft),
-    onFailure: (draft, failure) => drafts.failures.set(draft, failure),
-  });
+  const issue = issueKind({ gh, drafts });
   const all = [kinds.start, kinds.stop, issue] as readonly ActKind<unknown>[];
   const journal = createJournal({
     dataDir,

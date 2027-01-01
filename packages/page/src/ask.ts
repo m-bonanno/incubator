@@ -4,9 +4,11 @@ import type {
   IssueRef,
   IssueToRead,
   Looked,
+  NewIdea,
   OwnChecks,
   Refused,
   Size,
+  Unsent,
 } from '@monster-oven/core';
 import type { Mine } from './choose-repository.tsx';
 import type { Problem } from './words.ts';
@@ -67,9 +69,14 @@ export type IdeaAct =
   | { readonly act: 'enough'; readonly question: string }
   | { readonly act: 'change'; readonly proposal: string; readonly text: string }
   | { readonly act: 'create'; readonly proposal: string; readonly notPrivate: boolean }
+  | { readonly act: 'move'; readonly repository: number }
   | { readonly act: 'again' | 'throw-away' };
 export const toIdea = (idea: string, { act, ...what }: IdeaAct) =>
   ask<undefined>(`/api/idea/${act}`, { idea, ...what });
+
+export const keepUnsent = (idea: string, unsent: Unsent) =>
+  ask<undefined>('/api/idea/keep', { idea, ...unsent });
+export const keepNewIdea = (idea: NewIdea) => ask<undefined>('/api/idea/keep-new', idea);
 
 export const readIssue = ({ repository, number }: IssueRef) =>
   ask<IssueToRead>('/api/issue/read', { repository, number });

@@ -43,6 +43,7 @@ const require = createRequire(import.meta.url);
 /** How the closed environment is, and what each step of a trial does there, by its name. */
 export interface Closed {
   readonly prepared?: boolean;
+  readonly signedIn?: boolean;
   readonly trial?: Readonly<
     Record<string, { readonly code?: number; readonly prints?: string; readonly waits?: boolean }>
   >;
@@ -55,7 +56,7 @@ export async function prepareClaude(
   folder: string,
   userData: string,
   gives: readonly (Asked | Proposed | 'nothing ever')[],
-  first: Closed = {},
+  says: Closed = {},
 ): Promise<{
   readonly heard: () => Promise<string[]>;
   /** Can be called while the app runs. */
@@ -66,13 +67,13 @@ export async function prepareClaude(
   };
   prepare(folder, userData);
   const session = join(import.meta.dirname, 'interview.cjs');
-  const says = (next: Closed) =>
+  const write = (next: Closed) =>
     writeFile(join(folder, 'says.json'), JSON.stringify({ ...next, session }));
-  await says(first);
+  await write(says);
   await writeFile(join(folder, 'gives.json'), JSON.stringify(gives));
   await writeFile(join(folder, 'heard.jsonl'), '');
   return {
-    says,
+    says: write,
     heard: async () =>
       (await readFile(join(folder, 'heard.jsonl'), 'utf8'))
         .split('\n')

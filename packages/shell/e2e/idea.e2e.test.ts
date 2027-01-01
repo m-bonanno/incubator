@@ -6,7 +6,7 @@ import { afterEach, expect, it } from 'vitest';
 import { mineOf, repository, type MadeUp } from '../../engine/src/fixtures/made-up-github.ts';
 import { filesWith } from './files.ts';
 import { cleanUp, NARROW, newFolder, openApp, pageOf, type OpenedApp } from './open-app.ts';
-import { leftAfter } from './processes.ts';
+import { killAtOnce, leftAfter } from './processes.ts';
 import { prepareClaude, type Scenario } from './stand-in/make.ts';
 
 afterEach(cleanUp);
@@ -163,6 +163,111 @@ it('makes the closed environment first when it is not there, and keeps what was 
   await button(page, 'Comincia le domande').click();
   await page.getByText('Claude legge i file e le issue del repository').waitFor();
 });
+
+async function kill(app: OpenedApp): Promise<void> {
+  const engine = await app.enginePid();
+  if (engine === undefined) throw new Error('No engine');
+  await killAtOnce([app.pid, engine]);
+}
+const words = (page: Page, name: string) => page.getByRole('textbox', { name });
+
+it('loses nothing of what is written, with "Back" and when it is killed', async () => {
+  const { app, page, userData } = await open([who]);
+  await write(page);
+  await canBegin(page);
+  await button(page, 'Comincia le domande').click();
+  await heading(page, who.question).waitFor();
+  await page.getByRole('radio', { name: 'Chi abita vicino' }).click();
+  await words(page, 'La tua risposta').fill('ma solo se ha un or');
+  await button(page, 'Indietro').click();
+  await page.getByRole('button', { name: `Apri: ${who.title}` }).click();
+  expect(await words(page, 'La tua risposta').inputValue()).toBe('ma solo se ha un or');
+
+  await button(page, 'Indietro').click();
+  await button(page, 'Nuova idea').click();
+  await words(page, 'La tua idea').fill("Un'altra idea scritta a me");
+  // Not the whole folder: some of its files cannot be read while the app runs.
+  await expect.poll(() => filesWith(join(userData, 'ideas'), 'scritta a me')).not.toEqual([]);
+  await kill(app);
+
+  const again = await openApp({ github, userData });
+  const opened = await pageOf(again);
+  await button(opened, 'Nuova idea').click();
+  expect(await words(opened, 'La tua idea').inputValue()).toBe("Un'altra idea scritta a me");
+  await button(opened, 'Indietro').click();
+  await opened.getByRole('button', { name: `Apri: ${who.title}` }).click();
+  expect(await words(opened, 'La tua risposta').inputValue()).toBe('ma solo se ha un or');
+  expect(await opened.getByRole('radio', { name: 'Chi abita vicino' }).isChecked()).toBe(true);
+});
+
+it('keeps the issues and the change while Claude is not ready, and makes it when it is', async () => {
+  const { app, page, userData } = await open([issues]);
+  await write(page);
+  await canBegin(page);
+  await button(page, 'Comincia le domande').click();
+  await heading(page, '2 issue da leggere').waitFor();
+  await close(app);
+
+  const changed = { ...issues, issues: issues.issues.slice(0, 1) };
+  const claude = await prepareClaude(await newFolder(), userData, [changed], { signedIn: false });
+  const again = await openApp({ github, userData });
+  const opened = await pageOf(again);
+  const toIssues = () => opened.getByRole('button', { name: `Apri: ${issues.title}` }).click();
+  await toIssues();
+  await words(opened, 'Cosa cambio?').fill('Fanne una sola');
+  await button(opened, 'Chiedi la modifica').click();
+  await button(opened, 'Accedi a Claude').waitFor();
+  await heading(opened, '2 issue da leggere').waitFor();
+  expect(await words(opened, 'Cosa cambio?').inputValue()).toBe('Fanne una sola');
+  expect(await button(opened, 'Crea le 2 issue').isEnabled()).toBe(true);
+
+  await claude.says({});
+  await button(opened, 'Indietro').click();
+  await toIssues();
+  await button(opened, 'Accedi a Claude').waitFor({ state: 'hidden' });
+  expect(await opened.getByText('Claude non è pronto').count()).toBe(0);
+  await button(opened, 'Chiedi la modifica').click();
+  await heading(opened, '1 issue da leggere').waitFor();
+  expect((await claude.heard()).at(-1)).toContain('Fanne una sola');
+});
+
+it('creates nothing of an idea whose repository is taken off, also after a kill', async () => {
+  const { app, page, userData } = await open([issues]);
+  await write(page);
+  await canBegin(page);
+  await button(page, 'Comincia le domande').click();
+  await heading(page, '2 issue da leggere').waitFor();
+  await app.github.says({ ...github, 'repositories/7/issues': { never: true } });
+  await button(page, 'Crea le 2 issue').click();
+  await page.getByText('GitHub ci mette più del solito a rispondere').waitFor();
+  await kill(app);
+
+  // GitHub answers again: without the act that was under way both would be created.
+  const again = await openApp({ github, userData });
+  const opened = await pageOf(again);
+  const toIdea = () => opened.getByRole('button', { name: `Apri: ${issues.title}` }).click();
+  await toIdea();
+  await heading(opened, 'Aspetto GitHub').waitFor();
+  await opened.getByText('così non nasce due volte').waitFor();
+  await button(opened, 'Indietro').click();
+
+  await opened.getByRole('button', { name: 'Azioni per' }).click();
+  await opened.getByRole('menuitem', { name: 'Togli' }).click();
+  const sure = opened.getByRole('dialog');
+  await sure.getByText('Su GitHub non nasce più niente da loro').waitFor();
+  await sure.getByRole('button', { name: 'Togli' }).click();
+  await opened.getByText('Si è fermata').waitFor();
+  await toIdea();
+  await opened.getByText('Idea per acme/made-up-shop.').waitFor();
+  await opened.getByText('Non ne nascono altre').waitFor();
+
+  // The program is sure only some time after the kill.
+  await heading(opened, '2 issue da leggere').waitFor({ timeout: 50_000 });
+  expect(await button(opened, 'Crea le 2 issue').isEnabled()).toBe(false);
+  await button(opened, 'Aggiungi un repository').click();
+  await opened.getByRole('combobox', { name: 'Repository' }).waitFor();
+  expect([...(await created(app)), ...(await created(again))]).toEqual([]);
+}, 120_000);
 
 it('is whole by keyboard in a narrow window, with long words', async () => {
   const long = 'x'.repeat(120);

@@ -30,7 +30,8 @@ interface Reply {
 
 type Act = (body: unknown) => Reply | Promise<Reply>;
 
-const LONGEST_BODY = 64 * 1024;
+/** Far more than can be sent to Claude: what is too long for that is kept all the same. */
+const LONGEST_BODY = 1024 * 1024;
 const REFUSED: Readonly<Record<Refused, number>> = {
   'not listed': 404,
   'look again': 409,
@@ -66,7 +67,7 @@ const isConfirmed = fields({ id, seen: text, choices: isChoices }) as Shape<Conf
 const isOne = fields({ id }) as Shape<{ id: number }>;
 const isNothing = fields({}) as Shape<object>;
 const isNames = fields({ id, names: list(text) }) as Shape<{ id: number; names: string[] }>;
-type Of<Name extends 'begin' | 'answer' | 'enough' | 'change' | 'create' | 'again'> = Shape<
+type Of<Name extends Exclude<keyof Ideas, 'start' | 'state' | 'takenOff' | 'stop'>> = Shape<
   Parameters<Ideas[Name]>[0]
 >;
 const isBegun = fields({ id: uuid, repository: id, text: isWords }) as Of<'begin'>;
@@ -75,6 +76,9 @@ const isEnough = fields({ idea: uuid, question: uuid }) as Of<'enough'>;
 const isChange = fields({ idea: uuid, proposal: uuid, text: isWords }) as Of<'change'>;
 const isCreate = fields({ idea: uuid, proposal: uuid, notPrivate: flag }) as Of<'create'>;
 const isIdea = fields({ idea: uuid }) as Of<'again'>;
+const isMoved = fields({ idea: uuid, repository: id }) as Of<'move'>;
+const isKept = fields({ idea: uuid, at: uuid, text }, { chosen: text }) as Of<'keep'>;
+const isNewIdea = fields({ id: uuid, text }, { repository: id }) as Of<'keepNew'>;
 
 type OfNext<Name extends 'mark' | 'move' | 'toTriage'> = Shape<Parameters<Next[Name]>[0]>;
 const issue = { repository: id, number: id };
@@ -202,6 +206,7 @@ export async function startEngine(options: {
     'POST /api/remove': checked(isOne, async (what) => {
       await repositories.remove(what.id);
       trials.drop(what.id);
+      await ideas.takenOff(what.id);
       return DONE;
     }),
     'POST /api/checks/look': checked(isOne, async (what) => ({
@@ -227,6 +232,9 @@ export async function startEngine(options: {
     'POST /api/idea/change': then(isChange, ideas.change),
     'POST /api/idea/create': then(isCreate, ideas.create),
     'POST /api/idea/again': then(isIdea, ideas.again),
+    'POST /api/idea/move': then(isMoved, ideas.move),
+    'POST /api/idea/keep': then(isKept, ideas.keep),
+    'POST /api/idea/keep-new': then(isNewIdea, ideas.keepNew),
     'POST /api/idea/throw-away': then(isIdea, ideas.throwAway),
     'POST /api/journal/set-aside': checked(isNothing, () =>
       Promise.resolve(journal.setAside() ? DONE : NOT_DONE),

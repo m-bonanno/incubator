@@ -20,7 +20,8 @@ export interface Wslc {
   volumes(): Promise<readonly string[]>;
   /** Taking away what is not there is no failure: it is asked for what is there instead. */
   takeAway(args: readonly string[], isGone: () => Promise<boolean>): Promise<void>;
-  readonly close: () => void;
+  /** Ends all that it started. `last` goes on by itself. */
+  close(last?: readonly string[]): void;
 }
 
 /** `wslc` speaks UTF-16 when it is not in a window. */
@@ -30,7 +31,7 @@ export const words = (parts: readonly Buffer[]) =>
 const jsonLines = <T>(out: string) =>
   out.split(/\r?\n/).flatMap((line) => (line.startsWith('{') ? [JSON.parse(line) as T] : []));
 
-/** The one place that starts `wslc`. */
+/** The one place that starts `wslc`, but for the window of the sign-in. */
 export function createWslc(options: {
   readonly env: Readonly<Record<string, string>>;
   readonly cwd: string;
@@ -100,10 +101,14 @@ export function createWslc(options: {
       const { code } = await run(args);
       if (code !== 0 && !(await isGone())) throw new BoxFailure('refused');
     },
-    close() {
+    close(last) {
       closed = true;
       // With nobody at the other end each container ends by itself.
       for (const child of running) child.kill('SIGKILL');
+      if (!last) return;
+      spawn(program, last, { env, cwd, windowsHide: true, detached: true, stdio: 'ignore' })
+        .on('error', () => undefined)
+        .unref();
     },
   };
 }

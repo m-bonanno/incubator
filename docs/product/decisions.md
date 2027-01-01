@@ -296,4 +296,21 @@ After seeing another software factory that already goes from a request to the me
 169. **The limits are 15 minutes for a check, 10 for the packages, 5 for the copy.** A check that goes beyond is red, and the page says that its time is over.
 170. **The result of a try and the end of what a check printed are kept until the program closes, and never written on the disk.** Recommended over keeping them: what a check prints can hold anything.
 171. **The install scripts of the packages never run.** A repository that needs them cannot be tried for now. Recommended over asking each time: they are the code of many others.
-172. **The checks have a page of their own, reached from the menu of the repository and from its profile.** Recommended over a part of the profile: it changes while the person looks at it.
+
+## Ideas after the first testers, 1 January 2027
+
+**These are not choices made one by one.** They are the recommended answers, taken with [issue 76](https://github.com/m-bonanno/monster-oven/issues/76) on the same words as the first sessions above. The owner has still to see them, and can change each one.
+
+172. **Taking a repository off stops its ideas and does not delete them.** Recommended over deleting them, since what was written would be lost with one press. Nothing more of them is created on GitHub, and the question of "Togli" says so.
+173. **After the repository is added again, an idea goes on only when the person presses.** Recommended over going on by itself: a yes that was given before "Togli" does not count any more.
+174. **An idea can be moved to another repository, until one of its issues is on GitHub.** Claude reads the other repository and prepares the issues again from what was decided. It is offered where the idea cannot go on: the repository was taken off, GitHub does not find it, or it is too large.
+175. **What is written and not sent is kept on this computer as it is written**: a new idea, an answer, a change. Recommended over asking before leaving the page, which a kill does not wait for.
+176. **The issues stay on the page when a change cannot be made**, with the words of the change, and can be created as they are.
+177. **While the program waits for GitHub, the page says for what**: an answer that is slow, half a minute to be sure after an interruption, or a GitHub that cannot be reached.
+178. **Closing the window of the sign-in ends the sign-in.** Recommended over leaving it open unseen.
+
+## The page of the checks, 1 January 2027
+
+Recommended too, with [issue 72](https://github.com/m-bonanno/monster-oven/issues/72), and not yet confirmed.
+
+179. **The checks have a page of their own, reached from the menu of the repository and from its profile.** Recommended over a part of the profile: it changes while the person looks at it.

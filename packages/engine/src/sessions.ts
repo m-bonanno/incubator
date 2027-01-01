@@ -30,6 +30,8 @@ export interface Sessions {
   environment(): Closed;
   /** Ends what a program that was killed has left. */
   sweep(): Promise<void>;
+  /** The same for the window of a sign-in, which this program had opened. */
+  endSignIn(): Promise<void>;
   /** Looks at what is there on the computer, once no session is at work. */
   readonly look: () => Promise<void>;
   /** Makes the closed environment. It answers at once: how it goes is in `environment`. */
@@ -234,8 +236,8 @@ export function createSessions(options: {
     if (files) {
       await box.end(session);
       if (!(await box.fill(session, await files()))) return { how: 'not filled' };
-      if (turn.isMeant?.() === false) return { how: 'stopped' };
     }
+    if (turn.isMeant?.() === false) return { how: 'stopped' };
     let found: Live | undefined;
     let why: Turned['how'] = 'unexpected';
     const ran = await acts.run(kinds.start, {
@@ -258,6 +260,7 @@ export function createSessions(options: {
     const one = await startOrGoOn(turn);
     if (isStopped()) return { how: 'stopped' };
     if ('how' in one) return one;
+    if (turn.isMeant?.() === false) return { how: 'stopped' };
 
     const over = Promise.withResolvers<Turned>();
     const late = setTimeout(() => {
@@ -291,6 +294,7 @@ export function createSessions(options: {
   return {
     environment: () => environment,
     sweep: () => inPlace(() => sweep().catch(() => undefined)),
+    endSignIn: () => inPlace(() => box.endSignIn().catch(() => undefined)),
     look,
     prepare() {
       if (isBusy()) return;
@@ -324,7 +328,13 @@ export function createSessions(options: {
       });
       return told.promise;
     },
-    end: endForSure,
+    async end(thing) {
+      live.get(thing.session)?.led.leave();
+      // In its place, or it could take away the container of a turn that came after.
+      await inPlace(async () => {
+        if (live.has(thing.session)) await endForSure(thing);
+      });
+    },
     async forget(thing) {
       await endForSure(thing);
       // Its files can be on their way there.

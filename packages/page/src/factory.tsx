@@ -137,6 +137,7 @@ export function Factory(props: FactoryProps) {
               all={shown.all}
               names={names}
               next={state.next}
+              ideas={state.ideas}
               // The notice that the person came from can be gone.
               focused={back === one.id || (back === 'trial' && !tried)}
               ideaFocused={back === 'idea'}

@@ -55,6 +55,16 @@ It is the first use of a session ([issue 32](https://github.com/m-bonanno/monste
 
 **Where what was said is kept.** To take up an interview after a stop, each idea has a file of its own, `ideas/<id>.json`, in the folder of the app's data: what the person wrote, the questions with their answers, and the issues that came out. It is taken away when the person throws the idea away or presses "Fatto", with the volume of its session. Nothing of it goes in the journal, in a log or in the repository. When the issues are created, what was said goes from the file, and the titles and the links stay until "Fatto".
 
+**What is written and not sent is kept too**, as it is written: an answer or a change in the file of its idea, until it is sent, and the text of a new idea in `ideas/new-idea.unsent`, until its questions begin or its text is deleted. The page cannot keep them itself: its address has another port at each start, so the browser would not find them again.
+
+**An idea goes on only while its repository is in Monster Oven.** It is asked before each turn of Claude, and before each issue is sent to GitHub, also after GitHub has taken its time to answer. Taking the repository off stops its ideas in their files, so a program that is killed and opened again does not go on with them. An issue that was already on its way to GitHub cannot be called back: the program looks for it, and creates no other. When the list of the repositories cannot be read, nothing is taken as removed, and the ideas wait.
+
+### The window of the sign-in
+
+The person signs in with Claude Code's own command, in a window that is not the page's. `wslc` does not end a container when its window is closed, and this one holds the volume of the sign-in. So it has a name of its own, which is written in the file `sign-in-open` of the app's data before it starts. The container is taken away when the window closes, when the program closes, or at the next start after a kill. **Only the name in that file is taken away**: an app with another folder of data has its own. The volume stays.
+
+Node warns about a file of the image before Claude Code says anything. That one warning is turned off when the container starts, so the image is the same as before.
+
 ### The start and the stop are acts of the journal
 
 Both are on the session ([ADR 0005](./0005-the-journal.md#what-each-kind-of-act-has-to-say) asks what follows):
@@ -85,7 +95,7 @@ The door itself is seen to let Claude through in the same moment in which it ref
 
 **The journal and the other files of Windows:** a container sees only the folders that are given to it, and a session is given none, only its two volumes. Seen by asking the container which folders of Windows it has: the one that the test gives it is found, and no other. The engine, which writes the journal, is closed by the first row.
 
-Also seen: stopping a session ends also a process that had left its parent; a container ends within seconds when its engine is killed, and its start can still be found; the sign-in's volume is emptied of what a session left; `grill-me` is found; a session with nobody signed in says so, and so does one that is not there to be taken up.
+Also seen: closing the window of the sign-in ends its container and leaves its volume, and one that another app has open is not touched; stopping a session ends also a process that had left its parent; a container ends within seconds when its engine is killed, and its start can still be found; the sign-in's volume is emptied of what a session left; `grill-me` is found; a session with nobody signed in says so, and so does one that is not there to be taken up.
 
 **The interview was tried in two halves**, which no one has seen together yet. With the Claude Code installed on Windows, a made-up repository and a made-up idea: the same program, tools and words led it from the idea to the issues, once with Opus and twice with Haiku. It asked one question at a time with the recommended answer first, in the language of the idea; it found the issue that was there already; it took a change asked in words; and it was refused a file outside the folder. In the container: all but Claude's own turn.
 
