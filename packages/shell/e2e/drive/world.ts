@@ -107,9 +107,9 @@ const proposed: Proposed = {
     { title: 'Invite a neighbour with a link', body: 'After #{1}.\n\n- [ ] It ends', after: [1] },
   ],
 };
-/** Two questions and two issues, whatever is answered, for ten ideas one after the other. */
-export const INTERVIEWS: readonly (Asked | Proposed)[] = Array.from({ length: 10 }, () => [
+/** What Claude gives for each idea, whatever is answered. */
+export const INTERVIEW: readonly (Asked | Proposed)[] = [
   ask('Who can see the seeds?', 'Only who you invite', 'Who lives near', 'Everybody'),
   ask('Is anything paid?', 'No, it is a swap'),
   proposed,
-]).flat();
+];

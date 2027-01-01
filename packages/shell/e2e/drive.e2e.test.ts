@@ -57,6 +57,17 @@ it('keeps one app open, does one act at a time, and leaves nothing behind', asyn
   const picture = (await act('picture')).trim();
   expect((await readFile(picture)).toString('latin1', 1, 4)).toBe('PNG');
 
+  // Each idea has its questions from the first, also after one that was thrown away.
+  for (const another of ['A second one', 'A third one']) {
+    await act('press', 'button', 'Start the questions');
+    await act('wait', 'Who can see the seeds?');
+    await act('press', 'button', 'part:Throw the idea away');
+    await act('press', 'button', 'Throw it away');
+    await act('press', 'button', 'New idea');
+    await act('press', 'textbox', 'Your idea');
+    await act('type', another);
+  }
+
   await act('kill');
   await expect(act('look')).rejects.toThrow('open');
   await act('open');

@@ -9,12 +9,18 @@ import { setTimeout as wait } from 'node:timers/promises';
 import type { Page } from 'playwright-core';
 import { watch } from '../failures.ts';
 import { cleanUp, NARROW, newFolder, openApp, pageOf, WIDE, type OpenedApp } from '../open-app.ts';
-import { pressWhereDrawn, type Role } from '../press.ts';
+import { pressWhereDrawn, until, type Role } from '../press.ts';
 import { endThem, leftAfter } from '../processes.ts';
 import { beginRun } from '../run.ts';
-import { prepareClaude, type Closed, type Created, type Scenario } from '../stand-in/make.ts';
+import {
+  prepareClaude,
+  type Closed,
+  type Created,
+  type Scenario,
+  type StandIn,
+} from '../stand-in/make.ts';
 import { ACTS, type Answer, type Told } from './address.ts';
-import { gitHub, INTERVIEWS } from './world.ts';
+import { gitHub, INTERVIEW } from './world.ts';
 
 /** One that was forgotten would keep the others waiting. */
 const FORGOTTEN = 10 * 60_000;
@@ -41,10 +47,12 @@ await rm(PICTURES, { recursive: true, force: true });
 await mkdir(PICTURES);
 const userData = await newFolder();
 const standIn = await newFolder();
-const AT_WORK: Closed = { trialMs: 1_500 };
-const claude = await prepareClaude(await newFolder(), userData, INTERVIEWS, AT_WORK);
+const AT_WORK: Closed = { trialMs: 1_500, forEach: true };
+const claude = await prepareClaude(await newFolder(), userData, INTERVIEW, AT_WORK);
 
 let app: OpenedApp | undefined;
+/** Also while the app is closed: what it created is there when it opens again. */
+let github: StandIn | undefined;
 let logged: readonly string[] = [];
 let size = WIDE;
 let changed: Scenario = {};
@@ -54,6 +62,7 @@ let pictures = 0;
 
 async function open(): Promise<void> {
   app = await openApp({ userData, standIn, language: 'none', github: told });
+  ({ github } = app);
   ({ logged } = watch(app.electron));
   // A name that is not there is said soon: others wait for their turn.
   (await pageOf(app, size)).setDefaultTimeout(5_000);
@@ -66,12 +75,15 @@ const page = (): Promise<Page> => opened().page();
 
 /** What was created is there the next time that the app reads GitHub. */
 async function tellGitHub(): Promise<void> {
-  const { github } = opened();
-  const now = { ...gitHub(await github.created(), rewritten), ...changed };
-  // Only when it changes: the app can be reading it.
-  if (isDeepStrictEqual(now, told)) return;
-  await github.says(now);
-  told = now;
+  const standing = github;
+  if (!standing) return;
+  // Again, when the made-up `gh` is using the same files.
+  await until(async () => {
+    const now = { ...gitHub(await standing.created(), rewritten), ...changed };
+    if (!isDeepStrictEqual(now, told)) await standing.says(now);
+    told = now;
+    return true;
+  }, 'The made-up GitHub could not be told');
 }
 
 const PART = 'part:';
@@ -160,7 +172,8 @@ const acts: Readonly<Record<string, { readonly words?: string; readonly act: Act
       const closing = opened();
       const tree = await closing.processTree();
       await closing.closeWindow();
-      const left = await leftAfter(tree, 10_000);
+      // On a busy computer Electron was seen to take 14 s, with its engine already ended.
+      const left = await leftAfter(tree, 30_000);
       app = undefined;
       await endThem(left);
       if (left.length > 0) throw new Error(`${String(left.length)} of its programs did not end`);
@@ -224,7 +237,7 @@ async function answerTo([name = '', ...words]: readonly string[]): Promise<Answe
   try {
     const found = Object.hasOwn(acts, name) ? acts[name] : undefined;
     if (!found) throw new Error(`No act "${name}". There are:\n${usage}`);
-    if (app) await tellGitHub();
+    await tellGitHub();
     return { failed: false, says: (await found.act(...words)) ?? 'Done' };
   } catch (error) {
     return { failed: true, says: stripVTControlCharacters(String(error)) };
@@ -232,16 +245,20 @@ async function answerTo([name = '', ...words]: readonly string[]): Promise<Answe
 }
 
 async function end(): Promise<void> {
-  await cleanUp();
-  await rm(PICTURES, { recursive: true, force: true });
-  await endRun();
+  try {
+    await cleanUp();
+  } finally {
+    await endRun();
+  }
+  // Last: another program can be showing one. The next start takes away what is left.
+  await rm(PICTURES, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
 const forget = () =>
   setTimeout(() => {
-    void end().then(() => process.exit(1));
+    void end().finally(() => process.exit(1));
   }, FORGOTTEN);
 
-const stop = () => void end().then(() => process.exit(1));
+const stop = () => void end().finally(() => process.exit(1));
 process.once('SIGINT', stop).once('SIGTERM', stop);
 process.off('disconnect', given).once('disconnect', stop);
 await open().catch(async (error: unknown) => {
@@ -257,8 +274,8 @@ createServer((request, response) => {
     const words = JSON.parse(await text(request)) as string[];
     const answer = await answerTo(words);
     const over = words[0] === 'end';
-    if (over) await end();
-    response.end(JSON.stringify(answer), () => {
+    const left = over ? await end().catch(String) : undefined;
+    response.end(JSON.stringify(left ? { failed: true, says: left } : answer), () => {
       if (over) process.exit(0);
     });
     forgotten = forget();

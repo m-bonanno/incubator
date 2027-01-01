@@ -61,6 +61,8 @@ export interface Closed {
   readonly trialMs?: number;
   /** The checks that are red, by the tree of the files that they are tried on. */
   readonly red?: Readonly<Record<string, readonly string[]>>;
+  /** Each session has all that Claude gives, from the first: else they go on from one to another. */
+  readonly forEach?: boolean;
 }
 
 /** What a turn of the made-up Claude ends with. */

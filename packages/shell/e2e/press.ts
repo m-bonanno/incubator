@@ -4,10 +4,17 @@ import type { Locator, Page } from 'playwright-core';
 export type Role = Parameters<Page['getByRole']>[0];
 
 /** Not Vitest's `expect.poll`: a session that tries the app presses with this too, with no test. */
-async function until(check: () => Promise<boolean>, otherwise: string): Promise<void> {
+export async function until(check: () => Promise<boolean>, otherwise: string): Promise<void> {
   const end = Date.now() + 10_000;
-  while (!(await check())) {
-    if (Date.now() > end) throw new Error(otherwise);
+  for (;;) {
+    let cause: unknown;
+    try {
+      if (await check()) return;
+    } catch (error) {
+      // As when the page is drawn again meanwhile.
+      cause = error;
+    }
+    if (Date.now() > end) throw new Error(otherwise, { cause });
     await wait(50);
   }
 }
