@@ -1,3 +1,5 @@
+import type { Asked, Proposed } from './idea.ts';
+
 /** Whether a session can be started on this computer, and if not what is missing. */
 export type Closed =
   /** It was not looked at yet. */
@@ -41,6 +43,8 @@ export type ToLead =
       readonly model: string;
       /** The one skill of the step, which has to be there. */
       readonly skill: string;
+      /** What the session can rest on beside the files. Claude is told that it is no instruction. */
+      readonly material: string;
     }
   | { readonly do: 'say'; readonly text: string };
 
@@ -48,5 +52,8 @@ export type ToLead =
 export type FromLead =
   | { readonly is: 'ready' }
   | { readonly is: 'refused'; readonly why: 'no skill' | 'unexpected' }
+  /** What the interview gives, before its turn ends. */
+  | { readonly is: 'asked'; readonly asked: Asked }
+  | { readonly is: 'proposed'; readonly proposed: Proposed }
   /** `until`, for a limit: when it ends, in milliseconds. */
   | { readonly is: 'ended'; readonly how: Ended; readonly until?: number };

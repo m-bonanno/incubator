@@ -1,13 +1,47 @@
-import type { Ended, FromLead } from '@monster-oven/core';
-import { fields, time, oneOf, type Shape } from './shapes.ts';
+import type { Ended, FromLead, Proposed } from '@monster-oven/core';
+import { LIMITS } from '../container/limits.ts';
+import { fields, id, list, oneOf, textOf, time, type Shape } from './shapes.ts';
 
 const HOW: readonly Ended[] = [
   ...(['done', 'stopped', 'signed out', 'limit', 'no model'] as const),
   ...(['unreachable', 'no session', 'too long', 'unexpected'] as const),
 ];
+const upTo = (most: number, item: (value: unknown) => boolean) => (value: unknown) =>
+  list(item)(value) && (value as readonly unknown[]).length <= most;
+
+const isAsked = fields({
+  title: textOf(1, LIMITS.title),
+  question: textOf(1, LIMITS.question),
+  why: textOf(1, LIMITS.why),
+  options: upTo(
+    LIMITS.options,
+    fields({ label: textOf(1, LIMITS.option), description: textOf(0, LIMITS.description) }),
+  ),
+});
+
+const areIssues = upTo(
+  LIMITS.issues,
+  fields({
+    title: textOf(1, LIMITS.issueTitle),
+    body: textOf(1, LIMITS.body),
+    after: upTo(LIMITS.issues, id),
+  }),
+);
+/** An issue comes only after those before it, or they could not be created in their order. */
+const isProposed = fields({
+  title: textOf(1, LIMITS.title),
+  issues: (value) =>
+    areIssues(value) &&
+    (value as Proposed['issues']).every(({ after }, at) => after.every((place) => place <= at)),
+  existing: upTo(LIMITS.existing, fields({ number: id, why: textOf(1, LIMITS.why) })),
+  none: textOf(0, LIMITS.why),
+});
+
 const SHAPES: readonly ((value: unknown) => boolean)[] = [
   fields({ is: oneOf('ready') }),
   fields({ is: oneOf('refused'), why: oneOf('no skill', 'unexpected') }),
+  fields({ is: oneOf('asked'), asked: isAsked }),
+  fields({ is: oneOf('proposed'), proposed: isProposed }),
   fields({ is: oneOf('ended'), how: oneOf(...HOW) }, { until: time }),
 ];
 const isSaid = ((value) => SHAPES.some((shape) => shape(value))) as Shape<FromLead>;

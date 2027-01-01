@@ -7,7 +7,7 @@
 
 The program will open PRs, merge them and create issues. It can be killed at any moment, also between asking GitHub for a merge and hearing that it was done. After that it must neither forget what the owner said yes to, nor do a thing twice. [The flow](../product/flow.md) answers with a journal on the computer, written before each act.
 
-This ADR says how the journal is made. The app starts with it since the second PR of issue 13. Its rules are proven with made-up acts, **and the app has no act yet**: the real ones come with the later issues.
+This ADR says how the journal is made. The app starts with it since the second PR of issue 13. Its rules are proven with made-up acts. The real ones come one issue at a time: today [the start and the stop of a session](./0006-a-session-in-its-container.md#the-start-and-the-stop-are-acts-of-the-journal) and [a new issue](#a-new-issue).
 
 ## Decision
 
@@ -80,7 +80,7 @@ At each start, and each time the journal can be used again, every open act is as
 - **The page is told the state, one of the five words above, and nothing else.** The entries, their ids and the reason of the system stay in the engine. The log has the state, and at most the system's code for the error.
 - **The page says it by itself.** It asks for the state every two seconds, so the notice comes and goes with no new opening. It is above the stations, with what to do: a button sets a damaged journal aside, another tries again one that is unavailable. The other two states have no button.
 - **Both buttons are requests like the others**, with the same guard. Each says only whether it was done. Setting aside does nothing with a journal that is not damaged.
-- **The app has no kind of act and no kind of decision.** So it makes no journal file by itself, and an entry of a made-up act is for it one of a newer version.
+- **The app makes no journal file by itself**: the first act or decision makes it. An entry of a kind that it does not know is for it one of a newer version.
 
 The issue that adds the first act gives the journal its kinds, and makes the acts **before** the engine starts: made after, they would not hear that the journal can be used, and what a stop left open would stay open.
 
@@ -96,6 +96,20 @@ A kind that does not say its thing, or how the world is asked, is refused before
 - how the world is asked **before the first try** too. After a journal is set aside, the ids of the old acts are lost.
 
 Whoever reads GitHub, for whatever reason, compares what it says with the journal.
+
+### A new issue
+
+It is on an issue that has no number yet, by the id that Monster Oven gave to its draft. It follows the person's yes to that one issue, which holds a fingerprint of the title and the text that they read: another text needs another yes.
+
+- **What GitHub cannot recognise, the issue says itself.** Its text ends with a comment that the page of GitHub does not show, `<!-- monster-oven: <id of the draft> -->`. The world is asked by reading the issues changed since an hour before the yes, closed ones too, and looking for it. The hour is for clocks that disagree.
+- **Before the first try** the same is asked.
+- **The reason of a failure** is always `refused`. Why it was refused is shown to the person, and kept nowhere in the journal.
+- **Nothing runs on after a kill**: the `gh` that was asking ends with the engine, or within its time. What it had sent is found after the 30 seconds.
+- **Time limit**: that of a call to GitHub ([ADR 0004](./0004-github-through-gh.md)). Without an answer the act is unclear, and the world is asked.
+- **GitHub finishes nothing in the background**: when it answers, the issue is there.
+- **One at a time, in order.** An issue that comes after another has its number in the text, so it waits for it. When one is refused, those after it wait for the person.
+
+What stays open: a person who takes the comment out of the issue within those seconds, while the program is killed, would see a second one.
 
 ## Limits
 

@@ -6,7 +6,7 @@
 
 One page on your own computer to see and lead the Claude Code sessions that work on your repositories, drawn as a software factory: a queue of issues, sessions at work, a gate where you decide, what was shipped, and the lessons learned.
 
-> **What runs today**: the app opens, you add your GitHub repositories to it and confirm how each one works. One page, drawn as the flow, shows one repository or all together: the open issues, and the open pull requests, those that are red or in conflict first. When the rules of a repository change on GitHub, it shows what changed and asks you to confirm them again. The other four stations of the flow are still empty. It speaks English and Italian. It only reads: it does not lead any work yet. What comes next: [`docs/product/roadmap.md`](./docs/product/roadmap.md).
+> **What runs today**: the app opens, you add your GitHub repositories to it and confirm how each one works. One page, drawn as the flow, shows one repository or all together: the open issues, and the open pull requests, those that are red or in conflict first. When the rules of a repository change on GitHub, it shows what changed and asks you to confirm them again. The other four stations of the flow are still empty. It speaks English and Italian. On Windows you can write an idea: Claude interviews you on it, one question at a time, in a closed container, and the issues that come out are created on GitHub when you say so. It does not lead any work on the code yet. What comes next: [`docs/product/roadmap.md`](./docs/product/roadmap.md).
 
 ## What it will do
 
@@ -27,7 +27,7 @@ It runs on your computer, with the Claude Code and the GitHub sign-in you alread
 | [ADR 0001](./docs/adr/0001-a-program-on-the-computer.md)          | Why a program on the computer                             |
 | [ADR 0002](./docs/adr/0002-a-closed-environment-on-windows.md)    | Where a session runs on Windows, closed off from the rest |
 | [ADR 0003](./docs/adr/0003-the-engine-the-page-and-the-window.md) | How the engine, the page and the window hold together     |
-| [ADR 0004](./docs/adr/0004-github-through-gh.md)                  | How GitHub is read, through `gh`                          |
+| [ADR 0004](./docs/adr/0004-github-through-gh.md)                  | How GitHub is asked, through `gh`                         |
 | [ADR 0005](./docs/adr/0005-the-journal.md)                        | How nothing is lost, or done twice, after a stop          |
 | [ADR 0006](./docs/adr/0006-a-session-in-its-container.md)         | How a session is kept in its container                    |
 | [How we work](./docs/development/git-flow.md)                     | Branches, reviews, releases                               |

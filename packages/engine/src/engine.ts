@@ -5,11 +5,13 @@ import type { AddressInfo } from 'node:net';
 import type { Failure, Refused, State } from '@monster-oven/core';
 import { GhFailure, type Gh } from './gh.ts';
 import { hasEngineHost, isAllowed } from './guard.ts';
-import type { Journal } from './journal.ts';
+import { createIdeas, isWords, type Ideas } from './ideas.ts';
+import { openIdeasFolder } from './ideas-file.ts';
 import { readPage } from './page-files.ts';
 import { openProfilesFile } from './profiles-file.ts';
 import { createRepositories, Refusal, type Confirmed } from './repositories.ts';
-import { fields, id, isChoices, text, type Shape } from './shapes.ts';
+import { fields, flag, id, isChoices, text, uuid, type Shape } from './shapes.ts';
+import type { Work } from './work.ts';
 
 export interface Engine {
   readonly port: number;
@@ -30,6 +32,12 @@ const REFUSED: Readonly<Record<Refused, number>> = {
   'look again': 409,
   unreadable: 409,
   'not written': 500,
+  'to confirm': 409,
+  'no journal': 409,
+  'not ready': 409,
+  'moved on': 409,
+  private: 409,
+  'not saved': 500,
 };
 const DONE: Reply = { status: 204 };
 /** The state says why. */
@@ -44,6 +52,15 @@ const isLook = fields({ id }, { base: text }) as Shape<{ id: number; base?: stri
 const isConfirmed = fields({ id, seen: text, choices: isChoices }) as Shape<Confirmed>;
 const isOne = fields({ id }) as Shape<{ id: number }>;
 const isNothing = fields({}) as Shape<object>;
+type Of<Name extends 'begin' | 'answer' | 'enough' | 'change' | 'create' | 'again'> = Shape<
+  Parameters<Ideas[Name]>[0]
+>;
+const isBegun = fields({ id: uuid, repository: id, text: isWords }) as Of<'begin'>;
+const isAnswer = fields({ idea: uuid, question: uuid, text: isWords }) as Of<'answer'>;
+const isEnough = fields({ idea: uuid, question: uuid }) as Of<'enough'>;
+const isChange = fields({ idea: uuid, proposal: uuid, text: isWords }) as Of<'change'>;
+const isCreate = fields({ idea: uuid, proposal: uuid, notPrivate: flag }) as Of<'create'>;
+const isIdea = fields({ idea: uuid }) as Of<'again'>;
 
 /** The body as JSON, or the status that refuses it. */
 async function jsonOf(
@@ -72,13 +89,21 @@ export async function startEngine(options: {
   readonly pageDir: string;
   readonly dataDir: string;
   readonly gh: Gh;
-  readonly journal: Journal;
+  readonly work: Work;
+  /** The names of the computer and of its person. */
+  readonly own: readonly string[];
 }): Promise<Engine> {
-  const { gh, journal } = options;
+  const { gh, own } = options;
+  const { journal, acts, sessions, drafts } = options.work;
   const page = await readPage(options.pageDir);
   const repositories = await createRepositories({
     gh,
     file: await openProfilesFile(options.dataDir),
+  });
+  // Before the journal starts, which asks at once whether each issue is still wanted.
+  const ideas = await createIdeas({
+    folder: openIdeasFolder(options.dataDir),
+    ...{ gh, repositories, journal, acts, sessions, drafts, own },
   });
   const secret = randomBytes(32).toString('base64url');
   const stopped = Promise.withResolvers<undefined>();
@@ -92,6 +117,9 @@ export async function startEngine(options: {
 
   function stop(): void {
     repositories.stop();
+    ideas.stop();
+    sessions.stop();
+    acts.stop();
     gh.close();
     server.close(() => {
       void journal.stop().then(() => {
@@ -102,10 +130,27 @@ export async function startEngine(options: {
     server.closeAllConnections();
   }
 
+  const toIdea = <T>(shape: Shape<T>, act: (what: T) => Promise<void>) =>
+    checked(shape, async (what) => {
+      await act(what);
+      return DONE;
+    });
+  /** It answers at once: the state says how it goes. */
+  const toEnvironment = (act: () => unknown) =>
+    checked(isNothing, () => {
+      act();
+      return Promise.resolve(DONE);
+    });
+
   const routes: Readonly<Record<string, Act>> = {
     'GET /api/state': async () => {
       await repositories.refresh();
-      const state: State = { ...repositories.state(), journal: journal.state() };
+      const state: State = {
+        ...repositories.state(),
+        ...ideas.state(),
+        journal: journal.state(),
+        environment: sessions.environment(),
+      };
       return { status: 200, body: state };
     },
     'GET /api/mine': async () => {
@@ -124,6 +169,16 @@ export async function startEngine(options: {
       await repositories.remove(what.id);
       return DONE;
     }),
+    'POST /api/environment/look': toEnvironment(sessions.look),
+    'POST /api/environment/prepare': toEnvironment(sessions.prepare),
+    'POST /api/environment/sign-in': toEnvironment(sessions.signIn),
+    'POST /api/idea/begin': toIdea(isBegun, ideas.begin),
+    'POST /api/idea/answer': toIdea(isAnswer, ideas.answer),
+    'POST /api/idea/enough': toIdea(isEnough, ideas.enough),
+    'POST /api/idea/change': toIdea(isChange, ideas.change),
+    'POST /api/idea/create': toIdea(isCreate, ideas.create),
+    'POST /api/idea/again': toIdea(isIdea, ideas.again),
+    'POST /api/idea/throw-away': toIdea(isIdea, ideas.throwAway),
     'POST /api/journal/set-aside': checked(isNothing, () =>
       Promise.resolve(journal.setAside() ? DONE : NOT_DONE),
     ),
@@ -187,5 +242,6 @@ export async function startEngine(options: {
     void answer(request, response);
   });
   repositories.start();
+  ideas.start();
   return { port, secret, stopped: stopped.promise };
 }

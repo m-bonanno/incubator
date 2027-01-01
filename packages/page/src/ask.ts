@@ -33,6 +33,25 @@ export const confirm = (what: {
 
 export const remove = (id: number) => ask<undefined>('/api/remove', { id });
 
+export type EnvironmentAct = 'look' | 'prepare' | 'sign-in';
+export const toEnvironment = (act: EnvironmentAct) => ask<undefined>(`/api/environment/${act}`, {});
+
+export const beginIdea = (what: {
+  readonly id: string;
+  readonly repository: number;
+  readonly text: string;
+}) => ask<undefined>('/api/idea/begin', what);
+
+/** What the person does with an idea that has begun. */
+export type IdeaAct =
+  | { readonly act: 'answer'; readonly question: string; readonly text: string }
+  | { readonly act: 'enough'; readonly question: string }
+  | { readonly act: 'change'; readonly proposal: string; readonly text: string }
+  | { readonly act: 'create'; readonly proposal: string; readonly notPrivate: boolean }
+  | { readonly act: 'again' | 'throw-away' };
+export const toIdea = (idea: string, { act, ...what }: IdeaAct) =>
+  ask<undefined>(`/api/idea/${act}`, { idea, ...what });
+
 export const setJournalAside = () => ask<undefined>('/api/journal/set-aside', {});
 
 export const retryJournal = () => ask<undefined>('/api/journal/retry', {});

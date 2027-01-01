@@ -8,12 +8,14 @@ import type { Looked, State } from '@monster-oven/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startEngine, type Engine } from './engine.ts';
 import { GhFailure, type Answer as GitHubAnswer, type Gh } from './gh.ts';
-import { at, begin, kinds } from './fixtures/entries.ts';
+import { at, begin, id, kinds } from './fixtures/entries.ts';
 import { mineOf as mineReply, repository } from './fixtures/made-up-github.ts';
+import { noWork } from './fixtures/no-work.ts';
 import { pretendGh } from './fixtures/pretend-gh.ts';
 import { seal } from './journal-file.ts';
 import { createJournal } from './journal.ts';
 import { takeLead } from './lead.ts';
+import type { Work } from './work.ts';
 
 interface Answer {
   readonly status: number | undefined;
@@ -85,14 +87,20 @@ const listed = {
   defaultBranchRef: { name: 'main' },
 };
 
-const NOTHING = { repositories: [], journal: 'usable' };
+const NOTHING = { repositories: [], journal: 'usable', ideas: [], environment: 'not known' };
 
 type JournalOptions = Partial<Parameters<typeof createJournal>[0]>;
 const journalOf = (options: JournalOptions = {}) =>
   createJournal({ dataDir, kinds, log: () => undefined, ...options });
 
+/** With a journal of its own, and no computer to run a session on. */
+const workOf = (options?: JournalOptions): Work => {
+  const journal = journalOf(options);
+  return { ...noWork(journal, dataDir), journal };
+};
+
 async function start(options?: JournalOptions): Promise<Engine> {
-  const engine = await startEngine({ pageDir, dataDir, gh, journal: journalOf(options) });
+  const engine = await startEngine({ pageDir, dataDir, gh, work: workOf(options), own: [] });
   engines.push(engine);
   return engine;
 }
@@ -154,6 +162,9 @@ describe.each([
   ['a removal', 'POST', '/api/remove'],
   ['a journal set aside', 'POST', '/api/journal/set-aside'],
   ['a journal tried again', 'POST', '/api/journal/retry'],
+  ['a sign-in to Claude', 'POST', '/api/environment/sign-in'],
+  ['an idea begun', 'POST', '/api/idea/begin'],
+  ['issues created', 'POST', '/api/idea/create'],
 ])('%s, asked wrongly', (_, method, path) => {
   it.each<[string, (engine: Engine) => Record<string, string>]>([
     [
@@ -261,7 +272,7 @@ describe('a repository, asked rightly', () => {
     await vi.waitFor(async () => {
       expect(await state()).toEqual({
         repositories: [{ id: 7, name: 'acme/made-up-7', profile, open }],
-        journal: 'usable',
+        ...{ journal: 'usable', ideas: [], environment: 'not known' },
       });
     });
 
@@ -360,7 +371,7 @@ describe('the journal', () => {
   ])('tells the page that it is %s, and nothing else of it', async (journal, prepare, options) => {
     await prepare();
     const engine = await start(options);
-    expect(await stateOf(engine)).toEqual({ repositories: [], journal });
+    expect(await stateOf(engine)).toEqual({ ...NOTHING, journal });
     expect((await ask(engine, 'GET', '/')).status).toBe(200);
   });
 
@@ -505,8 +516,52 @@ describe('the page', () => {
 
   it('fails the start when it is missing', async () => {
     await rm(join(pageDir, 'index.html'));
-    await expect(startEngine({ pageDir, dataDir, gh, journal: journalOf() })).rejects.toThrow(
+    await expect(startEngine({ pageDir, dataDir, gh, work: workOf(), own: [] })).rejects.toThrow(
       'index.html',
     );
+  });
+});
+
+describe('an idea and its closed environment', () => {
+  const send = async (engine: Engine, path: string, body: object) => {
+    const { status, body: said } = await ask(
+      ...[engine, 'POST', `/api/${path}`, withSecret(engine), JSON.stringify(body)],
+    );
+    return said === '' ? status : [status, JSON.parse(said)];
+  };
+  const [idea, question] = [id(1), id(2)];
+
+  it('is looked at when it is asked for', async () => {
+    const engine = await start();
+    expect(await send(engine, 'environment/look', {})).toBe(204);
+    await vi.waitFor(async () => {
+      const { body } = await ask(engine, 'GET', '/api/state', withSecret(engine));
+      expect(JSON.parse(body)).toMatchObject({ environment: 'no containers' });
+    });
+    expect(await send(engine, 'environment/prepare', {})).toBe(204);
+    expect(await send(engine, 'environment/sign-in', { to: 'made-up' })).toBe(400);
+  });
+
+  it.each([
+    ['begin', { id: idea, repository: 7, text: 'Made up' }, 404, 'not listed'],
+    ['answer', { idea, question, text: 'Made up' }, 409, 'moved on'],
+    ['enough', { idea, question }, 409, 'moved on'],
+    ['change', { idea, proposal: question, text: 'Made up' }, 409, 'moved on'],
+    ['create', { idea, proposal: question, notPrivate: false }, 409, 'moved on'],
+    ['again', { idea }, 409, 'moved on'],
+  ])(
+    'is refused to "%s" what is not there, or what has another shape',
+    async (name, body, status, refused) => {
+      const engine = await start();
+      expect(await send(engine, `idea/${name}`, body)).toEqual([status, { refused }]);
+      expect(await send(engine, `idea/${name}`, { ...body, more: 1 })).toBe(400);
+      expect(await send(engine, `idea/${name}`, { ...body, idea: '../made-up', id: '../x' })).toBe(
+        400,
+      );
+    },
+  );
+
+  it('is thrown away also when it is not there any more', async () => {
+    expect(await send(await start(), 'idea/throw-away', { idea })).toBe(204);
   });
 });

@@ -1,0 +1,141 @@
+import { formatsOf } from './formats.ts';
+import type { IdeaWords } from './idea-english.ts';
+
+const { number, time, day } = formatsOf('it-IT', { day: 'numeric', month: 'numeric' });
+const issues = (many: number) => `${number(many)} issue`;
+
+export const ideaItalian: IdeaWords = {
+  new: 'Nuova idea',
+  newSentence: 'Scrivila come viene. Poi ti faccio qualche domanda, una alla volta.',
+  pick: 'Scegli un repository',
+  toConfirm: (name) => `${name} (regole da riconfermare)`,
+  yours: 'La tua idea',
+  begin: 'Comincia le domande',
+  inTheEnd: 'Alla fine nascono una o più issue. Prima le leggi tu. Nessuna parte da sola.',
+  tooLong: (here, most) =>
+    `Troppo lungo: ${number(here)} caratteri, e il massimo è ${number(most)}.`,
+
+  list: 'Idee in corso',
+  open: 'Apri',
+  resume: 'Riprendi',
+  unreadable: "Un'idea salvata non si può leggere. L'ho lasciata dov'è.",
+  folderIs: (path) => `La cartella è ${path}`,
+  line: {
+    first: 'Claude legge il repository',
+    thinks: 'Claude ci pensa',
+    waits: "In attesa: Claude è su un'altra idea",
+    held: 'Si è fermata',
+    question: 'Una domanda ti aspetta',
+    toRead: (many) =>
+      many === 0 ? 'Niente da creare: leggi perché' : `${issues(many)} da leggere`,
+    creating: 'Le issue stanno nascendo',
+    created: (many) => (many === 1 ? 'È nata 1 issue' : `Sono nate ${issues(many)}`),
+  },
+
+  sentence: (name) => `Idea per ${name}. Puoi uscire e riprendere quando vuoi.`,
+  decided: 'Già deciso',
+  throwAway: "Butta l'idea…",
+  throwAwayTitle: 'Buttare questa idea?',
+  throwAwayText:
+    'Quello che hai scritto e risposto si cancella da questo computer. Quello che è già su GitHub resta lì.',
+  throwAwayAct: 'Butta',
+
+  firstLong:
+    'Claude legge i file e le issue del repository. Per la prima domanda può volerci qualche minuto.',
+  thinksLong: 'Claude pensa a cosa viene dopo.',
+  waitsLong: "Claude è su un'altra idea: questa va avanti da sola quando quella ha finito.",
+  goesOn: 'Puoi uscire da questa pagina: va avanti da sola finché Monster Oven è aperto.',
+
+  question: (at) => `Domanda ${String(at)}`,
+  recommended: (answer) => `${answer} (consigliata)`,
+  why: (why) => `Perché consiglio la prima: ${why}`,
+  other: "Un'altra risposta",
+  otherText: 'La scrivi tu, qui sotto.',
+  answer: 'La tua risposta',
+  answerText: 'Anche per aggiungere qualcosa a quella che hai scelto.',
+  send: 'Manda la risposta',
+  enoughText:
+    'Hai già deciso abbastanza? Preparo le issue senza questa risposta. Le leggi prima che nascano.',
+  enough: 'Prepara le issue',
+
+  issues: 'Issue di questa idea',
+  toRead: (many) => `${issues(many)} da leggere`,
+  toReadText: "Su GitHub non c'è ancora niente. Leggile, poi creale o dimmi cosa cambiare.",
+  nothing: 'Niente da creare',
+  after: (titles) => `Viene dopo ${titles}`,
+  alone: 'Non dipende da altre',
+  create: (many) => (many === 1 ? "Crea l'issue" : `Crea le ${issues(many)}`),
+  createRest: (many) =>
+    many === 1 ? 'Crea quella che manca' : `Crea le ${number(many)} che mancano`,
+  change: 'Cosa cambio?',
+  changeText: 'Dillo con parole tue. Le issue tornano qui, da rileggere.',
+  askChange: 'Chiedi la modifica',
+  there: "C'era già",
+  thereClosed: 'chiusa',
+
+  privateTitle: (many) =>
+    many === 1 ? 'Ho trovato un dato privato' : `Ho trovato ${number(many)} dati privati`,
+  privateText: 'Non ho creato niente. Le issue le legge chiunque veda il repository. Decidi tu.',
+  privateKind: {
+    email: 'Un indirizzo email',
+    phone: 'Un numero di telefono',
+    secret: 'Una password o una chiave',
+    path: 'Una cartella di un computer',
+    computer: 'Il nome di questo computer o di chi lo usa',
+  },
+  takeOut: 'Toglilo',
+  takeOutWords: (found) =>
+    `Togli dalle issue questi dati privati, e lascia il resto com'è: ${found}`,
+  notPrivate: 'Non è privato: crea le issue',
+
+  creating: "Creo le issue su GitHub, una dopo l'altra.",
+  created: (many) => (many === 1 ? 'È nata 1 issue' : `Sono nate ${issues(many)}`),
+  createdText: 'Sono su GitHub, tra le issue da valutare. Nessuna parte da sola.',
+  openOnGitHub: (name) => `Apri ${name}`,
+  done: 'Fatto',
+  doneText: "L'idea sparisce da qui. Le issue restano su GitHub.",
+
+  trouble: {
+    limit: 'Il tuo piano Claude ha raggiunto il limite.',
+    'signed out': "Claude ti chiede di rifare l'accesso.",
+    unreachable: 'Claude non si raggiunge. Controlla la connessione, poi riprendi.',
+    'no model': "Il tuo piano Claude non ha il modello dell'intervista, Opus.",
+    'no session':
+      "L'intervista non si può riprendere da dov'era. Riprendi: ricomincia da quello che hai deciso.",
+    'too long': 'Claude non ha finito in tempo. Riprendi: le tue risposte ci sono tutte.',
+    unexpected: 'Claude si è fermato, e Monster Oven non sa perché. Riprendi per riprovare.',
+    'no skill': "Nell'ambiente chiuso manca l'intervista (grill-me), quindi non può cominciare.",
+    'not ready': 'Claude non è pronto su questo computer.',
+    'not written': 'Il diario non si è potuto scrivere, quindi non ho fatto niente. Riprova.',
+    'not filled':
+      "I file del repository non si sono potuti mettere nell'ambiente chiuso. Riprendi per riprovare.",
+    'too large': "Il repository è troppo grande per l'intervista.",
+    'no question': 'Claude ha risposto due volte senza una domanda per te. Riprendi per riprovare.',
+    'not created':
+      'GitHub non ha creato questa issue. Non si è perso niente: riprova, o guarda il repository su GitHub.',
+    'not listed': 'Il suo repository non è più in Monster Oven. Aggiungilo di nuovo, poi riprendi.',
+  },
+  limitUntil: (until) =>
+    `Il tuo piano Claude ha raggiunto il limite. Puoi riprendere dalle ${time(until)} del ${day(until)}.`,
+
+  environment: {
+    title: 'Prima di cominciare',
+    text: {
+      'not known': 'Controllo se Claude è pronto…',
+      'no containers':
+        "Claude lavora in un ambiente chiuso, fatto con WSL, una parte di Windows. Qui manca o è vecchia. In un terminale esegui wsl --update, o wsl --install se non c'è. Poi ricontrolla. Su Linux per ora le idee non ci sono.",
+      'not prepared':
+        "Claude lavora in un ambiente chiuso su questo computer, dove vede un solo repository e nient'altro. Si prepara una volta: ci vogliono qualche minuto e circa 1 GB di disco.",
+      preparing: "Preparo l'ambiente chiuso. Può volerci qualche minuto.",
+      'preparing failed':
+        "L'ambiente chiuso non si è potuto preparare. Controlla la connessione e lo spazio sul disco, poi riprova.",
+      'signed out':
+        'Accedi a Claude con il suo comando: si apre una finestra, e segui quello che ti dice. Monster Oven non vede mai la tua password.',
+      'signing in': 'Finisci nella finestra che si è aperta. Poi questa pagina va avanti da sola.',
+      unexpected: "L'ambiente chiuso non ha risposto come doveva. Ricontrolla tra poco.",
+    },
+    prepare: "Prepara l'ambiente",
+    signIn: 'Accedi a Claude',
+    look: 'Ricontrolla',
+  },
+};

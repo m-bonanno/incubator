@@ -1,0 +1,268 @@
+import {
+  bodyOf,
+  type Covering,
+  type IdeaIssue,
+  type IdeaNow,
+  type PrivateFound,
+  type Proposal,
+} from '@monster-oven/core';
+import { Button, ButtonLink, Separator, Stack, Surface, Text, Title } from '@viraui/react';
+import { TriangleAlert } from 'lucide-react';
+import { useState } from 'react';
+import type { IdeaAct } from './ask.ts';
+import { afterOf, leftOf } from './idea-words.ts';
+import { useWords } from './languages/speak.tsx';
+import { isSendable, OwnWords } from './own-words.tsx';
+import { Step } from './step.tsx';
+
+function Open({ number, url }: { readonly number: number; readonly url: string }) {
+  const { idea } = useWords();
+  return (
+    <ButtonLink size="s" variant="secondary" href={url} target="_blank" rel="noreferrer">
+      {idea.openOnGitHub(`#${String(number)}`)}
+    </ButtonLink>
+  );
+}
+
+function Issue({
+  issue,
+  proposal,
+  found = [],
+  whole,
+}: {
+  readonly issue: IdeaIssue;
+  readonly proposal: Proposal;
+  readonly found?: readonly PrivateFound[] | undefined;
+  /** With its text, to be read before it is created. */
+  readonly whole: boolean;
+}) {
+  const { idea } = useWords();
+  const { title, after, created } = issue;
+  return (
+    <Surface border="all" color={2} radius="m" hPadding="m" vPadding="m" render={<li />}>
+      <Stack rowGap="m">
+        <Stack rowGap="s">
+          <Title size="6" render={<h3 />}>
+            {title}
+          </Title>
+          <Text size="s" tone="muted" render={<p />}>
+            {after.length === 0 ? idea.alone : idea.after(afterOf(proposal, after))}
+          </Text>
+        </Stack>
+        {found.map(({ kind, text }) => (
+          <Stack key={text} direction="row" columnGap="s" vAlign="start">
+            <TriangleAlert size={16} aria-hidden />
+            <Text weight="semibold" render={<p />}>
+              {idea.privateKind[kind]}: {text}
+            </Text>
+          </Stack>
+        ))}
+        {whole && !created && (
+          // Never HTML: it was written by Claude, which has read the words of others.
+          <Text whiteSpace="pre-wrap" maxWidth="80ch" render={<div />}>
+            {bodyOf(issue, proposal.issues)}
+          </Text>
+        )}
+        {created && (
+          <Stack direction="row">
+            <Open {...created} />
+          </Stack>
+        )}
+      </Stack>
+    </Surface>
+  );
+}
+
+function Issues({
+  proposal,
+  found,
+  whole,
+}: {
+  readonly proposal: Proposal;
+  readonly found?: Readonly<Record<string, readonly PrivateFound[]>>;
+  readonly whole: boolean;
+}) {
+  const { idea } = useWords();
+  return (
+    <Stack rowGap="m" hPadding={[0, 0]} render={<ol aria-label={idea.issues} />}>
+      {proposal.issues.map((issue) => (
+        <Issue
+          key={issue.id}
+          issue={issue}
+          proposal={proposal}
+          found={found?.[issue.id]}
+          whole={whole}
+        />
+      ))}
+    </Stack>
+  );
+}
+
+function Existing({ existing }: { readonly existing: readonly Covering[] }) {
+  const { idea } = useWords();
+  if (existing.length === 0) return null;
+  return (
+    <Stack rowGap="m" render={<section aria-label={idea.there} />}>
+      <Title size="5" render={<h2 />}>
+        {idea.there}
+      </Title>
+      {existing.map(({ number, title, url, open, why }) => (
+        <Stack key={number} rowGap="s" hAlign="start">
+          <Text weight="semibold" render={<p />}>
+            {title}
+            {!open && ` (${idea.thereClosed})`}
+          </Text>
+          <Text maxWidth="72ch" render={<p />}>
+            {why}
+          </Text>
+          <Open number={number} url={url} />
+        </Stack>
+      ))}
+    </Stack>
+  );
+}
+
+export function ToRead({
+  now: { proposal, found },
+  onAct,
+}: {
+  readonly now: IdeaNow & { readonly is: 'to read' };
+  readonly onAct: (act: IdeaAct) => Promise<void>;
+}) {
+  const { idea } = useWords();
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState<'create' | 'change' | 'take out'>();
+  const { id, issues, existing, none } = proposal;
+  const left = leftOf(proposal);
+  const begun = left < issues.length;
+  const all = Object.values(found).flat();
+  const isPrivate = all.length > 0;
+
+  async function send(what: 'create' | 'change' | 'take out', act: IdeaAct) {
+    setSending(what);
+    await onAct(act);
+    setSending(undefined);
+  }
+  const create = (variant: 'primary' | 'secondary', words: string) => (
+    <Button
+      variant={variant}
+      disabled={sending !== undefined && sending !== 'create'}
+      loading={sending === 'create'}
+      onClick={() => void send('create', { act: 'create', proposal: id, notPrivate: isPrivate })}
+    >
+      {words}
+    </Button>
+  );
+
+  return (
+    <Stack rowGap="l">
+      <Step
+        title={
+          issues.length === 0
+            ? idea.nothing
+            : isPrivate
+              ? idea.privateTitle(all.length)
+              : idea.toRead(left)
+        }
+      >
+        <Text maxWidth="72ch" render={<p />}>
+          {issues.length === 0 ? none : isPrivate ? idea.privateText : !begun && idea.toReadText}
+        </Text>
+      </Step>
+      <Issues proposal={proposal} found={found} whole />
+      <Existing existing={existing} />
+      {issues.length > 0 && (
+        <Stack direction="row" columnGap="s" rowGap="s" wrap>
+          {isPrivate && !begun && (
+            <Button
+              disabled={sending !== undefined && sending !== 'take out'}
+              loading={sending === 'take out'}
+              onClick={() =>
+                void send('take out', {
+                  ...{ act: 'change', proposal: id },
+                  text: idea.takeOutWords(all.map((one) => `«${one.text}»`).join(', ')),
+                })
+              }
+            >
+              {idea.takeOut}
+            </Button>
+          )}
+          {create(
+            isPrivate ? 'secondary' : 'primary',
+            isPrivate ? idea.notPrivate : begun ? idea.createRest(left) : idea.create(left),
+          )}
+        </Stack>
+      )}
+      {!begun && (
+        <>
+          <Separator />
+          <OwnWords
+            label={idea.change}
+            description={idea.changeText}
+            rows={2}
+            value={text}
+            onValue={setText}
+          />
+          <Stack direction="row">
+            <Button
+              variant="secondary"
+              disabled={!isSendable(text) || (sending !== undefined && sending !== 'change')}
+              loading={sending === 'change'}
+              onClick={() => void send('change', { act: 'change', proposal: id, text })}
+            >
+              {idea.askChange}
+            </Button>
+          </Stack>
+        </>
+      )}
+    </Stack>
+  );
+}
+
+export function Creating({ proposal }: { readonly proposal: Proposal }) {
+  const { idea } = useWords();
+  return (
+    <Stack rowGap="l">
+      <Step title={idea.line.creating}>
+        <Text render={<p role="status" />}>{idea.creating}</Text>
+      </Step>
+      <Issues proposal={proposal} whole={false} />
+    </Stack>
+  );
+}
+
+export function Created({
+  proposal,
+  onAct,
+}: {
+  readonly proposal: Proposal;
+  readonly onAct: (act: IdeaAct) => Promise<void>;
+}) {
+  const { idea } = useWords();
+  const [sending, setSending] = useState(false);
+  return (
+    <Stack rowGap="l">
+      <Step title={idea.created(proposal.issues.length)}>
+        <Text render={<p role="status" />}>{idea.createdText}</Text>
+      </Step>
+      <Issues proposal={proposal} whole={false} />
+      <Existing existing={proposal.existing} />
+      <Stack rowGap="m" hAlign="start">
+        <Button
+          loading={sending}
+          onClick={() => {
+            setSending(true);
+            void onAct({ act: 'throw-away' }).finally(() => {
+              setSending(false);
+            });
+          }}
+        >
+          {idea.done}
+        </Button>
+        <Text tone="muted" render={<p />}>
+          {idea.doneText}
+        </Text>
+      </Stack>
+    </Stack>
+  );
+}

@@ -221,7 +221,9 @@ describe('a journal that cannot be used', () => {
 
     const act = /"act":"([^"]+)"/.exec(await readFile(journalIn(userData), 'latin1'))?.[1] ?? '';
     const state = await page.evaluate(async () => (await fetch('/api/state')).text());
-    expect(JSON.parse(state)).toEqual({ repositories: [], journal: 'usable' });
+    expect(JSON.parse(state)).toEqual({
+      ...{ repositories: [], journal: 'usable', ideas: [], environment: 'not known' },
+    });
     const tree = await app.processTree();
     await app.closeWindow();
     expect(await leftAfter(tree, 10_000)).toEqual([]);

@@ -8,6 +8,7 @@ const BEGIN = {
   resume: false,
   model: 'made-up',
   skill: 'grill-me',
+  material: '',
 } as const;
 const done: Message = { type: 'result', is_error: false, terminal_reason: 'completed' };
 

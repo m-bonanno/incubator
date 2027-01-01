@@ -43,6 +43,18 @@ The program in the container speaks with the engine by lines of JSON on its stan
 
 **When the engine ends, however it ends, the container ends too**: its input closes. So nobody's plan is used with nobody there.
 
+### The interview
+
+It is the first use of a session ([issue 32](https://github.com/m-bonanno/monster-oven/issues/32)). The person's words go in as a message that the program begins with `/grill-me`, after it has looked for the skill. What a person writes is always inside a message of the program, so it is never a command.
+
+- **Claude has two tools of its own to speak with the page, and three to read.** `ask` gives one question with its options, `propose_issues` gives what comes out. `Read`, `Glob` and `Grep` read the repository. Nothing writes, runs a command or goes on the web, and what is not allowed is refused without asking.
+- **A question ends the turn.** One that waits for an answer uses no plan, and holds no place: its container ends after ten minutes, or as soon as another idea needs it. The next answer takes the session up again.
+- **The issues that are there already** are given as material, not as instructions: titles, state and the beginning of the text of the newest hundred.
+- **What comes from a session is checked twice**, in the container and in the engine: its shape, its length, and that an issue comes only after one before it. The page shows it as text.
+- **Each issue is searched for private data** before it can be created: email addresses, phone numbers, keys and passwords, folders of a computer, the name of this computer and of its user. What is found stops all of them, and the person decides. It is a net with holes: it does not know the name of a person or of a customer.
+
+**Where what was said is kept.** To take up an interview after a stop, each idea has a file of its own, `ideas/<id>.json`, in the folder of the app's data: what the person wrote, the questions with their answers, and the issues that came out. It is taken away when the person throws the idea away or presses "Fatto", with the volume of its session. Nothing of it goes in the journal, in a log or in the repository. When the issues are created, what was said goes from the file, and the titles and the links stay until "Fatto".
+
 ### The start and the stop are acts of the journal
 
 Both are on the session ([ADR 0005](./0005-the-journal.md#what-each-kind-of-act-has-to-say) asks what follows):
@@ -74,6 +86,8 @@ The door itself is seen to let Claude through in the same moment in which it ref
 **The journal and the other files of Windows:** a container sees only the folders that are given to it, and a session is given none, only its two volumes. Seen by asking the container which folders of Windows it has: the one that the test gives it is found, and no other. The engine, which writes the journal, is closed by the first row.
 
 Also seen: stopping a session ends also a process that had left its parent; a container ends within seconds when its engine is killed, and its start can still be found; the sign-in's volume is emptied of what a session left; `grill-me` is found; a session with nobody signed in says so, and so does one that is not there to be taken up.
+
+**The interview was tried in two halves**, which no one has seen together yet. With the Claude Code installed on Windows, a made-up repository and a made-up idea: the same program, tools and words led it from the idea to the issues, once with Opus and twice with Haiku. It asked one question at a time with the recommended answer first, in the language of the idea; it found the issue that was there already; it took a change asked in words; and it was refused a file outside the folder. In the container: all but Claude's own turn.
 
 **Not seen:** a whole turn with Claude inside this container, since it needs the sign-in that only the person can do; Claude Code renewing its credential there; the plan's limit.
 

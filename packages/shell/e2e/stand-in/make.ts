@@ -1,9 +1,11 @@
 import { copyFile, link, mkdir, readFile, rename, symlink, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import type { Asked, Proposed } from '@monster-oven/core';
 
 const WINDOWS = process.platform === 'win32';
 
-/** Two folders, each the whole PATH of an app: one has the stand-in for `gh`, one has none. */
+/** Two folders, each the whole PATH of an app: one has the stand-ins for `gh` and `wslc`, one none. */
 export async function makePaths(folder: string): Promise<{ with: string; without: string }> {
   const paths = { with: join(folder, 'with-gh'), without: join(folder, 'without-gh') };
   for (const path of Object.values(paths)) {
@@ -12,7 +14,10 @@ export async function makePaths(folder: string): Promise<{ with: string; without
     if (!WINDOWS) await symlink('/usr/bin/setpriv', join(path, 'setpriv'));
   }
   const gh = join(paths.with, WINDOWS ? 'gh.exe' : 'gh');
-  await link(process.execPath, gh).catch(() => copyFile(process.execPath, gh));
+  const wslc = join(paths.with, WINDOWS ? 'wslc.exe' : 'wslc');
+  for (const program of [gh, wslc]) {
+    await link(process.execPath, program).catch(() => copyFile(process.execPath, program));
+  }
   return paths;
 }
 
@@ -20,7 +25,9 @@ export async function makePaths(folder: string): Promise<{ with: string; without
 export type Reply =
   | { readonly status?: number; readonly headers?: Record<string, string>; readonly body: object }
   | { readonly exit: number; readonly stderr?: string }
-  | { readonly never: true };
+  | { readonly never: true }
+  /** Those that the app creates, which are there from then on. */
+  | { readonly issues: true };
 
 /** By the address, or by the query's name and what it is asked of. `*` is for every call. */
 export type Scenario = Readonly<Record<string, Reply>>;
@@ -29,6 +36,32 @@ export interface Called {
   readonly args: readonly string[];
   readonly input?: string;
   readonly variables: Readonly<Record<string, string>>;
+}
+
+const require = createRequire(import.meta.url);
+
+/** The closed environment of an app, with what a made-up Claude gives at each of its turns. */
+export async function prepareClaude(
+  folder: string,
+  userData: string,
+  gives: readonly (Asked | Proposed | 'nothing ever')[],
+  says: { readonly prepared?: boolean } = {},
+): Promise<{ readonly heard: () => Promise<string[]> }> {
+  const { prepare } = require('../../../engine/src/fixtures/pretend-wslc.cjs') as {
+    prepare: (folder: string, cwd: string) => void;
+  };
+  prepare(folder, userData);
+  const session = join(import.meta.dirname, 'interview.cjs');
+  await writeFile(join(folder, 'says.json'), JSON.stringify({ ...says, session }));
+  await writeFile(join(folder, 'gives.json'), JSON.stringify(gives));
+  await writeFile(join(folder, 'heard.jsonl'), '');
+  return {
+    heard: async () =>
+      (await readFile(join(folder, 'heard.jsonl'), 'utf8'))
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line) as string),
+  };
 }
 
 export interface StandIn {

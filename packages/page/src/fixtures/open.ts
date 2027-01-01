@@ -1,8 +1,16 @@
-import type { Open, OpenIssue, OpenPull, RepositoryState } from '@monster-oven/core';
+import type { Open, OpenIssue, OpenPull, RepositoryState, State } from '@monster-oven/core';
 import { facts } from '../../../core/src/fixtures/facts.ts';
 
 /** At 14:32 of the computer's own time. */
 export const AT = new Date(2026, 11, 31, 14, 32).getTime();
+
+/** All is well, and there is nothing to show. */
+export const NOTHING: State = {
+  repositories: [],
+  journal: 'usable',
+  ideas: [],
+  environment: 'ready',
+};
 
 export const issue = (number: number, title: string): OpenIssue => ({
   number,

@@ -1,5 +1,6 @@
 import type { Words } from './english.ts';
 import { formatsOf, upperFirst } from './formats.ts';
+import { ideaItalian } from './idea-italian.ts';
 
 const { number, time, day } = formatsOf('it-IT', { day: '2-digit', month: '2-digit' });
 const howMany = (many: number, one: string, more: string) =>
@@ -17,7 +18,7 @@ export const italian: Words = {
     add: 'Aggiungi un repository',
     first: 'Aggiungi il primo repository',
     firstText:
-      'Le sue issue e le sue PR compaiono qui. Per ora Monster Oven legge soltanto: su GitHub non cambia niente.',
+      "Le sue issue e le sue PR compaiono qui. Da qui puoi anche trasformare un'idea in issue. Su GitHub non cambia niente finché non premi tu.",
     notRead: 'Non ancora letto',
     notReadOf: (names) => `Non ancora letto: ${names}`,
     notReadable: 'non si legge',
@@ -173,6 +174,14 @@ export const italian: Words = {
       'I profili salvati non si possono leggere: finché è così non se ne può aggiungere, cambiare o togliere nessuno.',
     'not written':
       'I profili non si sono potuti scrivere sul disco, e niente è cambiato. Prova di nuovo.',
+    'to confirm':
+      'Le regole di questo repository sono cambiate su GitHub: riconfermale, poi torna qui.',
+    'no journal':
+      'Il diario non si può usare: per sicurezza non parte nulla. La prima pagina dice perché.',
+    'not ready': 'Claude non è ancora pronto su questo computer.',
+    'moved on': "Questa idea intanto è andata avanti: eccola com'è adesso.",
+    private: "Nelle issue c'è un dato privato: prima decidi cosa farne.",
+    'not saved': 'Non si è potuto scrivere sul disco, e niente è cambiato. Riprova.',
     broken: 'Il motore non ha risposto come doveva. Riprova.',
   },
   problemLimit: (until) =>
@@ -318,7 +327,8 @@ export const italian: Words = {
       'check not offered': 'Prima scegli di nuovo i controlli',
     },
     next: 'Cosa succede dopo',
-    nextText: 'Monster Oven per ora legge soltanto: non avvia e non unisce niente.',
+    nextText:
+      "Vedi le sue issue e le sue PR, e puoi trasformare un'idea in issue. Per ora da qui non parte nessun lavoro e non si unisce niente.",
     leave: 'Se esci adesso',
     leaveAdded: 'Resta il profilo che hai confermato.',
     leaveNew: 'Non si aggiunge niente. Su GitHub non cambia nulla.',
@@ -365,6 +375,8 @@ export const italian: Words = {
       'Un altro motore di Monster Oven sta ancora usando il diario. Per sicurezza non parte nulla. Quando avrà finito, questo andrà avanti da solo.',
     setAside: 'Metti da parte',
   },
+
+  idea: ideaItalian,
 
   stopped: {
     failed: {

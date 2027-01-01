@@ -109,7 +109,7 @@ describe('the profile to confirm', () => {
 
   it('says what happens next, and what if one leaves now', () => {
     expect(page(looked()).text).toContain(
-      'Cosa succede dopo Monster Oven per ora legge soltanto: non avvia e non unisce niente. Se esci adesso Non si aggiunge niente. Su GitHub non cambia nulla.',
+      "Cosa succede dopo Vedi le sue issue e le sue PR, e puoi trasformare un'idea in issue. Per ora da qui non parte nessun lavoro e non si unisce niente. Se esci adesso Non si aggiunge niente. Su GitHub non cambia nulla.",
     );
   });
 

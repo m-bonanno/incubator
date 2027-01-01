@@ -22,6 +22,7 @@ const turn = (n: number, more: Partial<Turn> = {}): Turn => ({
   model: 'made-up',
   skill: 'grill-me',
   text: 'made-up words',
+  material: () => Promise.resolve('made-up issues'),
   ...more,
 });
 
@@ -196,7 +197,10 @@ describe('a turn of a session', () => {
     expect(made.box.fill).toHaveBeenCalledOnce();
     expect(made.runs).toHaveLength(1);
     expect(made.runs[0]?.told).toEqual([
-      { do: 'begin', session: id(1), resume: false, model: 'made-up', skill: 'grill-me' },
+      {
+        ...{ do: 'begin', session: id(1), resume: false, model: 'made-up', skill: 'grill-me' },
+        material: 'made-up issues',
+      },
       { do: 'say', text: 'made-up words' },
       { do: 'say', text: 'more' },
     ]);

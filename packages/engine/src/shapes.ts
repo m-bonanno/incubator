@@ -8,7 +8,12 @@ const isTree = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export const text = (value: unknown): value is string => typeof value === 'string';
-const flag: Any = (value) => typeof value === 'boolean';
+/** Of a text that is written by others, or by the person. */
+export const textOf =
+  (least: number, most: number): Any =>
+  (value) =>
+    text(value) && value.trim().length >= least && value.length <= most;
+export const flag: Any = (value) => typeof value === 'boolean';
 const count: Any = (value) => Number.isSafeInteger(value) && Number(value) >= 0;
 export const id = (value: unknown): value is number =>
   Number.isSafeInteger(value) && Number(value) > 0;
@@ -16,6 +21,8 @@ export const oneOf =
   (...values: readonly unknown[]): Any =>
   (value) =>
     values.includes(value);
+export const uuid: Any = (value) =>
+  text(value) && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value);
 /** In milliseconds. */
 export const time: Any = (value) => Number.isSafeInteger(value) && Number(value) > 0;
 const either =

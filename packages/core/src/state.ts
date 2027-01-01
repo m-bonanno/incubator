@@ -1,8 +1,10 @@
 import type { Change } from './changes.ts';
 import type { PullState } from './checks.ts';
 import type { Failure } from './failure.ts';
+import type { IdeaState } from './idea.ts';
 import type { JournalState } from './journal.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
+import type { Closed } from './session.ts';
 
 export interface OpenIssue {
   readonly number: number;
@@ -58,6 +60,11 @@ export interface State {
   readonly restsUntil?: number;
   /** All that the page is told of the journal. */
   readonly journal: JournalState;
+  readonly ideas: readonly IdeaState[];
+  /** The folder of the ideas, when one of them cannot be read. */
+  readonly unreadableIdeas?: string;
+  /** Whether Claude can be asked, and if not what is missing. */
+  readonly environment: Closed;
 }
 
 /** What GitHub says of a repository now, to be confirmed as it was seen. */
@@ -82,4 +89,16 @@ export interface Looked {
 }
 
 /** Why the engine did not do what it was asked. */
-export type Refused = 'not listed' | 'look again' | 'unreadable' | 'not written';
+export type Refused =
+  | 'not listed'
+  | 'look again'
+  | 'unreadable'
+  | 'not written'
+  /** The rules of its repository are to confirm again. */
+  | 'to confirm'
+  | 'no journal'
+  | 'not ready'
+  /** The idea is no longer where the page showed it. */
+  | 'moved on'
+  | 'private'
+  | 'not saved';

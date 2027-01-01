@@ -10,6 +10,8 @@ const every = (text: string): Call[] => [
   calls.rules(7, text, 2),
   calls.workflows(7, 2),
   calls.files(7, text),
+  calls.newestIssues(7),
+  calls.issuesSince(7, 1),
   calls.mine(text),
   calls.profile(text, text),
   calls.branches(text, text),
@@ -20,8 +22,9 @@ const every = (text: string): Call[] => [
 describe('the closed list of calls', () => {
   it('has all of them in this test', () => {
     const made = Object.values(calls).filter((value) => typeof value === 'function');
-    expect(every('made-up')).toHaveLength(made.length);
-    expect(new Set(every('made-up').map(({ name }) => name)).size).toBe(made.length);
+    // All but the one that writes, which has a test of its own.
+    expect(every('made-up')).toHaveLength(made.length - 1);
+    expect(new Set(every('made-up').map(({ name }) => name)).size).toBe(made.length - 1);
   });
 
   it.each(NAMES)('only reads, and gives gh nothing of %s as an argument', (text) => {
@@ -50,6 +53,21 @@ describe('the closed list of calls', () => {
       expect(query).toContain('rateLimit{cost remaining limit resetAt}');
       expect(JSON.stringify(variables)).toContain(text);
     }
+  });
+
+  it.each(NAMES)('writes only an issue, with nothing of %s as an argument', (text) => {
+    const { args, input } = calls.createIssue(7, text, `${text} and more`);
+    expect(args).toEqual([
+      ...['api', '--include', '--hostname', 'github.com'],
+      ...['--method', 'POST', '--input', '-', 'repositories/7/issues'],
+    ]);
+    expect(JSON.parse(input ?? '')).toEqual({ title: text, body: `${text} and more` });
+  });
+
+  it('asks for what changed since a time', () => {
+    expect(calls.issuesSince(7, 0).args.at(-1)).toBe(
+      'repositories/7/issues?state=all&sort=created&direction=desc&per_page=100&since=1970-01-01T00%3A00%3A00.000Z',
+    );
   });
 
   it('puts a name in an address encoded, and asks for whole pages', () => {
