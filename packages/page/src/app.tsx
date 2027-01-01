@@ -33,13 +33,14 @@ import {
   type Answer,
   type EnvironmentAct,
 } from './ask.ts';
-import { Factory } from './factory.tsx';
+import { Factory, type FactoryProps } from './factory.tsx';
 import { IdeaPage } from './idea-page.tsx';
 import type { Issue } from './issue-lists.tsx';
 import { IssueReader } from './issue-page.tsx';
 import { createKeeper } from './keeper.ts';
 import { draftFor, NewIdea } from './new-idea.tsx';
 import { readState } from './read-state.ts';
+import { pullsThatClose } from './open-words.ts';
 import { RunReader } from './run-page.tsx';
 import { namesOf } from './shown-repositories.ts';
 import { StartPage } from './start-page.tsx';
@@ -48,11 +49,10 @@ import type { Problem } from './words.ts';
 
 const EVERY_MS = 2_000;
 
+type Back = NonNullable<FactoryProps['back']>;
+
 type Shown =
-  | {
-      readonly page: 'stations';
-      readonly back?: number | 'add' | 'idea' | 'trial' | IssueRef | { readonly run: IssueRef };
-    }
+  | { readonly page: 'stations'; readonly back?: Back }
   | { readonly page: 'adding' }
   | { readonly page: 'profile'; readonly one: One }
   | { readonly page: 'checks'; readonly id: number; readonly from: Shown }
@@ -94,7 +94,7 @@ export function App({ first }: { readonly first: State | undefined }) {
     };
   }, [refresh]);
 
-  async function leave(back: number | 'add') {
+  async function leave(back: number | 'added') {
     await refresh();
     setShown({ page: 'stations', back });
   }
@@ -225,6 +225,7 @@ export function App({ first }: { readonly first: State | undefined }) {
         checks={repository?.ownChecks ?? []}
         isNext={issue !== undefined}
         whyNot={whyNotStart({ ...state, size, repository })}
+        closedBy={pullsThatClose(state.repositories, shown.issue)}
         there={run}
         environment={state.environment}
         onBegin={async (from) => {
@@ -275,7 +276,7 @@ export function App({ first }: { readonly first: State | undefined }) {
         }}
         onAdded={(id) => {
           setChosen(id);
-          void leave('add');
+          void leave('added');
         }}
       />
     );

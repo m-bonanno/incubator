@@ -375,7 +375,8 @@ describe('every word of a page is of its language', () => {
     const start = (change: Partial<ComponentProps<typeof StartPage>>) => (
       <StartPage
         issue={waiting(5, { title: 'TITLE', size: 'short' })}
-        {...{ name: 'NAME', checks: ['NAME'], isNext: true, whyNot: undefined, there: undefined }}
+        {...{ name: 'NAME', checks: ['NAME'], isNext: true, whyNot: undefined }}
+        {...{ there: undefined, closedBy: [] }}
         {...{ onBegin: NOTHING, onChecks: NOTHING, onEnvironment: NOTHING, onBack: NOTHING }}
         environment="signed out"
         {...change}

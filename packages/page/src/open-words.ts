@@ -1,4 +1,4 @@
-import type { Failure, OpenPull, PullState, RepositoryState } from '@monster-oven/core';
+import type { Failure, IssueRef, OpenPull, PullState, RepositoryState } from '@monster-oven/core';
 import type { Words } from './languages/english.ts';
 import type { StationName } from './stations.ts';
 
@@ -65,7 +65,10 @@ function checksWords(say: Words['pull'], state: PullState): string {
   }
 }
 
-export function pullWords({ pull: say }: Words, { conflict, base, state }: OpenPull): PullWords {
+export function pullWords(
+  { pull: say }: Words,
+  { conflict, base, state, waits }: OpenPull,
+): PullWords {
   const other = say.goesInto(base);
   if (conflict === 'yes') {
     const checks = state ? checksWords(say, state) : other;
@@ -75,6 +78,7 @@ export function pullWords({ pull: say }: Words, { conflict, base, state }: OpenP
   const said = state?.is === 'unknown' && state.why === 'merge not ready';
   const all = [
     ...(why === undefined ? [] : [why]),
+    ...(waits === 'your ok' || waits === 'its state' ? [] : [say.waits[waits]]),
     ...(conflict === 'not known yet' && !said ? [say.conflictUnknown] : []),
   ];
   return all.length === 0 ? { label } : { label, why: sentences(all) };
@@ -97,3 +101,18 @@ export function doesWords(
     ? releasesHere[one.profile.choices.release.how]
     : does[name];
 }
+
+/** The open PRs that close it: somebody can be at work on it already. */
+export function pullsThatClose(
+  repositories: readonly RepositoryState[],
+  { repository, number }: IssueRef,
+): readonly number[] {
+  const { open } = repositories.find(({ id }) => id === repository) ?? {};
+  const pulls = open?.pulls.list ?? [];
+  return pulls.filter(({ closes }) => closes?.includes(number)).map((pull) => pull.number);
+}
+
+export const closedByWords = ({ cards }: Words, pulls: readonly number[]): string | undefined =>
+  pulls.length === 0
+    ? undefined
+    : cards.closedBy(pulls.length, pulls.map((number) => `PR ${String(number)}`).join(', '));

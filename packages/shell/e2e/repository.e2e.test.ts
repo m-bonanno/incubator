@@ -144,14 +144,15 @@ describe('adding a repository', () => {
     await line(page, 'made-up-shop').waitFor();
     await page.getByText('Letto alle').waitFor();
     expect(await page.getByRole('heading', { level: 1 }).innerText()).toBe('made-up-shop');
+    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('H1');
     const boxes = page.getByRole('list', { name: 'Stazioni' }).getByRole('listitem');
     expect(await boxes.allInnerTexts()).toEqual([
       expect.stringMatching(/^Issue\s.*\sNessuna issue aperta$/s),
-      expect.stringMatching(/^Preparazione\s.*\sNiente qui$/s),
+      expect.stringMatching(/^Preparazione\s.*\sQuesta parte non c'è ancora\.$/s),
       expect.stringMatching(/^Lavoro\s.*\sNiente qui$/s),
       expect.stringMatching(/^Controlli\s.*\sNessuna PR aperta$/s),
-      expect.stringMatching(/^Il tuo OK\s.*\sNiente qui$/s),
-      expect.stringMatching(/^Unite e rilasciate\s+La versione la fai uscire tu\s.*ancora$/s),
+      expect.stringMatching(/^Il tuo OK\s.*\sNessuna PR aspetta te$/s),
+      expect.stringMatching(/^Unite e rilasciate\s+La versione la fai uscire tu\s.*su GitHub\.$/s),
     ]);
     await close(second);
 
@@ -159,7 +160,8 @@ describe('adding a repository', () => {
     page = await stations(third);
     await act(page, 'Vedi il profilo');
     await page.getByRole('heading', { name: 'Il profilo di acme/made-up-shop' }).waitFor();
-    await page.getByRole('heading', { name: 'Da controllare' }).waitFor();
+    await page.getByRole('heading', { name: 'Le tue scelte' }).waitFor();
+    expect(await page.getByText('Confermato', { exact: true }).count()).toBe(4);
     const chosen = (name: string) => page.getByRole('combobox', { name });
     expect(await chosen('Come si unisce').innerText()).toBe('Commit di unione');
     expect(await chosen('Quando esce una versione').innerText()).toBe('A mano');
@@ -241,7 +243,7 @@ describe('adding a repository', () => {
     await tabTo('button', 'Conferma e aggiungi');
     await press('Enter');
     await line(page, 'made-up-shop').waitFor();
-    await expect.poll(focused).toBe(ADD);
+    await expect.poll(focused).toBe('made-up-shop');
 
     await page.reload();
     const menu = 'Azioni per acme/made-up-shop';

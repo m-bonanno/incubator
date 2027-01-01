@@ -13,6 +13,7 @@ import { CardList } from './card-list.tsx';
 import { IssueCard } from './cards.tsx';
 import { useWords } from './languages/speak.tsx';
 import { keyOf, placeIn, step } from './next-order.ts';
+import { closedByWords, pullsThatClose } from './open-words.ts';
 import { overPanels } from './panels.ts';
 import { problem as wordsOf, type Problem } from './words.ts';
 
@@ -59,7 +60,13 @@ function Part({
 }) {
   return (
     <Stack rowGap="s">
-      <Title size="6" {...(heading && { ref: heading })} render={<h3 tabIndex={-1} />}>
+      <Title
+        size="6"
+        trim="both"
+        trimType="cap text"
+        {...(heading && { ref: heading })}
+        render={<h3 tabIndex={-1} />}
+      >
         {title}
       </Title>
       {children}
@@ -129,6 +136,8 @@ export function IssueLists({
     const total = Math.max((open?.issues.total ?? 0) - taken, list.length);
     return [{ id, name: names?.get(id), open: { total, list } }];
   });
+  /** Somebody can be at work on it already. */
+  const closedBy = (issue: IssueRef) => closedByWords(words, pullsThatClose(repositories, issue));
   const isChanged = (issue: Issue) => changedIssues.some((one) => isSameIssue(one, issue));
   const changedFirst = (list: readonly Issue[]) =>
     list.toSorted((one, other) => Number(isChanged(other)) - Number(isChanged(one)));
@@ -175,6 +184,7 @@ export function IssueLists({
                   whole={whole}
                   repository={names?.get(of.repository)}
                   place={say.place(place)}
+                  below={closedBy(of)}
                   above={
                     <Stack direction="row">
                       <Chip variant="secondary">{say.size[of.size]}</Chip>
@@ -182,16 +192,18 @@ export function IssueLists({
                   }
                   act={
                     of.size === 'short' && (
-                      <Button
-                        size="s"
-                        variant="secondary"
-                        aria-label={words.run.startOf(of.title)}
-                        onClick={() => {
-                          onStart(of);
-                        }}
-                      >
-                        {words.run.start}
-                      </Button>
+                      <Stack direction="row">
+                        <Button
+                          size="s"
+                          variant="secondary"
+                          aria-label={words.run.startOf(of.title)}
+                          onClick={() => {
+                            onStart(of);
+                          }}
+                        >
+                          {words.run.start}
+                        </Button>
+                      </Stack>
                     )
                   }
                   menu={
@@ -233,7 +245,11 @@ export function IssueLists({
               return (
                 <IssueCard
                   {...card}
-                  below={hasChanged ? say.changedText : undefined}
+                  below={
+                    [hasChanged ? say.changedText : undefined, closedBy(of)]
+                      .filter(Boolean)
+                      .join(' ') || undefined
+                  }
                   above={
                     hasChanged && (
                       <Stack direction="row">

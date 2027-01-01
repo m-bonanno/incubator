@@ -22,7 +22,7 @@ const factory = (told: Partial<State>, chosen?: number) => {
     />,
   );
   const [before = '', after = ''] = text.split('Un passo alla volta, sempre provato');
-  const [work = ''] = after.split('GitHub prova la modifica');
+  const [work = ''] = after.split('Le modifiche proposte (PR)');
   return { html, text, before, work };
 };
 
@@ -95,7 +95,8 @@ describe('the issue that Claude does, among the stations', () => {
   });
 
   it('is said to be unreadable, and where its file is', () => {
-    const { text } = factory({ unreadableRun: 'C:/made-up/run.json' });
+    const { text, work } = factory({ unreadableRun: 'C:/made-up/run.json' });
+    expect(work).not.toContain('Niente qui');
     expect(text).toMatch(/Il lavoro in corso non si può leggere.*C:\/made-up\/run\.json/);
   });
 });
@@ -106,7 +107,7 @@ describe('before an issue starts', () => {
       <StartPage
         issue={marked(12, { title: 'Title 12\u202e' })}
         {...{ name: 'shop', checks: ['lint', 'test'], isNext: true, whyNot: undefined }}
-        there={undefined}
+        {...{ there: undefined, closedBy: [] }}
         {...{ environment: 'ready', onBegin: vi.fn(), onChecks: vi.fn() }}
         {...{ onEnvironment: vi.fn(), onBack: vi.fn() }}
         {...change}
@@ -172,6 +173,12 @@ describe('before an issue starts', () => {
     const { text } = page({ there, whyNot: 'at work' });
     expect(text).toContain("adesso ne sta facendo un'altra");
     expect(text).not.toMatch(/Riprendi|Ricomincia/);
+  });
+
+  it('tells of a PR that closes it already, and can start all the same', () => {
+    const { html, text } = page({ closedBy: [62, 61] });
+    expect(text).toContain('Ci sono già delle PR aperte che la chiudono: PR 62, PR 61.');
+    expect(canBegin(html)).toBe(true);
   });
 
   it('does not start one that waits no more', () => {

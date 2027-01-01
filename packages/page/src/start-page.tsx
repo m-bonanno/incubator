@@ -6,6 +6,7 @@ import { nameOf } from './cards.tsx';
 import { Environment } from './environment.tsx';
 import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
+import { closedByWords } from './open-words.ts';
 import { Step } from './step.tsx';
 import { Sure } from './sure.tsx';
 import { Acts } from './trial-page.tsx';
@@ -43,6 +44,8 @@ export interface StartPageProps {
   /** Whether it still waits: its text can have changed. */
   readonly isNext: boolean;
   readonly whyNot: WhyNotStart | undefined;
+  /** The open PRs that close it already. It can be started all the same. */
+  readonly closedBy: readonly number[];
   readonly environment: Closed;
   /** What was done for it before it was stopped. */
   readonly there: RunState | undefined;
@@ -76,6 +79,7 @@ export function StartPage(props: StartPageProps) {
       {say.fromZero}
     </Button>
   );
+  const closed = closedByWords(words, props.closedBy);
   const canBegin = isNext && whyNot === undefined;
   const happens = [...(checks.length > 0 ? [say.before(checks.join(', '))] : [])];
   happens.push(say.test, say.change, say.end);
@@ -108,6 +112,11 @@ export function StartPage(props: StartPageProps) {
               </Text>
             ))}
           </Stack>
+        )}
+        {closed !== undefined && (
+          <Text maxWidth="72ch" render={<p role="status" />}>
+            {closed}.
+          </Text>
         )}
         <Text size="s" tone="muted" render={<p />}>
           {say.uses}

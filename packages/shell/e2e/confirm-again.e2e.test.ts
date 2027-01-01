@@ -37,10 +37,10 @@ const NO_NETWORK: Scenario = { '*': { exit: 1, stderr: 'made up' } };
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const held = (page: Page) => page.getByRole('region', { name: 'Regole da riconfermare' });
 const title = (page: Page) => page.getByRole('heading', { level: 1 }).innerText();
-const checks = (page: Page) =>
-  page
-    .getByRole('list', { name: 'Stazioni' })
-    .getByRole('listitem', { name: 'Controlli', exact: true });
+const station = (page: Page, name: string) =>
+  page.getByRole('list', { name: 'Stazioni' }).getByRole('listitem', { name, exact: true });
+const checks = (page: Page) => station(page, 'Controlli');
+const yours = (page: Page) => station(page, 'Il tuo OK');
 
 async function pick(page: Page, field: string, option: string): Promise<void> {
   await pressWhereDrawn(page, 'combobox', field);
@@ -66,8 +66,8 @@ async function confirmed(...all: MadeUp[]): Promise<string> {
   const app = await openApp({ github: github(...all) });
   const page = await pageOf(app);
   for (const { name = '' } of all) await add(page, name.replace('acme/', ''));
-  await checks(page)
-    .getByText(/Verde|Nessuna PR aperta/)
+  await yours(page)
+    .getByText(/Verde|Nessuna PR aspetta te/)
     .waitFor();
   expect(await page.locator('body').innerText()).not.toMatch(/riconfermare/i);
   await close(app);
@@ -99,7 +99,7 @@ describe('a repository whose rules changed on GitHub', () => {
     expect(await list.innerText()).toMatch(/made-up-shop\s*, regole da riconfermare/);
     // Before the person confirms: a green one would not be true any more.
     await checks(page).getByText('Non partiti: Scan').waitFor();
-    expect(await checks(page).innerText()).not.toContain('Verde');
+    expect(await page.getByText('Verde', { exact: true }).count()).toBe(0);
 
     await button(page, 'Leggi cosa è cambiato').click();
     await page.getByText('1 regola cambiata').waitFor();
@@ -129,7 +129,7 @@ describe('a repository whose rules changed on GitHub', () => {
     await close(second.app);
 
     const { page } = await openAgain(userData, github(shop()));
-    await checks(page).getByText('Verde').waitFor();
+    await yours(page).getByText('Verde').waitFor();
     await expect.poll(() => held(page).count(), { timeout: 5_000 }).toBe(0);
   });
 
@@ -179,7 +179,7 @@ describe('a repository whose rules changed on GitHub', () => {
     await button(page, 'Conferma le regole nuove').click();
     await expect.poll(() => title(page)).toBe('made-up-shop');
     expect(await held(page).count()).toBe(0);
-    await checks(page).getByText('Verde').waitFor();
+    await yours(page).getByText('Verde').waitFor();
   });
 
   it('is marked in a narrow page too, by its name among others, with nothing out of sight', async () => {

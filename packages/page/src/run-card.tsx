@@ -19,6 +19,8 @@ const VARIANTS = {
 
 export interface Running {
   readonly runs: readonly RunState[];
+  /** Their file can be read: only then none is none. */
+  readonly isKnown: boolean;
   /** Of its repository. */
   readonly repositoryOf: (run: RunState) => string;
   /** The person comes back from its page. */
@@ -61,15 +63,17 @@ function RunCard({
       }
       below={runLine(words, run)}
       act={
-        <Button
-          ref={open}
-          size="s"
-          variant={is === 'question' || is === 'ready' ? 'primary' : 'secondary'}
-          aria-label={say.openOf(run.title)}
-          onClick={onOpen}
-        >
-          {say.open}
-        </Button>
+        <Stack direction="row">
+          <Button
+            ref={open}
+            size="s"
+            variant={is === 'question' || is === 'ready' ? 'primary' : 'secondary'}
+            aria-label={say.openOf(run.title)}
+            onClick={onOpen}
+          >
+            {say.open}
+          </Button>
+        </Stack>
       }
     />
   );
@@ -81,7 +85,7 @@ function Cards({
   repositoryOf,
   focused,
   onOpen,
-}: Running & { readonly title: string }) {
+}: Omit<Running, 'isKnown'> & { readonly title: string }) {
   return (
     <CardList
       title={title}
@@ -103,15 +107,14 @@ function Cards({
 }
 
 /** The issues that Claude does, and what is really happening. Under them those that were stopped. */
-export function RunList({ runs, ...shown }: Running) {
+export function RunList({ runs, isKnown, ...shown }: Running) {
   const { run: say, station, empty } = useWords();
   const inWork = runs.filter(({ now }) => now.is !== 'stopped');
   const stopped = runs.filter(({ now }) => now.is === 'stopped');
   return (
     <Stack rowGap="l">
-      {inWork.length > 0 ? (
-        <Cards title={station.work} runs={inWork} {...shown} />
-      ) : (
+      {inWork.length > 0 && <Cards title={station.work} runs={inWork} {...shown} />}
+      {inWork.length === 0 && isKnown && (
         <Text size="s" tone="muted" lineHeight="m" render={<p />}>
           {empty.work}
         </Text>

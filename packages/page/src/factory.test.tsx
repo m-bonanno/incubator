@@ -121,6 +121,19 @@ describe('the factory with no repository', () => {
     expect(at).toEqual(at.toSorted((a, b) => a - b));
     expect(page.text).not.toMatch(/Niente qui|Nessun|Letto/);
   });
+
+  it('says which steps do not work yet, and what a PR is', () => {
+    const parts = page.text.split(/\d\. /).slice(1);
+    expect(parts.map((part) => part.includes("Questa parte non c'è ancora"))).toEqual([
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+    ]);
+    expect(page.text).toContain('le sue PR (le modifiche proposte)');
+  });
 });
 
 describe('the sidebar', () => {
@@ -189,28 +202,34 @@ describe('the stations', () => {
     expect(station(page, 'Issue')).toBe(
       "Issue Quello che c'è da fare Prossime Ancora nessuna. Apri il menu di un'issue, leggila e mettila qui. Da valutare Fix <b>it</b> #25 Add it #24",
     );
-    expect(station(page, 'Controlli')).toBe(
-      'Controlli GitHub prova la modifica Verde Change 62 PR 62, di made-up-person ' +
+    expect(station(page, 'Il tuo OK')).toBe(
+      'Il tuo OK Niente si unisce senza di te Verde Change 62 PR 62, di made-up-person Apri su GitHub Per ora le unisci tu, su GitHub. ' +
         'Secondo le regole che hai confermato e quelle che GitHub ha adesso, rilette circa ogni cinque minuti.',
     );
     expect(page.html).toMatch(/<a[^>]* href="https:\/\/github.com\/acme\/shop\/issues\/25"/);
-    expect(page.html.match(/target="_blank"/g)).toHaveLength(3);
+    expect(page.html.match(/target="_blank"/g)).toHaveLength(4);
+    expect(page.html).toMatch(
+      /<a[^>]* href="https:\/\/github.com\/acme\/shop\/pull\/62"[^>]*aria-label="Apri su GitHub: PR 62"/,
+    );
   });
 
-  it('say that they are empty, and never that no pull request was merged', () => {
+  it('say which of them are not there yet, which are empty, and never that none was merged', () => {
     const page = factory({ repositories: [added(1, 'acme/shop', { open: open() })] });
-    for (const name of ['Preparazione', 'Lavoro', 'Il tuo OK'])
-      expect(station(page, name)).toMatch(/Niente qui$/);
+    expect(station(page, 'Preparazione')).toMatch(/Questa parte non c'è ancora\.$/);
+    expect(station(page, 'Lavoro')).toMatch(/Niente qui$/);
+    expect(station(page, 'Il tuo OK')).toMatch(/Nessuna PR aspetta te$/);
     expect(station(page, 'Issue')).toMatch(/Nessuna issue aperta$/);
     expect(station(page, 'Controlli')).toMatch(/Nessuna PR aperta$/);
-    expect(station(page, 'Unite e rilasciate')).toMatch(/non si leggono ancora$/);
+    expect(station(page, 'Unite e rilasciate')).toMatch(
+      /Questa parte non c'è ancora\. Le PR unite le trovi su GitHub\.$/,
+    );
   });
 
   it('never call empty what was not read', () => {
     const page = factory({
       repositories: [added(1, 'acme/shop', { open: open() }), added(2, 'acme/site')],
     });
-    for (const name of ['Issue', 'Controlli']) {
+    for (const name of ['Issue', 'Controlli', 'Il tuo OK']) {
       expect(station(page, name)).toMatch(/Non ancora letto$/);
       expect(station(page, name)).not.toContain('Nessuna');
     }
@@ -226,14 +245,54 @@ describe('the stations', () => {
   it('name the repository of each card only when all are shown, and one does not hide another', () => {
     const page = factory({ repositories: [shop, site] });
     expect(station(page, 'Issue')).toContain('Fix <b>it</b> shop #25 Draw it site #3 Add it');
-    expect(station(page, 'Controlli')).toMatch(/In conflitto .*site, PR 9.*Verde .*shop, PR 62/);
+    expect(station(page, 'Controlli')).toMatch(/In conflitto .*site, PR 9/);
+    expect(station(page, 'Il tuo OK')).toMatch(/Verde .*shop, PR 62/);
     expect(station(factory({ repositories: [shop, site] }, { chosen: 1 }), 'Issue')).not.toMatch(
       /shop|Draw it/,
     );
   });
 
+  it('have a pull request in one place alone, by what it waits for', () => {
+    const pulls = [
+      pull(1),
+      pull(2, { waits: 'another approval' }),
+      pull(3, { waits: 'your approval' }),
+      pull(4, { state: { is: 'red', failed: [] } }),
+    ];
+    const page = factory({ repositories: [added(1, 'acme/shop', { open: open([], pulls) })] });
+    const [checks, ok] = [station(page, 'Controlli'), station(page, 'Il tuo OK')];
+    expect(checks.match(/Change \d/g)).toEqual(['Change 4', 'Change 2']);
+    expect(checks).toContain("Aspetta l'approvazione di un'altra persona");
+    expect(ok.match(/Change \d/g)).toEqual(['Change 1', 'Change 3']);
+    expect(ok).toContain("Su GitHub manca un'approvazione: puoi darla tu");
+  });
+
+  it('do not say that no pull request is open when all of them wait for the person', () => {
+    expect(station(factory({ repositories: [shop] }), 'Controlli')).toMatch(
+      /Le PR aperte sono tutte in «Il tuo OK»$/,
+    );
+    const hidden = open([], [pull(1)], { pulls: { total: 3, list: [pull(1)] } });
+    const page = factory({ repositories: [added(1, 'acme/shop', { open: hidden })] });
+    expect(station(page, 'Controlli')).toMatch(/Aperte ma non lette: 2$/);
+  });
+
+  it('say of an issue which open pull request closes it, in both of its lists', () => {
+    const pulls = [pull(62, { closes: [24, 25] }), pull(61, { closes: [24] })];
+    const two = added(1, 'acme/shop', { open: open(read.issues.list, pulls) });
+    const other = added(2, 'acme/site', { open: open([issue(24, 'Not this one')]) });
+    const page = factory({ repositories: [two, other], next: [marked(25)] });
+    const text = station(page, 'Issue');
+    expect(text).toContain("Posto 1, shop #25 C'è già una PR aperta che la chiude: PR 62");
+    expect(text).toContain(
+      'Add it shop #24 Ci sono già delle PR aperte che la chiudono: PR 62, PR 61',
+    );
+    expect(text).toMatch(/Not this one site #24$/);
+  });
+
   it('say once by which rules a pull request is green, and only where one has a state', () => {
-    expect(factory({ repositories: [shop, site] }).text.match(RULES)).toHaveLength(1);
+    const both = factory({ repositories: [shop, site] });
+    for (const name of ['Controlli', 'Il tuo OK'])
+      expect(station(both, name).match(RULES)).toHaveLength(1);
     const next = open([], [pull(1, { base: 'next', state: undefined })]);
     const page = factory({ repositories: [added(1, 'acme/shop', { open: next })] });
     expect(station(page, 'Controlli')).toContain('Altro ramo');
@@ -241,7 +300,7 @@ describe('the stations', () => {
   });
 
   it('say that a pull request is a draft, or of an account that is gone', () => {
-    const pulls = [pull(1, { draft: true }), pull(2, { author: undefined })];
+    const pulls = [pull(1, { draft: true }), pull(2, { author: undefined, conflict: 'yes' })];
     const page = factory({ repositories: [added(1, 'acme/shop', { open: open([], pulls) })] });
     expect(station(page, 'Controlli')).toContain('Verde Bozza Change 1');
     expect(station(page, 'Controlli')).toContain('PR 2, account cancellato');
@@ -262,7 +321,7 @@ describe('the stations', () => {
 
   it('show one more when it is the only one left, with no button for it', () => {
     const issues = [3, 2, 1].map((number) => issue(number, `Title ${String(number)}`));
-    const pulls = [6, 5, 4, 3, 2, 1].map((number) => pull(number));
+    const pulls = [6, 5, 4, 3, 2, 1].map((number) => pull(number, { draft: true }));
     const page = factory({ repositories: [added(1, 'acme/shop', { open: open(issues, pulls) })] });
     expect(station(page, 'Issue').match(/Title/g)).toHaveLength(3);
     expect(station(page, 'Controlli').match(/Change/g)).toHaveLength(6);
@@ -421,8 +480,9 @@ describe('when something cannot be read', () => {
   it('claims nothing with profiles that cannot be read, and gives the path', () => {
     const page = factory({ repositories: [], unreadable: 'C:\\made-up\\profiles.json' });
     expect(page.text).toContain('I profili salvati non si possono leggere');
+    expect(page.text).toMatch(/Se ne hai una copia, .* Altrimenti togli il file/);
     expect(page.text).toContain('C:\\made-up\\profiles.json');
-    expect(page.text).toContain('non puoi aggiungere repository');
+    expect(page.text).toContain('non puoi aggiungerne');
     expect(page.text).not.toMatch(/primo repository|Niente qui|Nessun/);
     expect(page.controls).toBe(1);
   });

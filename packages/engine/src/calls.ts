@@ -116,6 +116,8 @@ const OPEN = `query open($id:ID!,$next:[ID!]!){${RATE}
       totalCount nodes{number title url}}
     pullRequests(states:OPEN,first:50,orderBy:{field:CREATED_AT,direction:DESC}){
       totalCount nodes{number title url isDraft mergeable baseRefName author{login}
+        mergeStateStatus reviewDecision viewerDidAuthor viewerLatestReview{state}
+        closingIssuesReferences(first:10){nodes{number repository{databaseId}}}
         commits(last:1){nodes{commit{statusCheckRollup{${CONTEXTS}}}}}
         potentialMergeCommit{statusCheckRollup{state}}}}}}
   nodes(ids:$next){... on Issue{id title body state repository{databaseId}}}}`;

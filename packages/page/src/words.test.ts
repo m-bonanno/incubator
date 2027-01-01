@@ -71,7 +71,7 @@ describe('what is missing of the protections', () => {
     ],
     [
       'unknown',
-      'GitHub ha dato una risposta che Monster Oven non conosce: le protezioni non si sanno tutte. Finché è così, nessuna PR sarà detta verde.',
+      'GitHub ha dato una risposta che Monster Oven non conosce: le protezioni non si sanno tutte. Finché è così, nessuna PR diventa verde.',
     ],
   ])('is told apart: %s', (protection, words) => {
     expect(protectionMissing(italian, protection)).toBe(words);
@@ -142,8 +142,8 @@ describe('what is not handled', () => {
   it('names a rule and a setting, and says that they can stop a merge', () => {
     const setting = rule('pull_request', { setting: 'require_code_owner_review', value: true });
     expect(notHandled(italian, [rule('required_signatures'), setting])).toEqual([
-      "Commit firmati: la regola c'è, ma Monster Oven non la gestisce.",
-      "Approvazione dei responsabili del codice: l'impostazione c'è, ma Monster Oven non la gestisce.",
+      'I commit devono essere firmati (required_signatures)',
+      'Deve approvare chi è responsabile di quei file (require_code_owner_review)',
       STOPS,
     ]);
   });
@@ -168,8 +168,8 @@ describe('what is not handled', () => {
     expect(
       notHandled(italian, [rule('made_up'), rule('made_up_too', { setting: 'made_up_setting' })]),
     ).toEqual([
-      "made_up: la regola c'è, ma Monster Oven non la gestisce.",
-      "made_up_setting: l'impostazione c'è, ma Monster Oven non la gestisce.",
+      'Una regola che Monster Oven non conosce (made_up)',
+      'Una regola che Monster Oven non conosce (made_up_setting)',
       STOPS,
     ]);
   });

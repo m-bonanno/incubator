@@ -14,6 +14,13 @@ export const ideaEnglish = {
   toConfirm: (name: string) => `${name} (rules to confirm again)`,
   yours: 'Your idea',
   begin: 'Start the questions',
+  /** Why it cannot begin yet. */
+  missing: {
+    claude: 'First Claude has to be ready: look above.',
+    repository: 'First choose a repository.',
+    text: 'First write your idea.',
+    shorter: 'First make your idea shorter.',
+  },
   inTheEnd: 'In the end there are one or more issues. You read them first. None starts by itself.',
   tooLong: (here: number, most: number) =>
     `Too long: ${number(here)} characters, and the most is ${number(most)}.`,

@@ -27,9 +27,12 @@ export interface FactoryProps {
   readonly wide: boolean;
   /** Undefined is all of them. */
   readonly chosen: number | undefined;
-  /** The control that opened the page before this one, which gets the focus back. */
+  /**
+   * The control that opened the page before this one, which gets the focus back. After a repository
+   * was added it is its title: that is what is new.
+   */
   readonly back?:
-    number | 'add' | 'idea' | 'trial' | IssueRef | { readonly run: IssueRef } | undefined;
+    number | 'add' | 'added' | 'idea' | 'trial' | IssueRef | { readonly run: IssueRef } | undefined;
   /** When the last trial began whose end the person has seen. */
   readonly trialSeen?: number | undefined;
   readonly onChoose: (id: number | undefined) => void;
@@ -99,15 +102,13 @@ export function Factory(props: FactoryProps) {
     ({ repository }) => ids.has(repository) || !names.has(repository),
   );
   const ofIssue = typeof back === 'object' ? back : undefined;
-  const running =
-    runs.length > 0
-      ? {
-          runs,
-          repositoryOf: (run: RunState) => names.get(run.repository) ?? run.name,
-          focused: ofIssue && 'run' in ofIssue ? ofIssue.run : undefined,
-          onOpen: props.onRun,
-        }
-      : undefined;
+  const running = {
+    runs,
+    isKnown: state?.unreadableRun === undefined,
+    repositoryOf: (run: RunState) => names.get(run.repository) ?? run.name,
+    focused: ofIssue && 'run' in ofIssue ? ofIssue.run : undefined,
+    onOpen: props.onRun,
+  };
   const { trial } = state ?? {};
   const tried = trial && (trial.is !== 'over' || trial.at !== props.trialSeen) ? trial : undefined;
   const addProps = { add, addFocused: back === 'add', onAdd };
@@ -159,7 +160,7 @@ export function Factory(props: FactoryProps) {
           </Stack>
         )}
         {known && !one && <NoRepository wide={wide} {...addProps} />}
-        {!one && running && <RunList {...running} />}
+        {!one && runs.length > 0 && <RunList {...running} />}
         {!one && <IdeaList ideas={ideas ?? []} names={onCards} onOpen={props.onIdea} />}
         {known && one && (
           <>
@@ -172,6 +173,7 @@ export function Factory(props: FactoryProps) {
               // The notice that the person came from can be gone.
               focused={back === one.id || (back === 'trial' && !tried)}
               ideaFocused={back === 'idea'}
+              titleFocused={back === 'added'}
               onIdea={props.onNewIdea}
               onProfile={onProfile}
               onChecks={onChecks}
