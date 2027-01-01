@@ -15,7 +15,8 @@ const every = (text: string): Call[] => [
   calls.mine(text),
   calls.profile(text, text),
   calls.branches(text, text),
-  calls.open(text),
+  calls.open(text, [text]),
+  calls.issue(text, 7),
   calls.seenChecks(text, text),
 ];
 

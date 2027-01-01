@@ -13,10 +13,13 @@ export function namesOf(args: readonly string[], input: string | undefined): str
   if (args[1] !== 'graphql' || input === undefined) return [args.at(-1) ?? ''];
   const { query, variables } = JSON.parse(input) as {
     query: string;
-    variables: Readonly<Record<string, string | null | undefined>>;
+    variables: Readonly<Record<'id' | 'after' | 'base' | 'ref', string | null | undefined>> & {
+      readonly number?: number;
+    };
   };
   const [, name] = /^query (\w+)/.exec(query) ?? [];
-  const { id, after } = variables;
+  const { id, after, number } = variables;
+  if (number !== undefined) return [[name, id, number].join(' ')];
   const base = variables.base ?? variables.ref?.replace('refs/heads/', '');
   return [[name, id, base, after], [name, id, base], [name, id], [name]].map((parts) =>
     parts.filter(Boolean).join(' '),
@@ -149,6 +152,53 @@ export interface MadeUpOpen {
   readonly totalIssues?: number;
   readonly pulls?: readonly MadeUpPull[];
   readonly totalPulls?: number;
+}
+
+export interface MadeUpIssue {
+  readonly title?: string;
+  readonly body?: string;
+  readonly open?: boolean;
+  readonly mine?: boolean;
+  readonly author?: string | null;
+}
+
+const issueIdOf = (repository: number, number: number) =>
+  `I_${String(repository)}_${String(number)}`;
+
+/** One issue, as it is when it is read alone. */
+export function issueReply(repository: number, number: number, one: MadeUpIssue = {}): Replies {
+  const { title = 'Made-up issue', body = 'Made-up text', open = true, mine = true } = one;
+  const author = one.author === undefined ? 'made-up-person' : one.author;
+  const issue = {
+    ...{ id: issueIdOf(repository, number), number, title, body },
+    url: `https://github.com/acme/made-up-shop/issues/${String(number)}`,
+    state: open ? 'OPEN' : 'CLOSED',
+    viewerDidAuthor: mine,
+    author: author === null ? null : { login: author },
+  };
+  return {
+    [`issue ${nodeIdOf(repository)} ${String(number)}`]: {
+      body: { data: { node: { databaseId: repository, issue } } },
+    },
+  };
+}
+
+/** The issues that are in "next" as GitHub has them now, in the answer of what is open. */
+export function withNext(
+  replies: Replies,
+  repository: number,
+  issues: readonly (MadeUpIssue & { readonly number: number; readonly movedTo?: number })[],
+): Replies {
+  const name = `open ${nodeIdOf(repository)}`;
+  const { data } = replies[name]?.body as { data: object };
+  const nodes = issues.map(
+    ({ number, title = 'Made-up issue', body = 'Made-up text', ...one }) => ({
+      ...{ id: issueIdOf(repository, number), title, body },
+      state: (one.open ?? true) ? 'OPEN' : 'CLOSED',
+      repository: { databaseId: one.movedTo ?? repository },
+    }),
+  );
+  return { ...replies, [name]: { body: { data: { ...data, nodes } } } };
 }
 
 /** The numbers go down from 100, as the newest is the first. */

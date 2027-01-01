@@ -1,8 +1,9 @@
-import type { OpenIssue, OpenPull, PullState } from '@monster-oven/core';
+import type { IssueRef, OpenIssue, OpenPull, PullState } from '@monster-oven/core';
 import { Chip, ClampText, Stack, Surface, Text, type ChipProps } from '@viraui/react';
 import { GitMerge, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useWords } from './languages/speak.tsx';
+import { keyOf } from './next-order.ts';
 import { pullWords } from './open-words.ts';
 
 /** The window opens it in the person's own browser. */
@@ -12,12 +13,18 @@ function Card({
   whole,
   above,
   below,
+  menu,
+  place,
 }: {
   readonly of: OpenIssue;
   readonly line: string;
   readonly whole: boolean;
   readonly above?: ReactNode;
   readonly below?: string | undefined;
+  /** What can be done with it, beside its title. */
+  readonly menu?: ReactNode;
+  /** By which the page finds it again. */
+  readonly place?: string;
 }) {
   const name = (
     <Text
@@ -31,23 +38,36 @@ function Card({
   return (
     <Stack
       rowGap="s"
-      render={<Surface color={2} radius="m" hPadding="s" vPadding="s" render={<li />} />}
+      render={
+        <Surface
+          color={2}
+          radius="m"
+          hPadding="s"
+          vPadding="s"
+          render={<li data-issue={place} />}
+        />
+      }
     >
       {above}
-      {whole ? (
-        <Text
-          size="s"
-          weight="semibold"
-          lineHeight="m"
-          render={<a href={url} target="_blank" rel="noreferrer" data-no-link-style />}
-        >
-          {title}
-        </Text>
-      ) : (
-        <ClampText rows={3} title={title} render={name}>
-          {title}
-        </ClampText>
-      )}
+      <Stack direction="row" columnGap="s" hAlign="space-between" vAlign="start">
+        <Stack minWidth="0">
+          {whole ? (
+            <Text
+              size="s"
+              weight="semibold"
+              lineHeight="m"
+              render={<a href={url} target="_blank" rel="noreferrer" data-no-link-style />}
+            >
+              {title}
+            </Text>
+          ) : (
+            <ClampText rows={3} title={title} render={name}>
+              {title}
+            </ClampText>
+          )}
+        </Stack>
+        {menu}
+      </Stack>
       <Text size="xs" tone="muted" lineHeight="m">
         {line}
       </Text>
@@ -68,14 +88,23 @@ export interface CardProps<T> {
   readonly whole: boolean;
 }
 
-export function IssueCard({ of, repository, whole }: CardProps<OpenIssue>) {
-  const number = `#${String(of.number)}`;
+export const nameOf = (repository: string | undefined, number: number): string =>
+  repository === undefined ? `#${String(number)}` : `${repository} #${String(number)}`;
+
+export function IssueCard({
+  place,
+  ...card
+}: CardProps<OpenIssue & IssueRef> & {
+  /** Among those that wait. */
+  readonly place?: string;
+  readonly above?: ReactNode;
+  readonly below?: string | undefined;
+  readonly menu: ReactNode;
+}) {
+  const { of, repository } = card;
+  const name = nameOf(repository, of.number);
   return (
-    <Card
-      of={of}
-      whole={whole}
-      line={repository === undefined ? number : `${repository} ${number}`}
-    />
+    <Card {...card} place={keyOf(of)} line={place === undefined ? name : `${place}, ${name}`} />
   );
 }
 

@@ -3,6 +3,7 @@ import type { Call } from './calls.ts';
 import { GhFailure, type Answer } from './gh.ts';
 import { nodeIdOf, repository } from './fixtures/made-up-github.ts';
 import type { Spent } from './rate.ts';
+import { noWatch } from './fixtures/no-watch.ts';
 import { createReading, type Reading } from './reading.ts';
 
 const START = Date.UTC(2026, 11, 31, 12);
@@ -62,7 +63,7 @@ beforeEach(() => {
   github = pretendGitHub();
   added = some(3);
   rules.mockReset().mockResolvedValue({});
-  reading = createReading(github, () => added, rules);
+  reading = createReading(github, () => added, rules, noWatch);
 });
 afterEach(() => {
   reading.stop();
@@ -72,6 +73,28 @@ afterEach(() => {
 
 const pass = (time: number) => vi.advanceTimersByTimeAsync(time);
 const readAt = (id: number) => reading.of(id).open?.readAt;
+
+describe('the issues that wait', () => {
+  it('are asked for with what is open in their repository, and told each time', async () => {
+    const asked = vi.fn<(repository: number) => void>();
+    const told = vi.fn();
+    const watch = {
+      ask(repository: number) {
+        asked(repository);
+        return { ids: ['I_1'], told };
+      },
+    };
+    const ask = vi.spyOn(github, 'ask');
+    reading = createReading(github, () => some(1), rules, watch);
+    reading.start();
+    expect(asked.mock.calls).toEqual([[1]]);
+    expect(told).not.toHaveBeenCalled();
+    await pass(MINUTE + 2_000);
+    expect(asked).toHaveBeenCalledTimes(2);
+    expect(told.mock.calls).toEqual([[[]], [[]]]);
+    expect(ask.mock.calls[0]?.[0].input).toContain('"next":["I_1"]');
+  });
+});
 
 describe('the rhythm of the reads', () => {
   it('reads nothing before it is started', async () => {

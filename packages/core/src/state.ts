@@ -3,14 +3,9 @@ import type { PullState } from './checks.ts';
 import type { Failure } from './failure.ts';
 import type { IdeaState } from './idea.ts';
 import type { JournalState } from './journal.ts';
+import type { IssueRef, NextIssue, OpenIssue } from './next.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
 import type { Closed } from './session.ts';
-
-export interface OpenIssue {
-  readonly number: number;
-  readonly title: string;
-  readonly url: string;
-}
 
 export interface OpenPull extends OpenIssue {
   /** Not there when the account was deleted. */
@@ -63,6 +58,12 @@ export interface State {
   readonly ideas: readonly IdeaState[];
   /** The folder of the ideas, when one of them cannot be read. */
   readonly unreadableIdeas?: string;
+  /** What the person marked, in their order, which is one for all the repositories. */
+  readonly next: readonly NextIssue[];
+  /** Those that left it because their text is no longer the one that was read. */
+  readonly changedIssues: readonly IssueRef[];
+  /** The path of the file of both, when it cannot be read: then nothing is known of them. */
+  readonly unreadableNext?: string;
   /** Whether Claude can be asked, and if not what is missing. */
   readonly environment: Closed;
 }
@@ -101,4 +102,12 @@ export type Refused =
   /** The idea is no longer where the page showed it. */
   | 'moved on'
   | 'private'
-  | 'not saved';
+  | 'not saved'
+  /** The issue was closed, or is not there any more. */
+  | 'not open'
+  /** The text that was read is not known any more. */
+  | 'read again'
+  /** The order is not the one that the page showed. */
+  | 'other order'
+  | 'too many'
+  | 'unreadable next';

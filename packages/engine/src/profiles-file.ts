@@ -1,8 +1,7 @@
-import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Facts, Profile } from '@monster-oven/core';
-import { fields, id, isFacts, isProfile, list, text } from './shapes.ts';
-import { codeOf, nextOf, writeWhole } from './whole-file.ts';
+import { fields, id, isFacts, isProfile, list, text, type Shape } from './shapes.ts';
+import { openWhole } from './whole-file.ts';
 
 /** A repository that was added, with the profile that the person confirmed. */
 export interface Kept {
@@ -25,33 +24,27 @@ export interface ProfilesFile {
 }
 
 const VERSION = 1;
+interface Content {
+  readonly version: typeof VERSION;
+  readonly repositories: readonly Kept[];
+}
 const isOurs = fields({
   version: (value) => value === VERSION,
   repositories: list(
     fields({ id, nodeId: text, name: text, profile: isProfile }, { now: isFacts }),
   ),
-}) as (value: unknown) => value is { readonly repositories: readonly Kept[] };
+}) as Shape<Content>;
 
 export async function openProfilesFile(dataDir: string): Promise<ProfilesFile> {
-  const path = join(dataDir, 'profiles.json');
-  // Left by a crash: it was never confirmed, and could hold a profile that was taken off.
-  await rm(nextOf(path), { force: true });
-
-  let last: Promise<unknown> = Promise.resolve();
+  const file = await openWhole(join(dataDir, 'profiles.json'), isOurs, {
+    version: VERSION,
+    repositories: [],
+  });
   return {
     async read() {
-      try {
-        const content: unknown = JSON.parse(await readFile(path, 'utf8'));
-        if (isOurs(content)) return { readable: true, repositories: content.repositories };
-      } catch (error) {
-        if (codeOf(error) === 'ENOENT') return { readable: true, repositories: [] };
-      }
-      return { readable: false, path };
+      const read = await file.read();
+      return read.readable ? { readable: true, repositories: read.content.repositories } : read;
     },
-    write(repositories) {
-      const written = last.then(() => writeWhole(path, { version: VERSION, repositories }));
-      last = written.catch(() => undefined);
-      return written;
-    },
+    write: (repositories) => file.write({ version: VERSION, repositories }),
   };
 }

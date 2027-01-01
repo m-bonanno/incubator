@@ -61,8 +61,17 @@ Every answer under `/api/` has `cache-control: no-store`. Without it Chromium wr
 
 - **One query for each repository gives its open issues, its open pull requests and their checks.** It costs 2 points of GitHub's 5,000 an hour, measured on four public repositories. It has the 100 newest issues and the 50 newest pull requests, with GitHub's own count of all of them.
 - **All are read one after the other, once a minute at most.** The pause grows with what a round cost, so that it stays at a fifth of the hourly limit: from about nine repositories on, each is read less often. With less than a fifth left, whoever used it, nothing is read until the limit starts again.
-- **What was read stays in the memory of the engine.** No title is on the disk or in the log. When a read fails the last values stay, with their time.
+- **What was read stays in the memory of the engine.** No title is on the disk or in the log, but for [the issues that the person put in "next"](#what-comes-next). When a read fails the last values stay, with their time.
 - **What GitHub gives in part is not taken for the whole**: a pull request whose checks are not all told is never called green (`packages/core/src/checks.ts`).
+
+### What comes next
+
+- **An issue is read alone when the person opens it**, with one query of 1 point. Its text is shown as text, never as HTML, and the characters that cannot be seen are named.
+- **The person marks what they read.** The page gives back a fingerprint of the text that it showed. The engine keeps the text that it gave then, and refuses a fingerprint that it does not know.
+- **What is marked is in a file of its own**, `next.json`, in the app's data folder: the order, the size, the title and the description. Like `profiles.json`, it is written whole beside the old one, then takes its place, and one that cannot be read is never written over. A choice is taken only once it is on the disk. Taking a repository off deletes its part.
+- **The issues that wait are asked for by their id in the query of what is open**, up to 100 for each repository, at no point more. So one that is older than the 100 newest is followed too. One whose title or description is another goes back to "to triage". One that is closed, deleted or moved is forgotten. One that GitHub could not give this time stays.
+- **A read that began before the person marked an issue does not judge it**: it can hold an older text.
+- **What will start a work finds the order, the size and the text that was read in the engine**, with no new read. It has to look at GitHub once more before it starts: up to a minute can have passed.
 
 ### The rules, again
 

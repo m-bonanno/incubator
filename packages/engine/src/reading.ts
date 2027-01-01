@@ -1,5 +1,6 @@
 import type { Failure, FailureKind } from '@monster-oven/core';
 import { GhFailure, type Gh } from './gh.ts';
+import type { Watch } from './next.ts';
 import type { Rate, Spent } from './rate.ts';
 import { readOpen, type ReadOpen } from './read-open.ts';
 import type { Ids } from './read-profile.ts';
@@ -62,6 +63,7 @@ export function createReading<T extends Ids>(
   gh: Gh,
   list: () => readonly T[],
   readRules: (one: T) => Promise<Spent>,
+  watch: Pick<Watch, 'ask'>,
 ): Reading {
   const known = new Map<number, Known>();
   const triedAt = new Map<number, number>();
@@ -114,8 +116,10 @@ export function createReading<T extends Ids>(
     const { id } = one;
     let rate: Rate | undefined;
     try {
-      const read = await readOpen(gh, one);
+      const { ids, told } = watch.ask(id);
+      const read = await readOpen(gh, one, ids);
       rate = read.rate;
+      told(read.next);
       known.set(id, { open: { ...read.answer, readAt: Date.now() } });
       failure = undefined;
     } catch (error) {

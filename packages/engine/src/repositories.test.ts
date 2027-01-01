@@ -15,6 +15,7 @@ import {
   type MadeUp,
   type Replies,
 } from './fixtures/made-up-github.ts';
+import { noWatch } from './fixtures/no-watch.ts';
 import { pretendGh } from './fixtures/pretend-gh.ts';
 import { openProfilesFile, type Kept, type ProfilesFile } from './profiles-file.ts';
 import { createRepositories } from './repositories.ts';
@@ -61,7 +62,11 @@ let gh: ReturnType<typeof pretendGh>;
 const path = () => join(folder, 'profiles.json');
 
 async function open(file?: ProfilesFile) {
-  return createRepositories({ gh, file: file ?? (await openProfilesFile(folder)) });
+  return createRepositories({
+    gh,
+    file: file ?? (await openProfilesFile(folder)),
+    watch: noWatch,
+  });
 }
 
 /** With the shop added, on `base`. */
@@ -439,7 +444,11 @@ describe('what is open in the repositories that were added', () => {
   /** Opened again with the file that is there, and GitHub that says this. */
   async function openedAgain(says: GhFailure) {
     gh.says(says);
-    const again = await createRepositories({ gh, file: await openProfilesFile(folder) });
+    const again = await createRepositories({
+      gh,
+      file: await openProfilesFile(folder),
+      watch: noWatch,
+    });
     again.start();
     return again;
   }

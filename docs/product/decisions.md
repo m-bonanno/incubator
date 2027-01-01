@@ -260,3 +260,24 @@ Asked after the drawings of the page were tried with three simulated users, who 
 148. **When private data is found, nothing is created, and the page offers to take it out or to say that it is not private.** The yes counts for that text only.
 149. **When GitHub refuses an issue, the ones before it stay, and the ones after it wait.** The button creates those that are missing.
 150. **The interview uses Opus**, as [the flow](./flow.md) says. Where the plan does not have it, the page says so. It does not choose a lesser one by itself.
+
+## The first whole run, 1 January 2027
+
+After seeing another software factory that already goes from a request to the merge, the owner was asked "Faccio prima un giro completo, da una issue semplice fino alla PR aperta, e sposto dopo il resto della coda?".
+
+151. **The first whole run comes before the rest of the queue**: [issue 69](https://github.com/m-bonanno/monster-oven/issues/69), then [issue 70](https://github.com/m-bonanno/monster-oven/issues/70), one small issue up to an open PR, started by a button, one at a time. Then the rest of [issue 14](https://github.com/m-bonanno/monster-oven/issues/14) and [issue 15](https://github.com/m-bonanno/monster-oven/issues/15). "Sì, prima il giro", over "No, ordine di oggi". It changes the last part of decision 139.
+
+## The queue, 1 January 2027
+
+**These are not choices made one by one.** The first three were told to the owner as recommended, for issue 14, and they answered "vai avanti" without naming them. The others are the recommended answers of [issue 69](https://github.com/m-bonanno/monster-oven/issues/69), which the owner has still to see. They can change each one.
+
+152. **When a repository goes "to confirm again", a session at work ends the step it is doing, then the next step, the new starts and the merges wait.** Recommended.
+153. **Two sessions at once need two sign-ins to Claude, one for each place.** The second is made only if the owner wants it. Recommended.
+154. **What cannot be proven before code is written moves to [issue 16](https://github.com/m-bonanno/monster-oven/issues/16)**: heavy test suites one at a time, one session for each worktree, work not saved that is kept after a kill. Recommended.
+155. **"Prossime" is one list, with one order for all the repositories.** Recommended over an order for each: the places at work are shared. When one repository is shown, each card keeps its place among all.
+156. **The text that is read and kept is the title and the description, not the comments.** The page says so. All of it is shown as it is written, what GitHub hides too: it is what a session will read.
+157. **An issue is full unless the person says short.** "Someone else" is whoever is not the account that `gh` is signed in to. When GitHub does not say who wrote it, it is full.
+158. **An issue whose text changed stays marked as changed until it is read and put in "next" again**, or closed, also if the old text comes back. Recommended: the person has to know that it lost its place.
+159. **An issue can be put in "next" while its repository is "to confirm again".** Nothing starts from there, so nothing can go wrong.
+160. **While the journal cannot be used, what comes next cannot be changed.** It is a yes, like those that the journal will hold.
+161. **Each of the two lists of the station shows two cards, and the rest in a panel.** Three, as before, pushed the stations below out of the window.

@@ -2,7 +2,9 @@ import type { CheckAnswer, Newest, OpenIssue, OpenPull, PullChecks } from '@mons
 import * as calls from './calls.ts';
 import { GhFailure, type Gh } from './gh.ts';
 import { nodeOf, type Fault } from './graphql.ts';
+import type { ToldIssue } from './next.ts';
 import { graphqlRate, type Rate } from './rate.ts';
+import { plain } from './read-issue.ts';
 import type { Ids } from './read-profile.ts';
 
 type Context =
@@ -124,23 +126,61 @@ function pullOf(node: PullNode, isTold: boolean): ReadPull {
   };
 }
 
-/** The place in the list of the pull request that an error is about. */
-function placeOf({ path = [] }: Fault): number | undefined {
-  const [node, pulls, nodes, at] = path;
-  const isOfOne = node === 'node' && pulls === 'pullRequests' && nodes === 'nodes';
-  return isOfOne && typeof at === 'number' ? at : undefined;
+/** The place, in the list at `list`, of what an error is about. */
+function placeIn({ path = [] }: Fault, ...list: readonly string[]): number | undefined {
+  const at = path[list.length];
+  return list.every((name, index) => path[index] === name) && typeof at === 'number'
+    ? at
+    : undefined;
+}
+const pullAt = (error: Fault) => placeIn(error, 'node', 'pullRequests', 'nodes');
+const nextAt = (error: Fault) => placeIn(error, 'nodes');
+
+interface NextNode {
+  readonly id: string;
+  readonly title: string;
+  readonly body: string;
+  readonly state: string;
+  readonly repository: { readonly databaseId: number };
 }
 
-/** The open issues and pull requests of one repository, in one query. */
+/** Nothing is said of one that GitHub did not give, unless it says that it is not there. */
+function nextOf(
+  repository: number,
+  asked: readonly string[],
+  nodes: readonly (NextNode | null)[],
+  errors: readonly Fault[],
+): readonly ToldIssue[] {
+  const missing = new Set(errors.filter(({ type }) => type === 'NOT_FOUND').map(nextAt));
+  return asked.flatMap((nodeId, at): readonly ToldIssue[] => {
+    const node = nodes[at];
+    if (!node) return missing.has(at) ? [{ nodeId, is: 'gone' }] : [];
+    const isHere = node.state === 'OPEN' && node.repository.databaseId === repository;
+    return isHere
+      ? [{ nodeId, is: 'open', title: node.title, body: plain(node.body) }]
+      : [{ nodeId, is: 'gone' }];
+  });
+}
+
+/**
+ * The open issues and pull requests of one repository, and how those of `next` are now, in one query.
+ */
 export async function readOpen(
   gh: Gh,
   { id, nodeId }: Ids,
-): Promise<{ readonly answer: ReadOpen; readonly rate: Rate | undefined }> {
-  const told = await gh.ask(calls.open(nodeId));
+  next: readonly string[] = [],
+): Promise<{
+  readonly answer: ReadOpen;
+  readonly next: readonly ToldIssue[];
+  readonly rate: Rate | undefined;
+}> {
+  const told = await gh.ask(calls.open(nodeId, next));
   const { errors = [], ...body } = (told.body ?? {}) as { errors?: readonly Fault[] };
   // An error on one pull request hides its checks, and nothing of the others.
-  const broken = new Set(errors.map(placeOf));
-  const others = errors.filter((error) => placeOf(error) === undefined);
+  const broken = new Set(errors.map(pullAt));
+  const others = errors.filter(
+    (error) => pullAt(error) === undefined && nextAt(error) === undefined,
+  );
   const node = nodeOf({
     ...told,
     body: others.length === 0 ? body : { ...body, errors: others },
@@ -157,6 +197,7 @@ export async function readOpen(
         list: pullRequests.nodes.flatMap((one, at) => (one ? [pullOf(one, !broken.has(at))] : [])),
       },
     },
+    next: nextOf(id, next, (body as { data: { nodes?: NextNode[] } }).data.nodes ?? [], errors),
     rate: graphqlRate(body),
   };
 }

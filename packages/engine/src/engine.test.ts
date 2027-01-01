@@ -4,12 +4,12 @@ import { request, type IncomingHttpHeaders } from 'node:http';
 import { connect, Server } from 'node:net';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Looked, State } from '@monster-oven/core';
+import type { IssueToRead, Looked, State } from '@monster-oven/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startEngine, type Engine } from './engine.ts';
 import { GhFailure, type Answer as GitHubAnswer, type Gh } from './gh.ts';
 import { at, begin, id, kinds } from './fixtures/entries.ts';
-import { mineOf as mineReply, repository } from './fixtures/made-up-github.ts';
+import { issueReply, mineOf as mineReply, repository } from './fixtures/made-up-github.ts';
 import { noWork } from './fixtures/no-work.ts';
 import { pretendGh } from './fixtures/pretend-gh.ts';
 import { seal } from './journal-file.ts';
@@ -87,7 +87,10 @@ const listed = {
   defaultBranchRef: { name: 'main' },
 };
 
-const NOTHING = { repositories: [], journal: 'usable', ideas: [], environment: 'not known' };
+const NOTHING = {
+  ...{ repositories: [], journal: 'usable', ideas: [], environment: 'not known' },
+  ...{ next: [], changedIssues: [] },
+};
 
 type JournalOptions = Partial<Parameters<typeof createJournal>[0]>;
 const journalOf = (options: JournalOptions = {}) =>
@@ -165,6 +168,8 @@ describe.each([
   ['a sign-in to Claude', 'POST', '/api/environment/sign-in'],
   ['an idea begun', 'POST', '/api/idea/begin'],
   ['issues created', 'POST', '/api/idea/create'],
+  ['an issue read', 'POST', '/api/issue/read'],
+  ['an issue marked', 'POST', '/api/issue/mark'],
 ])('%s, asked wrongly', (_, method, path) => {
   it.each<[string, (engine: Engine) => Record<string, string>]>([
     [
@@ -273,6 +278,7 @@ describe('a repository, asked rightly', () => {
       expect(await state()).toEqual({
         repositories: [{ id: 7, name: 'acme/made-up-7', profile, open }],
         ...{ journal: 'usable', ideas: [], environment: 'not known' },
+        ...{ next: [], changedIssues: [] },
       });
     });
 
@@ -522,13 +528,64 @@ describe('the page', () => {
   });
 });
 
+const send = async (engine: Engine, path: string, body: object) => {
+  const { status, body: said } = await ask(
+    ...[engine, 'POST', `/api/${path}`, withSecret(engine), JSON.stringify(body)],
+  );
+  return said === '' ? status : [status, JSON.parse(said)];
+};
+
+describe('what comes next, asked rightly', () => {
+  const ISSUE = { repository: 7, number: 12 };
+
+  async function withShop() {
+    const all = { mine: mineReply({ id: 7 }), ...repository({ id: 7 }), ...issueReply(7, 12) };
+    gh.ask.mockImplementation(pretendGh(all).ask);
+    const engine = await start();
+    await ask(engine, 'GET', '/api/mine', withSecret(engine));
+    const [, { seen }] = (await send(engine, 'look', { id: 7 })) as [number, Looked];
+    const choices = { base: 'main', way: 'squash', checks: [], release: { how: 'never' } };
+    await send(engine, 'confirm', { id: 7, seen, choices });
+    const order = async () => {
+      const { body } = await ask(engine, 'GET', '/api/state', withSecret(engine));
+      return (JSON.parse(body) as State).next;
+    };
+    return { engine, order };
+  }
+
+  it('is read, marked, moved, sent back to triage, and forgotten with its repository', async () => {
+    const { engine, order } = await withShop();
+    const [status, { seen, body }] = (await send(engine, 'issue/read', ISSUE)) as [
+      number,
+      IssueToRead,
+    ];
+    expect([status, body]).toEqual([200, 'Made-up text']);
+    const mark = { seen, size: 'short', after: null };
+    expect(await send(engine, 'issue/mark', mark)).toBe(204);
+    expect(await order()).toMatchObject([{ ...ISSUE, size: 'short' }]);
+    expect(await send(engine, 'issue/move', { ...ISSUE, after: null })).toBe(204);
+    expect(await send(engine, 'issue/to-triage', ISSUE)).toBe(204);
+    expect(await order()).toEqual([]);
+    await send(engine, 'issue/mark', mark);
+    await send(engine, 'remove', { id: 7 });
+    expect(await order()).toEqual([]);
+  });
+
+  it.each([
+    ['read', { repository: 8, number: 12 }, 404, 'not listed'],
+    ['read', { repository: 7, number: 13 }, 502, undefined],
+    ['mark', { seen: id(1), size: 'full', after: null }, 409, 'read again'],
+    ['move', { ...ISSUE, after: null }, 409, 'other order'],
+  ])('is refused to "%s" %o, or what has another shape', async (name, body, status, refused) => {
+    const { engine } = await withShop();
+    const answer = (await send(engine, `issue/${name}`, body)) as [number, { refused?: string }];
+    expect([answer[0], answer[1].refused]).toEqual([status, refused]);
+    for (const wrong of [{ more: 1 }, { after: 7 }, { number: '12' }, { size: 'large' }])
+      expect(await send(engine, `issue/${name}`, { ...body, ...wrong })).toBe(400);
+  });
+});
+
 describe('an idea and its closed environment', () => {
-  const send = async (engine: Engine, path: string, body: object) => {
-    const { status, body: said } = await ask(
-      ...[engine, 'POST', `/api/${path}`, withSecret(engine), JSON.stringify(body)],
-    );
-    return said === '' ? status : [status, JSON.parse(said)];
-  };
   const [idea, question] = [id(1), id(2)];
 
   it('is looked at when it is asked for', async () => {

@@ -1,7 +1,7 @@
 import type { Newest, OpenIssue } from '@monster-oven/core';
 import { Button, Dialog, IconButton, Stack, Text, Title } from '@viraui/react';
 import { X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { CardProps } from './cards.tsx';
 import { useWords } from './languages/speak.tsx';
 import { inTurn } from './shown-repositories.ts';
@@ -24,7 +24,7 @@ export function CardList<T extends OpenIssue>({
   most,
   groups,
   order = (list) => list,
-  card: Card,
+  card,
 }: {
   readonly title: string;
   readonly most: number;
@@ -47,15 +47,8 @@ export function CardList<T extends OpenIssue>({
       {first.length > 0 && (
         <Stack rowGap="s" hPadding={[0, 0]} render={<ul aria-label={title} />}>
           {first.map((one) => {
-            const group = groupOf.get(one);
-            return (
-              <Card
-                key={`${String(group?.id)}-${String(one.number)}`}
-                of={one}
-                repository={group?.name}
-                whole={false}
-              />
-            );
+            const repository = groupOf.get(one)?.name;
+            return <Fragment key={one.url}>{card({ of: one, repository, whole: false })}</Fragment>;
           })}
         </Stack>
       )}
@@ -91,7 +84,9 @@ export function CardList<T extends OpenIssue>({
                         render={<ul aria-label={name ?? title} />}
                       >
                         {order(open.list).map((one) => (
-                          <Card key={one.number} of={one} repository={undefined} whole />
+                          <Fragment key={one.url}>
+                            {card({ of: one, repository: undefined, whole: true })}
+                          </Fragment>
                         ))}
                       </Stack>
                     </Stack>
