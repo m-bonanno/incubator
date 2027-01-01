@@ -7,7 +7,7 @@ export const nextEnglish = {
   title: 'Next',
   triage: 'To triage',
   nothingStarts:
-    'For now this only keeps your order. Nothing starts: Preparation is not there yet.',
+    'The short ones start with their button, one at a time. The full ones wait: Preparation is not there yet.',
   none: 'None yet. Open the menu of an issue, read it, and put it here.',
   noneLeft: 'Nothing left to triage',
   unreadable:
@@ -28,7 +28,7 @@ export const nextEnglish = {
   size: { full: 'Full', short: 'Short' } satisfies Each<Size>,
   sizeText: {
     full: 'Claude first writes what to do and how, and you approve it. Then the work.',
-    short: 'For a small fix: it skips Preparation.',
+    short: 'For a small fix: it skips Preparation, and you start it with its button.',
   } satisfies Each<Size>,
   changed: 'Text changed',
   changedText: 'It was in “Next”, then its text changed on GitHub. Read it again.',

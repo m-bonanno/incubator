@@ -1,0 +1,223 @@
+import type { ChangedFile, RunStep, RunTrouble, State } from '@monster-oven/core';
+import { describe, expect, it, vi } from 'vitest';
+import { Factory } from './factory.tsx';
+import { added, AT, issue, marked, NOTHING, open } from './fixtures/open.ts';
+import { question } from './fixtures/idea.ts';
+import { runIn } from './fixtures/run.ts';
+import { shown } from './fixtures/shown.tsx';
+import { RunPage, type RunPageProps } from './run-page.tsx';
+import { StartPage, type StartPageProps } from './start-page.tsx';
+
+const shop = added(1, 'acme/shop', {
+  open: open([issue(12, 'Title 12'), issue(11, 'Title 11'), issue(10, 'Title 10')]),
+});
+const factory = (told: Partial<State>, chosen?: number) => {
+  const acts = { onRead: vi.fn(), onStart: vi.fn(), onMove: vi.fn(), onTriage: vi.fn() };
+  const { html, text } = shown(
+    <Factory
+      {...{ state: { ...NOTHING, repositories: [shop], ...told }, wide: true, chosen }}
+      {...{ onChoose: vi.fn(), onAdd: vi.fn(), onProfile: vi.fn(), onChecks: vi.fn() }}
+      {...{ onRemove: vi.fn(), onJournal: vi.fn(), onNewIdea: vi.fn(), onIdea: vi.fn() }}
+      {...{ onRun: vi.fn(), issues: acts }}
+    />,
+  );
+  const [before = '', after = ''] = text.split('Un passo alla volta, sempre provato');
+  const [work = ''] = after.split('GitHub prova la modifica');
+  return { html, text, before, work };
+};
+
+describe('the button that starts an issue', () => {
+  it('is on those that are short, and on no other', () => {
+    const next = [marked(12, { size: 'short' }), marked(11)];
+    const { html, text } = factory({ next });
+    expect(html).toContain('aria-label="Inizia «Title 12»"');
+    expect(html).not.toContain('aria-label="Inizia «Title 11»"');
+    expect(text.match(/Inizia…/g)).toHaveLength(1);
+  });
+});
+
+describe('the issue that Claude does, among the stations', () => {
+  const next = [marked(12, { size: 'short' }), marked(11, { size: 'short' })];
+  const running: RunStep[] = [
+    { what: 'copy', is: 'green', ms: 2_000 },
+    { what: 'test', is: 'running', ms: 65_000 },
+  ];
+
+  it('is in Work and nowhere else, with the step that is happening and its time', () => {
+    const run = runIn({ is: 'at work' }, { title: 'Title 12', steps: running });
+    const { before, work } = factory({ next, run });
+    expect(work).toBe(
+      ' In corso Title 12 shop #12 Claude scrive il test, 1 min e 5 s Apri se è rosso Controlli ',
+    );
+    expect(before).not.toContain('Title 12');
+    expect(before).toContain('Posto 1, #11');
+    expect(before).toContain('Title 10');
+  });
+
+  it('says nothing of a step when none is running', () => {
+    const run = runIn({ is: 'at work' }, { steps: running.slice(0, 1) });
+    expect(factory({ run }).work).toContain('Guardo cosa ha cambiato Claude.');
+    expect(factory({ run: runIn({ is: 'waiting' }) }).work).toContain('Aspetta il suo turno');
+    expect(factory({ run: runIn({ is: 'ready' }) }).work).toContain('Pronta da leggere');
+  });
+
+  it('shows the question that waits, as text', () => {
+    const { html, work } = factory({ run: runIn({ is: 'question', question }) });
+    expect(work).toContain('Una domanda per te');
+    expect(html).toContain('ASKED &lt;b&gt;now&lt;/b&gt;');
+  });
+
+  it('is not shown with another repository, but is when its own was taken off', () => {
+    const site = added(2, 'acme/site');
+    const run = runIn({ is: 'held', trouble: { why: 'not listed' } });
+    expect(factory({ repositories: [shop, site], run }, 2).work).toContain('Niente qui');
+    expect(factory({ repositories: [site], run }).work).toContain('acme/shop #12');
+    expect(factory({ repositories: [], run }).text).toContain('acme/shop #12');
+  });
+
+  it('is said to be unreadable, and where its file is', () => {
+    const { text } = factory({ unreadableRun: 'C:/made-up/run.json' });
+    expect(text).toMatch(/Il lavoro in corso non si può leggere.*C:\/made-up\/run\.json/);
+  });
+});
+
+describe('before an issue starts', () => {
+  const page = (change: Partial<StartPageProps> = {}) =>
+    shown(
+      <StartPage
+        issue={marked(12, { title: 'Title 12\u202e' })}
+        {...{ name: 'shop', checks: ['lint', 'test'], isNext: true, whyNot: undefined }}
+        {...{ environment: 'ready', onBegin: vi.fn(), onChecks: vi.fn() }}
+        {...{ onEnvironment: vi.fn(), onBack: vi.fn() }}
+        {...change}
+      />,
+    );
+  const canBegin = (html: string) => /<button[^>]*>(?:<[^>]*>)*Inizia</.test(html);
+
+  it('says what will happen, with the checks by name, and offers to start', () => {
+    const { html, text } = page();
+    expect(text).toContain('Title 12⟨U+202E⟩');
+    expect(text).toMatch(
+      /senza cambiare niente: lint, test\..*lo vedo fallire.*Su GitHub non va niente/,
+    );
+    expect(canBegin(html)).toBe(true);
+  });
+
+  it.each([
+    ['full', 'aspetta la Preparazione', false],
+    ['at work', "un'issue alla volta", false],
+    ['to confirm', 'riconfermale', false],
+    ['no checks', 'quali controlli', true],
+    ['no test', 'si chiama «test»', true],
+    ['already trying', 'aspetta che finiscano, o fermali', true],
+    ['no journal', 'Il diario', false],
+  ] as const)('says why it cannot: %s', (whyNot, words, checks) => {
+    const { html, text } = page({ whyNot });
+    expect(text.toLowerCase()).toContain(words.toLowerCase());
+    expect(text.includes('Vedi i suoi controlli')).toBe(checks);
+    expect(canBegin(html)).toBe(false);
+  });
+
+  it('leads to what Claude misses, one thing at a time', () => {
+    const { html, text } = page({ whyNot: 'not ready', environment: 'signed out' });
+    expect(text).toContain('Prima di iniziare');
+    expect(text).toContain('Accedi a Claude');
+    expect(canBegin(html)).toBe(false);
+  });
+
+  it('does not start one that waits no more', () => {
+    const { html, text } = page({ isNext: false, whyNot: undefined });
+    expect(text).toContain('non è più in «Prossime»');
+    expect(canBegin(html)).toBe(false);
+  });
+});
+
+describe('the page of the issue that Claude does', () => {
+  const page = (run: RunPageProps['run'], change: Partial<RunPageProps> = {}) =>
+    shown(
+      <RunPage
+        {...{ run, name: 'shop', environment: 'ready', told: undefined }}
+        {...{ onEnvironment: vi.fn(), onAct: vi.fn(), onLines: vi.fn(), onBack: vi.fn() }}
+        {...change}
+      />,
+    );
+  const held = (trouble: RunTrouble, change?: Partial<RunPageProps>) =>
+    page(runIn({ is: 'held', trouble }), change).text;
+
+  it('shows each step with its time, and can be stopped but not thrown away', () => {
+    const steps: RunStep[] = [
+      { what: 'packages', is: 'green', ms: 3_000 },
+      { what: 'before', name: 'lint', is: 'green', ms: 1_000 },
+      { what: 'test', is: 'green', ms: 70_000 },
+      { what: 'fails', is: 'green', ms: 4_000 },
+      { what: 'change', is: 'running', ms: 9_000 },
+      { what: 'after', name: 'lint', is: 'waiting' },
+    ];
+    const { text } = page(runIn({ is: 'at work' }, { steps, again: true }));
+    expect(text).toContain('Adesso: Claude scrive la modifica');
+    expect(text).toContain('Claude è al secondo');
+    expect(text).toContain(
+      'Pacchetti da npm 3 s Fatto lint, senza cambiare niente 1 s Verde Claude scrive il test 1 min e 10 s Fatto ' +
+        'Vedo il test fallire 4 s Fatto Claude scrive la modifica 9 s In corso lint, con la modifica Aspetta',
+    );
+    expect(text).toContain('Ferma');
+    expect(text).not.toContain('Butta il lavoro');
+  });
+
+  it('can only be waited for while it stops', () => {
+    const { text } = page(runIn({ is: 'stopping' }));
+    expect(text).toContain('La sto fermando…');
+    expect(text).not.toMatch(/Ferma |Riprendi|Butta/);
+  });
+
+  it('asks a question with no way to go on without an answer', () => {
+    const { text } = page(runIn({ is: 'question', question }));
+    expect(text).toMatch(
+      /Una domanda per te ASKED <b>now<\/b>.*FIRST \(consigliata\).*Manda la risposta/,
+    );
+    expect(text).not.toContain('Prepara le issue');
+    expect(text).toContain('Butta il lavoro…');
+  });
+
+  it.each<[RunTrouble, string, boolean]>([
+    [{ why: 'stopped' }, "L'hai fermata tu", true],
+    [{ why: 'interrupted' }, 'si è chiuso mentre lavorava', true],
+    [{ why: 'limit' }, 'riprendi più tardi', true],
+    [{ why: 'limit', until: AT }, 'dalle 14:32 del 31/12', true],
+    [{ why: 'github', failure: { kind: 'no network' } }, 'GitHub non si raggiunge', true],
+    [{ why: 'not green before', names: ['lint', 'test'] }, 'ogni modifica: lint, test.', true],
+    [{ why: 'protected', files: ['.github/a.yml'] }, 'toccare: .github/a.yml.', true],
+    [{ why: 'failed twice', of: 'checks red' }, 'un controllo non era verde', true],
+    [{ why: 'change too large' }, 'più di 10 file', false],
+    [{ why: 'gave up', gaveUp: { why: 'no test', words: 'WORDS <i>' } }, 'WORDS <i>', false],
+    [{ why: 'gave up', gaveUp: { why: 'larger', words: '' } }, 'come completa', false],
+    [{ why: 'gave up', gaveUp: { why: 'blocked', words: 'WORDS' } }, 'Quando hai sistemato', true],
+  ])('says why it stopped and what can be done: %o', (trouble, words, canResume) => {
+    const text = held(trouble);
+    expect(text).toContain(words);
+    expect(text.includes(' Riprendi ')).toBe(canResume);
+    expect(text).toContain('Butta il lavoro…');
+  });
+
+  it('leads to the sign-in, and offers to resume only when it is there', () => {
+    const before = held({ why: 'signed out' }, { environment: 'signed out' });
+    expect(before).toContain('Accedi a Claude');
+    expect(before).not.toMatch(/ Riprendi /);
+    expect(held({ why: 'signed out' })).toMatch(/ Riprendi /);
+  });
+
+  it('shows what changed, and the lines as text', () => {
+    const files: ChangedFile[] = [
+      { path: 'src/a.ts', is: 'changed', added: 2, removed: 1 },
+      { path: 'src/a.test.ts', is: 'new', added: 9, removed: 0 },
+      { path: 'logo\u202e.png', is: 'new' },
+      { path: 'link', is: 'deleted', odd: true, added: 0, removed: 1 },
+    ];
+    const { html, text } = page(runIn({ is: 'ready' }, { files }));
+    expect(text).toContain('Ho visto il test fallire senza la modifica');
+    expect(text).toContain('4 file cambiati src/a.ts +2 −1 Cambiato Vedi le righe');
+    expect(text).toContain('logo⟨U+202E⟩.png Nuovo Non è testo');
+    expect(text).toMatch(/link \+0 −1 Cancellato È un collegamento/);
+    expect(html).toContain('aria-label="Le righe di src/a.ts"');
+  });
+});

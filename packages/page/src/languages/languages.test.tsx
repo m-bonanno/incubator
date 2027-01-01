@@ -1,4 +1,11 @@
-import { LANGUAGES, type IdeaNow, type IdeaTrouble, type State } from '@monster-oven/core';
+import {
+  LANGUAGES,
+  type IdeaNow,
+  type IdeaTrouble,
+  type RunNow,
+  type RunState,
+  type State,
+} from '@monster-oven/core';
 import type { ComponentProps, ReactElement } from 'react';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { ChooseRepository } from '../choose-repository.tsx';
@@ -15,12 +22,15 @@ import {
   pull,
 } from '../fixtures/open.ts';
 import { allCreated, ideaIn, proposal, question } from '../fixtures/idea.ts';
+import { runIn } from '../fixtures/run.ts';
 import { shown } from '../fixtures/shown.tsx';
 import { IdeaList } from '../idea-list.tsx';
 import { IdeaPage } from '../idea-page.tsx';
 import { IssuePage } from '../issue-page.tsx';
 import { NewIdea } from '../new-idea.tsx';
 import { ProfileForm } from '../profile-form.tsx';
+import { RunPage } from '../run-page.tsx';
+import { StartPage } from '../start-page.tsx';
 import { Stopped } from '../stopped.tsx';
 import { TrialPage, type TrialPageProps } from '../trial-page.tsx';
 import { english, type Words } from './english.ts';
@@ -153,7 +163,8 @@ const factory = (told: Partial<State> | undefined, wide: boolean) => (
     onJournal={NOTHING}
     onNewIdea={NOTHING}
     onIdea={NOTHING}
-    issues={{ onRead: NOTHING, onMove: NOTHING, onTriage: NOTHING }}
+    onRun={NOTHING}
+    issues={{ onRead: NOTHING, onStart: NOTHING, onMove: NOTHING, onTriage: NOTHING }}
   />
 );
 const now = looked();
@@ -183,7 +194,8 @@ describe('every word of a page is of its language', () => {
             },
             wide,
           ),
-          factory({ repositories: some, unreadableNext: 'FILE' }, wide),
+          factory({ repositories: some, unreadableNext: 'FILE', unreadableRun: 'FILE' }, wide),
+          factory({ repositories: some, run: runIn({ is: 'at work' }) }, wide),
           factory({ repositories: [] }, wide),
           factory({ repositories: [], unreadable: 'FILE' }, wide),
           factory(undefined, wide),
@@ -329,6 +341,53 @@ describe('every word of a page is of its language', () => {
       page({ view: 'choice', told: { problem: { kind: 'no network' } } }),
       ...(['running', 'stopping', 'over'] as const).map((is) => page({ trial: { ...trial, is } })),
       page({ trial: { ...trial, is: 'over', trouble: { why: 'too large' } } }),
+    ];
+    const words = pages.flatMap(strangers).filter((word) => word !== word.toUpperCase());
+    expect(words).toEqual([]);
+  });
+
+  it('before an issue starts, and while Claude does it', () => {
+    const start = (change: Partial<ComponentProps<typeof StartPage>>) => (
+      <StartPage
+        issue={waiting(5, { title: 'TITLE', size: 'short' })}
+        {...{ name: 'NAME', checks: ['NAME'], isNext: true, whyNot: undefined }}
+        {...{ onBegin: NOTHING, onChecks: NOTHING, onEnvironment: NOTHING, onBack: NOTHING }}
+        environment="signed out"
+        {...change}
+      />
+    );
+    const run = (now: RunNow, more?: Partial<RunState>) => (
+      <RunPage
+        run={runIn(now, more)}
+        {...{ name: 'NAME', environment: 'signed out', told: undefined }}
+        {...{ onEnvironment: NOTHING, onAct: NOTHING, onLines: NOTHING, onBack: NOTHING }}
+      />
+    );
+    const is = 'running' as const;
+    const steps = [
+      ...(['copy', 'packages', 'test', 'fails', 'change'] as const).map((what) => ({ what, is })),
+      ...(['before', 'after'] as const).map((what) => ({ what, name: 'NAME', is })),
+    ] as const;
+    const files = [
+      { path: 'FILE', is: 'changed', added: 1, removed: 1 },
+      { path: 'FILE2', is: 'new', odd: true },
+    ] as const;
+    const held = { is: 'held' } as const;
+    const gaveUp = { why: 'blocked', words: 'TEXT' } as const;
+    const pages = [
+      start({}),
+      start({ isNext: false }),
+      start({ whyNot: 'no checks' }),
+      start({ whyNot: 'not ready' }),
+      run({ is: 'at work' }, { steps, files, again: true }),
+      run({ is: 'at work' }),
+      run({ is: 'waiting' }),
+      run({ is: 'stopping' }),
+      run({ is: 'ready' }, { files }),
+      run({ ...held, trouble: { why: 'signed out' } }),
+      run({ ...held, trouble: { why: 'gave up', gaveUp } }),
+      run({ ...held, trouble: { why: 'protected', files: ['FILE'] } }),
+      run({ ...held, trouble: { why: 'failed twice', of: 'test passes' } }),
     ];
     const words = pages.flatMap(strangers).filter((word) => word !== word.toUpperCase());
     expect(words).toEqual([]);

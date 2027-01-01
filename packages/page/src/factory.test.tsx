@@ -34,7 +34,8 @@ function factory(
       onJournal={vi.fn()}
       onNewIdea={vi.fn()}
       onIdea={vi.fn()}
-      issues={{ onRead: vi.fn(), onMove: vi.fn(), onTriage: vi.fn() }}
+      onRun={vi.fn()}
+      issues={{ onRead: vi.fn(), onStart: vi.fn(), onMove: vi.fn(), onTriage: vi.fn() }}
     />,
   );
   const [, list = ''] = /<ol[^>]*>(.*)<\/ol>/s.exec(html) ?? [];
@@ -239,10 +240,10 @@ describe('the issues that come next', () => {
   ];
   const state = { repositories: [shop, site], next: ORDER };
 
-  it('are first, with their place, and nothing is said to start', () => {
+  it('are first, with their place, and only the short one can start', () => {
     expect(station(factory(state), 'Issue')).toBe(
-      "Issue Quello che c'è da fare Prossime Per ora qui c'è solo il tuo ordine. Non parte niente: la Preparazione non c'è ancora. " +
-        'Breve Draw it Posto 1, site #3 Completa Fix <b>it</b> Posto 2, shop #25 Da valutare Add it shop #24',
+      "Issue Quello che c'è da fare Prossime Le brevi partono con il loro bottone, una alla volta. Le complete aspettano: la Preparazione non c'è ancora. " +
+        'Breve Draw it Posto 1, site #3 Inizia… Completa Fix <b>it</b> Posto 2, shop #25 Da valutare Add it shop #24',
     );
   });
 

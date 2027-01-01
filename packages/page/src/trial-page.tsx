@@ -53,7 +53,7 @@ export interface TrialPageProps {
 }
 
 /** The act of a view, what it was refused for, and the other way on. */
-function Acts({
+export function Acts({
   act,
   onAct,
   secondary = false,
@@ -179,16 +179,25 @@ const CHIPS: Readonly<
 export const stepName = ({ trial }: Words, { what, name }: TrialStep): string =>
   what === 'check' ? (name ?? '') : trial[what];
 
-function stepIs({ trial }: Words, { what, is }: TrialStep): string {
-  if (what !== 'check' && is === 'green') return trial.done;
-  if (what !== 'check' && is === 'red') return trial.failed;
+function stepIs({ trial }: Words, isCheck: boolean, is: TrialStep['is']): string {
+  if (!isCheck && is === 'green') return trial.done;
+  if (!isCheck && is === 'red') return trial.failed;
   return trial.is[is];
 }
 
-function OneStep({ step }: { readonly step: TrialStep }) {
+/** Of a trial, or of an issue at work. */
+export function OneStep({
+  name,
+  isCheck,
+  step: { is, ms, printed },
+}: {
+  readonly name: string;
+  readonly isCheck: boolean;
+  readonly step: Pick<TrialStep, 'is' | 'ms' | 'printed'>;
+}) {
   const words = useWords();
   const { trial: say } = words;
-  const { is, ms, printed } = step;
+  const how = stepIs(words, isCheck, is);
   const isBad = is === 'red' || is === 'too long' || is === 'unclear';
   return (
     <Surface border="all" color={2} radius="m" hPadding="m" vPadding="m" render={<li />}>
@@ -201,7 +210,7 @@ function OneStep({ step }: { readonly step: TrialStep }) {
           vAlign="safe center"
           wrap
         >
-          <Text weight="semibold">{stepName(words, step)}</Text>
+          <Text weight="semibold">{name}</Text>
           <Stack direction="row" columnGap="s" vAlign="safe center">
             {ms !== undefined && (
               <Text size="s" tone="muted">
@@ -211,10 +220,10 @@ function OneStep({ step }: { readonly step: TrialStep }) {
             {is === 'running' ? (
               <>
                 <Spinner size="s" aria-hidden />
-                <Text size="s">{stepIs(words, step)}</Text>
+                <Text size="s">{how}</Text>
               </>
             ) : (
-              <Chip variant={CHIPS[is]}>{stepIs(words, step)}</Chip>
+              <Chip variant={CHIPS[is]}>{how}</Chip>
             )}
           </Stack>
         </Stack>
@@ -236,7 +245,7 @@ function OneStep({ step }: { readonly step: TrialStep }) {
             </Disclosure.Panel>
           </Disclosure>
         )}
-        {printed === undefined && isBad && step.what === 'check' && (
+        {printed === undefined && isBad && isCheck && (
           <Text size="s" tone="muted" render={<p />}>
             {say.printedNothing}
           </Text>
@@ -269,7 +278,12 @@ function Run({
       </Text>
       <Stack rowGap="s" render={<ol />}>
         {steps.map((step) => (
-          <OneStep key={`${step.what} ${step.name ?? ''}`} step={step} />
+          <OneStep
+            key={`${step.what} ${step.name ?? ''}`}
+            name={stepName(words, step)}
+            isCheck={step.what === 'check'}
+            step={step}
+          />
         ))}
       </Stack>
       {is === 'running' && (

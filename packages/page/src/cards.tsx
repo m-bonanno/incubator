@@ -7,12 +7,13 @@ import { keyOf } from './next-order.ts';
 import { pullWords } from './open-words.ts';
 
 /** The window opens it in the person's own browser. */
-function Card({
+export function Card({
   of: { title, url },
   line,
   whole,
   above,
   below,
+  act,
   menu,
   place,
 }: {
@@ -21,6 +22,8 @@ function Card({
   readonly whole: boolean;
   readonly above?: ReactNode;
   readonly below?: string | undefined;
+  /** Under all the rest. */
+  readonly act?: ReactNode;
   /** What can be done with it, beside its title. */
   readonly menu?: ReactNode;
   /** By which the page finds it again. */
@@ -76,6 +79,11 @@ function Card({
           {below}
         </Text>
       )}
+      {Boolean(act) && (
+        <Stack direction="row" vPadding={['xs', 0]}>
+          {act}
+        </Stack>
+      )}
     </Stack>
   );
 }
@@ -99,6 +107,7 @@ export function IssueCard({
   readonly place?: string;
   readonly above?: ReactNode;
   readonly below?: string | undefined;
+  readonly act?: ReactNode;
   readonly menu: ReactNode;
 }) {
   const { of, repository } = card;

@@ -55,7 +55,7 @@ it('has each road out of it closed, but the one to Claude', async () => {
     names: false,
     github: false,
     claude: true,
-    itself: false,
+    itself: true,
     npmByTheDoor: false,
     githubByTheDoor: false,
     windowsByTheDoor: false,

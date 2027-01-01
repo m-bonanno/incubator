@@ -99,8 +99,9 @@ function Now({
         <Question
           key={now.question.id}
           question={now.question}
-          at={decided.length + 1}
-          onAct={onAct}
+          above={words.idea.question(decided.length + 1)}
+          onAnswer={(text) => onAct({ act: 'answer', question: now.question.id, text })}
+          onEnough={() => onAct({ act: 'enough', question: now.question.id })}
         />
       );
     case 'to read':

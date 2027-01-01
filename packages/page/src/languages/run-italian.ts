@@ -1,0 +1,146 @@
+import { formatsOf } from './formats.ts';
+import { ideaItalian } from './idea-italian.ts';
+import type { RunWords } from './run-english.ts';
+
+const { number, time, day } = formatsOf('it-IT', { day: 'numeric', month: 'numeric' });
+const closed = ideaItalian.environment;
+
+export const runItalian: RunWords = {
+  start: 'Inizia…',
+  startOf: (title) => `Inizia «${title}»`,
+  startSentence: (name) => `${name}. La fa Claude, su questo computer.`,
+  happens: 'Cosa succede',
+  before: (names) =>
+    `Prima faccio girare i controlli del repository senza cambiare niente: ${names}. Se uno non è verde, mi fermo lì.`,
+  test: "Claude scrive un test che chiede quello che dice l'issue, e io lo vedo fallire.",
+  change: 'Claude scrive la modifica, e io vedo passare il test e tutti i controlli.',
+  end: "Tu leggi cosa è cambiato. Su GitHub non va niente: quella parte non c'è ancora.",
+  uses: 'Usa il tuo piano Claude. Puoi fermarla in ogni momento.',
+  begin: 'Inizia',
+  toChecks: 'Vedi i suoi controlli',
+  gone: 'Questa issue non è più in «Prossime».',
+
+  reach: 'Che cosa può raggiungere Claude',
+  reachText:
+    'Una copia dei file di questo repository, in un ambiente chiuso, e il servizio di Claude. Non raggiunge GitHub, il resto di internet o il resto di questo computer.',
+  stays: 'Che cosa resta',
+  staysText:
+    'La copia con la modifica resta su questo computer finché non la butti. Su GitHub non cambia niente.',
+
+  open: 'Apri',
+  openOf: (title) => `Apri il lavoro su «${title}»`,
+  sentence: (name) => `${name}. Puoi uscire e tornare quando vuoi.`,
+  unreadable:
+    "Il lavoro in corso non si può leggere, quindi non parte nessuna issue. Ho lasciato il file dov'è: sistemalo o toglilo, poi chiudi e riapri Monster Oven.",
+
+  is: {
+    'at work': 'In corso',
+    stopping: 'La sto fermando…',
+    waiting: 'Aspetta il suo turno',
+    question: 'Una domanda per te',
+    held: 'Si è fermata',
+    ready: 'Pronta da leggere',
+  },
+  looks: 'Guardo cosa ha cambiato Claude.',
+  again: "Il primo tentativo non andava bene. Claude è al secondo, che è anche l'ultimo.",
+  waitsLong: "Claude è su un'idea. Questa issue va avanti da sola quando ha finito.",
+  readyText:
+    'Ho visto il test fallire senza la modifica, e il test e tutti i controlli passare con la modifica. Ora leggi cosa è cambiato.',
+  readyNext:
+    "Per ora resta qui: la pull request non c'è ancora. Per iniziare un'altra issue, butta questa.",
+
+  steps: 'I passi',
+  step: {
+    test: 'Claude scrive il test',
+    fails: 'Vedo il test fallire',
+    change: 'Claude scrive la modifica',
+  },
+  checkBefore: (name) => `${name}, senza cambiare niente`,
+  checkAfter: (name) => `${name}, con la modifica`,
+
+  files: (many) => (many === 1 ? '1 file cambiato' : `${number(many)} file cambiati`),
+  fileIs: { new: 'Nuovo', changed: 'Cambiato', deleted: 'Cancellato' },
+  odd: 'È un collegamento, oppure è diventato un programma o non lo è più.',
+  lines: 'Vedi le righe',
+  linesOf: (path) => `Le righe di ${path}`,
+  readingLines: 'Leggo le righe…',
+  notText: 'Non è testo: non ha righe da mostrare.',
+  tooMany: 'Le sue righe sono troppe per mostrarle qui.',
+
+  throwAway: 'Butta il lavoro…',
+  throwAwayTitle: 'Buttare questo lavoro?',
+  throwAwayText:
+    "Quello che ha fatto Claude si cancella da questo computer, e non si può recuperare. L'issue torna in «Da valutare». Su GitHub non cambia niente.",
+  throwAwayAct: 'Butta',
+  claudeSays: 'Con le parole di Claude:',
+
+  trouble: {
+    stopped: "L'hai fermata tu. Quello che era fatto è rimasto: riprendi quando vuoi.",
+    interrupted:
+      'Monster Oven si è chiuso mentre lavorava. Quello che era fatto è rimasto: riprendi quando vuoi.',
+    'signed out': "Claude ti chiede di rifare l'accesso. Quello che era fatto è rimasto.",
+    unreachable:
+      'Claude non si raggiunge. Controlla la connessione, poi riprendi: quello che era fatto è rimasto.',
+    'no model': 'Il tuo piano Claude non ha il modello che fa il lavoro, Sonnet.',
+    'no session':
+      'La sessione di Claude non si può riprendere. Riprendi: una nuova va avanti dai file così come sono.',
+    'too long':
+      'Claude non ha finito in tempo. Quello che era fatto è rimasto: riprendi per andare avanti.',
+    unexpected: 'Si è fermata, e Monster Oven non sa perché. Riprendi per riprovare.',
+    'no skill':
+      "Nell'ambiente chiuso manca la skill che guida il lavoro (execute-plan-tasks), quindi a Claude non ho chiesto niente.",
+    'not ready': 'Claude non è pronto su questo computer.',
+    'not written':
+      'Il diario non si è potuto scrivere, quindi non sono andato avanti. Riprendi per riprovare.',
+    'not filled': 'I file non si sono potuti mettere dove lavora Claude. Riprendi per riprovare.',
+    'not copied': "I file non si sono potuti mettere nell'ambiente chiuso. Riprendi per riprovare.",
+    'no packages':
+      'I pacchetti del repository non si sono potuti installare. Guarda cosa è stato stampato, poi riprendi per riprovare.',
+    'no branch': "Il ramo del suo profilo non c'è più su GitHub.",
+    'too large': 'Il repository è troppo grande per copiarlo qui.',
+    'no lockfile':
+      "Accanto al suo package.json non c'è un package-lock.json, quindi qui non si può provare.",
+    'other packages':
+      "Alcuni suoi pacchetti non vengono dall'indirizzo di npm. Per ora non li scarico, quindi qui non si può provare.",
+    'to confirm':
+      'Le regole di questo repository sono cambiate su GitHub. Riconfermale dalla prima pagina, poi riprendi.',
+    'not listed': 'Il suo repository non è più in Monster Oven. Aggiungilo di nuovo, poi riprendi.',
+    'change too large':
+      "La modifica è più grande di un'issue piccola: più di 10 file o di 400 righe. Leggila, poi buttala e rendi l'issue più piccola.",
+  },
+  limit:
+    'Il tuo piano Claude ha raggiunto il limite. Quello che era fatto è rimasto: riprendi più tardi.',
+  limitUntil: (until) =>
+    `Il tuo piano Claude ha raggiunto il limite. Quello che era fatto è rimasto: puoi riprendere dalle ${time(until)} del ${day(until)}.`,
+  notGreenBefore: (names) =>
+    `Non erano verdi già prima di ogni modifica: ${names}. Quindi a Claude non ho chiesto niente. Sistema il repository, poi riprendi.`,
+  protectedFiles: (files) =>
+    `Claude ha cambiato file che non deve toccare: ${files}. Questa modifica non la usa nessuno. Riprendi per farli rimettere a posto, oppure buttala.`,
+  failedTwice: {
+    'nothing changed': 'Claude ha detto due volte di avere finito, e non aveva cambiato niente.',
+    'not only tests':
+      "Claude doveva scrivere solo il test, e due volte ha cambiato anche dell'altro.",
+    'test passes':
+      'Due volte il test scritto da Claude era già verde senza la modifica, quindi non prova niente.',
+    'checks red':
+      'Due volte, con la modifica, un controllo non era verde. Qui sotto vedi quale, e cosa ha stampato.',
+  },
+  failedNext: 'Riprendi per altri due tentativi, oppure buttala.',
+  gaveUp: {
+    'no test':
+      'Claude dice che questa issue non può avere un test. Senza, non posso vedere che è fatta: buttala, e falla a mano.',
+    larger:
+      "Claude dice che questa non è un'issue piccola. Buttala, e mettila in «Prossime» come completa.",
+    blocked: 'Claude non è riuscito ad andare avanti. Quando hai sistemato, riprendi.',
+  },
+
+  environment: {
+    ...closed,
+    title: 'Prima di iniziare',
+    text: {
+      ...closed.text,
+      'no containers':
+        "Claude lavora in un ambiente chiuso, fatto con WSL, una parte di Windows. Qui manca o è vecchia. In un terminale esegui wsl --update, o wsl --install se non c'è. Poi ricontrolla. Su Linux per ora non parte nessun lavoro.",
+    },
+  },
+};

@@ -31,7 +31,8 @@ export async function openRealBox(): Promise<RealBox> {
 
   async function takeAllAway(): Promise<void> {
     for (const { session } of await box.list()) await box.forget(session);
-    for (const trial of await box.trials.left()) await box.trials.takeAway(trial);
+    for (const kind of [box.trials, box.issues])
+      for (const one of await kind.left()) await kind.takeAway(one);
     const volumes = await wslc('volume', 'list', '--format', 'json');
     for (const name of new Set(volumes.match(new RegExp(`${PREFIX}-[0-9a-z-]+`, 'g')))) {
       await wslc('volume', 'remove', name);

@@ -1,9 +1,18 @@
-import { isToConfirm, type IssueRef, type State } from '@monster-oven/core';
+import {
+  isSameIssue,
+  isToConfirm,
+  whyNotStart,
+  type IssueRef,
+  type NextIssue,
+  type State,
+} from '@monster-oven/core';
 import { useBreakpoints } from '@viraui/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AddRepository, ProfilePage, type One } from './add-repository.tsx';
 import {
   beginIdea,
+  beginRun,
+  changesOf,
   confirmChecks,
   issueToTriage,
   lookAtChecks,
@@ -16,6 +25,7 @@ import {
   stopChecks,
   toEnvironment,
   toIdea,
+  toRun,
   tryChecks,
   type Answer,
   type EnvironmentAct,
@@ -26,19 +36,23 @@ import type { Issue } from './issue-lists.tsx';
 import { IssueReader } from './issue-page.tsx';
 import { draftFor, NewIdea, type IdeaDraft } from './new-idea.tsx';
 import { readState } from './read-state.ts';
+import { RunReader } from './run-page.tsx';
 import { namesOf } from './shown-repositories.ts';
+import { StartPage } from './start-page.tsx';
 import { TrialReader } from './trial-page.tsx';
 import type { Problem } from './words.ts';
 
 const EVERY_MS = 2_000;
 
 type Shown =
-  | { readonly page: 'stations'; readonly back?: number | 'add' | 'idea' | IssueRef }
+  | { readonly page: 'stations'; readonly back?: number | 'add' | 'idea' | 'run' | IssueRef }
   | { readonly page: 'adding' }
   | { readonly page: 'profile'; readonly one: One }
   | { readonly page: 'checks'; readonly id: number; readonly from: Shown }
   | { readonly page: 'new idea' }
   | { readonly page: 'issue'; readonly issue: Issue }
+  | { readonly page: 'start'; readonly issue: NextIssue }
+  | { readonly page: 'run' }
   | { readonly page: 'idea'; readonly id: string };
 
 const emptyDraft = (): IdeaDraft => ({ id: crypto.randomUUID(), text: '' });
@@ -84,7 +98,7 @@ export function App({ first }: { readonly first: State | undefined }) {
   const onEnvironment = (act: EnvironmentAct) => {
     void toEnvironment(act).then(refresh);
   };
-  const toStations = (back: 'idea') => {
+  const toStations = (back: 'idea' | 'run') => {
     setShown({ page: 'stations', back });
   };
 
@@ -154,6 +168,55 @@ export function App({ first }: { readonly first: State | undefined }) {
           return undefined;
         }}
         onBack={leaveIssue}
+      />
+    );
+  }
+
+  const run = state?.run;
+  // The one that was just started too, whatever the page learns first.
+  const isRun =
+    shown.page === 'run' || (shown.page === 'start' && run && isSameIssue(run, shown.issue));
+  if (run && isRun) {
+    return (
+      <RunReader
+        key={run.id}
+        run={run}
+        name={namesOf(state.repositories).get(run.repository) ?? run.name}
+        environment={state.environment}
+        onEnvironment={onEnvironment}
+        onChanges={() => changesOf(run.id)}
+        onAct={(act) => done(toRun(run.id, act))}
+        onBack={() => {
+          toStations('run');
+        }}
+      />
+    );
+  }
+
+  if (shown.page === 'start' && state) {
+    const issue = state.next.find((one) => isSameIssue(one, shown.issue));
+    const { repository: id, size } = issue ?? shown.issue;
+    const repository = state.repositories.find((one) => one.id === id);
+    return (
+      <StartPage
+        issue={issue ?? shown.issue}
+        name={namesOf(state.repositories).get(id) ?? '?'}
+        checks={repository?.ownChecks ?? []}
+        isNext={issue !== undefined}
+        whyNot={whyNotStart({ ...state, size, repository })}
+        environment={state.environment}
+        onBegin={async () => {
+          const problem = await done(beginRun(shown.issue));
+          if (!problem) setShown({ page: 'run' });
+          return problem;
+        }}
+        onChecks={() => {
+          setShown({ page: 'checks', id, from: shown });
+        }}
+        onEnvironment={onEnvironment}
+        onBack={() => {
+          setShown({ page: 'stations', back: shown.issue });
+        }}
       />
     );
   }
@@ -238,8 +301,14 @@ export function App({ first }: { readonly first: State | undefined }) {
         onRead(issue) {
           setShown({ page: 'issue', issue });
         },
+        onStart(issue) {
+          setShown({ page: 'start', issue });
+        },
         onMove: (issue, after) => done(moveIssue(issue, after)),
         onTriage: (issue) => done(issueToTriage(issue)),
+      }}
+      onRun={() => {
+        setShown({ page: 'run' });
       }}
       onProfile={(repository) => {
         const { id, name } = repository;

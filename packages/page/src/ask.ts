@@ -1,4 +1,5 @@
 import type {
+  ChangedFile,
   Choices,
   Failure,
   IssueRef,
@@ -88,6 +89,19 @@ export const moveIssue = (issue: IssueRef, after: IssueRef | null) =>
 
 export const issueToTriage = (issue: IssueRef) =>
   ask<undefined>('/api/issue/to-triage', { ...refOf(issue) });
+
+export const beginRun = ({ repository, number }: IssueRef) =>
+  ask<undefined>('/api/run/begin', { repository, number });
+
+/** What the person does with the issue that Claude does. */
+export type RunAct =
+  | { readonly act: 'answer'; readonly question: string; readonly text: string }
+  | { readonly act: 'stop' | 'again' | 'throw-away' };
+export const toRun = (run: string, { act, ...what }: RunAct) =>
+  ask<undefined>(`/api/run/${act}`, { run, ...what });
+
+/** What it changed, with the lines. */
+export const changesOf = (run: string) => ask<readonly ChangedFile[]>('/api/run/changes', { run });
 
 export const setJournalAside = () => ask<undefined>('/api/journal/set-aside', {});
 

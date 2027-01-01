@@ -10,6 +10,7 @@ import { JournalNotice, type JournalAct } from './journal-notice.tsx';
 import { NoRepository } from './no-repository.tsx';
 import { useWords } from './languages/speak.tsx';
 import { notReading } from './open-words.ts';
+import { RunList } from './run-card.tsx';
 import { namesOf, shownOf } from './shown-repositories.ts';
 import { Sidebar, TopBar } from './sidebar.tsx';
 
@@ -20,7 +21,7 @@ export interface FactoryProps {
   /** Undefined is all of them. */
   readonly chosen: number | undefined;
   /** The control that opened the page before this one, which gets the focus back. */
-  readonly back?: number | 'add' | 'idea' | IssueRef | undefined;
+  readonly back?: number | 'add' | 'idea' | 'run' | IssueRef | undefined;
   readonly onChoose: (id: number | undefined) => void;
   readonly onAdd: () => void;
   readonly onProfile: (repository: RepositoryState) => void;
@@ -29,6 +30,7 @@ export interface FactoryProps {
   readonly onNewIdea: () => void;
   readonly onIdea: (idea: string) => void;
   readonly issues: IssueActs;
+  readonly onRun: () => void;
   /** Whether the journal can be used now. */
   readonly onJournal: (act: JournalAct) => Promise<boolean>;
 }
@@ -63,7 +65,7 @@ function Notices({
 /** What is not known is not claimed: then nothing is said to be empty, or not to be there. */
 export function Factory(props: FactoryProps) {
   const { state, wide, back, onChoose, onAdd, onProfile, onChecks, onRemove, onJournal } = props;
-  const { page, idea } = useWords();
+  const { page, idea, run: say } = useWords();
   const add = useRef<HTMLButtonElement>(null);
   const [gone, setGone] = useState(0);
   // The control that was pressed can go away. After a repository is taken off its menu is gone, and with the last one the button that adds is
@@ -82,6 +84,16 @@ export function Factory(props: FactoryProps) {
   const ideas = state?.ideas.filter(
     ({ repository }) => ids.has(repository) || !names.has(repository),
   );
+  const run = state?.run;
+  const isRunHere = run && (ids.has(run.repository) || !names.has(run.repository));
+  const running = isRunHere
+    ? {
+        run,
+        name: names.get(run.repository) ?? run.name,
+        focused: back === 'run',
+        onOpen: props.onRun,
+      }
+    : undefined;
   const addProps = { add, addFocused: back === 'add', onAdd };
 
   const Bar = wide ? Sidebar : TopBar;
@@ -122,7 +134,16 @@ export function Factory(props: FactoryProps) {
             </Text>
           </Stack>
         )}
+        {state?.unreadableRun !== undefined && (
+          <Stack rowGap="s">
+            <Text render={<p />}>{say.unreadable}</Text>
+            <Text size="s" tone="muted" render={<p />}>
+              {page.fileIs(state.unreadableRun)}
+            </Text>
+          </Stack>
+        )}
         {known && !one && <NoRepository wide={wide} {...addProps} />}
+        {!one && running && <RunList {...running} />}
         {!one && <IdeaList ideas={ideas ?? []} names={onCards} onOpen={props.onIdea} />}
         {known && one && (
           <>
@@ -155,6 +176,7 @@ export function Factory(props: FactoryProps) {
               repositories={shown.repositories}
               names={onCards}
               wide={wide}
+              running={running}
               waiting={{
                 ...props.issues,
                 order: state,

@@ -1,0 +1,154 @@
+import type { GaveUp, Missed, RunNow, RunStep, RunTrouble } from '@monster-oven/core';
+import { formatsOf } from './formats.ts';
+import { ideaEnglish } from './idea-english.ts';
+
+type Each<T extends string> = Readonly<Record<T, string>>;
+type Said = Exclude<
+  RunTrouble['why'],
+  'limit' | 'github' | 'not green before' | 'gave up' | 'protected' | 'failed twice'
+>;
+
+const { number, time, day } = formatsOf('en-GB', { day: 'numeric', month: 'short' });
+const closed = ideaEnglish.environment;
+
+/** The words of an issue that Claude does, from the button that starts it. */
+export const runEnglish = {
+  start: 'Start…',
+  startOf: (title: string) => `Start “${title}”`,
+  startSentence: (name: string) => `${name}. Claude does it on this computer.`,
+  happens: 'What happens',
+  before: (names: string) =>
+    `First I run the checks of the repository with nothing changed: ${names}. If one is not green, it stops there.`,
+  test: 'Claude writes a test that asks for what the issue says, and I see it fail.',
+  change: 'Claude writes the change, and I see the test and all the checks pass.',
+  end: 'You read what changed. Nothing goes to GitHub: that part is not there yet.',
+  uses: 'It uses your Claude plan. You can stop it at any time.',
+  begin: 'Start',
+  toChecks: 'See its checks',
+  gone: 'This issue is no longer in “Next”.',
+
+  reach: 'What Claude can reach',
+  reachText:
+    'A copy of the files of this repository, in a closed environment, and Claude’s own service. It cannot reach GitHub, the rest of the internet or the rest of this computer.',
+  stays: 'What stays',
+  staysText:
+    'The copy with the change stays on this computer until you throw it away. On GitHub nothing changes.',
+
+  open: 'Open',
+  openOf: (title: string) => `Open the work on “${title}”`,
+  sentence: (name: string) => `${name}. You can leave, and come back when you want.`,
+  unreadable:
+    'The work under way cannot be read, so no issue starts. I left the file where it is: put it right or remove it, then close and reopen Monster Oven.',
+
+  is: {
+    'at work': 'Under way',
+    stopping: 'I am stopping it…',
+    waiting: 'Waiting for its turn',
+    question: 'A question for you',
+    held: 'It has stopped',
+    ready: 'Ready to read',
+  } satisfies Each<RunNow['is']>,
+  looks: 'I am looking at what Claude changed.',
+  again: 'The first try was not good. Claude is at the second, which is the last.',
+  waitsLong: 'Claude is on an idea. This goes on by itself when that one is done.',
+  readyText:
+    'I saw the test fail without the change, and the test and all the checks pass with it. Now read what changed.',
+  readyNext:
+    'For now it stays here: the pull request is not there yet. To start another issue, throw this one away.',
+
+  steps: 'The steps',
+  step: {
+    test: 'Claude writes the test',
+    fails: 'I see the test fail',
+    change: 'Claude writes the change',
+  } satisfies Each<Exclude<RunStep['what'], 'copy' | 'packages' | 'before' | 'after'>>,
+  checkBefore: (name: string) => `${name}, with nothing changed`,
+  checkAfter: (name: string) => `${name}, with the change`,
+
+  files: (many: number) => `${number(many)} ${many === 1 ? 'file' : 'files'} changed`,
+  fileIs: { new: 'New', changed: 'Changed', deleted: 'Deleted' },
+  odd: 'It is a link, or it became a program or is one no more.',
+  lines: 'See the lines',
+  linesOf: (path: string) => `The lines of ${path}`,
+  readingLines: 'Reading the lines…',
+  notText: 'It is not text: it has no lines to show.',
+  tooMany: 'Its lines are too many to be shown here.',
+
+  throwAway: 'Throw the work away…',
+  throwAwayTitle: 'Throw this work away?',
+  throwAwayText:
+    'What Claude did is deleted from this computer, and cannot be brought back. The issue goes back to “To triage”. On GitHub nothing changes.',
+  throwAwayAct: 'Throw away',
+  claudeSays: 'In Claude’s words:',
+
+  /** Why it stopped, and what the person can do. */
+  trouble: {
+    stopped: 'You stopped it. What was done is kept: resume when you want.',
+    interrupted:
+      'Monster Oven was closed while it was at work. What was done is kept: resume when you want.',
+    'signed out': 'Claude needs you to sign in again. What was done is kept.',
+    unreachable:
+      'Claude could not be reached. Check the connection, then resume: what was done is kept.',
+    'no model': 'Your Claude plan does not have the model that does the work, Sonnet.',
+    'no session':
+      'Claude’s session could not be taken up again. Resume: a new one goes on from the files as they are.',
+    'too long': 'Claude did not finish in time. What was done is kept: resume to go on.',
+    unexpected: 'It stopped, and Monster Oven does not know why. Resume to try again.',
+    'no skill':
+      'The closed environment does not have the skill that leads the work (execute-plan-tasks), so nothing was asked of Claude.',
+    'not ready': 'Claude is not ready on this computer.',
+    'not written':
+      'The journal could not be written, so nothing more was done. Resume to try again.',
+    'not filled': 'The files could not be put where Claude works. Resume to try again.',
+    'not copied': 'The files could not be put in the closed environment. Resume to try again.',
+    'no packages':
+      'The packages of the repository could not be installed. See what was printed, then resume to try again.',
+    'no branch': 'The branch of its profile is no longer on GitHub.',
+    'too large': 'The repository is too large to be copied here.',
+    'no lockfile':
+      'There is no package-lock.json beside its package.json, so it cannot be tried here.',
+    'other packages':
+      'Some of its packages do not come from npm’s own address. For now I do not download them, so it cannot be tried here.',
+    'to confirm':
+      'The rules of this repository have changed on GitHub. Confirm them again on the first page, then resume.',
+    'not listed': 'Its repository is no longer in Monster Oven. Add it again, then resume.',
+    'change too large':
+      'The change is larger than a small issue: more than 10 files or 400 lines. Read it, then throw it away and make the issue smaller.',
+  } satisfies Each<Said>,
+  limit: 'Your Claude plan has reached its limit. What was done is kept: resume later.',
+  limitUntil: (until: number) =>
+    `Your Claude plan has reached its limit. What was done is kept: you can resume from ${time(until)} of ${day(until)}.`,
+  notGreenBefore: (names: string) =>
+    `Not green before any change: ${names}. So nothing was asked of Claude. Put it right in the repository, then resume.`,
+  protectedFiles: (files: string) =>
+    `Claude changed files that it must not touch: ${files}. Nobody uses this change. Resume to have them put right, or throw it away.`,
+  failedTwice: {
+    'nothing changed': 'Claude said that it had finished, twice, and had changed nothing.',
+    'not only tests': 'Claude was to write only the test, and twice it changed something else.',
+    'test passes':
+      'Twice the test that Claude wrote was already green without the change, so it proves nothing.',
+    'checks red':
+      'Twice, with the change, a check was not green. See below which one and what it printed.',
+  } satisfies Each<Missed>,
+  failedNext: 'Resume for two more tries, or throw it away.',
+  gaveUp: {
+    'no test':
+      'Claude says that this issue cannot have a test. Without one I cannot see that it is done: throw it away, and do it by hand.',
+    larger:
+      'Claude says that this is not a small issue. Throw it away, and put it in “Next” as a full one.',
+    blocked: 'Claude could not go on. When you have put it right, resume.',
+  } satisfies Each<GaveUp['why']>,
+
+  /** What is missing before Claude can begin. */
+  environment: {
+    ...closed,
+    title: 'Before you start',
+    text: {
+      ...closed.text,
+      'no containers':
+        'Claude works in a closed environment, made with WSL, a part of Windows. Here it is missing or too old. In a terminal run wsl --update, or wsl --install if it is not there. Then check again. On Linux no work starts for now.',
+    },
+  },
+};
+
+export type RunWords = typeof runEnglish;
