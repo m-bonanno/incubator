@@ -745,9 +745,13 @@ export async function createRuns(options: {
     async stop({ run: id }) {
       const run = asked(id);
       if (run.stopped) return;
-      if (run.out?.opened) throw new Refusal('moved on');
       try {
-        await inTurn(() => change(run, { ...notSent(run), stopped: 'leaving' }));
+        await inTurn(() => {
+          // A yes, or its pull request, can have come before its turn.
+          const now = asked(id);
+          if (now.out?.opened) throw new Refusal('moved on');
+          return change(now, { ...notSent(now), stopped: 'leaving' });
+        });
       } finally {
         // It ends also when the disk refuses it: then it is a pause.
         waiting = waiting.filter((one) => one !== id);

@@ -171,6 +171,23 @@ describe('what is private', () => {
     await until('opened');
     expect(remote.pulls).toHaveLength(1);
   });
+
+  it('is asked again when it is not what the person was shown', async () => {
+    await expect(send()).rejects.toThrow('private');
+    await opened.close();
+    const { runs } = JSON.parse(readFileSync(join(dataDir, 'run.json'), 'utf8')) as {
+      runs: [KeptRun];
+    };
+    kept({ ...runs[0], pull: { ...PULL, body: 'As gino and pina asked.' } });
+    own = ['gino', 'pina'];
+    await open();
+    await expect(send(true)).rejects.toThrow('private');
+    const both = ['gino', 'pina'].map((text) => ({ kind: 'computer', text }));
+    expect(run()?.out?.found).toEqual([{ where: 'text', found: both }]);
+    expect(Object.keys(remote.refs)).toEqual(['main']);
+    await send(true);
+    await until('opened');
+  });
 });
 
 describe('a change that does not go out', () => {
@@ -264,6 +281,30 @@ describe('a change that does not go out', () => {
     await send();
     await until('opened');
     expect(remote.pulls).toHaveLength(1);
+  });
+});
+
+describe('a stop that is pressed while the yes waits for its turn', () => {
+  it('leaves nothing of the yes', async () => {
+    const answer = Promise.withResolvers<never>();
+    vi.spyOn(opened.next, 'toStart').mockReturnValue(answer.promise);
+    await opened.sessions.look();
+    const other = opened.runs.begin({ repository: 7, number: 99 }).catch(() => undefined);
+    await waitFor(() => {
+      expect(opened.next.toStart).toHaveBeenCalled();
+    });
+    const sending = send();
+    await waitFor(() => {
+      expect(made.box.issues.outgoing).toHaveBeenCalled();
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const stopping = opened.runs.stop({ run: RUN });
+    answer.reject(new Error('made up'));
+    await Promise.all([other, sending, stopping]);
+    expect(run()?.now).toEqual({ is: 'stopped' });
+    expect(readFileSync(join(dataDir, 'run.json'), 'utf8')).not.toContain('"yes"');
+    await opened.runs.throwAway({ run: RUN });
+    expect(run()).toBeUndefined();
   });
 });
 

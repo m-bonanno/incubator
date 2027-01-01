@@ -21,7 +21,7 @@ GitHub's archive, from which the copy came, can leave files out and write in oth
 
 ### What is private
 
-The title, the text, the name of the branch, the names of the new files and the lines that are new are searched, with the search of the ideas. What was there already is not: it is public, or not ours to say. If something is found nothing leaves. The page shows it, with its place, and the person can say that it is not private.
+The title, the text, the name of the branch, the names of the new files and the lines that are new are searched, with the search of the ideas. What was there already is not: it is public, or not ours to say. If something is found nothing leaves. The page shows it, with its place, and the person can say that it is not private. That is a yes to what they were shown: if the next look finds something else, they are asked again.
 
 ### The three acts
 

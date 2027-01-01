@@ -57,6 +57,12 @@ const LOOK_EVERY_MS = 100;
 /** A list of GitHub's that was being read while the pull request was opened can lack it. */
 const READ_MS = 120_000;
 
+/** One for each thing that was found, with its place. */
+const namesOf = (all: readonly PrivateIn[]) =>
+  all.flatMap(({ where, path, found }) =>
+    found.map(({ kind, text }) => JSON.stringify([where, path, kind, text])),
+  );
+
 /** What a run keeps of its going out when the person stops it: it can be taken up again. */
 export const notSent = ({ out }: KeptRun) => (out ? { out: without(out, 'yes') } : {});
 
@@ -263,7 +269,9 @@ export function createRunSending(options: {
             await runs.change(run, { trouble: weighed.trouble });
             return;
           }
-          const isToAsk = weighed.found.length > 0 && !notPrivate;
+          const wasShown = new Set(namesOf(run.out?.found ?? []));
+          const isAnswered = notPrivate && namesOf(weighed.found).every((one) => wasShown.has(one));
+          const isToAsk = weighed.found.length > 0 && !isAnswered;
           if (!isToAsk) {
             const steps = runs.stepsOf(id);
             const before = steps.filter(({ what }) => !SEND_STEPS.some((one) => one === what));
