@@ -1,25 +1,47 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
+/** Those that npm reads, the first one before the other. */
+const LISTS = ['npm-shrinkwrap.json', 'package-lock.json'];
 const NPM = 'https://registry.npmjs.org/';
-/** Where a package comes from: in the oldest files, for a git one, it is in the place of the version. */
-const PLACES = new Set(['resolved', 'version']);
+const VERSION = /^(?:npm:.+@)?\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/;
 
-const isNear = (place: string) =>
-  place.startsWith(NPM) || /^(?:file|npm):/.test(place) || !/^[a-z+]+:/i.test(place);
+interface Entry {
+  readonly version?: unknown;
+  readonly resolved?: unknown;
+  readonly link?: unknown;
+  readonly packages?: unknown;
+  readonly dependencies?: unknown;
+}
+
+const isEntry = (value: unknown): value is Entry => typeof value === 'object' && value !== null;
+const entriesOf = (value: unknown) => (isEntry(value) ? Object.values(value).filter(isEntry) : []);
+
+/** Of npm's own address, or in the repository. Without one, npm asks its own address. */
+const isKnown = (place: unknown) =>
+  place === undefined ||
+  (typeof place === 'string' && (place.startsWith(NPM) || place.startsWith('file:')));
+
+/** In the oldest files a package is inside another, and its address can be in place of its version. */
+const isOldKnown = ({ version, resolved, dependencies }: Entry): boolean =>
+  (isKnown(version) || (typeof version === 'string' && VERSION.test(version))) &&
+  isKnown(resolved) &&
+  entriesOf(dependencies).every(isOldKnown);
 
 /** Whether each package comes from npm's own address, or is in the repository already. */
 export function isAllFromNpm(lock: unknown): boolean {
-  if (typeof lock !== 'object' || lock === null) return true;
-  return Object.entries(lock).every(([name, value]) =>
-    typeof value === 'string' ? !PLACES.has(name) || isNear(value) : isAllFromNpm(value),
+  if (!isEntry(lock)) return true;
+  return (
+    // That of a link is a folder, whatever it looks like.
+    entriesOf(lock.packages).every(({ resolved, link }) => link === true || isKnown(resolved)) &&
+    entriesOf(lock.dependencies).every(isOldKnown)
   );
 }
 
-/** One that cannot be read says nothing of addresses: npm refuses it, and tells what is wrong. */
+/** One that cannot be read says nothing of addresses: npm tells what is wrong. */
 export function isToAsk(text: string): boolean {
   let lock: unknown;
   try {
-    lock = JSON.parse(text);
+    lock = JSON.parse(text.replace(/^\uFEFF/, ''));
   } catch {
     return true;
   }
@@ -27,5 +49,6 @@ export function isToAsk(text: string): boolean {
 }
 
 if (import.meta.main) {
-  process.exitCode = isToAsk(readFileSync('package-lock.json', 'utf8')) ? 0 : 1;
+  const there = LISTS.filter((name) => existsSync(name));
+  process.exitCode = there.every((name) => isToAsk(readFileSync(name, 'utf8'))) ? 0 : 1;
 }

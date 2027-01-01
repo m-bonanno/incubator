@@ -19,7 +19,7 @@ Before a session changes the code of a repository, Monster Oven has to know that
 
 - **No container gets a credential, a folder of Windows or the variables of the program.** The files come from the engine, as for a session. There is no git history in them.
 - **Each container has 4 GB of memory and 2 processors**, so that a trial does not stop the computer. One trial runs at a time.
-- **The address of each package is read before anything is asked for.** When one does not come from npm, nothing is downloaded, and the page says so. A list that cannot be read is left to npm, which says what is wrong with it. npm's own option, and not the file of the repository, says where to ask and that no script runs.
+- **The address of each package is read before anything is asked for.** When one does not come from npm, nothing is downloaded, and the page says so. A list that cannot be read is left to npm, which says what is wrong with it. npm is given where to ask, that no script runs, and that nothing comes from git or from another address. Of the repository's own `.npmrc` it follows three settings there, without which an honest list can look wrong: `legacy-peer-deps`, `install-links` and `install-strategy`. The checks have the whole file.
 - **All the checks run, also when one is red**: the owner sees them all at once. When the packages did not come, none runs.
 
 ### Which checks
