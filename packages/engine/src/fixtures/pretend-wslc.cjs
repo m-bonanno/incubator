@@ -2,6 +2,7 @@
 // file `run.js` of the folder it is started in, which the test has made to call this one.
 const {
   appendFileSync,
+  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -82,7 +83,7 @@ function answer(folder) {
 
   const [mounted] = valuesOf(args, '-v').slice(-1);
   if (args.some((arg) => arg.startsWith('monster-oven.trial='))) {
-    trial({ args, says, containers, volume: join(volumes, mounted.split(':')[0]) });
+    trial({ args, says, containers, volumes });
     return;
   }
   if (args.at(-1) === 'sign-in') {
@@ -109,29 +110,45 @@ function answer(folder) {
 /**
  * One container of a trial, taken away as it ends. `says.trial` has, by the name of a step, its
  * `code`, what it `prints`, `waits` for one that has no end, or `silent` for one that ends with
- * no word. `says.trialMs` is how long each takes.
+ * no word. `says.trialMs` is how long each takes. Of an issue the volume holds the content that
+ * was put there, and `says.red` the checks that are red for it.
  */
-function trial({ args, says, containers, volume }) {
+function trial({ args, says, containers, volumes }) {
   const [name] = valuesOf(args, '--name');
-  const step = args.includes('/opt/monster-oven/copy.sh') ? 'copy' : args.at(-1);
-  const { code = 0, prints = '', waits = false, silent = false } = says.trial?.[step] ?? {};
+  const [volume, mine] = valuesOf(args, '-v').map((one) => join(volumes, one.split(':')[0]));
+  const ours = args.indexOf('/opt/monster-oven/copies.ts');
+  const isCopy = args.includes('/opt/monster-oven/copy.sh');
+  const step = isCopy ? 'copy' : ours === -1 ? args.at(-1) : args[ours + 1];
+  const content = existsSync(volume) ? readFileSync(volume, 'utf8') : '';
+  const said = says.trial?.[step] ?? {};
+  const isRed = ours === -1 && says.red?.[content]?.includes(step);
+  const { code = isRed ? 1 : 0, waits = false, silent = false } = said;
+  const prints = step === 'read' && ours !== -1 ? changeIn(mine) : (said.prints ?? '');
   writeFileSync(join(containers, name), valuesOf(args, '-l').join(','));
-  writeFileSync(volume, '');
+  writeFileSync(volume, step === 'put' && ours !== -1 ? args.at(-1) : content);
   const end = (exit, word) => {
     rmSync(join(containers, name), { force: true });
     process.stdout.write(prints, () => {
       process.stderr.write(word, () => process.exit(exit));
     });
   };
+  if (step === 'hand' && ours !== -1) writeFileSync(mine, String(readFileSync(0).length));
   if (step === 'copy') {
     readFileSync(0);
     setTimeout(() => end(code, ''), says.trialMs ?? 0);
     return;
   }
-  // As the real one: with nobody at the other end it ends, with no word.
-  process.stdin.on('end', () => end(1, '')).resume();
+  // As the real one: with nobody at the other end it ends, with no word. What the program itself
+  // does goes on to its end.
+  if (ours === -1) process.stdin.on('end', () => end(1, '')).resume();
   const word = silent ? '' : `ended ${String(code)}\n`;
   if (!waits) setTimeout(() => end(0, word), says.trialMs ?? 0);
+}
+
+/** What a made-up Claude has left in the volume of its session: `{ said, change }`. */
+function changeIn(volume) {
+  const { change } = JSON.parse(readFileSync(volume, 'utf8'));
+  return JSON.stringify(change ?? { tree: '0'.repeat(40), files: [] });
 }
 
 module.exports = { prepare, answer };

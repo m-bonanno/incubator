@@ -1,4 +1,10 @@
-import { isToConfirm, type IssueRef, type RepositoryState, type State } from '@monster-oven/core';
+import {
+  isToConfirm,
+  type IssueRef,
+  type RepositoryState,
+  type RunState,
+  type State,
+} from '@monster-oven/core';
 import { Stack, Text } from '@viraui/react';
 import { useEffect, useRef, useState } from 'react';
 import { RulesHeld } from './changed-rules.tsx';
@@ -10,6 +16,7 @@ import { JournalNotice, type JournalAct } from './journal-notice.tsx';
 import { NoRepository } from './no-repository.tsx';
 import { useWords } from './languages/speak.tsx';
 import { notReading } from './open-words.ts';
+import { RunList } from './run-card.tsx';
 import { namesOf, shownOf } from './shown-repositories.ts';
 import { Sidebar, TopBar } from './sidebar.tsx';
 import { TrialNotice } from './trial-notice.tsx';
@@ -24,7 +31,8 @@ export interface FactoryProps {
    * The control that opened the page before this one, which gets the focus back. After a repository
    * was added it is its title: that is what is new.
    */
-  readonly back?: number | 'add' | 'added' | 'idea' | 'trial' | IssueRef | undefined;
+  readonly back?:
+    number | 'add' | 'added' | 'idea' | 'trial' | IssueRef | { readonly run: IssueRef } | undefined;
   /** When the last trial began whose end the person has seen. */
   readonly trialSeen?: number | undefined;
   readonly onChoose: (id: number | undefined) => void;
@@ -36,6 +44,7 @@ export interface FactoryProps {
   readonly onNewIdea: () => void;
   readonly onIdea: (idea: string) => void;
   readonly issues: IssueActs;
+  readonly onRun: (issue: IssueRef) => void;
   /** Whether the journal can be used now. */
   readonly onJournal: (act: JournalAct) => Promise<boolean>;
 }
@@ -70,7 +79,7 @@ function Notices({
 /** What is not known is not claimed: then nothing is said to be empty, or not to be there. */
 export function Factory(props: FactoryProps) {
   const { state, wide, back, onChoose, onAdd, onProfile, onChecks, onRemove, onJournal } = props;
-  const { page, idea } = useWords();
+  const { page, idea, run: say } = useWords();
   const add = useRef<HTMLButtonElement>(null);
   const [gone, setGone] = useState(0);
   // The control that was pressed can go away. After a repository is taken off its menu is gone, and with the last one the button that adds is
@@ -89,6 +98,17 @@ export function Factory(props: FactoryProps) {
   const ideas = state?.ideas.filter(
     ({ repository }) => ids.has(repository) || !names.has(repository),
   );
+  const runs = (state?.runs ?? []).filter(
+    ({ repository }) => ids.has(repository) || !names.has(repository),
+  );
+  const ofIssue = typeof back === 'object' ? back : undefined;
+  const running = {
+    runs,
+    isKnown: state?.unreadableRun === undefined,
+    repositoryOf: (run: RunState) => names.get(run.repository) ?? run.name,
+    focused: ofIssue && 'run' in ofIssue ? ofIssue.run : undefined,
+    onOpen: props.onRun,
+  };
   const { trial } = state ?? {};
   const tried = trial && (trial.is !== 'over' || trial.at !== props.trialSeen) ? trial : undefined;
   const addProps = { add, addFocused: back === 'add', onAdd };
@@ -131,7 +151,16 @@ export function Factory(props: FactoryProps) {
             </Text>
           </Stack>
         )}
+        {state?.unreadableRun !== undefined && (
+          <Stack rowGap="s">
+            <Text render={<p />}>{say.unreadable}</Text>
+            <Text size="s" tone="muted" render={<p />}>
+              {page.fileIs(state.unreadableRun)}
+            </Text>
+          </Stack>
+        )}
         {known && !one && <NoRepository wide={wide} {...addProps} />}
+        {!one && runs.length > 0 && <RunList {...running} />}
         {!one && <IdeaList ideas={ideas ?? []} names={onCards} onOpen={props.onIdea} />}
         {known && one && (
           <>
@@ -178,10 +207,11 @@ export function Factory(props: FactoryProps) {
               repositories={shown.repositories}
               names={onCards}
               wide={wide}
+              running={running}
               waiting={{
                 ...props.issues,
                 order: state,
-                focused: typeof back === 'object' ? back : undefined,
+                focused: ofIssue && !('run' in ofIssue) ? ofIssue : undefined,
               }}
             />
           </>

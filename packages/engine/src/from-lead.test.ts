@@ -51,3 +51,12 @@ it.each([
 ])('drops what cannot be said: %.40s', (line) => {
   expect(heard(`${line}\n{"is":"ready"}\n`)).toEqual([{ is: 'ready' }]);
 });
+
+it('hears why Claude gives an issue up, with few words', () => {
+  const said = { is: 'gave up', gaveUp: { why: 'no test', words: 'Made up' } };
+  const long = { ...said, gaveUp: { ...said.gaveUp, words: 'x'.repeat(10_000) } };
+  const other = { ...said, gaveUp: { ...said.gaveUp, why: 'made up' } };
+  expect(heard([said, long, other].map((one) => `${JSON.stringify(one)}\n`).join(''))).toEqual([
+    said,
+  ]);
+});

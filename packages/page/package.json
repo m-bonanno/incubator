@@ -15,6 +15,7 @@
     "@viraui/foundation": "^2026.21.2",
     "@viraui/react": "^2026.21.2",
     "lucide-react": "^1.98.0",
+    "marked": "^18.4.5",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

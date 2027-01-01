@@ -26,6 +26,7 @@ import { CREATE_ISSUE, failureOf, newestIssues, type Issue, type ToCreate } from
 import type { Journal } from './journal.ts';
 import { Refusal, type Repositories } from './repositories.ts';
 import type { Sessions, Turned } from './sessions.ts';
+import { without } from './without.ts';
 
 /** What the act that creates an issue asks of the ideas, which are made after it. */
 export interface Drafts {
@@ -131,13 +132,6 @@ const fingerprint = ({ title, body, after }: IdeaIssue) =>
     .update(JSON.stringify([title, body, after]))
     .digest('hex');
 
-const without = <K extends keyof KeptIdea>(
-  idea: KeptIdea,
-  ...names: readonly K[]
-): Omit<KeptIdea, K> =>
-  Object.fromEntries(
-    Object.entries(idea).filter(([name]) => !(names as readonly string[]).includes(name)),
-  ) as unknown as Omit<KeptIdea, K>;
 /** With nothing that the page waits for. */
 const bare = (idea: KeptIdea) =>
   without(idea, 'question', 'proposal', 'change', 'unsent', 'owed', 'trouble');

@@ -5,6 +5,7 @@ import type { IdeaState, NewIdea } from './idea.ts';
 import type { JournalState } from './journal.ts';
 import type { IssueRef, NextIssue, OpenIssue } from './next.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
+import type { RunState, WhyNotStart } from './run.ts';
 import type { Closed } from './session.ts';
 import type { CutTrial, Trial } from './trial.ts';
 import type { WaitsFor } from './waits.ts';
@@ -78,6 +79,10 @@ export interface State {
   readonly trial?: Trial;
   /** The one that ran when the program ended, until another begins. */
   readonly cutTrial?: CutTrial;
+  /** The issues that Claude does, from their start until the person throws them away. */
+  readonly runs: readonly RunState[];
+  /** The path of their file, when it cannot be read. */
+  readonly unreadableRun?: string;
 }
 
 /** What GitHub says of a repository now, to be confirmed as it was seen. */
@@ -103,16 +108,17 @@ export interface Looked {
 
 /** Why the engine did not do what it was asked. */
 export type Refused =
-  | 'not listed'
+  | WhyNotStart
+  /** The text of the issue is no longer the one that was read: it went back to triage. */
+  | 'text changed'
   | 'look again'
   | 'unreadable'
   | 'not written'
-  /** The rules of its repository are to confirm again. */
-  | 'to confirm'
-  | 'no journal'
-  | 'not ready'
-  /** The idea is no longer where the page showed it. */
+
+  /** The idea, or the work, is no longer where the page showed it. */
   | 'moved on'
+  /** What was done for the issue before is still there: the person says where it starts from. */
+  | 'has work'
   | 'private'
   | 'not saved'
   /** The issue was closed, or is not there any more. */
@@ -125,9 +131,6 @@ export type Refused =
   | 'unreadable next'
   /** No container can be started on this computer now. */
   | 'no environment'
-  /** The checks of a repository are being tried already. */
-  | 'already trying'
-  /** The person has not said which checks run. */
-  | 'no checks'
+
   /** The scripts of the repository are not those that the page showed. */
   | 'other checks';

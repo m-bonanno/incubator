@@ -1,0 +1,116 @@
+import type { ChangedFile, FromLead, ReadChange, RunNow, State } from '@monster-oven/core';
+import { createNext } from '../next.ts';
+import { openNextFile } from '../next-file.ts';
+import { openRunFile } from '../run-file.ts';
+import { createRuns } from '../runs.ts';
+import { createWork } from '../work.ts';
+import { issueReply, repository, type MadeUpIssue } from './made-up-github.ts';
+import type { pretendBox } from './pretend-box.ts';
+import type { pretendGh } from './pretend-gh.ts';
+
+export const SHOP = repository({ id: 7, name: 'acme/made-up-shop' });
+export const ISSUE = { repository: 7, number: 12 };
+export const onGitHub = (one: MadeUpIssue = {}) => ({ ...SHOP, ...issueReply(7, 12, one) });
+
+const listed = (more: object = {}) =>
+  ({
+    ...{ id: 7, name: 'acme/made-up-shop', facts: {}, ownChecks: ['lint', 'test'] },
+    profile: { choices: { base: 'main' } },
+    ...more,
+  }) as unknown as State['repositories'][number];
+
+/** One issue at work, with all that it stands on: made up are only the containers and GitHub. */
+export async function openRuns(options: {
+  readonly dataDir: string;
+  readonly made: ReturnType<typeof pretendBox>;
+  readonly gh: ReturnType<typeof pretendGh>;
+}) {
+  const { dataDir, made, gh } = options;
+  /** What the test changes. */
+  const now: { repositories: State['repositories']; trial: State['trial'] } = {
+    repositories: [listed()],
+    trial: undefined,
+  };
+  const work = createWork({ dataDir, gh, box: made.box, quietMs: 30, log: () => undefined });
+  const { journal, acts, sessions } = work;
+  const next = await createNext({ gh, file: await openNextFile(dataDir), journal });
+  await next.only([7]);
+  const runs = await createRuns({
+    file: await openRunFile(dataDir),
+    ...{ gh, next, ...work, box: made.box.issues, againMs: 20 },
+    repositories: {
+      state: () => ({ repositories: now.repositories, mine: [] }) as never,
+      idsOf: (id) => ({ id, nodeId: `R_${String(id)}` }),
+    },
+    trial: () => now.trial,
+  });
+  await journal.start();
+  return {
+    ...{ runs, next, journal, sessions, now },
+    has: (more: object) => (now.repositories = [listed(more)]),
+    async close() {
+      runs.close();
+      sessions.stop();
+      acts.stop();
+      await journal.stop();
+    },
+  };
+}
+
+export const changed = (path: string, more: Partial<ChangedFile> = {}): ChangedFile => ({
+  ...{ path, is: 'changed', added: 1, removed: 1, lines: '@@ -1 +1 @@\n-one\n+two' },
+  ...more,
+});
+/** Another content is another tree. */
+export const change = (n: number, ...files: readonly ChangedFile[]): ReadChange => ({
+  tree: String(n).repeat(40),
+  files,
+});
+export const TEST = change(1, changed('src/seed.test.ts'));
+export const WHOLE = change(2, changed('src/seed.test.ts'), changed('src/seed.ts'));
+
+interface Turn {
+  /** What its copy has from now on. */
+  readonly does?: ReadChange;
+  readonly says?: readonly FromLead[];
+  /** Nothing ends it. */
+  readonly stays?: boolean;
+}
+const ENDED: FromLead = { is: 'ended', how: 'done' };
+
+/** A made-up Claude, its copy, and checks that are red with a test and no change. */
+export function pretendWork(made: ReturnType<typeof pretendBox>) {
+  const turns: Turn[] = [];
+  const heard: string[] = [];
+  const copy = { is: change(0) };
+  let put = '';
+  /** The checks that are red for each content. */
+  const red: Record<string, readonly string[]> = { [TEST.tree]: ['test'] };
+  const { issues } = made.box;
+  issues.read.mockImplementation(() => Promise.resolve(copy.is));
+  issues.put.mockImplementation((_, tree) => {
+    put = tree;
+    return Promise.resolve();
+  });
+  issues.check.mockImplementation((_, name) => {
+    const isRed = red[put]?.includes(name) === true;
+    return Promise.resolve({ is: isRed ? 'red' : 'green', printed: `${name} printed` });
+  });
+  made.settings.answer = (told, run) => {
+    if (told.do === 'begin') {
+      run.says({ is: 'ready' });
+      return;
+    }
+    heard.push(told.text);
+    const turn = turns.shift() ?? { stays: true };
+    if (turn.does) copy.is = turn.does;
+    for (const said of turn.says ?? []) run.says(said);
+    if (turn.stays !== true) run.says(ENDED);
+  };
+  return {
+    ...{ heard, red, copy },
+    gives: (...more: readonly Turn[]) => turns.push(...more),
+  };
+}
+
+export type Now<Is extends RunNow['is']> = Extract<RunNow, { readonly is: Is }>;

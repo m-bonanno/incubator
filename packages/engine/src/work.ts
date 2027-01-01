@@ -4,7 +4,8 @@ import type { Gh } from './gh.ts';
 import { createDrafts, type Drafts } from './ideas.ts';
 import { CREATE_ISSUE, issueKind } from './issues.ts';
 import { createJournal, type Journal } from './journal.ts';
-import type { TrialBox } from './trial-box.ts';
+import { START_ISSUE } from './runs.ts';
+import type { IssueBox, TrialBox } from './trial-box.ts';
 import { createSessions, sessionKinds, type Sessions } from './sessions.ts';
 
 /** What the engine does in the world, and the journal that it writes it in. */
@@ -14,6 +15,7 @@ export interface Work {
   readonly sessions: Sessions;
   readonly drafts: Drafts;
   readonly trialBox: TrialBox;
+  readonly issueBox: IssueBox;
 }
 
 /** All the kinds of act of the program, known to the journal before it is read. */
@@ -34,10 +36,13 @@ export function createWork(options: {
     ...(more.log ? { log: more.log } : {}),
     kinds: {
       acts: new Set(all.map(({ name }) => name)),
-      decisions: new Map([[CREATE_ISSUE, ['text']]]),
+      decisions: new Map([
+        [CREATE_ISSUE, ['text']],
+        [START_ISSUE, ['size', 'text']],
+      ]),
     },
   });
   const acts = createActs({ journal, kinds: all, ...more });
   const sessions = createSessions({ box, kinds, acts });
-  return { journal, acts, sessions, drafts, trialBox: box.trials };
+  return { journal, acts, sessions, drafts, trialBox: box.trials, issueBox: box.issues };
 }

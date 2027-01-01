@@ -13,6 +13,8 @@ import { readPage } from './page-files.ts';
 import { openProfilesFile } from './profiles-file.ts';
 import { createRepositories, Refusal, type Confirmed } from './repositories.ts';
 import { fields, flag, id, isChoices, list, oneOf, text, uuid, type Shape } from './shapes.ts';
+import { openRunFile } from './run-file.ts';
+import { createRuns, type Runs } from './runs.ts';
 import { openTrialFile } from './trial-file.ts';
 import { createTrials } from './trials.ts';
 import type { Work } from './work.ts';
@@ -40,10 +42,15 @@ const REFUSED: Readonly<Record<Refused, number>> = {
   'to confirm': 409,
   'no journal': 409,
   'not ready': 409,
+  'has work': 409,
   'moved on': 409,
   private: 409,
   'not saved': 500,
   'not open': 409,
+  full: 409,
+  'at work': 409,
+  'no test': 409,
+  'text changed': 409,
   'read again': 409,
   'other order': 409,
   'too many': 409,
@@ -80,9 +87,14 @@ const isMoved = fields({ idea: uuid, repository: id }) as Of<'move'>;
 const isKept = fields({ idea: uuid, at: uuid, text }, { chosen: text }) as Of<'keep'>;
 const isNewIdea = fields({ id: uuid, text }, { repository: id }) as Of<'keepNew'>;
 
+type OfRun<Name extends 'begin' | 'answer' | 'pause'> = Shape<Parameters<Runs[Name]>[0]>;
+const isRun = fields({ run: uuid }) as OfRun<'pause'>;
+const isRunAnswer = fields({ run: uuid, question: uuid, text: isWords }) as OfRun<'answer'>;
+
 type OfNext<Name extends 'mark' | 'move' | 'toTriage'> = Shape<Parameters<Next[Name]>[0]>;
 const issue = { repository: id, number: id };
 const isIssue = fields(issue) as OfNext<'toTriage'>;
+const isStart = fields(issue, { from: oneOf('there', 'zero') }) as OfRun<'begin'>;
 /** Nothing is before the first place. */
 const isAfter = (value: unknown) => value === null || isIssue(value);
 const isMove = fields({ ...issue, after: isAfter }) as OfNext<'move'>;
@@ -122,7 +134,7 @@ export async function startEngine(options: {
   readonly own: readonly string[];
 }): Promise<Engine> {
   const { gh, own } = options;
-  const { journal, acts, sessions, drafts, trialBox } = options.work;
+  const { journal, acts, sessions, drafts, trialBox, issueBox } = options.work;
   const page = await readPage(options.pageDir);
   const next = await createNext({ gh, file: await openNextFile(options.dataDir), journal });
   const repositories = await createRepositories({
@@ -138,6 +150,13 @@ export async function startEngine(options: {
   const trials = createTrials({
     ...{ gh, repositories, journal, sessions, box: trialBox },
     file: await openTrialFile(options.dataDir),
+    isAtWork: () => runs.isAtWork(),
+  });
+  const runs = await createRuns({
+    file: await openRunFile(options.dataDir),
+    ...{ gh, repositories, next, journal, acts, sessions },
+    box: issueBox,
+    trial: () => trials.state().trial,
   });
   const secret = randomBytes(32).toString('base64url');
   const stopped = Promise.withResolvers<undefined>();
@@ -153,6 +172,7 @@ export async function startEngine(options: {
     repositories.stop();
     ideas.stop();
     const cleared = trials.close();
+    runs.close();
     sessions.stop(cleared);
     acts.stop();
     gh.close();
@@ -186,6 +206,7 @@ export async function startEngine(options: {
         ...ideas.state(),
         ...next.state(),
         ...trials.state(),
+        ...runs.state(),
         journal: journal.state(),
         environment: sessions.environment(),
       };
@@ -206,6 +227,7 @@ export async function startEngine(options: {
     'POST /api/remove': checked(isOne, async (what) => {
       await repositories.remove(what.id);
       trials.drop(what.id);
+      runs.drop(what.id);
       await ideas.takenOff(what.id);
       return DONE;
     }),
@@ -223,6 +245,15 @@ export async function startEngine(options: {
     'POST /api/issue/mark': then(isMark, next.mark),
     'POST /api/issue/move': then(isMove, next.move),
     'POST /api/issue/to-triage': then(isIssue, next.toTriage),
+    'POST /api/run/begin': then(isStart, runs.begin),
+    'POST /api/run/answer': then(isRunAnswer, runs.answer),
+    'POST /api/run/pause': then(isRun, runs.pause),
+    'POST /api/run/stop': then(isRun, runs.stop),
+    'POST /api/run/again': then(isRun, runs.again),
+    'POST /api/run/throw-away': then(isRun, runs.throwAway),
+    'POST /api/run/changes': checked(isRun, (what) =>
+      Promise.resolve({ status: 200, body: runs.changes(what) }),
+    ),
     'POST /api/environment/look': toEnvironment(sessions.look),
     'POST /api/environment/prepare': toEnvironment(sessions.prepare),
     'POST /api/environment/sign-in': toEnvironment(sessions.signIn),

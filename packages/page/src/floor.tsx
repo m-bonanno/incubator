@@ -7,6 +7,7 @@ import { Back, Diamond, Forward } from './drawn.tsx';
 import { IssueLists, type Waiting } from './issue-lists.tsx';
 import { useWords } from './languages/speak.tsx';
 import { doesWords } from './open-words.ts';
+import { RunList, type Running } from './run-card.tsx';
 import { byAttention } from './shown-repositories.ts';
 import { NOT_THERE, STATIONS, type StationName } from './stations.ts';
 
@@ -15,6 +16,8 @@ export interface FloorProps {
   /** The names to put on the cards: none when only one repository is shown. */
   readonly names: ReadonlyMap<number, string> | undefined;
   readonly waiting: Waiting;
+  /** The issues of these repositories that Claude does. */
+  readonly running: Running;
 }
 
 const MOST_PULLS = 5;
@@ -26,11 +29,13 @@ function Station({
   repositories,
   names,
   waiting,
+  running,
 }: FloorProps & { readonly name: StationName }) {
   const { page, cards, pull, empty, station } = useWords();
   if (name === 'issues') {
     return <IssueLists repositories={repositories} names={names} waiting={waiting} />;
   }
+  if (name === 'work') return <RunList {...running} />;
   const forYou = name === 'your ok';
   const groups = (NOT_THERE.has(name) ? [] : repositories).flatMap(({ id, open }) => {
     if (!open) return [];

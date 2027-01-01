@@ -315,6 +315,31 @@ Recommended too, with [issue 72](https://github.com/m-bonanno/monster-oven/issue
 
 179. **The checks have a page of their own, reached from the menu of the repository and from its profile.** Recommended over a part of the profile: it changes while the person looks at it.
 
+## The second part of the first whole run, 1 January 2027
+
+**These are not choices made one by one.** They are the recommended answers of [issue 79](https://github.com/m-bonanno/monster-oven/issues/79), and the owner has still to see them. They can change each one.
+
+185. **The checks that count run on a copy that Claude cannot reach.** Recommended over running them where Claude works: what it says, or leaves behind, proves nothing.
+186. **A repository needs a confirmed check named `test`**, or one that begins so. Without it nobody can see a test fail, and no issue starts.
+187. **It is Claude that says that an issue cannot have a test, before it writes anything.** The program cannot tell it from the text. The work stops there, and the page says why.
+188. **Claude gets two tries for the test and two for the change.** After the second the person decides. "Resume" gives two more.
+189. **A small issue is at most 10 files and 400 lines.** Beyond that the work stops, and the change can be read. A file that is not text stops it too, since nobody can read or count what changed in it.
+190. **The whole `package.json` is a file that Claude must not touch**, not only its scripts. Recommended: a new package is the owner's to choose. Links, files that become programs, what runs at a commit and `CODEOWNERS` are the same.
+191. **The test that was seen to fail is put back as it was, if the change touches it.**
+192. **After a pause, a limit or a kill nothing goes on by itself.** The card stays in Work with "Resume". One that is resumed, or answered, while another is at work waits for its turn, in the order of the presses.
+193. **What only waits for the owner holds no place**: a work that is paused, that asks, that could not go on, or that is ready. So another issue can start. It is decision 49 for a pause, and the flow already says it of a question. One is at work at a time.
+194. **No issue starts while the checks of a repository are being tried**, nor the other way round: the computer has other work to do. An issue that an open PR closes already can start, and the page names that PR first: whether it is still to do is for the person to say.
+195. **A turn of Claude on an issue has 30 minutes.** An interview has 15.
+196. **The lines that changed are kept on this computer with the work, and deleted with it.** What a check printed is never written on the disk.
+197. **Decision 50 is kept to the letter: "Stop" sends the issue back to "to triage", and deletes nothing.** So it asks nothing before. The works that were stopped are listed under the cards of Work, where each can be read and thrown away, also when its issue is closed on GitHub: none is left where nobody can reach it.
+198. **An issue that is started again and has such a work asks where from**: "Go on from there", or "Begin again", which deletes what was done and says so first. With another text, another base branch or other checks, or when the work had ended with no way on, only the second is offered, and the page says why.
+199. **"Throw the work away" is a choice of its own, never part of a stop.** It is offered when nothing of that work goes on, and asks once more, because what it deletes cannot be brought back.
+
+After the first reading of its PR:
+
+230. **When the text, the base branch or the checks become others while an issue is at work, it stops and says which.** It cannot be resumed: it is stopped, and the new text is read in "to triage". Recommended for now over asking whether the change is a detail, as [the flow](./flow.md) will: a small issue is quick to begin again.
+231. **If the person takes away the file of the works, what Claude did is deleted at the next start.** Recommended, since nobody could reach it any more. The page says so first. As long as the file is there and cannot be read, nothing is deleted.
+
 ## The tests from end to end, 1 January 2027
 
 **The owner asked for these tests, and left the tool to the team.** What follows are the recommended answers of [issue 80](https://github.com/m-bonanno/monster-oven/issues/80), not the owner's words. The owner has still to see them, and can change each one.
@@ -323,7 +348,7 @@ Recommended too, with [issue 72](https://github.com/m-bonanno/monster-oven/issue
 216. **The whole way is tried twice, not four times**: in Italian in a wide window, and in English in a narrow one. Recommended, since each language and each width is there once, and each takes about twenty seconds.
 217. **Of a test that fails, a picture of the window and what its page logged are kept, and the log of the app itself is not.** Recommended, since anybody can download them: that log is about the computer it runs on. Paths are taken out of both, and a test with the real GitHub keeps nothing.
 218. **They stay on GitHub for 14 days.** Recommended over the 90 that GitHub proposes: a failure is looked at soon or never.
-219. **The gates may take fifteen minutes, no longer ten.** Recommended, since Windows was already over eight: a slow computer of GitHub would have stopped a good change.
+219. **The gates may take twenty-five minutes, no longer ten.** Recommended, and not yet seen by the owner. It was fifteen at first, since Windows was already over eight. Then Windows took 14 minutes and 58 seconds on [PR 84](https://github.com/m-bonanno/monster-oven/pull/84), eleven of them for the tests of the real app: a slow computer of GitHub would have stopped a good change.
 
 ## The stations say only what is true, 1 January 2027
 
@@ -338,6 +363,16 @@ Recommended answers of [issue 77](https://github.com/m-bonanno/monster-oven/issu
 206. **A rule of GitHub that is not handled is told in plain words, with GitHub's name for it beside.** One that is not known says so, and still gives the name.
 207. **When the saved profiles cannot be read, the page says to put back a copy, or to take the file away and add the repositories again**, and what is lost by that. It never takes the file away by itself.
 208. **The label of a field starts at the edge of the field.** It is made of ViraUI's texts, as the names in the profile were already, because ViraUI's own label is set in by half a corner. None of its styles is changed.
+
+## The text of an issue, 1 January 2027
+
+**These are not choices made one by one.** They are the recommended answers, taken with [issue 78](https://github.com/m-bonanno/monster-oven/issues/78) on the same words as the first sessions above. The owner has still to see them, and can change each one. How it is made: [ADR 0009](../adr/0009-the-text-of-an-issue.md).
+
+220. **The text of an issue is shown as it is meant, and with all that GitHub hides.** It changes how decision 156 is done, not what it asks: comments and HTML are there as they are written, and nothing is left out.
+221. **What is pressed in a link is its address, written whole.** Recommended over a question before each link: there is nothing to confirm, and no words can stand for another address.
+222. **A link opens on any site, if its address is `https://`.** Before, only GitHub's opened. The others are written and do not open.
+223. **No picture is shown**, only its words and its address. Recommended, since loading it would tell its site that somebody is reading.
+224. **A text that is too much to be drawn is shown with its signs**, as it is written, after three seconds at most.
 
 ## Trying the app as a person, 1 January 2027
 

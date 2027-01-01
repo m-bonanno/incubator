@@ -11,7 +11,7 @@ import {
 } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import type { Asked, Proposed } from '@monster-oven/core';
+import type { Asked, Ended, GaveUp, Proposed, ReadChange } from '@monster-oven/core';
 
 const WINDOWS = process.platform === 'win32';
 
@@ -59,13 +59,25 @@ export interface Closed {
   >;
   /** How long each step of a trial takes. */
   readonly trialMs?: number;
+  /** The checks that are red, by the tree of the files that they are tried on. */
+  readonly red?: Readonly<Record<string, readonly string[]>>;
 }
+
+/** What a turn of the made-up Claude ends with. */
+export type Gives =
+  | Asked
+  | Proposed
+  | 'nothing ever'
+  /** What it left in its files. */
+  | { readonly change: ReadChange }
+  | { readonly gaveUp: GaveUp }
+  | { readonly how: Ended };
 
 /** The closed environment of an app, with what a made-up Claude gives at each of its turns. */
 export async function prepareClaude(
   folder: string,
   userData: string,
-  gives: readonly (Asked | Proposed | 'nothing ever')[],
+  gives: readonly Gives[],
   says: Closed = {},
 ): Promise<{
   readonly heard: () => Promise<string[]>;

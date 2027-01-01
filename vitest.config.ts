@@ -60,6 +60,7 @@ export default defineConfig({
         'packages/page/src/add-repository.tsx',
         'packages/page/src/app.tsx',
         'packages/page/src/bootstrap.ts',
+        'packages/page/src/lay-out-worker.ts',
         'packages/page/src/main.tsx',
         'packages/page/src/stopped-main.tsx',
         'packages/shell/src/app.ts',
