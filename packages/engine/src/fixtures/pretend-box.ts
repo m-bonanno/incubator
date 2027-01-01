@@ -1,7 +1,7 @@
 import type { FromLead, ToLead } from '@monster-oven/core';
 import { vi } from 'vitest';
 import type { Box, Boxed, Led } from '../box.ts';
-import type { TrialBox } from '../trial-box.ts';
+import type { IssueBox } from '../trial-box.ts';
 
 /** One container of the made-up box. */
 export interface PretendRun {
@@ -33,6 +33,14 @@ export function pretendBox() {
     prepared: true,
   };
 
+  /** The same for a trial and for an issue. */
+  const copies = () => ({
+    copy: vi.fn<IssueBox['copy']>(() => Promise.resolve('copied')),
+    packages: vi.fn<IssueBox['packages']>(() => Promise.resolve(GREEN)),
+    check: vi.fn<IssueBox['check']>(() => Promise.resolve(GREEN)),
+    left: vi.fn<IssueBox['left']>(() => Promise.resolve([])),
+    takeAway: vi.fn<IssueBox['takeAway']>(() => Promise.resolve()),
+  });
   const box = {
     canRun: vi.fn<Box['canRun']>(() => Promise.resolve(true)),
     isPrepared: vi.fn<Box['isPrepared']>(() => Promise.resolve(settings.prepared)),
@@ -84,12 +92,14 @@ export function pretendBox() {
       return Promise.resolve();
     }),
     forget: vi.fn<Box['forget']>(() => Promise.resolve()),
-    trials: {
-      copy: vi.fn<TrialBox['copy']>(() => Promise.resolve('copied')),
-      packages: vi.fn<TrialBox['packages']>(() => Promise.resolve(GREEN)),
-      check: vi.fn<TrialBox['check']>(() => Promise.resolve(GREEN)),
-      left: vi.fn<TrialBox['left']>(() => Promise.resolve([])),
-      takeAway: vi.fn<TrialBox['takeAway']>(() => Promise.resolve()),
+    trials: copies(),
+    issues: {
+      ...copies(),
+      end: vi.fn<IssueBox['end']>(() => Promise.resolve()),
+      hand: vi.fn<IssueBox['hand']>(() => Promise.resolve(true)),
+      keep: vi.fn<IssueBox['keep']>(() => Promise.resolve()),
+      read: vi.fn<IssueBox['read']>(() => Promise.resolve({ tree: 'a'.repeat(40), files: [] })),
+      put: vi.fn<IssueBox['put']>(() => Promise.resolve()),
     },
     close: vi.fn<Box['close']>(() => {
       for (const run of runs) run.ends();

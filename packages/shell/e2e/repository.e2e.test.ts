@@ -149,7 +149,7 @@ describe('adding a repository', () => {
     expect(await boxes.allInnerTexts()).toEqual([
       expect.stringMatching(/^Issue\s.*\sNessuna issue aperta$/s),
       expect.stringMatching(/^Preparazione\s.*\sQuesta parte non c'è ancora\.$/s),
-      expect.stringMatching(/^Lavoro\s.*\sQuesta parte non c'è ancora\.$/s),
+      expect.stringMatching(/^Lavoro\s.*\sNiente qui$/s),
       expect.stringMatching(/^Controlli\s.*\sNessuna PR aperta$/s),
       expect.stringMatching(/^Il tuo OK\s.*\sNessuna PR aspetta te$/s),
       expect.stringMatching(/^Unite e rilasciate\s+La versione la fai uscire tu\s.*su GitHub\.$/s),

@@ -33,11 +33,25 @@ export type Ended =
   | 'too long'
   | 'unexpected';
 
+/** Why Claude does not go on with an issue. */
+export interface GaveUp {
+  readonly why:
+    /** What is asked cannot have a test that fails first. */
+    | 'no test'
+    /** It is more than a small one. */
+    | 'larger'
+    | 'blocked';
+  /** In Claude's words. */
+  readonly words: string;
+}
+
 /** What the engine tells the program that leads a session, inside the container. */
 export type ToLead =
   | {
       readonly do: 'begin';
       readonly session: string;
+      /** What it is for: its tools and what it is told follow from it. */
+      readonly does: 'interview' | 'issue';
       /** Whether the session has to be there already. */
       readonly resume: boolean;
       readonly model: string;
@@ -55,5 +69,7 @@ export type FromLead =
   /** What the interview gives, before its turn ends. */
   | { readonly is: 'asked'; readonly asked: Asked }
   | { readonly is: 'proposed'; readonly proposed: Proposed }
+  /** It does not go on with an issue, and says why to the person. */
+  | { readonly is: 'gave up'; readonly gaveUp: GaveUp }
   /** `until`, for a limit: when it ends, in milliseconds. */
   | { readonly is: 'ended'; readonly how: Ended; readonly until?: number };

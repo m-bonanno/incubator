@@ -40,7 +40,8 @@ function factory(
       onJournal={vi.fn()}
       onNewIdea={vi.fn()}
       onIdea={vi.fn()}
-      issues={{ onRead: vi.fn(), onMove: vi.fn(), onTriage: vi.fn() }}
+      onRun={vi.fn()}
+      issues={{ onRead: vi.fn(), onStart: vi.fn(), onMove: vi.fn(), onTriage: vi.fn() }}
     />,
   );
   const [, list = ''] = /<ol[^>]*>(.*)<\/ol>/s.exec(html) ?? [];
@@ -126,7 +127,7 @@ describe('the factory with no repository', () => {
     expect(parts.map((part) => part.includes("Questa parte non c'è ancora"))).toEqual([
       false,
       true,
-      true,
+      false,
       false,
       false,
       true,
@@ -214,8 +215,8 @@ describe('the stations', () => {
 
   it('say which of them are not there yet, which are empty, and never that none was merged', () => {
     const page = factory({ repositories: [added(1, 'acme/shop', { open: open() })] });
-    for (const name of ['Preparazione', 'Lavoro'])
-      expect(station(page, name)).toMatch(/Questa parte non c'è ancora\.$/);
+    expect(station(page, 'Preparazione')).toMatch(/Questa parte non c'è ancora\.$/);
+    expect(station(page, 'Lavoro')).toMatch(/Niente qui$/);
     expect(station(page, 'Il tuo OK')).toMatch(/Nessuna PR aspetta te$/);
     expect(station(page, 'Issue')).toMatch(/Nessuna issue aperta$/);
     expect(station(page, 'Controlli')).toMatch(/Nessuna PR aperta$/);
@@ -342,10 +343,10 @@ describe('the issues that come next', () => {
   const SHARED =
     "L'ordine è uno solo per tutti i repository. Per vederlo e cambiarlo intero, scegli «Tutti».";
 
-  it('are first, with their place, and nothing is said to start', () => {
+  it('are first, with their place, and only the short one can start', () => {
     expect(station(factory(state), 'Issue')).toBe(
-      "Issue Quello che c'è da fare Prossime Per ora qui c'è solo il tuo ordine. Non parte niente: la Preparazione non c'è ancora. " +
-        'Breve Draw it Posto 1, site #3 Completa Fix <b>it</b> Posto 2, shop #25 Da valutare Add it shop #24',
+      "Issue Quello che c'è da fare Prossime Le brevi partono con il loro bottone, una alla volta. Le complete aspettano: la Preparazione non c'è ancora. " +
+        'Breve Draw it Posto 1, site #3 Inizia… Completa Fix <b>it</b> Posto 2, shop #25 Da valutare Add it shop #24',
     );
   });
 

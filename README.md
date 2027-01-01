@@ -6,7 +6,7 @@
 
 One page on your own computer to see and lead the Claude Code sessions that work on your repositories, drawn as a software factory: a queue of issues, sessions at work, a gate where you decide, what was shipped, and the lessons learned.
 
-> **What runs today**: the app opens, you add your GitHub repositories to it and confirm how each one works. One page, drawn as the flow, shows one repository or all together: the open issues, and the open pull requests, those that are red or in conflict first. When the rules of a repository change on GitHub, it shows what changed and asks you to confirm them again. You read an issue in the app and put it in "next", with its size and its place, and the order is kept: nothing starts from it yet. The other four stations of the flow are still empty. It speaks English and Italian. On Windows you can write an idea: Claude interviews you on it, one question at a time, in a closed container, and the issues that come out are created on GitHub when you say so. There it also tries the checks that a Node repository has written for itself, in a closed container with no network, and shows how each one ended. It does not lead any work on the code yet. What comes next: [`docs/product/roadmap.md`](./docs/product/roadmap.md).
+> **What runs today**: the app opens, you add your GitHub repositories to it and confirm how each one works. One page, drawn as the flow, shows one repository or all together: the open issues, and the open pull requests, those that are red or in conflict first. When the rules of a repository change on GitHub, it shows what changed and asks you to confirm them again. You read an issue in the app and put it in "next", with its size and its place, and the order is kept. The stations of the flow after the work are still empty. It speaks English and Italian. On Windows you can write an idea: Claude interviews you on it, one question at a time, in a closed container, and the issues that come out are created on GitHub when you say so. There it also tries the checks that a Node repository has written for itself, in a closed container with no network, and shows how each one ended. And there, with a button, Claude does a short issue of yours: a test that fails, then the change, each one seen by the program and not taken on trust. You read the lines that changed. Nothing of it goes to GitHub yet. What comes next: [`docs/product/roadmap.md`](./docs/product/roadmap.md).
 
 ## What it will do
 
@@ -31,6 +31,7 @@ It runs on your computer, with the Claude Code and the GitHub sign-in you alread
 | [ADR 0005](./docs/adr/0005-the-journal.md)                        | How nothing is lost, or done twice, after a stop          |
 | [ADR 0006](./docs/adr/0006-a-session-in-its-container.md)         | How a session is kept in its container                    |
 | [ADR 0007](./docs/adr/0007-a-trial-of-the-checks.md)              | How a repository's own checks are tried here              |
+| [ADR 0008](./docs/adr/0008-an-issue-done-by-claude.md)            | How Claude does an issue, and how it is checked           |
 | [ADR 0009](./docs/adr/0009-the-text-of-an-issue.md)               | How the text of an issue is read and drawn                |
 | [How we work](./docs/development/git-flow.md)                     | Branches, reviews, releases                               |
 
@@ -43,7 +44,7 @@ npm ci
 npm start
 ```
 
-The first start downloads Electron. `npm run gates` runs every check; its last tests open and close real windows by themselves. They use a stand-in for `gh`: only `npm run test:github` reads the real GitHub, with your sign-in. `npm run test:container` tries the real containers of a session and of the checks, on Windows with an up to date WSL, and nobody signed in.
+The first start downloads Electron. `npm run gates` runs every check; its last tests open and close real windows by themselves. They use a stand-in for `gh`: only `npm run test:github` reads the real GitHub, with your sign-in. `npm run test:container` tries the real containers of a session, of the checks and of an issue, on Windows with an up to date WSL, and nobody signed in.
 
 ### Ubuntu 24.04 and later
 

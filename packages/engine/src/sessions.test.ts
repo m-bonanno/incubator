@@ -199,12 +199,56 @@ describe('a turn of a session', () => {
     expect(made.runs).toHaveLength(1);
     expect(made.runs[0]?.told).toEqual([
       {
-        ...{ do: 'begin', session: id(1), resume: false, model: 'made-up', skill: 'grill-me' },
+        ...{
+          do: 'begin',
+          does: 'interview',
+          session: id(1),
+          resume: false,
+          model: 'made-up',
+          skill: 'grill-me',
+        },
         material: 'made-up issues',
       },
       { do: 'say', text: 'made-up words' },
       { do: 'say', text: 'more' },
     ]);
+  });
+
+  it('tells each passage, so that none is done twice', async () => {
+    const order: string[] = [];
+    const note = (what: string) => () => {
+      order.push(`${what} ${String(made.runs[0]?.told.length ?? 0)}`);
+      return Promise.resolve();
+    };
+    const passages = { onFilled: note('filled'), onReady: note('ready') };
+    await sessions.turn(turn(1, { does: 'issue', files, ...passages }));
+    // Before its container is there, and before anything is said.
+    expect(order).toEqual(['filled 0', 'ready 1']);
+    expect(made.runs[0]?.told[0]).toMatchObject({ does: 'issue', resume: false });
+  });
+
+  it('begins in the files that are there when nothing was said yet', async () => {
+    await sessions.turn(turn(1, { isNew: true }));
+    expect(made.box.fill).not.toHaveBeenCalled();
+    expect(made.runs[0]?.told[0]).toMatchObject({ resume: false });
+  });
+
+  it('says nothing when it was stopped while it got ready', async () => {
+    let isMeant = true;
+    const onReady = () => {
+      isMeant = false;
+      return Promise.resolve();
+    };
+    const turned = await sessions.turn(turn(1, { files, onReady, isMeant: () => isMeant }));
+    expect(turned).toEqual({ how: 'stopped' });
+    expect(made.runs[0]?.told).toHaveLength(1);
+  });
+
+  it('has a time of its own', async () => {
+    made.settings.answer = ({ do: what }, run) => {
+      if (what === 'begin') run.says({ is: 'ready' });
+    };
+    expect(await sessions.turn(turn(1, { files, limitMs: 20 }))).toEqual({ how: 'too long' });
   });
 
   it('takes up again a session whose container has ended', async () => {

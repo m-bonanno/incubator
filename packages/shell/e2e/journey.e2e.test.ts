@@ -41,11 +41,25 @@ const who: Asked = {
 const pay: Asked = { ...who, question: 'Is anything paid for?' };
 const proposed: Proposed = { title: who.title, issues: NEW, existing: [], none: '' };
 
+/** What Claude leaves: a test that is red alone, and then the change too. */
+const left = (tree: string, ...paths: readonly string[]) => ({
+  change: {
+    tree: tree.repeat(40),
+    files: paths.map((path) => ({
+      ...{ path, is: 'changed' as const, added: 1, removed: 1 },
+      lines: '@@ -1 +1 @@\n-made-up before\n+made-up after',
+    })),
+  },
+});
+const TEST = left('1', 'src/invite.test.ts');
+const CHANGE = left('2', 'src/invite.test.ts', 'src/invite.ts');
+const red = { ['1'.repeat(40)]: ['test'] };
+
 /** GitHub, with these issues open. */
 function shopWith(issues: readonly { readonly title: string; readonly body: string }[]): Scenario {
   const shop: MadeUp = {
     ...{ id: 7, name: 'acme/made-up-shop', ways: ['squash'] },
-    branches: { main: { scripts: { lint: 'made-up-lint' } } },
+    branches: { main: { scripts: { lint: 'made-up-lint', test: 'made-up-test' } } },
     open: { issues: issues.map(({ title }) => title) },
   };
   const numbered = issues.map((one, at) => ({ ...one, number: 100 - at }));
@@ -76,11 +90,12 @@ it.each([
   ['wide', 'Italian', WIDE, italian],
   ['narrow', 'English', NARROW, english],
 ] as const)(
-  'goes from the first page to an issue in "next", in a %s window and in %s',
+  'goes from the first page to an issue that Claude has done, in a %s window and in %s',
   async (_, __, size, words) => {
-    const { page: w, form, idea, next, cards: list, trial } = words;
+    const { page: w, form, idea, next, cards: list, trial, run } = words;
     const userData = await newFolder();
-    const claude = await prepareClaude(await newFolder(), userData, [who, pay, proposed]);
+    const gives = [who, pay, proposed, TEST, CHANGE];
+    const claude = await prepareClaude(await newFolder(), userData, gives, { red });
     const open = async (github: Scenario) => {
       const app = await openApp({ github, userData });
       return { app, page: await pageOf(app, size) };
@@ -146,8 +161,22 @@ it.each([
     await pressWhereDrawn(page, 'menuitem', next.read);
     await heading(page, INVITE);
     await page.getByText(`Made-up words of: ${INVITE}`).waitFor();
+    await pressWhereDrawn(page, 'radio', new RegExp(`^${next.size.short}`));
     await pressWhereDrawn(page, 'button', next.put);
     await expect.poll(() => cards(page, next.title)).toEqual([INVITE]);
+
+    await pressWhereDrawn(page, 'button', run.startOf(INVITE));
+    await pressWhereDrawn(page, 'button', run.begin);
+    await heading(page, run.is.ready);
+    await pressWhereDrawn(page, 'button', run.linesOf('src/invite.ts'));
+    await page.getByText('+made-up after').waitFor();
+    expect((await claude.heard()).slice(3)).toEqual([
+      expect.stringMatching(/^\/execute-plan-tasks .* 1\.1$/),
+      expect.stringMatching(/^\/execute-plan-tasks .* 1\.2$/),
+    ]);
+    await pressWhereDrawn(page, 'button', w.back);
+    await expect.poll(() => cards(page, words.station.work)).toEqual([INVITE]);
+    expect(await page.getByRole('list', { name: next.title, exact: true }).count()).toBe(0);
     await pressWhereDrawn(page, 'button', idea.new);
     await page.getByRole('textbox', { name: idea.yours }).click();
     await page.keyboard.type(HALF);
@@ -156,8 +185,9 @@ it.each([
 
     ({ page } = await open(now));
     await heading(page, 'made-up-shop');
-    await expect.poll(() => cards(page, next.title)).toEqual([INVITE]);
-    // What is next is on the disk, the others come from GitHub a moment later.
+    await expect.poll(() => cards(page, words.station.work)).toEqual([INVITE]);
+    await page.getByText(run.is.ready, { exact: true }).waitFor();
+    // What Claude does is on the disk, the others come from GitHub a moment later.
     await expect.poll(() => cards(page, next.triage)).toEqual([LIST, 'Mend the roof']);
     expect(await page.getByText(idea.list).count()).toBe(0);
     await pressWhereDrawn(page, 'button', idea.new);

@@ -109,7 +109,14 @@ function Now({
       );
     case 'question':
       return (
-        <Question key={now.question.id} question={now.question} at={decided.length + 1} {...own} />
+        <Question
+          key={now.question.id}
+          question={now.question}
+          above={words.idea.question(decided.length + 1)}
+          {...{ held, unsent, onUnsent }}
+          onAnswer={(text) => onAct({ act: 'answer', question: now.question.id, text })}
+          onEnough={() => onAct({ act: 'enough', question: now.question.id })}
+        />
       );
     case 'to read':
       return <ToRead key={now.proposal.id} now={now} {...own} />;

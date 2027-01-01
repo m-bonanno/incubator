@@ -135,7 +135,7 @@ it('chooses what comes next, its size and its order, by keyboard alone', async (
   await tabTo(page, 'Metti in «Prossime»');
   await press(page, 'Enter');
   await expect.poll(() => focused(page)).toBe('Cosa fare di «Fix the door», posto 1');
-  expect(await nextText(page)).toMatch(/^Breve\s+Fix the door\s+Posto 1, #100$/);
+  expect(await nextText(page)).toMatch(/^Breve\s+Fix the door\s+Posto 1, #100\s+Inizia…$/);
 
   // At a place of their choice: before the other.
   await tabTo(page, 'Cosa fare di «Paint the wall»');
@@ -176,7 +176,7 @@ it('chooses what comes next, its size and its order, by keyboard alone', async (
 
   // Nothing looks like a start: the other stations are as they were, and GitHub was only read.
   const main = await page.locator('main').innerText();
-  expect(main).toContain("Non parte niente: la Preparazione non c'è ancora.");
+  expect(main).toContain("Le complete aspettano: la Preparazione non c'è ancora.");
   expect(await page.getByRole('switch').count()).toBe(0);
   const asked = (await app.github.calls()).filter(({ args }) => args[0] === 'graphql');
   expect(asked.length).toBeGreaterThan(0);

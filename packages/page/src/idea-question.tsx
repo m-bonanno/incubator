@@ -2,7 +2,6 @@ import { Field } from '@base-ui/react/field';
 import type { IdeaQuestion, Unsent } from '@monster-oven/core';
 import { Button, Radio, RadioGroup, Separator, Stack, Text } from '@viraui/react';
 import { useState } from 'react';
-import type { IdeaAct } from './ask.ts';
 import { useWords } from './languages/speak.tsx';
 import { isSendable, OwnWords } from './own-words.tsx';
 import { Step } from './step.tsx';
@@ -15,19 +14,22 @@ const OTHER = 'other';
 
 export function Question({
   question,
-  at,
+  above,
   unsent,
-  held,
+  held = false,
   onUnsent,
-  onAct,
+  onAnswer,
+  onEnough,
 }: {
   readonly question: IdeaQuestion;
-  readonly at: number;
-  readonly unsent: Unsent | undefined;
+  readonly above: string;
+  readonly unsent?: Unsent | undefined;
   /** It cannot be answered now: the page says why. */
-  readonly held: boolean;
-  readonly onUnsent: (unsent: Unsent) => void;
-  readonly onAct: (act: IdeaAct) => Promise<void>;
+  readonly held?: boolean;
+  readonly onUnsent?: (unsent: Unsent) => void;
+  readonly onAnswer: (text: string) => Promise<void>;
+  /** Not there where a question cannot be left without an answer. */
+  readonly onEnough?: () => Promise<void>;
 }) {
   const { idea } = useWords();
   const [chosen, setChosen] = useState(unsent?.chosen);
@@ -40,18 +42,18 @@ export function Question({
     setChosen(next.chosen);
     setText(next.text);
     const { chosen: now } = next;
-    onUnsent({ at: question.id, text: next.text, ...(now === undefined ? {} : { chosen: now }) });
+    onUnsent?.({ at: question.id, text: next.text, ...(now === undefined ? {} : { chosen: now }) });
   }
 
-  async function send(act: IdeaAct & { readonly act: 'answer' | 'enough' }) {
-    setSending(act.act);
-    await onAct(act);
+  async function send(what: 'answer' | 'enough', act: () => Promise<void>) {
+    setSending(what);
+    await act();
     setSending(undefined);
   }
 
   return (
     <Stack rowGap="l">
-      <Step above={idea.question(at)} title={question.question}>
+      <Step above={above} title={question.question}>
         <Text tone="muted" maxWidth="72ch" render={<p />}>
           {idea.why(question.why)}
         </Text>
@@ -92,25 +94,29 @@ export function Question({
         <Button
           disabled={held || !isSendable(answer) || sending === 'enough'}
           loading={sending === 'answer'}
-          onClick={() => void send({ act: 'answer', question: question.id, text: answer })}
+          onClick={() => void send('answer', () => onAnswer(answer))}
         >
           {idea.send}
         </Button>
       </Stack>
-      <Separator />
-      <Stack rowGap="m" hAlign="start">
-        <Text tone="muted" maxWidth="72ch" render={<p />}>
-          {idea.enoughText}
-        </Text>
-        <Button
-          variant="secondary"
-          disabled={held || sending === 'answer'}
-          loading={sending === 'enough'}
-          onClick={() => void send({ act: 'enough', question: question.id })}
-        >
-          {idea.enough}
-        </Button>
-      </Stack>
+      {onEnough && (
+        <>
+          <Separator />
+          <Stack rowGap="m" hAlign="start">
+            <Text tone="muted" maxWidth="72ch" render={<p />}>
+              {idea.enoughText}
+            </Text>
+            <Button
+              variant="secondary"
+              disabled={held || sending === 'answer'}
+              loading={sending === 'enough'}
+              onClick={() => void send('enough', onEnough)}
+            >
+              {idea.enough}
+            </Button>
+          </Stack>
+        </>
+      )}
     </Stack>
   );
 }

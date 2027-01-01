@@ -2,6 +2,7 @@ import type { Words } from './english.ts';
 import { formatsOf, upperFirst } from './formats.ts';
 import { ideaItalian } from './idea-italian.ts';
 import { nextItalian } from './next-italian.ts';
+import { runItalian } from './run-italian.ts';
 import { trialItalian } from './trial-italian.ts';
 
 const { number, time, day } = formatsOf('it-IT', { day: '2-digit', month: '2-digit' });
@@ -74,7 +75,7 @@ export const italian: Words = {
   empty: {
     issues: 'Nessuna issue aperta',
     preparation: "Questa parte non c'è ancora.",
-    work: "Questa parte non c'è ancora.",
+    work: 'Niente qui',
     checks: 'Nessuna PR aperta',
     'your ok': 'Nessuna PR aspetta te',
     merged: "Questa parte non c'è ancora. Le PR unite le trovi su GitHub.",
@@ -199,7 +200,7 @@ export const italian: Words = {
     'no journal':
       'Il diario non si può usare: per sicurezza non parte nulla. La prima pagina dice perché.',
     'not ready': 'Claude non è ancora pronto su questo computer.',
-    'moved on': "Questa idea intanto è andata avanti: eccola com'è adesso.",
+    'moved on': "Intanto è andata avanti: eccola com'è adesso.",
     private: "Nelle issue c'è un dato privato: prima decidi cosa farne.",
     'not saved': 'Non si è potuto scrivere sul disco, e niente è cambiato. Riprova.',
     'not open': 'Su GitHub questa issue non è più aperta: è stata chiusa, cancellata o spostata.',
@@ -210,7 +211,16 @@ export const italian: Words = {
     'no environment': "L'ambiente chiuso non è pronto: prima preparalo, da questa pagina.",
     'already trying':
       'Stanno già girando i controlli di un repository: aspetta che finiscano, o fermali.',
-    'no checks': 'Nessuno ha ancora confermato quali controlli girano qui.',
+    'no checks':
+      'Nessuno ha ancora confermato quali controlli di questo repository girano qui. Senza, non potrei vedere se il lavoro va bene.',
+    'no test':
+      'Nessuno dei controlli confermati si chiama «test». Senza, non potrei vedere se il lavoro va bene.',
+    full: "Per ora partono solo le issue brevi. Una completa aspetta la Preparazione, che non c'è ancora.",
+    'at work':
+      "Claude fa un'issue alla volta, e adesso ne sta facendo un'altra. Aspetta che finisca, o mettila in pausa dal Lavoro.",
+    'has work': "Per questa issue c'è già un lavoro: di' se riprendere da dov'era.",
+    'text changed':
+      "Il suo testo è cambiato su GitHub da quando l'hai letta, quindi non è partito niente. È di nuovo in «Da valutare»: leggila, e rimettila.",
     'other checks':
       'I controlli del repository vanno riletti. Torna indietro e riapri questa pagina.',
     broken: 'Il motore non ha risposto come doveva. Riprova.',
@@ -366,7 +376,7 @@ export const italian: Words = {
     },
     next: 'Cosa succede dopo',
     nextText:
-      "Vedi le sue issue e le sue PR, e puoi trasformare un'idea in issue. Per ora da qui non parte nessun lavoro e non si unisce niente.",
+      "Vedi le sue issue e le sue PR, e puoi trasformare un'idea in issue. Claude può farne una breve su questo computer. Per ora su GitHub non ne va niente, e da qui non si unisce niente.",
     leave: 'Se esci adesso',
     leaveAdded: 'Resta il profilo che hai confermato.',
     leaveNew: 'Non si aggiunge niente. Su GitHub non cambia nulla.',
@@ -416,6 +426,7 @@ export const italian: Words = {
 
   idea: ideaItalian,
   next: nextItalian,
+  run: runItalian,
   trial: trialItalian,
   written: {
     done: 'Fatto',
