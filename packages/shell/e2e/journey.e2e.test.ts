@@ -140,7 +140,8 @@ it.each([
     ({ page } = await open(now));
     await heading(page, 'made-up-shop');
     await expect.poll(() => cards(page, next.title)).toEqual([INVITE]);
-    expect(await cards(page, next.triage)).toEqual([LIST, 'Mend the roof']);
+    // What is next is on the disk, the others come from GitHub a moment later.
+    await expect.poll(() => cards(page, next.triage)).toEqual([LIST, 'Mend the roof']);
     expect(await page.getByText(idea.list).count()).toBe(0);
   },
   120_000,
