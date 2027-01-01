@@ -9,7 +9,7 @@ const MOST_WORDS = 40;
 
 /** Whether a pull request is called as its repository calls them. */
 export const isNamed = (title: string, names: Names): boolean =>
-  names === 'free' || TYPED.test(title);
+  names === 'free' ? title !== '' : TYPED.test(title);
 
 /** From the titles of its latest pull requests. */
 export function supposeNames(titles: readonly string[]): Names {
