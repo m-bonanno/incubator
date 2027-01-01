@@ -70,7 +70,7 @@ async function begin(page: Page): Promise<void> {
 async function close(app: OpenedApp): Promise<void> {
   const tree = await app.processTree();
   await app.closeWindow();
-  expect(await leftAfter(tree, 10_000)).toEqual([]);
+  expect(await leftAfter(tree)).toEqual([]);
 }
 
 it('confirms the checks of a repository once, and shows which one is red and why', async () => {

@@ -88,7 +88,7 @@ async function add(page: Page, name: string, way?: string): Promise<void> {
 async function close(app: OpenedApp): Promise<void> {
   const tree = await app.processTree();
   await app.closeWindow();
-  expect(await leftAfter(tree, 10_000)).toEqual([]);
+  expect(await leftAfter(tree)).toEqual([]);
 }
 
 describe('adding a repository', () => {

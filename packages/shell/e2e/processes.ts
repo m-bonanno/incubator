@@ -70,9 +70,15 @@ async function running(processes: readonly Listed[]): Promise<Listed[]> {
   );
 }
 
-/** What still runs of them after the time given, at most. */
-export async function leftAfter(processes: readonly Listed[], ms: number): Promise<Listed[]> {
-  const end = Date.now() + ms;
+/**
+ * On a busy computer Electron was seen to end 14 seconds after its window, with the engine long gone.
+ * What is really left does not end in this time either.
+ */
+const END_MS = 30_000;
+
+/** What still runs of them once they have had the time to end. */
+export async function leftAfter(processes: readonly Listed[]): Promise<Listed[]> {
+  const end = Date.now() + END_MS;
   while (Date.now() < end && processes.some(({ pid }) => runs(pid))) await wait(50);
   return running(processes);
 }
@@ -98,5 +104,5 @@ export async function endThem(processes: readonly Listed[]): Promise<void> {
       // It ended meanwhile.
     }
   }
-  await leftAfter(left, 5_000);
+  await leftAfter(left);
 }
