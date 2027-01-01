@@ -1,4 +1,4 @@
-import type { Asked, FromLead, GaveUp, Proposed } from '@monster-oven/core';
+import type { Asked, FromLead, GaveUp, Proposed, Review, Written } from '@monster-oven/core';
 
 /** What Claude is told beside the skill, whatever the idea. */
 export const INSTRUCTIONS = `
@@ -87,6 +87,20 @@ export function createInterview(tell: (what: FromLead) => void) {
       isGiven = true;
       tell({ is: 'gave up', gaveUp });
       return answer('The person will read it. End the turn now, with no other words.');
+    },
+
+    review(review: Review): Answer {
+      if (isGiven) return refused(ONCE);
+      isGiven = true;
+      tell({ is: 'reviewed', review });
+      return answer('The program has it. End the turn now, with no other words.');
+    },
+
+    write(written: Written): Answer {
+      if (isGiven) return refused(ONCE);
+      isGiven = true;
+      tell({ is: 'wrote', written });
+      return answer('The program has it. End the turn now, with no other words.');
     },
   };
 }
