@@ -14,6 +14,7 @@ import type {
 import type { StationName } from '../stations.ts';
 import { formatsOf, upperFirst } from './formats.ts';
 import { ideaEnglish } from './idea-english.ts';
+import { mergeEnglish } from './merge-english.ts';
 import { nextEnglish } from './next-english.ts';
 import { runEnglish } from './run-english.ts';
 import { trialEnglish } from './trial-english.ts';
@@ -51,7 +52,6 @@ export const english = {
       'The saved profiles cannot be read, so you do not see your repositories and you cannot add any. I left the file where it is. If you have a copy of it, put it back in its place: this page goes on by itself. Otherwise take the file away and add the repositories again: the order of “Next” starts again from nothing too.',
     fileIs: (path: string) => `The file is ${path}`,
     look: (many: number) => `${String(many)} to look at`,
-    lookOfPulls: (many: number) => `${String(many)} ${many === 1 ? 'PR' : 'PRs'} to look at`,
     open: (issues: number, pulls: number) =>
       upperFirst(`${none(issues, 'issue')}, ${none(pulls, 'PR')}`),
     readToday: (at: number) => `Read at ${time(at)}`,
@@ -95,7 +95,7 @@ export const english = {
     work: 'Nothing here',
     checks: 'No open PRs',
     'your ok': 'No PR waits for you',
-    merged: 'This part is not there yet. You find the merged PRs on GitHub.',
+    merged: mergeEnglish.merged.none,
   } satisfies Each<StationName>,
   wayBack: {
     red: 'if it is red',
@@ -125,7 +125,6 @@ export const english = {
     rules:
       'By the rules you confirmed and those that GitHub has now, read again about every five minutes.',
     onGitHub: 'Open on GitHub',
-    mergeThere: 'For now you merge them yourself, on GitHub.',
     /** What is still missing when its checks are over. */
     waits: {
       'its author': 'It is a draft: it waits for its author',
@@ -466,6 +465,7 @@ export const english = {
   } satisfies Each<Exclude<JournalState, 'usable'> | 'setAside'>,
 
   idea: ideaEnglish,
+  merge: mergeEnglish,
   next: nextEnglish,
   run: runEnglish,
   trial: trialEnglish,

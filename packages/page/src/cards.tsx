@@ -1,10 +1,29 @@
-import type { IssueRef, OpenIssue, OpenPull, PullState } from '@monster-oven/core';
-import { ButtonLink, Chip, ClampText, Stack, Surface, Text, type ChipProps } from '@viraui/react';
+import {
+  isToConfirm,
+  type IssueRef,
+  type MergeState,
+  type OpenIssue,
+  type OpenPull,
+  type PullState,
+  type RepositoryState,
+} from '@monster-oven/core';
+import {
+  Button,
+  ButtonLink,
+  Chip,
+  ClampText,
+  Stack,
+  Surface,
+  Text,
+  type ChipProps,
+} from '@viraui/react';
 import { GitMerge, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
+import type { Words } from './languages/english.ts';
 import { useWords } from './languages/speak.tsx';
 import { keyOf } from './next-order.ts';
 import { pullWords } from './open-words.ts';
+import { stopOf } from './stop-words.ts';
 
 /** The window opens it in the person's own browser. */
 export function Card({
@@ -115,7 +134,7 @@ export function IssueCard({
   );
 }
 
-const VARIANTS = {
+export const PULL_CHIPS = {
   green: 'green',
   red: 'red',
   waiting: 'yellow',
@@ -123,53 +142,135 @@ const VARIANTS = {
   unknown: 'secondary',
 } as const satisfies Readonly<Record<PullState['is'], ChipProps['variant']>>;
 
+export const pullName = (number: number): string => `PR ${String(number)}`;
+
+/** Which one it is, and whose. */
+export const pullLine = (
+  { merge, pull: say }: Words,
+  repository: string | undefined,
+  { number, author, mine }: Pick<OpenPull, 'number' | 'author' | 'mine'>,
+): string =>
+  [
+    ...(repository === undefined ? [] : [repository]),
+    pullName(number),
+    mine ? merge.yours : author === undefined ? say.noAuthor : say.by(author),
+  ].join(', ');
+
+/** With its repository, and what the person has asked for it. */
+export type Pull = OpenPull & {
+  readonly in: RepositoryState;
+  readonly merge?: MergeState | undefined;
+};
+
+interface PullActs {
+  readonly onRead: () => void;
+  readonly onRules: () => void;
+}
+
+/** What the card says and offers, when the next step is of the person. */
+function yoursOf(words: Words, { in: { name }, merge, ...pull }: Pull, why: string | undefined) {
+  const { card: say } = words.merge;
+  const { waits, mine, url, base } = pull;
+  const short = name.slice(name.lastIndexOf('/') + 1);
+  if (merge?.is === 'not merged') {
+    const { title } = stopOf(words, merge.trouble, { url, repository: short, base, pull });
+    return { why: say.notMerged(title) };
+  }
+  if (waits === 'your ok, with no approval') {
+    return mine ? { why: say.withoutApproval } : { why, chip: say.noApproval };
+  }
+  return { why: waits === 'your approval' && why !== undefined ? `${why}. ${say.thenMerge}` : why };
+}
+
+function mergeWords({ merge: { card: say } }: Words, merge: MergeState) {
+  if (merge.is !== 'merging') return { label: say.merged };
+  if (merge.unanswered) return { label: say.notKnown, why: say.askedAgain };
+  return { label: say.merging, why: merge.since === undefined ? say.yes : say.yesAt(merge.since) };
+}
+
 export function PullCard({
   of,
   repository,
   whole,
   forYou,
-}: CardProps<OpenPull> & { readonly forYou: boolean }) {
-  const { number, author, draft, conflict, state } = of;
+  focused,
+  onRead,
+  onRules,
+}: CardProps<Pull> & PullActs & { readonly forYou: boolean; readonly focused: boolean }) {
+  const { draft, conflict, state, merge, in: its } = of;
   const words = useWords();
+  const { card: say } = words.merge;
+  const line = pullLine(words, repository, of);
+  if (merge && merge.is !== 'not merged') {
+    const { label, why } = mergeWords(words, merge);
+    return (
+      <Card
+        {...{ of, whole, line, below: why }}
+        above={
+          <Stack direction="row">
+            <Chip variant="secondary">{label}</Chip>
+          </Stack>
+        }
+      />
+    );
+  }
   const { label, why } = pullWords(words, of);
-  const nameOfPull = `PR ${String(number)}`;
+  const toConfirm = forYou && isToConfirm(its);
+  const short = its.name.slice(its.name.lastIndexOf('/') + 1);
+  const yours = toConfirm
+    ? { why: say.rulesChanged(short) }
+    : forYou || merge
+      ? yoursOf(words, of, why)
+      : { why };
   const red = conflict === 'yes' || state?.is === 'red';
-  const line = [
-    ...(repository === undefined ? [] : [repository]),
-    nameOfPull,
-    author === undefined ? words.pull.noAuthor : words.pull.by(author),
-  ].join(', ');
+  const named = (act: string) => `${act}: ${pullName(of.number)}`;
+
+  function act() {
+    if (of.waits === 'your approval' && !toConfirm) {
+      return (
+        <ButtonLink
+          size="s"
+          variant="secondary"
+          href={of.url}
+          target="_blank"
+          rel="noreferrer"
+          aria-label={named(say.approve)}
+        >
+          {say.approve}
+        </ButtonLink>
+      );
+    }
+    const does = toConfirm ? say.seeRules : say.read;
+    return (
+      <Button
+        size="s"
+        variant="secondary"
+        aria-label={named(does)}
+        autoFocus={focused}
+        onClick={toConfirm ? onRules : onRead}
+      >
+        {does}
+      </Button>
+    );
+  }
+
   return (
     <Card
       of={of}
       whole={whole}
       line={line}
-      below={why}
-      act={
-        forYou && (
-          <Stack direction="row">
-            <ButtonLink
-              size="s"
-              variant="secondary"
-              href={of.url}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`${words.pull.onGitHub}: ${nameOfPull}`}
-            >
-              {words.pull.onGitHub}
-            </ButtonLink>
-          </Stack>
-        )
-      }
+      below={yours.why}
+      act={forYou && <Stack direction="row">{act()}</Stack>}
       above={
         <Stack direction="row" columnGap="xs" rowGap="xs" wrap>
           <Chip
-            variant={red ? 'red' : state ? VARIANTS[state.is] : 'secondary'}
+            variant={red ? 'red' : state ? PULL_CHIPS[state.is] : 'secondary'}
             {...(red && { addon: conflict === 'yes' ? <GitMerge /> : <TriangleAlert /> })}
           >
             {label}
           </Chip>
           {draft && <Chip variant="outline">{words.pull.draft}</Chip>}
+          {'chip' in yours && <Chip variant="outline">{yours.chip}</Chip>}
         </Stack>
       }
     />

@@ -17,6 +17,8 @@ import { NoRepository } from './no-repository.tsx';
 import { useWords } from './languages/speak.tsx';
 import { notReading } from './open-words.ts';
 import { RunList } from './run-card.tsx';
+import { ReleaseNotice } from './release-notice.tsx';
+import { newsOf } from './releases.ts';
 import { namesOf, shownOf } from './shown-repositories.ts';
 import { Sidebar, TopBar } from './sidebar.tsx';
 import { TrialNotice } from './trial-notice.tsx';
@@ -32,7 +34,15 @@ export interface FactoryProps {
    * was added it is its title: that is what is new.
    */
   readonly back?:
-    number | 'add' | 'added' | 'idea' | 'trial' | IssueRef | { readonly run: IssueRef } | undefined;
+    | number
+    | 'add'
+    | 'added'
+    | 'idea'
+    | 'trial'
+    | IssueRef
+    | { readonly run: IssueRef }
+    | { readonly pull: IssueRef }
+    | undefined;
   /** When the last trial began whose end the person has seen. */
   readonly trialSeen?: number | undefined;
   readonly onChoose: (id: number | undefined) => void;
@@ -45,6 +55,10 @@ export interface FactoryProps {
   readonly onIdea: (idea: string) => void;
   readonly issues: IssueActs;
   readonly onRun: (issue: IssueRef) => void;
+  /** From its reading to its release. */
+  readonly onPull: (pull: IssueRef) => void;
+  /** The versions whose page the person has opened, by `newsKey`. */
+  readonly seen: ReadonlySet<string>;
   /** Whether the journal can be used now. */
   readonly onJournal: (act: JournalAct) => Promise<boolean>;
 }
@@ -101,7 +115,9 @@ export function Factory(props: FactoryProps) {
   const runs = (state?.runs ?? []).filter(
     ({ repository }) => ids.has(repository) || !names.has(repository),
   );
-  const ofIssue = typeof back === 'object' ? back : undefined;
+  const backTo = typeof back === 'object' ? back : undefined;
+  const ofPull = backTo && 'pull' in backTo ? backTo.pull : undefined;
+  const ofIssue = backTo && !('pull' in backTo) ? backTo : undefined;
   const running = {
     runs,
     isKnown: state?.unreadableRun === undefined,
@@ -202,12 +218,30 @@ export function Factory(props: FactoryProps) {
                 }}
               />
             )}
+            {shown.repositories.map((repository) => {
+              const pull = newsOf(repository, Date.now(), props.seen);
+              if (!pull) return null;
+              return (
+                <ReleaseNotice
+                  key={repository.id}
+                  {...{ repository, pull }}
+                  name={names.get(repository.id) ?? '?'}
+                  onOpen={() => {
+                    props.onPull({ repository: repository.id, number: pull.number });
+                  }}
+                />
+              );
+            })}
             <IdeaList ideas={ideas ?? []} names={onCards} onOpen={props.onIdea} />
             <Floor
               repositories={shown.repositories}
               names={onCards}
               wide={wide}
               running={running}
+              merging={{
+                ...{ merges: state.merges, focused: ofPull },
+                ...{ onOpen: props.onPull, onRules: onProfile },
+              }}
               waiting={{
                 ...props.issues,
                 order: state,

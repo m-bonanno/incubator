@@ -1,6 +1,7 @@
 import type { Words } from './english.ts';
 import { formatsOf, upperFirst } from './formats.ts';
 import { ideaItalian } from './idea-italian.ts';
+import { mergeItalian } from './merge-italian.ts';
 import { nextItalian } from './next-italian.ts';
 import { runItalian } from './run-italian.ts';
 import { trialItalian } from './trial-italian.ts';
@@ -33,7 +34,6 @@ export const italian: Words = {
       "I profili salvati non si possono leggere, quindi non vedi i tuoi repository e non puoi aggiungerne. Ho lasciato il file dov'è. Se ne hai una copia, rimettila al suo posto: questa pagina riparte da sola. Altrimenti togli il file e aggiungi di nuovo i repository: anche l'ordine di «Prossime» riparte da zero.",
     fileIs: (path) => `Il file è ${path}`,
     look: (many) => `${String(many)} da guardare`,
-    lookOfPulls: (many) => `${String(many)} PR da guardare`,
     open: (issues, pulls) =>
       upperFirst(
         `${howMany(issues, 'issue aperta', 'issue aperte')}, ${howMany(pulls, 'PR aperta', 'PR aperte')}`,
@@ -78,7 +78,7 @@ export const italian: Words = {
     work: 'Niente qui',
     checks: 'Nessuna PR aperta',
     'your ok': 'Nessuna PR aspetta te',
-    merged: "Questa parte non c'è ancora. Le PR unite le trovi su GitHub.",
+    merged: mergeItalian.merged.none,
   },
   wayBack: { red: 'se è rosso', sentBack: 'se chiedi una modifica', broken: 'se si rompe' },
   cards: {
@@ -104,7 +104,6 @@ export const italian: Words = {
     rules:
       'Secondo le regole che hai confermato e quelle che GitHub ha adesso, rilette circa ogni cinque minuti.',
     onGitHub: 'Apri su GitHub',
-    mergeThere: 'Per ora le unisci tu, su GitHub.',
     waits: {
       'its author': 'È una bozza: aspetta chi la scrive',
       'a change': 'Su GitHub qualcuno ha chiesto una modifica',
@@ -426,6 +425,7 @@ export const italian: Words = {
   },
 
   idea: ideaItalian,
+  merge: mergeItalian,
   next: nextItalian,
   run: runItalian,
   trial: trialItalian,

@@ -359,7 +359,7 @@ export function createMerges(options: {
       merging.presses.set(decision, { commit, round });
       if (!acts.decide({ entry: 'decision', decision, kind: MERGE_PULL, on, commit })) {
         merging.presses.delete(decision);
-        throw new Refusal('not written');
+        throw new Refusal('not saved');
       }
       pressedAt.set(decision, Date.now());
       return Promise.resolve();

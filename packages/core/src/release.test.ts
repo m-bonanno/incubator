@@ -118,12 +118,12 @@ describe('what comes out of a merge, before it', () => {
     expect(told(title)).toBe(what);
   });
 
-  it('is a version when the last one was not a beta, or is not known', () => {
-    for (const last of ['v1.0.0', undefined]) {
-      expect(comesOut(byItself, { releaseFiles: ['.releaserc'], title: 'fix: a', last })).toBe(
-        'version',
-      );
-    }
+  it.each([
+    ['a version', 'v1.0.0', 'fix: a', 'version'],
+    ['not known', undefined, 'fix: a', 'not known'],
+    ['nothing', undefined, 'docs: a', 'nothing'],
+  ])('is %s when the last one was %s, for %s', (_, last, title, what) => {
+    expect(comesOut(byItself, { releaseFiles: ['.releaserc'], title, last })).toBe(what);
   });
 
   it('is not known when nothing says how the title is read', () => {

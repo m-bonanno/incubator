@@ -107,5 +107,6 @@ export function comesOut(
     return 'not known';
   }
   if (breaking === undefined && !RELEASES.has(type)) return 'nothing';
-  return last !== undefined && isBeta(last) ? 'beta' : 'version';
+  if (last === undefined) return 'not known';
+  return isBeta(last) ? 'beta' : 'version';
 }

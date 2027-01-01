@@ -241,6 +241,7 @@ it('follows a yes of this life of the program alone', async () => {
 describe('the press of the person', () => {
   const listedPull = { number: 12 };
   let open: { number: number }[];
+  let merged: object[];
   let choices: object;
   let dataDir: string;
   let work: ReturnType<typeof createWork>;
@@ -253,6 +254,7 @@ describe('the press of the person', () => {
 
   beforeEach(async () => {
     open = [listedPull];
+    merged = [];
     choices = { way: 'squash', release: { how: 'by itself', workflow: 'release.yml' } };
     dataDir = await mkdtemp(join(tmpdir(), 'monster-oven-merging-'));
     const box = createBox({ env: {}, cwd: dataDir, program: 'made-up-and-not-there' });
@@ -261,7 +263,8 @@ describe('the press of the person', () => {
     merges = createMerges({
       ...work,
       repositories: {
-        state: () => ({ repositories: [{ id: 7, open: { pulls: { list: open } } }] }) as never,
+        state: () =>
+          ({ repositories: [{ id: 7, open: { pulls: { list: open } }, merged }] }) as never,
         readSoon,
         pullNow: () =>
           Promise.resolve({
@@ -346,9 +349,16 @@ describe('the press of the person', () => {
   it('comes after a look, which tells what it does', async () => {
     const shown = { number: 12, title: 'made up', commit: COMMIT };
     expect(await merges.look(pressed)).toEqual({
-      ...{ pull: shown, way: 'squash', round: false, comesOut: 'version' },
+      ...{ pull: shown, way: 'squash', round: false, comesOut: 'not known' },
       ...{ toRead, required: ['Tests'] },
     });
+    for (const [name, comesOut] of [
+      ['v1.0.0', 'version'],
+      ['v1.0.0-beta.1', 'beta'],
+    ]) {
+      merged = [{ release: { is: 'nothing' } }, { release: { is: 'out', version: { name } } }];
+      expect(await merges.look(pressed)).toMatchObject({ comesOut });
+    }
     now = { ...now, waits: 'your ok, with no approval' };
     expect(await merges.look(pressed)).toMatchObject({ round: true });
     now = { ...now, waits: 'its state' };

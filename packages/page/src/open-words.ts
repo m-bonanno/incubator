@@ -11,7 +11,7 @@ export interface PullWords {
   readonly why?: string;
 }
 
-function stateWords(say: Words['pull'], state: PullState): PullWords {
+export function stateWords(say: Words['pull'], state: PullState): PullWords {
   const failed: Readonly<Partial<Record<string, string>>> = say.failed;
   switch (state.is) {
     case 'green':

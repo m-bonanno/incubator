@@ -1,9 +1,11 @@
 import {
   waitsFor,
+  type MergedPull,
   type NextIssue,
   type Open,
   type OpenIssue,
   type OpenPull,
+  type ReleaseState,
   type RepositoryState,
   type State,
   type ToMerge,
@@ -82,5 +84,16 @@ export const added = (
     facts: facts(),
     choices: { base: 'main', way: 'squash', checks: [], release: { how: 'never' } },
   },
+  ...change,
+});
+
+/** Merged at the same moment, unless it is said otherwise. */
+export const merged = (
+  number: number,
+  release: ReleaseState,
+  change: Partial<MergedPull> = {},
+): MergedPull => ({
+  ...{ number, title: `Change ${String(number)}`, at: AT, release, author: 'made-up-person' },
+  url: `https://github.com/acme/shop/pull/${String(number)}`,
   ...change,
 });

@@ -80,7 +80,7 @@ export type MergeTrouble =
   | { readonly why: 'github'; readonly failure: Failure }
   /** The program was closed, or GitHub did not answer, and it is sure that it was not merged. */
   | { readonly why: 'cut' }
-  | { readonly why: 'not written' | 'unexpected' };
+  | { readonly why: 'unexpected' };
 
 /** A merge that the person asked for, until GitHub's list says the same. */
 export type MergeState = IssueRef & { readonly commit: string } & (
