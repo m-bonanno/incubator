@@ -3,30 +3,30 @@ import { useState } from 'react';
 import { useWords } from './languages/speak.tsx';
 import { problem as wordsOf, type Problem } from './words.ts';
 
-/** Undefined when it was done. */
-export type Remove = (id: number) => Promise<Problem | undefined>;
-
-export function TakeOff({
-  id,
-  name,
+/** Asks once more before something that cannot be undone here. */
+export function Sure({
+  title,
+  text,
+  act,
   open,
   onOpen,
-  onRemove,
+  onAct,
 }: {
-  readonly id: number;
-  readonly name: string;
+  readonly title: string;
+  readonly text: string;
+  readonly act: string;
   readonly open: boolean;
   readonly onOpen: (open: boolean) => void;
-  readonly onRemove: Remove;
+  /** Undefined when it was done. */
+  readonly onAct: () => Promise<Problem | undefined>;
 }) {
   const words = useWords();
-  const { page } = words;
   const [problem, setProblem] = useState<Problem>();
   const [sending, setSending] = useState(false);
 
-  async function takeOff() {
+  async function send() {
     setSending(true);
-    setProblem(await onRemove(id));
+    setProblem(await onAct());
     setSending(false);
   }
 
@@ -38,19 +38,14 @@ export function TakeOff({
         onOpen(next);
       }}
     >
-      <Dialog.Sheet
-        title={page.takeOffTitle(name)}
-        description={page.takeOffText}
-        maxContentWidth="480px"
-        fitContent
-      >
+      <Dialog.Sheet title={title} description={text} maxContentWidth="480px" fitContent>
         <Stack rowGap="m" hPadding="l">
           {problem && <Text render={<p role="status" />}>{wordsOf(words, problem)}</Text>}
           <Stack direction="row" columnGap="s" rowGap="s" wrap>
-            <Button variant="destructive" loading={sending} onClick={() => void takeOff()}>
-              {page.takeOff}
+            <Button variant="destructive" loading={sending} onClick={() => void send()}>
+              {act}
             </Button>
-            <Dialog.Close render={<Button variant="secondary">{page.cancel}</Button>} />
+            <Dialog.Close render={<Button variant="secondary">{words.page.cancel}</Button>} />
           </Stack>
         </Stack>
       </Dialog.Sheet>

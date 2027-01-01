@@ -1,11 +1,15 @@
 import type { RepositoryState } from '@monster-oven/core';
-import { Chip, IconButton, Menu, Stack, Text, Title } from '@viraui/react';
-import { Ellipsis } from 'lucide-react';
+import { Button, Chip, IconButton, Menu, Stack, Text, Title } from '@viraui/react';
+import { Ellipsis, Lightbulb } from 'lucide-react';
 import { useState } from 'react';
 import { useWords } from './languages/speak.tsx';
 import { readAt } from './open-words.ts';
 import { countsOf } from './shown-repositories.ts';
-import { TakeOff, type Remove } from './take-off.tsx';
+import { Sure } from './sure.tsx';
+import type { Problem } from './words.ts';
+
+/** Undefined when it was done. */
+export type Remove = (id: number) => Promise<Problem | undefined>;
 
 interface Acts {
   readonly onProfile: (repository: RepositoryState) => void;
@@ -53,7 +57,14 @@ function Actions({
           </Menu.Item>
         </Menu.Popup>
       </Menu>
-      <TakeOff id={id} name={name} open={takingOff} onOpen={setTakingOff} onRemove={onRemove} />
+      <Sure
+        title={page.takeOffTitle(name)}
+        text={page.takeOffText}
+        act={page.takeOff}
+        open={takingOff}
+        onOpen={setTakingOff}
+        onAct={() => onRemove(id)}
+      />
     </>
   );
 }
@@ -62,8 +73,12 @@ export function Heading({
   repositories,
   all,
   names,
+  ideaFocused,
+  onIdea,
   ...acts
 }: Acts & {
+  readonly ideaFocused: boolean;
+  readonly onIdea: () => void;
   readonly repositories: readonly RepositoryState[];
   readonly all: boolean;
   readonly names: ReadonlyMap<number, string>;
@@ -73,7 +88,15 @@ export function Heading({
   const [one] = repositories;
   const { issues, pulls, look = 0, readAt: at, notRead } = countsOf(repositories);
   return (
-    <Stack direction="row" columnGap="m" hAlign="space-between" vAlign="start" render={<header />}>
+    <Stack
+      direction="row"
+      columnGap="m"
+      rowGap="m"
+      hAlign="space-between"
+      vAlign="start"
+      wrap
+      render={<header />}
+    >
       <Stack rowGap="m" minWidth="0">
         <Title size="3" wrap="balance" render={<h1 />}>
           {all || !one ? page.allTitle : names.get(one.id)}
@@ -99,7 +122,12 @@ export function Heading({
           )}
         </Stack>
       </Stack>
-      {!all && one && <Actions key={one.id} repository={one} {...acts} />}
+      <Stack direction="row" columnGap="s" vAlign="safe center">
+        <Button addon={<Lightbulb />} autoFocus={ideaFocused} onClick={onIdea}>
+          {words.idea.new}
+        </Button>
+        {!all && one && <Actions key={one.id} repository={one} {...acts} />}
+      </Stack>
     </Stack>
   );
 }

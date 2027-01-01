@@ -12,6 +12,7 @@ import type {
 } from '@monster-oven/core';
 import type { StationName } from '../stations.ts';
 import { formatsOf, upperFirst } from './formats.ts';
+import { ideaEnglish } from './idea-english.ts';
 
 type Each<T extends string> = Readonly<Record<T, string>>;
 
@@ -34,7 +35,7 @@ export const english = {
     add: 'Add a repository',
     first: 'Add your first repository',
     firstText:
-      'Its issues and its pull requests (PRs) show up here. For now Monster Oven only reads: nothing changes on GitHub.',
+      'Its issues and its pull requests (PRs) show up here. From here you can also turn an idea into issues. Nothing changes on GitHub until you press the button.',
     notRead: 'Not read yet',
     notReadOf: (names: string) => `Not read yet: ${names}`,
     notReadable: 'cannot be read',
@@ -194,6 +195,14 @@ export const english = {
       'The saved profiles cannot be read: until they can, none can be added, changed or removed.',
     'not written':
       'The profiles could not be written to the disk, and nothing has changed. Try again.',
+    'to confirm':
+      'The rules of this repository have changed on GitHub: confirm them again, then come back.',
+    'no journal':
+      'The journal cannot be used: to be safe, nothing starts. The first page says why.',
+    'not ready': 'Claude is not ready on this computer yet.',
+    'moved on': 'This idea has moved on meanwhile: here it is as it is now.',
+    private: 'There is private data in the issues: decide about it first.',
+    'not saved': 'It could not be written to the disk, and nothing has changed. Try again.',
     broken: 'The engine did not answer as it should. Try again.',
   } satisfies Each<Exclude<FailureKind, 'limit'> | Refused | 'broken'>,
   problemLimit: (until?: number) =>
@@ -356,7 +365,8 @@ export const english = {
       'check not offered': 'First choose the checks again',
     } satisfies Each<NotYet>,
     next: 'What happens next',
-    nextText: 'For now Monster Oven only reads: it starts nothing and merges nothing.',
+    nextText:
+      'You see its issues and PRs, and you can turn an idea into issues. For now no work starts and nothing is merged from here.',
     leave: 'If you leave now',
     leaveAdded: 'The profile you confirmed stays.',
     leaveNew: 'Nothing is added. Nothing changes on GitHub.',
@@ -406,6 +416,8 @@ export const english = {
       'Another Monster Oven engine is still using the journal. To be safe, nothing starts. When it has finished, this one will go on by itself.',
     setAside: 'Set aside',
   } satisfies Each<Exclude<JournalState, 'usable'> | 'setAside'>,
+
+  idea: ideaEnglish,
 
   /** The page shown in place of the others when there is no engine. */
   stopped: {

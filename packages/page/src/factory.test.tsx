@@ -1,7 +1,8 @@
 import type { State } from '@monster-oven/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Factory } from './factory.tsx';
-import { added, AT, issue, open, pull } from './fixtures/open.ts';
+import { ideaIn, question } from './fixtures/idea.ts';
+import { added, AT, issue, NOTHING, open, pull } from './fixtures/open.ts';
 import { shown, textOf } from './fixtures/shown.tsx';
 
 const NAMES = ['Issue', 'Preparazione', 'Lavoro', 'Controlli', 'Il tuo OK', 'Unite e rilasciate'];
@@ -19,7 +20,7 @@ function factory(
   told: Partial<State> | undefined,
   { chosen, wide = true }: { readonly chosen?: number; readonly wide?: boolean } = {},
 ) {
-  const state = told && { repositories: [], journal: 'usable' as const, ...told };
+  const state = told && { ...NOTHING, ...told };
   const { html, text } = shown(
     <Factory
       state={state}
@@ -30,6 +31,8 @@ function factory(
       onProfile={vi.fn()}
       onRemove={vi.fn()}
       onJournal={vi.fn()}
+      onNewIdea={vi.fn()}
+      onIdea={vi.fn()}
     />,
   );
   const [, list = ''] = /<ol[^>]*>(.*)<\/ol>/s.exec(html) ?? [];
@@ -109,14 +112,16 @@ describe('the heading', () => {
   it('says which one it is, how many are open, what needs a look and when it was read', () => {
     const page = factory({ repositories: [shop, site] }, { chosen: 2 });
     expect(page.html).toMatch(/<h1[^>]*>site<\/h1>/);
-    expect(page.header).toBe('site 1 issue aperta, 1 PR aperta 1 da guardare Letto alle 14:32');
+    expect(page.header).toBe(
+      'site 1 issue aperta, 1 PR aperta 1 da guardare Letto alle 14:32 Nuova idea',
+    );
     expect(page.html).toMatch(/aria-label="Azioni per acme\/site"/);
   });
 
   it('is of all together until one is chosen, with no profile to open', () => {
     const page = factory({ repositories: [shop, site] });
     expect(page.header).toBe(
-      'Tutti i repository 3 issue aperte, 2 PR aperte 1 da guardare Letto alle 14:32',
+      'Tutti i repository 3 issue aperte, 2 PR aperte 1 da guardare Letto alle 14:32 Nuova idea',
     );
     expect(page.html).not.toContain('Azioni per');
   });
@@ -124,7 +129,9 @@ describe('the heading', () => {
   it('names what was not read', () => {
     const { header } = factory({ repositories: [shop, added(2, 'acme/site')] });
     expect(header).toContain('Non ancora letto: site');
-    expect(factory({ repositories: [added(2, 'acme/site')] }).header).toBe('site Non ancora letto');
+    expect(factory({ repositories: [added(2, 'acme/site')] }).header).toBe(
+      'site Non ancora letto Nuova idea',
+    );
   });
 });
 
@@ -331,5 +338,31 @@ describe('a repository whose rules are to be confirmed again', () => {
       'shop: Le regole su GitHub non si sono potute rileggere: un cambiamento può non vedersi ancora.',
     );
     expect(text).not.toContain('riconfermare');
+  });
+});
+
+describe('the ideas in progress', () => {
+  const ideas = [
+    ideaIn({ is: 'held' }),
+    ideaIn({ is: 'question', question }, { id: 'b', repository: 9 }),
+  ];
+
+  it('are listed with where each one is, and with its repository when all are shown', () => {
+    const page = factory({ repositories: [shop, site], ideas });
+    expect(page.text).toContain('Idee in corso TITLE shop. Si è fermata Apri TITLE Una domanda');
+  });
+
+  it('are those of the repository that is shown, and of one that was taken off', () => {
+    const page = factory({ repositories: [shop, site], ideas }, { chosen: 2 });
+    expect(page.text).not.toContain('Si è fermata');
+    expect(page.text).toContain('Una domanda ti aspetta');
+    expect(factory({ ideas }).text).toContain('Si è fermata');
+    expect(factory({ repositories: [shop] }).text).not.toContain('Idee in corso');
+  });
+
+  it('are said to be there when one cannot be read', () => {
+    const { text } = factory({ unreadableIdeas: '/made-up/ideas' });
+    expect(text).toContain("Un'idea salvata non si può leggere. L'ho lasciata dov'è.");
+    expect(text).toContain('La cartella è /made-up/ideas');
   });
 });

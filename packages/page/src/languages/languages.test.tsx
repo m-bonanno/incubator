@@ -1,12 +1,16 @@
-import { LANGUAGES, type State } from '@monster-oven/core';
+import { LANGUAGES, type IdeaNow, type IdeaTrouble, type State } from '@monster-oven/core';
 import type { ReactElement } from 'react';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { ChooseRepository } from '../choose-repository.tsx';
 import { draftOf } from '../draft.ts';
 import { Factory } from '../factory.tsx';
 import { looked } from '../fixtures/looked.ts';
-import { added, AT, issue, open, pull } from '../fixtures/open.ts';
+import { added, AT, issue, NOTHING as EMPTY, open, pull } from '../fixtures/open.ts';
+import { allCreated, ideaIn, proposal, question } from '../fixtures/idea.ts';
 import { shown } from '../fixtures/shown.tsx';
+import { IdeaList } from '../idea-list.tsx';
+import { IdeaPage } from '../idea-page.tsx';
+import { NewIdea } from '../new-idea.tsx';
 import { ProfileForm } from '../profile-form.tsx';
 import { Stopped } from '../stopped.tsx';
 import { english, type Words } from './english.ts';
@@ -112,7 +116,7 @@ const read = open(
 );
 const factory = (told: Partial<State> | undefined, wide: boolean) => (
   <Factory
-    state={told && { repositories: [], journal: 'usable', ...told }}
+    state={told && { ...EMPTY, ...told }}
     wide={wide}
     chosen={undefined}
     onChoose={NOTHING}
@@ -120,6 +124,8 @@ const factory = (told: Partial<State> | undefined, wide: boolean) => (
     onProfile={NOTHING}
     onRemove={NOTHING}
     onJournal={NOTHING}
+    onNewIdea={NOTHING}
+    onIdea={NOTHING}
   />
 );
 const now = looked();
@@ -187,6 +193,43 @@ describe('every word of a page is of its language', () => {
     const checks = now.facts.checks.list.map(({ name }) => name);
     const told = new Set([...checks, ...now.offered, now.facts.base.name, 'FILE']);
     expect(strangers(form).filter((word) => !told.has(word))).toEqual([]);
+  });
+
+  it('in an idea, from its first words to its issues', () => {
+    const idea = (now: IdeaNow, trouble?: IdeaTrouble) => (
+      <IdeaPage
+        idea={ideaIn(now, trouble ? { trouble } : {})}
+        name="NAME"
+        environment="signed out"
+        onEnvironment={NOTHING}
+        onAct={NOTHING}
+        onBack={NOTHING}
+      />
+    );
+    const found = { a: [{ kind: 'email', text: 'FOUND' }] } as const;
+    const pages = [
+      <NewIdea
+        repositories={[added(1, 'acme/shop')]}
+        names={new Map()}
+        environment="not prepared"
+        draft={{ id: 'made-up', text: '' }}
+        onDraft={NOTHING}
+        onEnvironment={NOTHING}
+        onBegin={NOTHING}
+        onBack={NOTHING}
+      />,
+      idea({ is: 'working', waits: false, first: true }),
+      idea({ is: 'held' }, { why: 'signed out' }),
+      idea({ is: 'question', question }),
+      idea({ is: 'to read', proposal, found: {} }),
+      idea({ is: 'to read', proposal, found }),
+      idea({ is: 'creating', proposal }),
+      idea({ is: 'created', proposal: allCreated }),
+      <IdeaList ideas={[ideaIn({ is: 'held' })]} names={undefined} onOpen={NOTHING} />,
+    ];
+    const words = pages.flatMap(strangers).filter((word) => word !== word.toUpperCase());
+    // Of the made-up text, which is there to be seen as text.
+    expect(new Set(words)).toEqual(new Set(['now', '/b', 'script', '/script', 'lt', 'gt']));
   });
 
   it('when the engine is not there', () => {

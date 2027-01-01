@@ -7,12 +7,15 @@ export function WholePage({
   title,
   sentence,
   beside,
+  actions,
   onBack,
   children,
 }: {
   readonly title: string;
   readonly sentence: string;
   readonly beside?: ReactNode;
+  /** Beside the way back. */
+  readonly actions?: ReactNode;
   readonly onBack: () => void;
   readonly children: ReactNode;
 }) {
@@ -24,10 +27,11 @@ export function WholePage({
 
   return (
     <Stack render={<main />} rowGap="l" hPadding="l" vPadding="l">
-      <Stack direction="row">
+      <Stack direction="row" columnGap="m" rowGap="s" hAlign="space-between" wrap>
         <Button variant="secondary" onClick={onBack}>
           {page.back}
         </Button>
+        {actions}
       </Stack>
       <Stack rowGap="s">
         <Title size="3" ref={heading} render={<h1 tabIndex={-1} />}>

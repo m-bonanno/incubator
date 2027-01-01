@@ -3,14 +3,14 @@ import { Stack, Text } from '@viraui/react';
 import { useEffect, useRef, useState } from 'react';
 import { RulesHeld } from './changed-rules.tsx';
 import { Floor } from './floor.tsx';
-import { Heading } from './heading.tsx';
+import { Heading, type Remove } from './heading.tsx';
+import { IdeaList } from './idea-list.tsx';
 import { JournalNotice, type JournalAct } from './journal-notice.tsx';
 import { NoRepository } from './no-repository.tsx';
 import { useWords } from './languages/speak.tsx';
 import { notReading } from './open-words.ts';
 import { namesOf, shownOf } from './shown-repositories.ts';
 import { Sidebar, TopBar } from './sidebar.tsx';
-import type { Remove } from './take-off.tsx';
 
 export interface FactoryProps {
   readonly state: State | undefined;
@@ -19,11 +19,13 @@ export interface FactoryProps {
   /** Undefined is all of them. */
   readonly chosen: number | undefined;
   /** The control that opened the page before this one, which gets the focus back. */
-  readonly back?: number | 'add' | undefined;
+  readonly back?: number | 'add' | 'idea' | undefined;
   readonly onChoose: (id: number | undefined) => void;
   readonly onAdd: () => void;
   readonly onProfile: (repository: RepositoryState) => void;
   readonly onRemove: Remove;
+  readonly onNewIdea: () => void;
+  readonly onIdea: (idea: string) => void;
   /** Whether the journal can be used now. */
   readonly onJournal: (act: JournalAct) => Promise<boolean>;
 }
@@ -58,7 +60,7 @@ function Notices({
 /** What is not known is not claimed: then nothing is said to be empty, or not to be there. */
 export function Factory(props: FactoryProps) {
   const { state, wide, back, onChoose, onAdd, onProfile, onRemove, onJournal } = props;
-  const { page } = useWords();
+  const { page, idea } = useWords();
   const add = useRef<HTMLButtonElement>(null);
   const [gone, setGone] = useState(0);
   // The control that was pressed can go away. After a repository is taken off its menu is gone, and with the last one the button that adds is
@@ -72,6 +74,11 @@ export function Factory(props: FactoryProps) {
   const shown = shownOf(all, props.chosen);
   const [one] = shown.repositories;
   const onCards = shown.all ? names : undefined;
+  // One whose repository was taken off is shown anyway: it can still be thrown away.
+  const ids = new Set(shown.repositories.map(({ id }) => id));
+  const ideas = state?.ideas.filter(
+    ({ repository }) => ids.has(repository) || !names.has(repository),
+  );
   const addProps = { add, addFocused: back === 'add', onAdd };
 
   const Bar = wide ? Sidebar : TopBar;
@@ -104,7 +111,16 @@ export function Factory(props: FactoryProps) {
             </Text>
           </Stack>
         )}
+        {state?.unreadableIdeas !== undefined && (
+          <Stack rowGap="s">
+            <Text render={<p />}>{idea.unreadable}</Text>
+            <Text size="s" tone="muted" render={<p />}>
+              {idea.folderIs(state.unreadableIdeas)}
+            </Text>
+          </Stack>
+        )}
         {known && !one && <NoRepository wide={wide} {...addProps} />}
+        {!one && <IdeaList ideas={ideas ?? []} names={onCards} onOpen={props.onIdea} />}
         {known && one && (
           <>
             <Heading
@@ -112,6 +128,8 @@ export function Factory(props: FactoryProps) {
               all={shown.all}
               names={names}
               focused={back === one.id}
+              ideaFocused={back === 'idea'}
+              onIdea={props.onNewIdea}
               onProfile={onProfile}
               onRemove={async (id) => {
                 const problem = await onRemove(id);
@@ -128,6 +146,7 @@ export function Factory(props: FactoryProps) {
               />
             ))}
             <Notices state={state} repositories={shown.repositories} names={onCards} />
+            <IdeaList ideas={ideas ?? []} names={onCards} onOpen={props.onIdea} />
             <Floor repositories={shown.repositories} names={onCards} wide={wide} />
           </>
         )}
