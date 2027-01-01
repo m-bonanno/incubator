@@ -58,6 +58,7 @@ const REFUSED: Readonly<Record<Refused, number>> = {
   'unreadable next': 409,
   'no environment': 409,
   'already trying': 409,
+  'no names': 409,
   'no checks': 409,
   'other checks': 409,
 };
@@ -253,6 +254,7 @@ export async function startEngine(options: {
     'POST /api/run/pause': then(isRun, runs.pause),
     'POST /api/run/stop': then(isRun, runs.stop),
     'POST /api/run/again': then(isRun, runs.again),
+    'POST /api/run/accept': then(isRun, runs.accept),
     'POST /api/run/throw-away': then(isRun, runs.throwAway),
     'POST /api/run/changes': checked(isRun, (what) =>
       Promise.resolve({ status: 200, body: runs.changes(what) }),

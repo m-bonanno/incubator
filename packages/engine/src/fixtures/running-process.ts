@@ -1,4 +1,5 @@
 import { readFileSync, writeSync } from 'node:fs';
+import { join } from 'node:path';
 import type { RunNow } from '@monster-oven/core';
 import { createBox } from '../box.ts';
 import { createNext } from '../next.ts';
@@ -12,7 +13,7 @@ import { pretendAsk } from './pretend-ask.ts';
 // Has an issue done by a made-up Claude, and stops for good at the step that it is told, to be
 // killed there. Each step is before something that stays: what it asks of the containers, and the
 // writing. Started again it goes on as a person would: with one press. With `then` the steps are
-// those of a pause or a stop, and of what the person does next.
+// those of a pause or a stop, and of what the person does next. A pause is at what Claude is told.
 const [dataDir = '', step = '', then = '', heard = ''] = process.argv.slice(2);
 
 const say = (line: string) => writeSync(1, `${line}\n`);
@@ -35,7 +36,7 @@ const stepping = <T extends object>(one: T, ...names: readonly (keyof T)[]): T =
   });
 
 const real = createBox({ env: {}, cwd: dataDir, program: process.execPath });
-const issues = stepping(real.issues, 'copy', 'keep', 'packages', 'check', 'read', 'put');
+const issues = stepping(real.issues, 'copy', 'keep', 'packages', 'check', 'read', 'put', 'only');
 const box = stepping({ ...real, issues }, 'fill', 'end');
 const ask = pretendAsk({ ...repository({ id: 7 }), ...issueReply(7, 12) });
 const gh = { ask, fetch: () => Promise.resolve(Buffer.from('x')), close: () => undefined };
@@ -48,7 +49,7 @@ await next.only([7]);
 const file = await openRunFile(dataDir);
 const shop = {
   ...{ id: 7, name: 'acme/made-up-7', ownChecks: ['test'] },
-  profile: { choices: { base: 'main' } },
+  profile: { choices: { base: 'main', names: 'free' } },
 };
 const runs = await createRuns({
   file: stepping(file, 'write'),
@@ -97,15 +98,21 @@ async function toReady(): Promise<boolean> {
   }
 }
 
-if (then === 'pause') {
+/** What is of no use any more goes away on its own, and is counted too. */
+async function untilClean(): Promise<void> {
+  while (!readFileSync(join(dataDir, 'run.json'), 'utf8').includes('"gone":[]')) await pause();
+}
+
+if (then.startsWith('/')) {
   await mark();
   await runs.begin(ISSUE);
-  while (!readFileSync(heard, 'utf8').includes(' 1.2')) await pause();
+  while (!readFileSync(heard, 'utf8').includes(then)) await pause();
   counts = true;
   await runs.pause({ run: await until('at work') });
   await runs.again({ run: await until('held') });
 } else if (then !== '') {
   await toReady();
+  await untilClean();
   counts = true;
   await runs.stop({ run: await until('ready') });
   await until('stopped');
@@ -113,5 +120,6 @@ if (then === 'pause') {
   await runs.begin({ ...ISSUE, from: then === 'zero' ? 'zero' : 'there' });
 }
 await toReady();
+await untilClean();
 say(`steps: ${String(steps)}`);
 setInterval(() => undefined, 1_000);

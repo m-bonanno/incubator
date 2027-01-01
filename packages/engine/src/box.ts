@@ -4,7 +4,8 @@ import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FromLead, ToLead } from '@monster-oven/core';
 import { fromLead } from './from-lead.ts';
-import { createTrialBox, type IssueBox, type Plan, type TrialBox } from './trial-box.ts';
+import type { Given } from '../container/copies.ts';
+import { createTrialBox, type IssueBox, type TrialBox } from './trial-box.ts';
 import { BoxFailure, createWslc } from './wslc.ts';
 
 /** A session as its container says it. */
@@ -27,7 +28,7 @@ export type Files =
   /** As GitHub gives them: the session can only read them. */
   | Buffer
   /** From the copy of an issue, with its packages: they are the session's own, with the plan. */
-  | { readonly issue: string; readonly plan: Plan };
+  | (Given & { readonly issue: string });
 
 /** The closed environment: of the sessions, and of the trials of a repository's own checks. */
 export interface Box {
@@ -50,6 +51,8 @@ export interface Box {
   end(session: string): Promise<void>;
   /** What the session has kept is deleted for good. */
   forget(session: string): Promise<void>;
+  /** The same for every session whose name begins so. */
+  forgetAll(begins: string): Promise<void>;
   readonly trials: TrialBox;
   /** Apart from the trials, which take away all that is theirs. */
   readonly issues: IssueBox;
@@ -124,6 +127,14 @@ export function createBox(options: {
     wslc.takeAway(['remove', '--force', nameOf(session)], async () =>
       (await list()).every((one) => one.session !== session),
     );
+
+  async function forget(session: string): Promise<void> {
+    await end(session);
+    const volume = nameOf(session);
+    await wslc.takeAway(['volume', 'remove', volume], async () => {
+      return !(await wslc.volumes()).includes(volume);
+    });
+  }
 
   /** Written before its container starts, so that a kill at any moment leaves its name. */
   const signInFile = join(cwd, 'sign-in-open');
@@ -201,7 +212,10 @@ export function createBox(options: {
     endSignIn,
 
     async fill(session, files) {
-      if (!Buffer.isBuffer(files)) return issues.hand(files.issue, session, files.plan);
+      if (!Buffer.isBuffer(files)) {
+        const { issue, ...given } = files;
+        return issues.hand(issue, session, given);
+      }
       // Of a start that failed nothing is left, so the session can have the same id again.
       // Root's own, so the session can only read them. Without links, which could point outside.
       const script = [
@@ -256,12 +270,14 @@ export function createBox(options: {
 
     list,
     end,
-    async forget(session) {
-      await end(session);
-      const volume = nameOf(session);
-      await wslc.takeAway(['volume', 'remove', volume], async () => {
-        return !(await wslc.volumes()).includes(volume);
-      });
+    forget,
+    async forgetAll(begins) {
+      // The sign-in has the same prefix: only whole names of sessions, by a whole beginning.
+      if (!/^(?:[0-9a-f]+-){4}$/.test(begins)) return;
+      const names = (await wslc.volumes()).flatMap((volume) =>
+        volume.startsWith(nameOf(begins)) ? [volume.slice(nameOf('').length)] : [],
+      );
+      for (const session of names) await forget(session);
     },
 
     trials: createTrialBox({ wslc, image, prefix }),

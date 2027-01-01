@@ -8,6 +8,7 @@ import { Environment } from './environment.tsx';
 import { Question } from './idea-question.tsx';
 import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
+import { Found, PullWords } from './review-found.tsx';
 import { runStepName, runTitle, runTrouble } from './run-words.ts';
 import { Limits } from './start-page.tsx';
 import { Step } from './step.tsx';
@@ -29,6 +30,9 @@ export interface RunPageProps extends Lines {
 
 /** Nothing of it goes on. */
 const STILL: readonly RunState['now']['is'][] = ['held', 'question', 'ready', 'stopped'];
+
+/** Those that run a check of the repository. */
+const CHECKS: readonly RunState['steps'][number]['what'][] = ['before', 'after', 'last'];
 
 type NowProps = Pick<RunPageProps, 'run' | 'environment' | 'onEnvironment' | 'onAct'>;
 
@@ -86,7 +90,15 @@ function Held({
         <Environment environment={environment} words={say.environment} onAct={onEnvironment} />
       )}
       {!isMissing && canGoOn(trouble) && (
-        <Acts act={idea.resume} onAct={() => onAct({ act: 'again' })} />
+        <Stack direction="row" columnGap="m" rowGap="s" wrap>
+          <Acts
+            act={trouble.why === 'serious' ? say.correct : idea.resume}
+            onAct={() => onAct({ act: 'again' })}
+          />
+          {trouble.why === 'serious' && (
+            <Acts secondary act={say.accept} onAct={() => onAct({ act: 'accept' })} />
+          )}
+        </Stack>
       )}
     </>
   );
@@ -208,6 +220,8 @@ export function RunPage(props: RunPageProps) {
             {say.filesOld}
           </Text>
         )}
+        {run.review && <Found review={run.review} />}
+        {run.pull && <PullWords pull={run.pull} />}
         <ChangedFiles files={run.files} told={told} onLines={onLines} />
         {run.steps.length > 0 && (
           <Stack rowGap="m" render={<section aria-label={say.steps} />}>
@@ -219,7 +233,8 @@ export function RunPage(props: RunPageProps) {
                 <OneStep
                   key={`${step.what} ${step.name ?? ''}`}
                   name={runStepName(words, step)}
-                  isCheck={step.what === 'before' || step.what === 'after'}
+                  isCheck={CHECKS.includes(step.what)}
+                  {...(step.is === 'not run' ? { how: say.notNeeded } : {})}
                   step={step}
                 />
               ))}
