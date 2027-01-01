@@ -31,6 +31,7 @@ It runs on your computer, with the Claude Code and the GitHub sign-in you alread
 | [ADR 0005](./docs/adr/0005-the-journal.md)                        | How nothing is lost, or done twice, after a stop          |
 | [ADR 0006](./docs/adr/0006-a-session-in-its-container.md)         | How a session is kept in its container                    |
 | [ADR 0007](./docs/adr/0007-a-trial-of-the-checks.md)              | How a repository's own checks are tried here              |
+| [What is defended](./docs/development/what-is-defended.md)        | From whom, what stops them, and what is left open         |
 | [How we work](./docs/development/git-flow.md)                     | Branches, reviews, releases                               |
 
 ## Develop

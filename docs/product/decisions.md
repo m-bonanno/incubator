@@ -338,3 +338,11 @@ Recommended answers of [issue 77](https://github.com/m-bonanno/monster-oven/issu
 206. **A rule of GitHub that is not handled is told in plain words, with GitHub's name for it beside.** One that is not known says so, and still gives the name.
 207. **When the saved profiles cannot be read, the page says to put back a copy, or to take the file away and add the repositories again**, and what is lost by that. It never takes the file away by itself.
 208. **The label of a field starts at the edge of the field.** It is made of ViraUI's texts, as the names in the profile were already, because ViraUI's own label is set in by half a corner. None of its styles is changed.
+
+## What is defended, 1 January 2027
+
+Recommended answers of [issue 88](https://github.com/m-bonanno/monster-oven/issues/88), taken while the owner was away. They have still to see them.
+
+265. **The page on what is defended is `docs/development/what-is-defended.md`.** `SECURITY.md` stays for who reports a problem, and the two are linked.
+266. **Nothing is built against a program with the owner's own account, or an administrator of the computer.** So what the app keeps in its folder is not encrypted.
+267. **Nothing is built for many users or for the internet**, until the phone comes ([issue 24](https://github.com/m-bonanno/monster-oven/issues/24)).
