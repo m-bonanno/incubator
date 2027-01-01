@@ -45,6 +45,13 @@ describe('what usually comes out of one that is merged', () => {
   });
 });
 
+it('does not trust the title where the commits of the branch decide', () => {
+  const one = merged(9, atWork, { title: 'docs: a' });
+  const { profile, ...rest } = shop([one, merged(8, out('v1.0.0'))]);
+  const choices = { ...profile.choices, way: 'rebase' } as const;
+  expect(expectedOf({ ...rest, profile: { ...profile, choices } }, one)).toBe('not known');
+});
+
 describe('what took the place of a release that was cancelled', () => {
   const one = merged(5, cancelled, { at: AT });
   const later = (release: ReleaseState) => merged(6, release, { at: AT + MINUTE });

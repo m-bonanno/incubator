@@ -280,6 +280,7 @@ export const pullReply = (
 
 export interface MadeUpMerged {
   readonly number: number;
+  readonly title?: string;
   readonly commit: string;
   readonly at: string;
   /** What ran on it, in GitHub's words. */
@@ -318,28 +319,38 @@ export function mergedReply(
             databaseId: one.id,
             nameWithOwner: nameOf(one),
             pullRequests: {
-              nodes: all.map(({ number, commit, at, runs = [], totalRuns, mine = false }) => ({
-                ...{ number, title: 'made up', url: `${url}/pull/${String(number)}`, mergedAt: at },
-                ...{ author: { login: 'made-up-person' }, viewerDidAuthor: mine },
-                mergeCommit: {
-                  ...{ oid: commit, committedDate: at },
-                  checkSuites: {
-                    totalCount: totalRuns ?? runs.length,
-                    nodes: runs.map(
-                      ({ path, event = 'push', word = 'SUCCESS', number: run = 1 }) => ({
-                        status: word in conclusions ? word : 'COMPLETED',
-                        conclusion: word in conclusions ? null : word,
-                        createdAt: at,
-                        updatedAt: new Date(Date.parse(at) + 60_000).toISOString(),
-                        workflowRun: {
-                          ...{ url: `${url}/actions/runs/${String(run)}`, event, runNumber: run },
-                          file: path === undefined ? null : { path },
-                        },
-                      }),
-                    ),
+              nodes: all.map(
+                ({
+                  number,
+                  title = 'made up',
+                  commit,
+                  at,
+                  runs = [],
+                  totalRuns,
+                  mine = false,
+                }) => ({
+                  ...{ number, title, url: `${url}/pull/${String(number)}`, mergedAt: at },
+                  ...{ author: { login: 'made-up-person' }, viewerDidAuthor: mine },
+                  mergeCommit: {
+                    ...{ oid: commit, committedDate: at },
+                    checkSuites: {
+                      totalCount: totalRuns ?? runs.length,
+                      nodes: runs.map(
+                        ({ path, event = 'push', word = 'SUCCESS', number: run = 1 }) => ({
+                          status: word in conclusions ? word : 'COMPLETED',
+                          conclusion: word in conclusions ? null : word,
+                          createdAt: at,
+                          updatedAt: new Date(Date.parse(at) + 60_000).toISOString(),
+                          workflowRun: {
+                            ...{ url: `${url}/actions/runs/${String(run)}`, event, runNumber: run },
+                            file: path === undefined ? null : { path },
+                          },
+                        }),
+                      ),
+                    },
                   },
-                },
-              })),
+                }),
+              ),
             },
             releases: {
               nodes: tags.flatMap(({ name, out }) =>

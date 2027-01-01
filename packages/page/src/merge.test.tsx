@@ -131,6 +131,8 @@ describe('a pull request, before the yes', () => {
     const { text, html } = page({ comesOut });
     for (const line of lines) expect(text).toContain(line);
     expect(html).toContain(`>${button}</`);
+    const isUsual = ['beta', 'version', 'nothing'].includes(comesOut);
+    expect(text.includes('«Di solito», perché')).toBe(isUsual);
   });
 
   it('says that the last release failed, and which change it left behind', () => {
@@ -227,7 +229,7 @@ describe('a pull request, before the yes', () => {
     expect(reading.text).toContain('Promemoria orto, PR 62, tua');
     const failed = page({}, { told: { problem: { kind: 'no network' } } });
     expect(failed.text).toContain('Riprova');
-    for (const { text } of [reading, failed]) expect(text).not.toContain('Una volta unita');
+    for (const { text } of [reading, failed]) expect(text).not.toMatch(/Una volta unita|Unisci/);
   });
 });
 
@@ -379,6 +381,12 @@ describe('the release of one that is merged', () => {
     const { text, card } = typeof made === 'function' ? made() : made;
     for (const words of lines) expect(text).toContain(words);
     expect(card).toContain(line);
+  });
+
+  it('has nothing to wait for when it did not start', () => {
+    expect(release({ is: 'not started' }).text).toContain('Non serve aspettare qui');
+    const late = release({ is: 'not started' }, { at: AT - 90 * MINUTE });
+    expect(late.text).not.toContain('Non serve aspettare');
   });
 
   it.each<[Partial<MergeState>, readonly string[]]>([
