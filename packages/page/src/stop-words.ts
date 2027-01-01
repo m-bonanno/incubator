@@ -82,7 +82,7 @@ export function stopOf(words: Words, trouble: MergeTrouble, of: Of): Stop {
         button: { label: card.seeRules, does: 'rules' },
       };
     case 'not told':
-      return { title: say.notTold, lines: [say.notToldText], button: readAgain };
+      return { title: say.notTold, lines: [say.notToldText(repository)], button: readAgain };
     case 'its author':
       return { title: say.draft, lines: [say.draftText], link: onGitHub };
     case 'a change':

@@ -186,11 +186,15 @@ describe('a pull request, before the yes', () => {
       [{ why: 'an update' }, 'Prima va aggiornata', orto()],
       [{ why: 'closed' }, 'È stata chiusa', orto()],
       [{ why: 'to confirm' }, 'Prima riconferma le regole', orto()],
-      [{ why: 'not told' }, "Adesso manca un'approvazione", orto()],
+      [{ why: 'not told' }, 'La regola di orto vale da adesso, o prima non la conoscevo.', orto()],
       [{ why: 'its author' }, 'È una bozza', orto()],
       [{ why: 'a change' }, 'Qualcuno ha chiesto una modifica', orto()],
       [{ why: 'your approval' }, 'Approvala su GitHub', orto()],
-      [{ why: 'another approval' }, 'il tuo account non può passarci oltre', orto()],
+      [
+        { why: 'another approval' },
+        'Una regola di orto la chiede, e tu non puoi passarci oltre.',
+        orto(),
+      ],
       [{ why: 'other rules' }, 'orto ha altre regole che Monster Oven non sa controllare', orto()],
       [{ why: 'GitHub' }, 'GitHub per ora non la lascia unire', orto()],
       [{ why: 'an answer of GitHub' }, 'GitHub non dice ancora se si può unire', orto()],
@@ -199,7 +203,7 @@ describe('a pull request, before the yes', () => {
       [{ why: 'refused' }, "GitHub non l'ha unita", orto()],
       [{ why: 'github', failure: { kind: 'no network' } }, 'GitHub non si raggiunge', orto()],
       [{ why: 'github', failure: { kind: 'signed out' } }, 'gh auth login', orto()],
-      [{ why: 'cut' }, 'Si è interrotta prima della fine', orto()],
+      [{ why: 'cut' }, 'Ho ricontrollato su GitHub: non è unita.', orto()],
       [{ why: 'unexpected' }, 'Qualcosa non è andato', orto()],
     ])('says why, and that nothing was merged: %o, %s', (trouble, words, repository) => {
       const { text } = page({}, { trouble, repository });

@@ -145,8 +145,9 @@ export const mergeItalian: MergeWords = {
     rules: 'Prima riconferma le regole',
     rulesText: (repository) =>
       `Le regole di ${repository} sono cambiate su GitHub: riconfermale, poi la unisci.`,
-    notTold: "Adesso manca un'approvazione",
-    notToldText: 'Hai detto sì quando non mancava ancora: leggila di nuovo, poi decidi.',
+    notTold: "Manca un'approvazione, e non te l'avevo detto",
+    notToldText: (repository) =>
+      `La regola di ${repository} vale da adesso, o prima non la conoscevo. Puoi passare oltre, ma decidi sapendolo.`,
     draft: 'È una bozza',
     draftText:
       "Chi la scrive non l'ha ancora finita: si unisce quando su GitHub la segna come pronta.",
@@ -154,9 +155,9 @@ export const mergeItalian: MergeWords = {
     changeText: "L'ha chiesta su GitHub. Si unisce quando lì è risolta.",
     yourApproval: 'Manca la tua approvazione',
     yourApprovalText: 'GitHub la chiede, e puoi darla tu. Poi torna qui e uniscila.',
-    otherApproval: "Manca l'approvazione di un'altra persona",
+    otherApproval: "Serve l'approvazione di un altro",
     otherApprovalText: (repository) =>
-      `La chiede una regola di ${repository} su GitHub, e il tuo account non può passarci oltre.`,
+      `Una regola di ${repository} la chiede, e tu non puoi passarci oltre. Quando c'è, la PR torna in «Il tuo OK».`,
     otherRules: 'Questa si unisce su GitHub',
     otherRulesText: (repository) =>
       `Manca l'approvazione di un'altra persona, e ${repository} ha altre regole che Monster Oven non sa controllare. Passando oltre l'approvazione salterei anche quelle, quindi da qui non la unisco.`,
@@ -175,9 +176,9 @@ export const mergeItalian: MergeWords = {
     unreachableText:
       'Non ho potuto ricontrollare la PR prima di unirla. Controlla la connessione, poi riprova.',
     github: 'Non ho potuto chiedere a GitHub',
-    cut: 'Si è interrotta prima della fine',
+    cut: 'Mi sono fermato a metà',
     cutText:
-      'Dopo il tuo sì Monster Oven si è chiuso, o GitHub non ha risposto. Su GitHub non è unita. Se la vuoi ancora, di nuovo un tuo sì.',
+      'Dopo il tuo sì Monster Oven si è chiuso, o GitHub non ha risposto. Ho ricontrollato su GitHub: non è unita. Se la vuoi ancora, rileggila e premi di nuovo.',
     unexpected: 'Qualcosa non è andato',
     unexpectedText: 'Monster Oven non sa perché. Riprova.',
   },

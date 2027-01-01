@@ -147,8 +147,9 @@ export const mergeEnglish = {
     rules: 'Confirm the rules again first',
     rulesText: (repository: string) =>
       `The rules of ${repository} have changed on GitHub: confirm them again, then merge it.`,
-    notTold: 'An approval is missing now',
-    notToldText: 'You said yes before it was missing: read it again, then decide.',
+    notTold: 'An approval is missing, and I had not told you',
+    notToldText: (repository: string) =>
+      `The rule of ${repository} holds from now, or I did not know it before. You can go past it, but decide knowing it.`,
     draft: 'It is a draft',
     draftText:
       'Who writes it has not finished yet: it can be merged when they say on GitHub that it is ready.',
@@ -156,9 +157,9 @@ export const mergeEnglish = {
     changeText: 'They asked for it on GitHub. It can be merged when that is settled there.',
     yourApproval: 'Your approval is missing',
     yourApprovalText: 'GitHub asks for it, and you can give it. Then come back here and merge it.',
-    otherApproval: 'The approval of another person is missing',
+    otherApproval: 'It needs the approval of somebody else',
     otherApprovalText: (repository: string) =>
-      `A rule of ${repository} on GitHub asks for it, and your account cannot go past it.`,
+      `A rule of ${repository} asks for it, and you cannot go past it. When it is there, the PR is back in “Your OK”.`,
     otherRules: 'This one is merged on GitHub',
     otherRulesText: (repository: string) =>
       `The approval of another person is missing, and ${repository} has other rules that Monster Oven cannot check. Going past the approval would skip them too, so I do not merge it from here.`,
@@ -179,9 +180,9 @@ export const mergeEnglish = {
     unreachableText:
       'I could not check the PR again before merging it. Check the connection, then try again.',
     github: 'I could not ask GitHub',
-    cut: 'It was cut before the end',
+    cut: 'I stopped half way',
     cutText:
-      'Monster Oven was closed, or GitHub did not answer, after your yes. On GitHub it is not merged. If you still want it, say yes again.',
+      'Monster Oven was closed, or GitHub did not answer, after your yes. I checked again on GitHub: it is not merged. If you still want it, read it again and press again.',
     unexpected: 'Something went wrong',
     unexpectedText: 'Monster Oven does not know why. Try again.',
   },
