@@ -257,6 +257,23 @@ describe('the release of one that is merged', () => {
   };
   const newer = (is: ReleaseState) => [merged(64, is, { at: AT + MINUTE })];
 
+  it('is told as it changes, by titles that are still titles', () => {
+    const one = merged(62, { is: 'at work', url: RUN, since: AT });
+    const repository = orto({ merged: [one] });
+    const props = { name: 'orto', repository, onIdea: vi.fn(), onBack: vi.fn() };
+    const { html } = shown(<ReleasePage {...props} pull={one} merged={one} />);
+    const first = shown(
+      <Factory {...FACTORY} state={{ ...NOTHING, repositories: [repository] }} />,
+    ).html;
+    for (const [page, title] of [
+      [html, 'Il rilascio è in corso'],
+      [first, 'Il rilascio di orto è in corso'],
+    ] as const) {
+      expect(page).not.toMatch(/<h\d[^>]* role=/);
+      expect(page).toMatch(new RegExp(`<div[^>]* role="status"[^>]*>.*<h2[^>]*>${title}<`));
+    }
+  });
+
   it.each<
     [
       string,

@@ -339,9 +339,11 @@ export function ReleasePage(props: ReleasePageProps) {
       onBack={onBack}
     >
       <Stack rowGap="m">
-        <Title size="4" render={<h2 role="status" />}>
-          {told.title}
-        </Title>
+        <div role="status">
+          <Title size="4" render={<h2 />}>
+            {told.title}
+          </Title>
+        </div>
         {told.lines.map((line) => (
           <Text key={line} size="s" lineHeight="m" maxWidth="72ch" render={<p />}>
             {line}

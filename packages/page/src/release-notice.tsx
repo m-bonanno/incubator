@@ -66,9 +66,9 @@ export function ReleaseNotice({
         wrap
       >
         <Stack rowGap="s" minWidth="0">
-          <Stack direction="row" columnGap="s" vAlign="safe center">
+          <Stack direction="row" columnGap="s" vAlign="safe center" render={<div role="status" />}>
             {icon !== undefined && <span aria-hidden="true">{icon}</span>}
-            <Title size="5" render={<h2 role="status" />}>
+            <Title size="5" render={<h2 />}>
               {title}
             </Title>
           </Stack>
