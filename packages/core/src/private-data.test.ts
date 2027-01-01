@@ -33,7 +33,7 @@ it('finds the names of the computer and of its person, as words', () => {
 });
 
 it.each([
-  'Write to someone@example.com or a@made-up.test',
+  'Write to someone@example.com, NoReply@Mail.Example.org or a@made-up.test',
   'git@github.com:made/up.git and 1+made-up@users.noreply.github.com',
   'Raise @viraui/react@1.2.3 and node@24',
   'The issue #3331234567 of 2026-12-31, 300000 rows, version 1.333.123',
@@ -43,9 +43,13 @@ it.each([
   expect(kinds(text)).toEqual([]);
 });
 
+it('finds one that only looks made up', () => {
+  expect(kinds('a@notexample.com and noreplyanna@posta.it')).toEqual(['email', 'email']);
+});
+
 it('says each once, and takes little time on a long text', () => {
   expect(kinds('a@posta.it, a@posta.it and b@posta.it')).toEqual(['email', 'email']);
   const start = Date.now();
-  for (const one of ['a', 'a.', '3', '+1 ', 'password=']) kinds(one.repeat(30_000));
+  for (const one of ['a', 'a.', '@a', 'a@a.', '3', '+1 ', 'password=']) kinds(one.repeat(30_000));
   expect(Date.now() - start).toBeLessThan(2_000);
 });

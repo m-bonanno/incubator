@@ -25,9 +25,18 @@ const SIGNS: readonly (readonly [PrivateKind, RegExp])[] = [
   ['path', /(?<![\w./])\/(?:home|Users)\/[\w.-]{1,100}/g],
 ];
 
-/** Written to be seen, or of nobody. */
-const MADE_UP =
-  /@(?:.+\.)?(?:example\.(?:com|net|org)|[\w-]+\.(?:example|invalid|test)|users\.noreply\.github\.com)$|^git@|^noreply@/i;
+/** Hosts that are made up to be written, or that hide who it is. */
+const OF_NOBODY = ['example.com', 'example.net', 'example.org', 'users.noreply.github.com'];
+const MADE_UP_ENDS = ['.example', '.invalid', '.test'];
+
+function isMadeUp(address: string): boolean {
+  const [who = '', host = ''] = address.toLowerCase().split('@');
+  return (
+    ['git', 'noreply'].includes(who) ||
+    OF_NOBODY.some((one) => host === one || host.endsWith(`.${one}`)) ||
+    MADE_UP_ENDS.some((end) => host.endsWith(end))
+  );
+}
 
 const escaped = (name: string) => name.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
 
@@ -43,7 +52,7 @@ export function findPrivate(text: string, own: readonly string[]): readonly Priv
   const found = new Map<string, PrivateFound>();
   for (const [kind, sign] of signs) {
     for (const [one] of text.matchAll(sign)) {
-      if (kind === 'email' && MADE_UP.test(one)) continue;
+      if (kind === 'email' && isMadeUp(one)) continue;
       if (!found.has(one)) found.set(one, { kind, text: one });
     }
   }
