@@ -41,9 +41,10 @@ import {
   undoWords,
 } from './plan.ts';
 import { Refusal, type Repositories } from './repositories.ts';
-import { openRunFile, NO_RUN, type KeptRun, type KeptRuns } from './run-file.ts';
+import { NO_RUN, type KeptRun, type KeptRuns } from './run-file.ts';
 import type { Sessions, Turned } from './sessions.ts';
 import type { Held, IssueBox } from './trial-box.ts';
+import type { WholeFile } from './whole-file.ts';
 import { without } from './without.ts';
 
 /** The person's yes to the start of an issue, in the journal. */
@@ -104,7 +105,7 @@ const stepsOf = (checks: readonly string[]): Live<RunStep>[] => [
 ];
 
 export async function createRuns(options: {
-  readonly dataDir: string;
+  readonly file: WholeFile<KeptRuns>;
   readonly gh: Pick<Gh, 'ask' | 'fetch'>;
   readonly repositories: Pick<Repositories, 'state' | 'idsOf'>;
   readonly next: Pick<Next, 'state' | 'toStart' | 'toTriage'>;
@@ -115,8 +116,18 @@ export async function createRuns(options: {
   readonly trial: () => Trial | undefined;
   readonly againMs?: number;
 }): Promise<Runs> {
-  const { gh, repositories, next, journal, acts, sessions, box, againMs = AGAIN_MS } = options;
-  const file = await openRunFile(options.dataDir);
+  const {
+    file,
+    gh,
+    repositories,
+    next,
+    journal,
+    acts,
+    sessions,
+    box,
+    againMs = AGAIN_MS,
+  } = options;
+
   let kept = NO_RUN;
   let unreadable: string | undefined;
   let steps: Live<RunStep>[] = [];
@@ -207,9 +218,7 @@ export async function createRuns(options: {
       clean();
       void untilDone(async () => {
         for (const id of await box.left()) {
-          if (id === kept.run?.id) {
-            if (!drive) await box.end(id);
-          } else if (!cleaning.has(id)) await box.takeAway(id);
+          if (id !== kept.run?.id && !cleaning.has(id)) await box.takeAway(id);
         }
       });
     });
@@ -421,6 +430,8 @@ export async function createRuns(options: {
   const isGoing = (run: KeptRun) => !run.trouble && !run.question && run.at !== 'ready';
 
   async function work(now: Drive): Promise<void> {
+    // What a program that was killed asked for can be still there, and has the same name.
+    if (kept.run) await box.end(kept.run.id).catch(() => undefined);
     for (;;) {
       const { run } = kept;
       if (!run || isClosed() || !isGoing(run)) return;

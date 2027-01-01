@@ -13,6 +13,7 @@ import { readPage } from './page-files.ts';
 import { openProfilesFile } from './profiles-file.ts';
 import { createRepositories, Refusal, type Confirmed } from './repositories.ts';
 import { fields, flag, id, isChoices, list, oneOf, text, uuid, type Shape } from './shapes.ts';
+import { openRunFile } from './run-file.ts';
 import { createRuns, type Runs } from './runs.ts';
 import { createTrials } from './trials.ts';
 import type { Work } from './work.ts';
@@ -144,7 +145,8 @@ export async function startEngine(options: {
     isAtWork: () => runs.isAtWork(),
   });
   const runs = await createRuns({
-    ...{ dataDir: options.dataDir, gh, repositories, next, journal, acts, sessions },
+    file: await openRunFile(options.dataDir),
+    ...{ gh, repositories, next, journal, acts, sessions },
     box: issueBox,
     trial: () => trials.state().trial,
   });

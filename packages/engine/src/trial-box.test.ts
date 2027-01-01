@@ -145,3 +145,39 @@ describe('what is left', () => {
     await expect(box.takeAway(id(1))).rejects.toThrow('refused');
   });
 });
+
+describe('the copies of an issue', () => {
+  const issue = () =>
+    createTrialBox({ ...{ wslc, image: 'made-up', prefix: 'made-up' }, kind: 'issue' });
+  const change = { tree: '1'.repeat(40), files: [] };
+
+  it('are kept, filled and read with no network, by the program alone', async () => {
+    const mine = issue();
+    writeFileSync(join(folder, 'volumes', `made-up-${id(2)}`), JSON.stringify({ change }));
+    await mine.keep(id(1));
+    await mine.put(id(1), change.tree);
+    expect(await mine.read(id(1), id(2))).toEqual(change);
+    await mine.read(id(1), id(2), change.tree);
+    const asked = calls().map((args) => args.join(' '));
+    for (const one of asked) expect(one).toContain('--network none --entrypoint node');
+    expect(asked.map((one) => one.split('copies.ts ')[1])).toEqual([
+      ...['keep', `put ${change.tree}`, 'read', `read ${change.tree}`],
+    ]);
+    expect(asked[2]).toContain(`-v made-up-${id(2)}:/mine:ro`);
+  });
+
+  it('are not believed when they are not as agreed', async () => {
+    writeFileSync(join(folder, 'volumes', `made-up-${id(2)}`), '{"change":{"tree":"--help"}}');
+    await expect(issue().read(id(1), id(2))).rejects.toThrow('unexpected');
+  });
+
+  it('are not those of a trial', async () => {
+    await issue().keep(id(1));
+    expect([await box.left(), await issue().left()]).toEqual([[], [id(1)]]);
+    await box.takeAway(id(1));
+    expect(there()).toEqual([0, 1]);
+    await issue().end(id(1));
+    await issue().takeAway(id(1));
+    expect(there()).toEqual([0, 0]);
+  });
+});

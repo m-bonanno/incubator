@@ -575,14 +575,14 @@ describe('the next start of the program', () => {
     await opened.close();
     made = pretendBox();
     claude = pretendWork(made);
-    made.box.issues.left.mockResolvedValue([was]);
+    made.box.issues.left.mockResolvedValue([was, 'left']);
     opened = await openRuns({ dataDir, made, gh });
     await opened.sessions.look();
     await held('interrupted');
     expect(steps()).toContain('change stopped');
     expect(steps()).toContain('fails green');
     await waitFor(() => {
-      expect(made.box.issues.end).toHaveBeenCalledWith(was);
+      expect(made.box.issues.takeAway.mock.calls).toEqual([['left']]);
     });
     expect(made.runs).toEqual([]);
     claude.gives({ does: WHOLE });
@@ -592,17 +592,6 @@ describe('the next start of the program', () => {
     expect(made.box.fill).not.toHaveBeenCalled();
     expect(made.box.issues.packages).not.toHaveBeenCalled();
     expect(claude.heard).toEqual([expect.stringMatching(/^You were interrupted[^]*1\.2$/)]);
-  });
-
-  it('takes away what is nobody’s', async () => {
-    await opened.close();
-    made = pretendBox();
-    claude = pretendWork(made);
-    made.box.issues.left.mockResolvedValue(['left']);
-    opened = await openRuns({ dataDir, made, gh });
-    await waitFor(() => {
-      expect(made.box.issues.takeAway).toHaveBeenCalledWith('left');
-    });
   });
 
   it('leaves a file that cannot be read as it is', async () => {

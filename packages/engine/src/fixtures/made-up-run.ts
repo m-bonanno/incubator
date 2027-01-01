@@ -1,6 +1,7 @@
 import type { ChangedFile, FromLead, ReadChange, RunNow, State } from '@monster-oven/core';
 import { createNext } from '../next.ts';
 import { openNextFile } from '../next-file.ts';
+import { openRunFile } from '../run-file.ts';
 import { createRuns } from '../runs.ts';
 import { createWork } from '../work.ts';
 import { issueReply, repository, type MadeUpIssue } from './made-up-github.ts';
@@ -35,7 +36,8 @@ export async function openRuns(options: {
   const next = await createNext({ gh, file: await openNextFile(dataDir), journal });
   await next.only([7]);
   const runs = await createRuns({
-    ...{ dataDir, gh, next, ...work, box: made.box.issues, againMs: 20 },
+    file: await openRunFile(dataDir),
+    ...{ gh, next, ...work, box: made.box.issues, againMs: 20 },
     repositories: {
       state: () => ({ repositories: now.repositories, mine: [] }) as never,
       idsOf: (id) => ({ id, nodeId: `R_${String(id)}` }),

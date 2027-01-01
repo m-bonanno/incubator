@@ -174,6 +174,9 @@ describe.each([
   ['a look at the checks', 'POST', '/api/checks/look'],
   ['checks confirmed', 'POST', '/api/checks/confirm'],
   ['checks tried', 'POST', '/api/checks/try'],
+  ['an issue started', 'POST', '/api/run/begin'],
+  ['an answer to Claude', 'POST', '/api/run/answer'],
+  ['a change read', 'POST', '/api/run/changes'],
 ])('%s, asked wrongly', (_, method, path) => {
   it.each<[string, (engine: Engine) => Record<string, string>]>([
     [

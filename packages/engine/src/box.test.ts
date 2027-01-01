@@ -125,6 +125,18 @@ describe('a container', () => {
     expect(await box.fill(id(1), Buffer.from('x'))).toBe(false);
   });
 
+  it('has the copy of an issue with its plan, put there with no network', async () => {
+    const plan = { name: '12.PLAN.md', text: 'made-up plan' };
+    expect(await box.fill(id(1), { issue: id(3), plan })).toBe(true);
+    const { args } = calls().at(-1) ?? { args: [] };
+    const said = args.join(' ');
+    expect(said).toContain('--network none');
+    expect(said).toContain(`-v monster-oven-issue-${id(3)}:/work -v monster-oven-${id(1)}:/mine`);
+    expect(said).toMatch(/copies\.ts hand 12\.PLAN\.md$/);
+    says({ fails: 'run' });
+    expect(await box.fill(id(1), { issue: id(3), plan })).toBe(false);
+  });
+
   it('says when it cannot be taken away', async () => {
     await started();
     says({ fails: 'remove' });
