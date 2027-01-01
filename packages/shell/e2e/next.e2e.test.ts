@@ -96,6 +96,12 @@ const press = async (page: Page, ...keys: string[]) => {
   for (const key of keys) await page.keyboard.press(key);
 };
 
+/** A menu is there before it has the focus, and until then a key goes to its button, and closes it. */
+async function openMenu(page: Page): Promise<void> {
+  await press(page, 'Enter');
+  await expect.poll(() => page.evaluate(() => document.activeElement?.role)).toBe('menuitem');
+}
+
 /** With the mouse: the first test is the one that proves the keyboard. */
 async function put(page: Page, title: string, short = false): Promise<void> {
   await pressWhereDrawn(page, 'button', `Cosa fare di «${title}»`);
@@ -114,8 +120,7 @@ it('chooses what comes next, its size and its order, by keyboard alone', async (
   });
 
   await tabTo(page, 'Cosa fare di «Fix the door»');
-  await press(page, 'Enter');
-  await page.getByRole('menuitem').waitFor();
+  await openMenu(page);
   await press(page, 'Enter');
   await page.getByRole('heading', { level: 1, name: 'Fix the door' }).waitFor();
   await page.getByText('Made-up words of the door.').waitFor();
@@ -134,8 +139,7 @@ it('chooses what comes next, its size and its order, by keyboard alone', async (
 
   // At a place of their choice: before the other.
   await tabTo(page, 'Cosa fare di «Paint the wall»');
-  await press(page, 'Enter');
-  await page.getByRole('menuitem').waitFor();
+  await openMenu(page);
   await press(page, 'Enter');
   const place = page.getByRole('combobox', { name: 'Posto' });
   await expect.poll(() => place.innerText()).toBe('2. Dopo made-up-shop #100 «Fix the door»');
@@ -153,17 +157,15 @@ it('chooses what comes next, its size and its order, by keyboard alone', async (
   expect((await lists(page)).next).toEqual(['Paint the wall', 'Fix the door']);
 
   // Down by one. What cannot be done, up from the first place, is there and is off.
-  await press(page, 'Enter');
+  await openMenu(page);
   const up = page.getByRole('menuitem', { name: 'Sposta su' });
-  await up.waitFor();
   expect(await up.getAttribute('aria-disabled')).toBe('true');
   await press(page, 'ArrowDown', 'ArrowDown', 'Enter');
   await page.getByText('«Paint the wall» ora è al posto 2.').waitFor();
   expect((await lists(page)).next).toEqual(['Fix the door', 'Paint the wall']);
   await expect.poll(() => focused(page)).toBe('Cosa fare di «Paint the wall», posto 2');
 
-  await press(page, 'Enter');
-  await page.getByRole('menuitem').first().waitFor();
+  await openMenu(page);
   await press(page, 'End', 'Enter');
   await page.getByText('«Paint the wall» è di nuovo in «Da valutare».').waitFor();
   await expect.poll(() => focused(page)).toBe('Cosa fare di «Paint the wall»');
