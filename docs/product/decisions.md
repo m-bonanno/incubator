@@ -373,3 +373,10 @@ Recommended answers of [issue 77](https://github.com/m-bonanno/monster-oven/issu
 222. **A link opens on any site, if its address is `https://`.** Before, only GitHub's opened. The others are written and do not open.
 223. **No picture is shown**, only its words and its address. Recommended, since loading it would tell its site that somebody is reading.
 224. **A text that is too much to be drawn is shown with its signs**, as it is written, after three seconds at most.
+
+## Trying the app as a person, 1 January 2027
+
+**The owner said yes to [issue 87](https://github.com/m-bonanno/monster-oven/issues/87)**: a skill to try the app before a pull request. What follows are recommended answers, which they have still to see.
+
+260. **The tests of the app and the app that a session tries wait for each other by themselves, in the order they came.** Recommended over a script that each session has to remember: the place in the row is held by the system, so one that is killed leaves it.
+261. **An app that a session has opened to try closes after ten minutes with no act.** Recommended, since a forgotten one would keep all the others waiting.

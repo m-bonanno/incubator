@@ -3,6 +3,7 @@ dist/
 release/
 coverage/
 test-failures/
+packages/shell/e2e/drive/pictures/
 *.tsbuildinfo
 
 .env

@@ -1,22 +1,39 @@
+import { setTimeout as wait } from 'node:timers/promises';
 import type { Locator, Page } from 'playwright-core';
-import { expect } from 'vitest';
 
-type Role = 'button' | 'combobox' | 'link' | 'menuitem' | 'menuitemradio' | 'option' | 'radio';
+export type Role = Parameters<Page['getByRole']>[0];
+
+/** Not Vitest's `expect.poll`: a session that tries the app presses with this too, with no test. */
+export async function until(check: () => Promise<boolean>, otherwise: string): Promise<void> {
+  const end = Date.now() + 10_000;
+  for (;;) {
+    let cause: unknown;
+    try {
+      if (await check()) return;
+    } catch (error) {
+      // As when the page is drawn again meanwhile.
+      cause = error;
+    }
+    if (Date.now() > end) throw new Error(otherwise, { cause });
+    await wait(50);
+  }
+}
 
 /**
  * As a person does: with the mouse, at the place where it is drawn, once it can be pressed, and only
  * if it is what is seen there. Playwright finds a thing in the accessibility tree, where one that is
  * drawn behind another is open all the same. Of two with the same name it is the last one drawn.
+ * Gives the place.
  */
 export async function pressWhereDrawn(
   within: Page | Locator,
   role: Role,
   name: string | RegExp,
-): Promise<void> {
+): Promise<{ readonly x: number; readonly y: number }> {
   const page = 'mouse' in within ? within : within.page();
   const one = within.getByRole(role, { name, exact: true }).last();
   await one.waitFor();
-  await expect.poll(() => one.isEnabled(), { message: `"${String(name)}" is off` }).toBe(true);
+  await until(() => one.isEnabled(), `"${String(name)}" is off`);
   await one.scrollIntoViewIfNeeded();
   let at = { x: 0, y: 0 };
   const isSeen = async () => {
@@ -29,8 +46,7 @@ export async function pressWhereDrawn(
     );
   };
   // Not at once: what was open before it can be still going away.
-  await expect
-    .poll(isSeen, { message: `"${String(name)}" is covered by something else` })
-    .toBe(true);
+  await until(isSeen, `"${String(name)}" is covered by something else`);
   await page.mouse.click(at.x, at.y);
+  return at;
 }
