@@ -19,7 +19,7 @@ Before a session changes the code of a repository, Monster Oven has to know that
 
 - **No container gets a credential, a folder of Windows or the variables of the program.** The files come from the engine, as for a session. There is no git history in them.
 - **Each container has 4 GB of memory and 2 processors**, so that a trial does not stop the computer. One trial runs at a time.
-- **The address of each package is read before anything is asked for.** When one does not come from npm, nothing is downloaded, and the page says so. npm's own option, and not the file of the repository, says where to ask and that no script runs.
+- **The address of each package is read before anything is asked for.** When one does not come from npm, nothing is downloaded, and the page says so. A list that cannot be read is left to npm, which says what is wrong with it. npm's own option, and not the file of the repository, says where to ask and that no script runs.
 - **All the checks run, also when one is red**: the owner sees them all at once. When the packages did not come, none runs.
 
 ### Which checks
@@ -33,7 +33,7 @@ The program reads `package.json` at the root of the base branch, and proposes it
 ### The end, however it comes
 
 - The first program watches its own input, which the engine holds. When the engine stops it, or is killed, the input closes, and the whole container ends with its first program, with what had left its parent too. Windows then takes the container away by itself (`--rm`).
-- The volume stays after a kill. It is taken away at the next start, once the journal says that no other engine leads, and before each new trial.
+- The volume stays after a kill. It is taken away at the next start, once the journal says that no other engine leads, and is looked for again when a trial begins. One that cannot be taken away is tried again until it is gone, and does not hold up a new trial.
 - **A trial is not an act of the journal.** The journal is for what must not be done twice or lost ([ADR 0005](./0005-the-journal.md)). A trial changes nothing outside its own volume, and doing it again is right. So nothing starts again by itself: the person presses the button.
 
 ### What is kept
@@ -60,5 +60,6 @@ Also seen: the install scripts of the repository do not run, also when its `.npm
 - **Only Node repositories with a `package-lock.json` at their root, for now.** For the others the page says so. Each other kind needs its own road out, and is a change to this ADR.
 - **A repository whose packages need their install scripts cannot be tried**: what they would build or download is not there, and its checks are red for that. The same is for a check that needs the git history, another service, or a browser.
 - **The packages step can reach npm, and could send there what it sees**: the files of the repository, and nothing else of the computer. None of the repository's code runs in that step.
+- **The disk has no limit.** Neither the volume nor the files of a container are given a size, so a check can fill the disk for as long as it runs. What it wrote is deleted at the end of the trial. `wslc` has a kind of volume on a disk of its own (`vhd`), which was not tried.
 - The image has other files, so it has another name: the environment is made once more, and the old one stays until someone deletes it.
 - The profiles have a new point, `ownChecks`. A version of Monster Oven older than this one does not know it, and says that the profiles cannot be read.

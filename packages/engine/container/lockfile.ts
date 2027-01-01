@@ -15,6 +15,17 @@ export function isAllFromNpm(lock: unknown): boolean {
   );
 }
 
+/** One that cannot be read says nothing of addresses: npm refuses it, and tells what is wrong. */
+export function isToAsk(text: string): boolean {
+  let lock: unknown;
+  try {
+    lock = JSON.parse(text);
+  } catch {
+    return true;
+  }
+  return isAllFromNpm(lock);
+}
+
 if (import.meta.main) {
-  process.exitCode = isAllFromNpm(JSON.parse(readFileSync('package-lock.json', 'utf8'))) ? 0 : 1;
+  process.exitCode = isToAsk(readFileSync('package-lock.json', 'utf8')) ? 0 : 1;
 }

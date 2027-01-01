@@ -342,6 +342,30 @@ describe('what is left', () => {
     await over();
   });
 
+  it('is taken away at the start however often that fails, and one does not stop the others', async () => {
+    box.trials.left.mockRejectedValueOnce(new Error('made-up')).mockResolvedValue([id(1), id(2)]);
+    box.trials.takeAway.mockRejectedValueOnce(new Error('made-up'));
+    usable();
+    await vi.waitFor(() => {
+      expect(box.trials.takeAway.mock.calls.toSorted()).toEqual([[id(1)], [id(1)], [id(2)]]);
+    });
+  });
+
+  it('does not stop a new trial, and is not taken away twice at once', async () => {
+    const gone = Promise.withResolvers<undefined>();
+    box.trials.left.mockResolvedValue([id(1)]);
+    box.trials.takeAway.mockReturnValueOnce(gone.promise);
+    usable();
+    await vi.waitFor(() => {
+      expect(box.trials.takeAway).toHaveBeenCalledOnce();
+    });
+    await trials.begin({ id: 7 });
+    await over();
+    expect(steps()?.map(([, is]) => is)).toEqual(['green', 'green', 'green', 'green']);
+    expect(box.trials.takeAway.mock.calls.filter(([one]) => one === id(1))).toHaveLength(1);
+    gone.resolve(undefined);
+  });
+
   it('is tried again until it is gone', async () => {
     box.trials.takeAway.mockRejectedValueOnce(new Error('made-up'));
     await trials.begin({ id: 7 });

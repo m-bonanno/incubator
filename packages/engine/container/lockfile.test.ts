@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { isAllFromNpm } from './lockfile.ts';
+import { isAllFromNpm, isToAsk } from './lockfile.ts';
 
 const npm = 'https://registry.npmjs.org/made-up/-/made-up-1.0.0.tgz';
 const locked = (...packages: object[]) => ({
@@ -39,4 +39,10 @@ it('reads the first shape of the file too, where a package is inside another', (
   });
   expect(isAllFromNpm(first({ version: 'npm:made-up@1.0.0', resolved: npm }))).toBe(true);
   expect(isAllFromNpm(first({ version: 'git+https://github.com/made/up.git#0' }))).toBe(false);
+});
+
+it('leaves to npm a file that cannot be read, and blames no address for it', () => {
+  expect(isToAsk('<<<<<<< made-up')).toBe(true);
+  expect(isToAsk(JSON.stringify(locked({ resolved: npm })))).toBe(true);
+  expect(isToAsk(JSON.stringify(locked({ resolved: 'https://packages.example/' })))).toBe(false);
 });

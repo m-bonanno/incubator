@@ -145,6 +145,9 @@ describe('the packages', () => {
     const ms = { ...SMALL, resolved: 'https://packages.example/ms-2.1.3.tgz' };
     expect(await copy(id(1), look, { lock: { ms } })).toBe('other packages');
     expect(await copy(id(2), look, { lock: null })).toBe('no lockfile');
+    const files = { 'package-lock.json': '{ made-up' };
+    expect(await copy(id(4), look, { lock: null, files })).toBe('copied');
+    expect(await box.packages(id(4), on())).toMatchObject({ is: 'red' });
     expect(await box.copy(id(3), Buffer.from('made-up'), on())).toBe('not copied');
   });
 });

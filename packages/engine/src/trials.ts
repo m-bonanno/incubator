@@ -82,6 +82,8 @@ export function createTrials(options: {
   let closed = false;
   /** What the page was shown of each repository. */
   const shown = new Map<number, readonly string[]>();
+  /** The trials that are being taken away. */
+  const going = new Map<string, Promise<void>>();
   // A function, so that each wait is followed by a fresh look.
   const isClosed = () => closed;
 
@@ -91,11 +93,10 @@ export function createTrials(options: {
     return one;
   };
 
-  /** Until nothing of it is there: what runs has no one that looks at it any more. */
-  async function takeAway(trial: string): Promise<void> {
+  async function untilDone(work: () => Promise<void>): Promise<void> {
     while (!isClosed()) {
       try {
-        await box.takeAway(trial);
+        await work();
         return;
       } catch {
         await wait(againMs, undefined, { ref: false });
@@ -103,14 +104,24 @@ export function createTrials(options: {
     }
   }
 
-  /** What a program that was killed has left. */
-  async function sweep(): Promise<void> {
-    for (const trial of await box.left()) if (trial !== now?.id) await box.takeAway(trial);
+  /** Until nothing of it is there. Who asks for one that is going waits for the same end. */
+  function takeAway(trial: string): Promise<void> {
+    const end =
+      going.get(trial) ??
+      untilDone(() => box.takeAway(trial)).finally(() => {
+        going.delete(trial);
+      });
+    going.set(trial, end);
+    return end;
   }
+
+  /** What a program that was killed has left. A new trial does not wait for it. */
+  const sweep = () =>
+    untilDone(async () => {
+      for (const trial of await box.left()) if (trial !== now?.id) void takeAway(trial);
+    });
   // Not while another engine leads: what is there can be its own.
-  journal.onUsable(() => {
-    sweep().catch(() => undefined);
-  });
+  journal.onUsable(() => void sweep());
 
   /** One step, from the moment in which it begins to its end. */
   async function perform(running: Running, step: Step, work: () => Promise<Held>) {
@@ -162,13 +173,11 @@ export function createTrials(options: {
     const { id, steps, stop } = running;
     const { signal } = stop;
     const works: Readonly<Record<Step['what'], (step: Step) => Promise<Held>>> = {
-      async copy() {
-        await sweep();
-        return copy(running);
-      },
+      copy: () => copy(running),
       packages: () => box.packages(id, signal),
       check: ({ name = '' }) => box.check(id, name, signal),
     };
+    void sweep();
     for (const step of steps) {
       const is = await perform(running, step, () => works[step.what](step));
       // A red check says nothing of those after it. Without the packages none can run.
