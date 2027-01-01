@@ -351,37 +351,40 @@ it('shows the text of an issue as it is meant, and opens what it shows', async (
     .poll(() => app.electron.evaluate(() => (globalThis as unknown as { opened: string[] }).opened))
     .toEqual(['https://example.com/guide?of=doors']);
   expect(asked.filter((url) => !url.startsWith('http://127.0.0.1:'))).toEqual([]);
-  await page.setViewportSize(NARROW);
 });
 
-// Each keeps a reader of Markdown busy for more than a minute, or is more than a page can draw.
-it.each([
-  ['a\n- '.repeat(16_000)],
-  ['](_\u00e9_a'.repeat(10_000)],
-  ['>'.repeat(65_000)],
-  ['# a\n'.repeat(16_000)],
-  ['- [ ] a\n'.repeat(8_000)],
-  ['| a '.repeat(8_000) + '|\n' + '|-'.repeat(8_000) + '|\n'],
-  ['- [x] **a** `b`\n'.repeat(800)],
-  ['# a\n'.repeat(2_400)],
-])('goes on with a text that is made to stop it (%#)', async (body) => {
-  const { page } = await withShop([{ title: 'Stop it', body }]);
-  await read(page, 'Stop it');
-  const longestStop = await page.evaluate(async () => {
-    let most = 0;
-    let last = performance.now();
-    for (const end = last + 4_000; last < end;) {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      const now = performance.now();
-      most = Math.max(most, now - last);
-      last = now;
-    }
-    return most;
-  });
-  // A third of a second here. What is not held back stops the page for many.
-  expect(longestStop).toBeLessThan(5_000);
-  const text = page.getByRole('region', { name: "Il testo dell'issue" });
-  await expect.poll(() => text.innerText()).toMatch(/^[a>\]|#-]/);
-  await button(page, 'Metti in «Prossime»').click();
-  await button(page, 'Indietro').waitFor({ state: 'detached' });
-});
+// They keep a reader of Markdown busy for more than a minute, or are more than a page can draw.
+const HOSTILE = [
+  'a\n- '.repeat(16_000),
+  '](_\u00e9_a'.repeat(10_000),
+  '>'.repeat(65_000),
+  '# a\n'.repeat(16_000),
+  '- [ ] a\n'.repeat(8_000),
+  '| a '.repeat(8_000) + '|\n' + '|-'.repeat(8_000) + '|\n',
+  '- [x] **a** `b`\n'.repeat(800),
+  '# a\n'.repeat(2_400),
+].map((body, at) => ({ title: `Stop it ${String(at)}`, body }));
+
+it('goes on with the texts that are made to stop it', async () => {
+  const { page } = await withShop(HOSTILE);
+  for (const { title } of HOSTILE) {
+    await read(page, title);
+    const text = page.getByRole('region', { name: "Il testo dell'issue" });
+    const longestStop = await text.evaluate(async (region: HTMLElement) => {
+      let most = 0;
+      let last = performance.now();
+      for (const end = last + 20_000; last < end && !/^[a>\]|#-]/.test(region.innerText);) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        const now = performance.now();
+        most = Math.max(most, now - last);
+        last = now;
+      }
+      return most;
+    });
+    // A third of a second here. What is not held back stops the page for many.
+    expect(longestStop, title).toBeLessThan(5_000);
+    expect(await text.innerText(), title).toMatch(/^[a>\]|#-]/);
+    await button(page, 'Metti in «Prossime»').click();
+    await button(page, 'Indietro').waitFor({ state: 'detached' });
+  }
+}, 120_000);
