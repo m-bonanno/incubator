@@ -6,6 +6,7 @@ import {
   issueReply,
   mineOf,
   repository,
+  SHA,
   withNext,
   type MadeUp,
 } from '../../engine/src/fixtures/made-up-github.ts';
@@ -45,6 +46,7 @@ const proposed: Proposed = { title: who.title, issues: NEW, existing: [], none: 
 function shopWith(issues: readonly { readonly title: string; readonly body: string }[]): Scenario {
   const shop: MadeUp = {
     ...{ id: 7, name: 'acme/made-up-shop', ways: ['squash'] },
+    branches: { main: { scripts: { lint: 'made-up-lint' } } },
     open: { issues: issues.map(({ title }) => title) },
   };
   const numbered = issues.map((one, at) => ({ ...one, number: 100 - at }));
@@ -55,6 +57,7 @@ function shopWith(issues: readonly { readonly title: string; readonly body: stri
       numbered.flatMap((one) => Object.entries(issueReply(7, one.number, one))),
     ),
     'repositories/7/tarball/main': { body: { made: 'up' } },
+    [`repositories/7/tarball/${SHA}`]: { body: { made: 'up' } },
     'repositories/7/issues': { issues: true },
   };
 }
@@ -76,7 +79,7 @@ it.each([
 ] as const)(
   'goes from the first page to an issue in "next", in a %s window and in %s',
   async (_, __, size, words) => {
-    const { page: w, form, idea, next, cards: list } = words;
+    const { page: w, form, idea, next, cards: list, trial } = words;
     const userData = await newFolder();
     const claude = await prepareClaude(await newFolder(), userData, [who, pay, proposed]);
     const open = async (github: Scenario) => {
@@ -99,6 +102,14 @@ it.each([
     await pressWhereDrawn(page, 'option', /made-up-shop/);
     await heading(page, form.toCheck);
     await pressWhereDrawn(page, 'button', form.confirmNew);
+    await heading(page, 'made-up-shop');
+
+    await pressWhereDrawn(page, 'button', w.actionsFor('acme/made-up-shop'));
+    await pressWhereDrawn(page, 'menuitem', trial.open);
+    await pressWhereDrawn(page, 'button', trial.confirm);
+    await pressWhereDrawn(page, 'button', trial.try);
+    await heading(page, trial.result.green);
+    await pressWhereDrawn(page, 'button', w.back);
     await heading(page, 'made-up-shop');
 
     await pressWhereDrawn(page, 'button', idea.new);
