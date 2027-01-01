@@ -340,6 +340,18 @@ After the first reading of its PR:
 230. **When the text, the base branch or the checks become others while an issue is at work, it stops and says which.** It cannot be resumed: it is stopped, and the new text is read in "to triage". Recommended for now over asking whether the change is a detail, as [the flow](./flow.md) will: a small issue is quick to begin again.
 231. **If the person takes away the file of the works, what Claude did is deleted at the next start.** Recommended, since nobody could reach it any more. The page says so first. As long as the file is there and cannot be read, nothing is deleted.
 
+## The third part of the first whole run, 1 January 2027
+
+Recommended answers of [issue 85](https://github.com/m-bonanno/monster-oven/issues/85), taken while the owner was away. They have still to see them.
+
+232. **The review has one round, and a container of its own.** Recommended for a small issue over the three rounds of [the flow](./flow.md), which cost more than the change. Its corrections are tried by the program, as any other change.
+233. **All the checks run once more after the review, also when it changed nothing.** Recommended: it costs the time of the checks, and "the last version was seen to pass" is then always true.
+234. **When the review leaves something serious, the owner chooses**: to have it corrected, to go on all the same, or to stop. Going on is written in the text of the pull request, as a thing that was left.
+235. **How it was tried is written by the program, and never by Claude**, under Claude's text, with what was not verified. It is in Italian when the text is, and in English otherwise.
+236. **The text does not say which program wrote it.** Recommended, since whether to say it is the owner's choice: the line that the skill adds is taken out.
+237. **The text cannot be changed in the app yet.** It is read there before anything leaves the computer, and can be changed on GitHub after. Recommended for now.
+238. **A change that was ready before there was a review goes to the review when it is resumed**, and not by itself.
+
 ## The tests from end to end, 1 January 2027
 
 **The owner asked for these tests, and left the tool to the team.** What follows are the recommended answers of [issue 80](https://github.com/m-bonanno/monster-oven/issues/80), not the owner's words. The owner has still to see them, and can change each one.

@@ -27,12 +27,13 @@ let real: RealBox;
 let box: IssueBox;
 
 /** A program in the place of Claude, with the rights and the volumes of its session. */
-const asClaude = (...command: string[]) =>
+const asSession = (session: string, ...command: string[]) =>
   wslc(
     ...['run', '--rm', '--cap-add', 'NET_ADMIN', '-w', '/work/repository'],
-    ...['-v', `${PREFIX}-sign-in:/home/node/.claude`, '-v', `${PREFIX}-${ISSUE}:/work`],
+    ...['-v', `${PREFIX}-sign-in:/home/node/.claude`, '-v', `${PREFIX}-${session}:/work`],
     ...[real.image, 'try', ...command],
   );
+const asClaude = (...command: string[]) => asSession(ISSUE, ...command);
 const shell = (script: string) => asClaude('sh', '-c', script);
 
 async function archive(): Promise<Buffer> {
@@ -153,6 +154,43 @@ describe('what Claude did', () => {
     ]);
     await box.put(ISSUE, whole.tree);
     expect(await box.check(ISSUE, 'test', on())).toMatchObject({ is: 'green' });
+  });
+
+  it('goes to who reviews it with a git of its own, and what that one corrects is seen again', async () => {
+    const { tree } = await box.read(ISSUE, ISSUE);
+    const review = id(8);
+    const plan = [{ name: '12.TICKET.md', text: 'A made-up issue' }];
+    expect(await real.box.fill(review, { issue: ISSUE, plan, tree })).toBe(true);
+    const inReview = (script: string) => asSession(review, 'sh', '-c', script);
+    expect(await inReview('ls -A /work /work/plan')).not.toContain('PLAN.md');
+    expect(await inReview('git status --porcelain && git branch && git remote')).toBe(
+      '  base\n* change\n',
+    );
+    expect(await inReview('git diff --stat=60 base change')).toContain('2 files changed');
+    expect(await inReview('git log --format=%an,%s change')).toBe(
+      'program,The change\nprogram,The files as they were\n',
+    );
+    expect(await inReview('ls node_modules')).toBe('ms\n');
+
+    // It writes a better test, and commits it: only what is in the files counts.
+    await inReview(
+      `echo "${TEST}" > src/add.test.js && git -c user.name=x -c user.email=x commit -qam x`,
+    );
+    const fixed = await box.read(ISSUE, review);
+    expect(fixed.files.map(({ path }) => path)).toEqual(['src/add.js', 'src/add.test.js']);
+    const tests = await box.only(ISSUE, fixed.tree, ['src/add.test.js']);
+    await box.put(ISSUE, tests);
+    expect(await box.check(ISSUE, 'test', on())).toMatchObject({ is: 'red' });
+    await box.put(ISSUE, fixed.tree);
+    expect(await box.check(ISSUE, 'test', on())).toMatchObject({ is: 'green' });
+    // The copy of who wrote it is still as it left it.
+    expect((await box.read(ISSUE, ISSUE)).tree).toBe(tree);
+
+    await real.box.forgetAll(review.slice(0, 24));
+    const volumes = await wslc('volume', 'list', '--format', 'json');
+    expect(volumes).not.toContain(`${PREFIX}-${review}`);
+    expect(volumes).toContain(`${PREFIX}-sign-in`);
+    expect(await real.box.fill(ISSUE, { issue: ISSUE, plan: [PLAN] })).toBe(true);
   });
 
   it('is told whole, whatever it does to git, to the ignored files and to the links', async () => {

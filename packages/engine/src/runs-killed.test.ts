@@ -14,7 +14,14 @@ const { prepare } = createRequire(import.meta.url)('./fixtures/pretend-wslc.cjs'
 };
 const session = join(import.meta.dirname, 'fixtures/pretend-issue.cjs');
 const READY = 'ready: src/seed.test.ts src/seed.ts';
-const COMMAND = /^\/execute-plan-tasks \S+ (1\.\d)$/;
+const COMMAND = /^(\/execute-plan-tasks \S+ 1\.\d|\/self-review|\/handover)/;
+const PLAN = '/execute-plan-tasks /work/plan/12.PLAN.md';
+const COMMANDS = [`${PLAN} 1.1`, `${PLAN} 1.2`, '/self-review', '/handover'];
+const { trees } = createRequire(import.meta.url)('./fixtures/pretend-issue.cjs') as {
+  trees: object;
+};
+/** The tests of the change as the review has left it, alone. */
+const FIXED_TESTS = '4'.repeat(40);
 
 const folders: string[] = [];
 const newFolder = () => {
@@ -31,8 +38,10 @@ afterAll(async () => {
 function world(says: object = {}) {
   const [folder, dataDir] = [newFolder(), newFolder()];
   prepare(folder, dataDir);
-  const red = { ['1'.repeat(40)]: ['test'] };
-  writeFileSync(join(folder, 'says.json'), JSON.stringify({ session, red, ...says }));
+  const red = { ['1'.repeat(40)]: ['test'], [FIXED_TESTS]: ['test'] };
+  const trial = { only: { prints: FIXED_TESTS } };
+  const all = { session, red, trees, trial, ...says };
+  writeFileSync(join(folder, 'says.json'), JSON.stringify(all));
   writeFileSync(join(folder, 'heard.jsonl'), '');
   const linesOf = (path: string) =>
     readFileSync(path, 'utf8')
@@ -43,11 +52,12 @@ function world(says: object = {}) {
     start: (step = '', then = '') =>
       startChild('running-process.ts', dataDir, step, then, join(folder, 'heard.jsonl')),
     there: (kind: 'containers' | 'volumes') => readdirSync(join(folder, kind)),
-    heard: () => linesOf(join(folder, 'heard.jsonl')) as string[],
-    /** How many times Claude's copy was filled. */
-    filled: () =>
+    /** What was said to Claude, in the order, and with what volume. */
+    heard: () => linesOf(join(folder, 'heard.jsonl')) as { of: string; text: string }[],
+    /** How many times this copy of Claude was filled. */
+    filled: (volume: string) =>
       (linesOf(join(folder, 'calls.jsonl')) as { args: string[] }[]).filter(
-        ({ args }) => args.at(-2) === 'hand',
+        ({ args }) => args.at(-1) === 'hand' && args.includes(`${volume}:/mine`),
       ).length,
     decided: () =>
       linesOf(join(dataDir, 'journal.jsonl')).filter((line) =>
@@ -56,8 +66,16 @@ function world(says: object = {}) {
   };
 }
 
+type World = ReturnType<typeof world>;
+/** The commands of the skills. What else Claude is told only goes on with them. */
+const given = (one: World) => one.heard().flatMap(({ text }) => COMMAND.exec(text)?.[1] ?? []);
+/** A copy that Claude has worked in was filled once, before. */
+function isNeverWrittenOver(one: World, where: string): void {
+  for (const { of } of one.heard()) expect(one.filled(of), where).toBe(1);
+}
+
 /** What is asked of the containers, and the writing: each is a place to be killed before. */
-const STEPS = 26;
+const STEPS = 51;
 
 describe.concurrent('an issue', () => {
   it('has as many steps as are killed here', async () => {
@@ -66,7 +84,7 @@ describe.concurrent('an issue', () => {
     await engine.said((line) => line === READY);
     expect(engine.lines.at(-1)).toMatch(/^(?:ready|steps)/);
     expect(await engine.said((line) => line.startsWith('steps: '))).toBe(`steps: ${String(STEPS)}`);
-    expect(one.heard()).toHaveLength(2);
+    expect(given(one)).toEqual(COMMANDS);
     await engine.kill();
   });
 
@@ -77,15 +95,13 @@ describe.concurrent('an issue', () => {
       const engine = one.start(String(step));
       const where = await engine.said((line) => line.startsWith('stopped '));
       await engine.kill();
-      const before = { heard: one.heard().length, filled: one.filled() };
 
       const next = one.start();
       await next.said((line) => line === READY);
       // Each task is given once. After that Claude is told only that it was interrupted.
-      const given = one.heard().flatMap((text) => COMMAND.exec(text)?.[1] ?? []);
-      expect(given, where).toEqual([...new Set(given)]);
-      // What Claude did is never written over.
-      if (before.heard > 0) expect(one.filled(), where).toBe(before.filled);
+      const all = given(one);
+      expect(all, where).toEqual([...new Set(all)]);
+      isNeverWrittenOver(one, where);
       await waitFor(() => {
         expect(one.there('containers'), where).toEqual([]);
       });
@@ -103,9 +119,11 @@ const isReady = (line: string) => line === READY;
  * own: the others of a new beginning are those of above.
  */
 describe.concurrent.each([
-  ['pause', 12, 12, { stays: true }],
+  ['/execute-plan-tasks /work/plan/12.PLAN.md 1.2', 37, 12, { stays: 'issue' }],
+  ['/self-review', 26, 10, { stays: 'review' }],
+  ['/handover', 10, 10, { stays: 'text' }],
   ['there', 5, 5, {}],
-  ['zero', 32, 10, {}],
+  ['zero', 57, 10, {}],
 ] as const)('a work that is stopped or paused, then: %s', (then, many, own, says) => {
   it('has as many steps as are killed here', async () => {
     const one = world(says);
@@ -125,13 +143,13 @@ describe.concurrent.each([
 
       const next = one.start();
       await next.said(isReady);
-      const given = one.heard().flatMap((text) => COMMAND.exec(text)?.[1] ?? []);
+      const all = given(one);
       if (then === 'zero') {
         // Whole twice at the most: the work before, and the one that the person asked for.
-        expect(given.length, where).toBeLessThanOrEqual(4);
+        expect(all.length, where).toBeLessThanOrEqual(8);
       } else {
-        expect(given, where).toEqual(['1.1', '1.2']);
-        expect(one.filled(), where).toBe(1);
+        expect(all, where).toEqual(COMMANDS);
+        isNeverWrittenOver(one, where);
         if (then === 'there') expect(one.heard(), where).toHaveLength(before);
       }
       // One work for the issue, with its two copies, and nothing that runs.

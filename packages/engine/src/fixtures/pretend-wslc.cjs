@@ -123,7 +123,8 @@ function trial({ args, says, containers, volumes }) {
   const said = says.trial?.[step] ?? {};
   const isRed = ours === -1 && says.red?.[content]?.includes(step);
   const { code = isRed ? 1 : 0, waits = false, silent = false } = said;
-  const prints = step === 'read' && ours !== -1 ? changeIn(mine) : (said.prints ?? '');
+  const isOurs = ours !== -1;
+  const prints = isOurs && step === 'read' ? changeIn(mine) : (said.prints ?? '');
   writeFileSync(join(containers, name), valuesOf(args, '-l').join(','));
   writeFileSync(volume, step === 'put' && ours !== -1 ? args.at(-1) : content);
   const end = (exit, word) => {
@@ -132,7 +133,10 @@ function trial({ args, says, containers, volumes }) {
       process.stderr.write(word, () => process.exit(exit));
     });
   };
-  if (step === 'hand' && ours !== -1) writeFileSync(mine, String(readFileSync(0).length));
+  if (step === 'hand' && ours !== -1) {
+    const { tree } = JSON.parse(readFileSync(0, 'utf8'));
+    writeFileSync(mine, tree ? JSON.stringify({ change: says.trees?.[tree] }) : 'handed');
+  }
   if (step === 'copy') {
     readFileSync(0);
     setTimeout(() => end(code, ''), says.trialMs ?? 0);
