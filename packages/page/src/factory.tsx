@@ -130,6 +130,7 @@ export function Factory(props: FactoryProps) {
               repositories={shown.repositories}
               all={shown.all}
               names={names}
+              next={state.next}
               focused={back === one.id}
               ideaFocused={back === 'idea'}
               onIdea={props.onNewIdea}

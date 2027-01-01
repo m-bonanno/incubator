@@ -5,6 +5,12 @@ export const nextItalian: NextWords = {
   triage: 'Da valutare',
   nothingStarts:
     "Per ora qui c'è solo il tuo ordine. Non parte niente: la Preparazione non c'è ancora.",
+  shared: (all) =>
+    `L'ordine è uno solo per tutti i repository. Per vederlo e cambiarlo intero, scegli «${all}».`,
+  forgets: (many) =>
+    many === 1
+      ? 'La sua issue esce da «Prossime»: se lo aggiungi di nuovo, la devi rimettere tu.'
+      : `Le sue ${String(many)} issue escono da «Prossime»: se lo aggiungi di nuovo, le devi rimettere tu.`,
   none: "Ancora nessuna. Apri il menu di un'issue, leggila e mettila qui.",
   noneLeft: 'Niente da valutare',
   unreadable:

@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import type { CardProps } from './cards.tsx';
 import { useWords } from './languages/speak.tsx';
+import { panels } from './panels.ts';
 import { inTurn } from './shown-repositories.ts';
 
 export interface Group<T> {
@@ -62,7 +63,7 @@ export function CardList<T extends OpenIssue>({
                 </Button>
               }
             />
-            <Dialog.Sheet title={title} maxContentWidth="640px">
+            <Dialog.Sheet title={title} maxContentWidth="640px" container={panels}>
               {/* ViraUI's own has a name in English that cannot be changed. */}
               <Dialog.Close
                 className="panel-close"

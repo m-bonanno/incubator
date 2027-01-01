@@ -8,6 +8,14 @@ export const nextEnglish = {
   triage: 'To triage',
   nothingStarts:
     'For now this only keeps your order. Nothing starts: Preparation is not there yet.',
+  /** When one repository is shown, and issues of others are in the order too. */
+  shared: (all: string) =>
+    `There is one order for all the repositories. To see and change all of it, choose “${all}”.`,
+  /** When its repository is taken off. */
+  forgets: (many: number) =>
+    many === 1
+      ? 'Its issue leaves “Next”: if you add it again, you have to put it back yourself.'
+      : `Its ${String(many)} issues leave “Next”: if you add it again, you have to put them back yourself.`,
   none: 'None yet. Open the menu of an issue, read it, and put it here.',
   noneLeft: 'Nothing left to triage',
   unreadable:
