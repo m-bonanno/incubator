@@ -89,7 +89,7 @@ describe('what is open on GitHub', () => {
     expect(issues).toMatch(/#100\s+Another <b>one<\/b>\s+#99\s+Qui ci sono le 2 più nuove su 118$/);
     const heading = await page.locator('header').innerText();
     expect(heading).toMatch(
-      /118 issue aperte, 8 PR aperte\s+2 da guardare\s+Letto alle \d\d:\d\d\s+Nuova idea$/,
+      /118 issue aperte, 8 PR aperte\s+2 da guardare\s+1 PR aspetta il tuo OK\s+Letto alle \d\d:\d\d\s+Nuova idea$/,
     );
     expect((await page.locator('body').innerText()).match(/Letto alle/g)).toHaveLength(1);
 
@@ -109,7 +109,7 @@ describe('what is open on GitHub', () => {
     ]);
     await page.keyboard.press('Escape');
     expect(await cardsOf(station(page, 'Il tuo OK'))).toEqual([
-      ['Verde', 'Made-up title of a change', by(200), 'Apri su GitHub'],
+      ['Verde', 'Made-up title of a change', by(200), 'Leggi, poi unisci'],
     ]);
   });
 
@@ -137,7 +137,7 @@ describe('what is open on GitHub', () => {
     await page.getByRole('link', { name: 'It breaks' }).press('Enter');
     const pull = 'https://github.com/acme/made-up-shop/pull';
     await expect.poll(opened).toEqual([issue, `${pull}/199`]);
-    await page.getByRole('link', { name: 'Apri su GitHub: PR 200' }).click();
+    await page.getByRole('link', { name: 'Made-up title of a change' }).click();
     await expect.poll(opened).toEqual([issue, `${pull}/199`, `${pull}/200`]);
     expect(page.url()).toBe(address);
     expect(app.electron.windows()).toHaveLength(1);
@@ -178,8 +178,8 @@ it('puts each pull request where it waits, and says which issue has one already'
   const cards = async (name: string) =>
     (await cardsOf(station(page, name))).map(([, title, , why]) => [title, why]);
   expect(await cards('Il tuo OK')).toEqual([
-    ['Close the door', 'Apri su GitHub'],
-    ['To be read by you', "Su GitHub manca un'approvazione: puoi darla tu"],
+    ['Close the door', 'Leggi, poi unisci'],
+    ['To be read by you', "Su GitHub manca un'approvazione: puoi darla tu. Poi la unisci da qui"],
   ]);
   expect(await cards('Controlli')).toEqual([
     ['Not read by others', "Aspetta l'approvazione di un'altra persona"],

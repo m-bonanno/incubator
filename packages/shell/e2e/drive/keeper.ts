@@ -57,7 +57,7 @@ let logged: readonly string[] = [];
 let size = WIDE;
 let changed: Scenario = {};
 let rewritten: readonly Created[] = [];
-let told = gitHub([], []);
+let told = gitHub([], [], []);
 let pictures = 0;
 
 async function open(): Promise<void> {
@@ -79,7 +79,8 @@ async function tellGitHub(): Promise<void> {
   if (!standing) return;
   // Again, when the made-up `gh` is using the same files.
   await until(async () => {
-    const now = { ...gitHub(await standing.created(), rewritten), ...changed };
+    const made = gitHub(await standing.created(), rewritten, await standing.merged());
+    const now = { ...made, ...changed };
     if (!isDeepStrictEqual(now, told)) await standing.says(now);
     told = now;
     return true;
