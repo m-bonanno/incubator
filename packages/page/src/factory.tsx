@@ -133,6 +133,7 @@ export function Factory(props: FactoryProps) {
               all={shown.all}
               names={names}
               next={state.next}
+              ideas={state.ideas}
               focused={back === one.id}
               ideaFocused={back === 'idea'}
               titleFocused={back === 'added'}

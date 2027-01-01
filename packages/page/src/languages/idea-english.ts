@@ -1,4 +1,4 @@
-import type { Closed, IdeaTrouble, PrivateKind } from '@monster-oven/core';
+import type { Closed, CreationWaits, IdeaTrouble, PrivateKind } from '@monster-oven/core';
 import { formatsOf } from './formats.ts';
 
 type Each<T extends string> = Readonly<Record<T, string>>;
@@ -39,6 +39,7 @@ export const ideaEnglish = {
     toRead: (many: number) =>
       many === 0 ? 'Nothing to create: read why' : `${issues(many)} to read`,
     creating: 'The issues are being created',
+    waitsGitHub: 'Waiting for GitHub',
     created: (many: number) => `${issues(many)} created`,
   },
 
@@ -49,6 +50,12 @@ export const ideaEnglish = {
   throwAwayText:
     'What you wrote and answered is deleted from this computer. What is on GitHub already stays there.',
   throwAwayAct: 'Throw it away',
+  takeOffText:
+    'Its ideas stop where they are and stay here. Nothing more of them is created on GitHub. They can go on if you add it again.',
+  canGoOn: 'It can go on from where it was.',
+  move: 'Move the idea there',
+  moveText:
+    'You can move the idea to another repository. Claude reads that one, then prepares the issues again from what you decided.',
 
   firstLong:
     'Claude is reading the files and the issues of the repository. The first question can take a few minutes.',
@@ -80,6 +87,7 @@ export const ideaEnglish = {
   change: 'What should change?',
   changeText: 'Say it in your words. The issues come back here to be read again.',
   askChange: 'Ask for the change',
+  changeAsked: 'You asked to change',
   there: 'It is there already',
   thereClosed: 'closed',
 
@@ -101,6 +109,14 @@ export const ideaEnglish = {
   notPrivate: 'It is not private: create them',
 
   creating: 'I am creating the issues on GitHub, one after the other.',
+  creationWaits: {
+    answer: 'GitHub is slow to answer. I am waiting for it.',
+    certainty:
+      'A request to GitHub was cut off, and that issue can still arrive. I wait half a minute or so, then I look: this way it is not created twice.',
+    github: 'I keep trying by myself. No issue is created twice.',
+  } satisfies Each<CreationWaits['for']>,
+  lastOne:
+    'I am only looking whether the issue that was on its way has arrived on GitHub. No other is created.',
   created: (many: number) => `${issues(many)} created`,
   createdText: 'They are on GitHub, among the issues to look at. None starts by itself.',
   openOnGitHub: (name: string) => `Open ${name}`,
@@ -127,7 +143,8 @@ export const ideaEnglish = {
     'no question': 'Claude answered with no question for you, twice. Resume to try again.',
     'not created':
       'GitHub did not create this issue. Nothing was lost: try again, or look at the repository on GitHub.',
-    'not listed': 'Its repository is no longer in Monster Oven. Add it again, then resume.',
+    'not listed':
+      'Its repository is no longer in Monster Oven, so this idea has stopped. To go on there, add it again.',
   } satisfies Each<Exclude<IdeaTrouble['why'], 'github'>>,
   limitUntil: (until: number) =>
     `Your Claude plan has reached its limit. You can resume from ${time(until)} of ${day(until)}.`,
@@ -146,7 +163,8 @@ export const ideaEnglish = {
         'The closed environment could not be made. Check the connection and the space on the disk, then try again.',
       'signed out':
         'Sign in to Claude with its own command: a window opens, and you follow what it says. Monster Oven never sees your password.',
-      'signing in': 'Finish in the window that opened. Then this page goes on by itself.',
+      'signing in':
+        'Finish in the window that opened. If the browser does not open by itself, hold Ctrl and click the address in that window, or copy it into your browser. If the browser gives you a code, paste it in the window and press Enter. Then this page goes on by itself. To stop, close the window.',
       unexpected: 'The closed environment did not answer as it should. Check again in a moment.',
     } satisfies Each<Exclude<Closed, 'ready'>>,
     prepare: 'Make the environment',

@@ -1,5 +1,5 @@
 import { Field } from '@base-ui/react/field';
-import type { IdeaQuestion } from '@monster-oven/core';
+import type { IdeaQuestion, Unsent } from '@monster-oven/core';
 import { Button, Radio, RadioGroup, Separator, Stack, Text } from '@viraui/react';
 import { useState } from 'react';
 import type { IdeaAct } from './ask.ts';
@@ -16,18 +16,32 @@ const OTHER = 'other';
 export function Question({
   question,
   at,
+  unsent,
+  held,
+  onUnsent,
   onAct,
 }: {
   readonly question: IdeaQuestion;
   readonly at: number;
+  readonly unsent: Unsent | undefined;
+  /** It cannot be answered now: the page says why. */
+  readonly held: boolean;
+  readonly onUnsent: (unsent: Unsent) => void;
   readonly onAct: (act: IdeaAct) => Promise<void>;
 }) {
   const { idea } = useWords();
-  const [chosen, setChosen] = useState<string>();
-  const [text, setText] = useState('');
+  const [chosen, setChosen] = useState(unsent?.chosen);
+  const [text, setText] = useState(unsent?.text ?? '');
   const [sending, setSending] = useState<'answer' | 'enough'>();
   const option = chosen === undefined ? undefined : question.options[Number(chosen)];
   const answer = answerOf(option?.label, text);
+
+  function write(next: { readonly chosen: string | undefined; readonly text: string }) {
+    setChosen(next.chosen);
+    setText(next.text);
+    const { chosen: now } = next;
+    onUnsent({ at: question.id, text: next.text, ...(now === undefined ? {} : { chosen: now }) });
+  }
 
   async function send(act: IdeaAct & { readonly act: 'answer' | 'enough' }) {
     setSending(act.act);
@@ -47,7 +61,7 @@ export function Question({
           aria-label={question.question}
           value={chosen ?? null}
           onValueChange={(value) => {
-            if (value !== null) setChosen(value);
+            if (value !== null) write({ chosen: value, text });
           }}
         >
           {question.options.map(({ label, description }, place) => (
@@ -70,14 +84,13 @@ export function Question({
         value={text}
         sent={answer}
         onValue={(next) => {
-          setText(next);
           // Words alone are an answer of their own.
-          setChosen((now) => now ?? OTHER);
+          write({ chosen: chosen ?? OTHER, text: next });
         }}
       />
       <Stack direction="row">
         <Button
-          disabled={!isSendable(answer) || sending === 'enough'}
+          disabled={held || !isSendable(answer) || sending === 'enough'}
           loading={sending === 'answer'}
           onClick={() => void send({ act: 'answer', question: question.id, text: answer })}
         >
@@ -91,7 +104,7 @@ export function Question({
         </Text>
         <Button
           variant="secondary"
-          disabled={sending === 'answer'}
+          disabled={held || sending === 'answer'}
           loading={sending === 'enough'}
           onClick={() => void send({ act: 'enough', question: question.id })}
         >

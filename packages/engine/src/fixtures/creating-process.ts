@@ -5,10 +5,11 @@ import type { Answer } from '../gh.ts';
 import { createIdeas } from '../ideas.ts';
 import { openIdeasFolder } from '../ideas-file.ts';
 import { createWork } from '../work.ts';
+import { made7 } from './made-7.ts';
 
 // Creates the issues of an idea on a made-up GitHub, and stops for good at the step that it is
 // told, to be killed there. The steps are its calls, before and after each, and the writing.
-const [dataDir = '', url = '', step = ''] = process.argv.slice(2);
+const [dataDir = '', url = '', step = '', taken = ''] = process.argv.slice(2);
 
 const say = (line: string) => writeSync(1, `${line}\n`);
 let steps = 0;
@@ -42,7 +43,9 @@ const ideas = await createIdeas({
     },
   },
   ...{ gh, own: [], ...work },
-  repositories: { state: () => ({ repositories: [] }) },
+  repositories: {
+    state: () => ({ repositories: taken === 'taken off' ? [] : [made7] }),
+  },
 });
 await work.journal.start();
 ideas.start();

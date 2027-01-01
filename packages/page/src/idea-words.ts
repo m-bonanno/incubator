@@ -18,7 +18,8 @@ export function troubleOf(words: Words, trouble: IdeaTrouble): string {
 }
 
 /** Where it is, in one line of the list. */
-export function lineOfIdea({ idea: { line } }: Words, { now }: IdeaState): string {
+export function lineOfIdea({ idea: { line } }: Words, { now, trouble }: IdeaState): string {
+  if (trouble?.why === 'not listed') return line.held;
   switch (now.is) {
     case 'working':
       return now.waits ? line.waits : now.first ? line.first : line.thinks;
@@ -29,7 +30,7 @@ export function lineOfIdea({ idea: { line } }: Words, { now }: IdeaState): strin
     case 'to read':
       return line.toRead(leftOf(now.proposal));
     case 'creating':
-      return line.creating;
+      return now.waits ? line.waitsGitHub : line.creating;
     case 'created':
       return line.created(now.proposal.issues.length);
   }

@@ -42,6 +42,7 @@ export function pretendBox() {
       settings.signedIn = true;
       return Promise.resolve();
     }),
+    endSignIn: vi.fn<Box['endSignIn']>(() => Promise.resolve()),
     fill: vi.fn<Box['fill']>(() => Promise.resolve(true)),
     start: vi.fn<Box['start']>((what, hear): Led => {
       if (there.has(what.session)) throw new Error('two containers of one session');

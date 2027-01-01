@@ -1,10 +1,12 @@
-import { isToConfirm, type State } from '@monster-oven/core';
+import { isToConfirm, type NewIdea as IdeaDraft, type State } from '@monster-oven/core';
 import { useBreakpoints } from '@viraui/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AddRepository, ProfilePage, type One } from './add-repository.tsx';
 import {
   beginIdea,
   issueToTriage,
+  keepNewIdea,
+  keepUnsent,
   markIssue,
   moveIssue,
   readIssue,
@@ -20,7 +22,8 @@ import { Factory, type FactoryProps } from './factory.tsx';
 import { IdeaPage } from './idea-page.tsx';
 import type { Issue } from './issue-lists.tsx';
 import { IssueReader } from './issue-page.tsx';
-import { draftFor, NewIdea, type IdeaDraft } from './new-idea.tsx';
+import { createKeeper } from './keeper.ts';
+import { draftFor, NewIdea } from './new-idea.tsx';
 import { readState } from './read-state.ts';
 import { namesOf } from './shown-repositories.ts';
 import type { Problem } from './words.ts';
@@ -43,8 +46,10 @@ export function App({ first }: { readonly first: State | undefined }) {
   const [state, setState] = useState(first);
   const [shown, setShown] = useState<Shown>({ page: 'stations' });
   const [chosen, setChosen] = useState<number>();
-  // Here, so that it is still there when the person leaves its page and comes back.
-  const [draft, setDraft] = useState(emptyDraft);
+  // Here, so that it is still there when the person leaves its page and comes back. Undefined
+  // until its page is opened: it can be one that was written before the app was closed.
+  const [draft, setDraft] = useState<IdeaDraft>();
+  const [keeper] = useState(createKeeper);
   const wide = useBreakpoints('wide');
   const latest = useRef(0);
 
@@ -84,7 +89,7 @@ export function App({ first }: { readonly first: State | undefined }) {
     setShown({ page: 'stations', back });
   };
 
-  if (shown.page === 'new idea' && state) {
+  if (shown.page === 'new idea' && state && draft) {
     const { repositories, environment } = state;
     return (
       <NewIdea
@@ -92,7 +97,10 @@ export function App({ first }: { readonly first: State | undefined }) {
         names={namesOf(repositories)}
         environment={environment}
         draft={draft}
-        onDraft={setDraft}
+        onDraft={(next) => {
+          setDraft(next);
+          keeper.keep(next.id, next, keepNewIdea);
+        }}
         onEnvironment={onEnvironment}
         onBegin={async () => {
           const { id, repository, text } = draft;
@@ -100,7 +108,7 @@ export function App({ first }: { readonly first: State | undefined }) {
           const answer = await beginIdea({ id, repository, text });
           await refresh();
           if ('problem' in answer) return answer.problem;
-          setDraft(emptyDraft());
+          setDraft(undefined);
           setShown({ page: 'idea', id });
           return undefined;
         }}
@@ -115,9 +123,17 @@ export function App({ first }: { readonly first: State | undefined }) {
     return (
       <IdeaPage
         idea={idea}
-        name={namesOf(state.repositories).get(idea.repository) ?? '?'}
+        repositories={state.repositories}
+        names={namesOf(state.repositories)}
         environment={state.environment}
+        unsent={keeper.unsentOf(idea)}
         onEnvironment={onEnvironment}
+        onUnsent={(unsent) => {
+          keeper.keep(unsent.at, unsent, (last) => keepUnsent(idea.id, last));
+        }}
+        onAdd={() => {
+          setShown({ page: 'adding' });
+        }}
         onAct={(act) => done(toIdea(idea.id, act))}
         onBack={() => {
           toStations('idea');
@@ -193,7 +209,8 @@ export function App({ first }: { readonly first: State | undefined }) {
       // Also where the page of an idea goes when the idea is not there any more.
       back={shown.page === 'stations' ? shown.back : 'idea'}
       onNewIdea={() => {
-        setDraft(draftFor(draft, state?.repositories ?? [], chosen));
+        const written = draft ?? state?.newIdea ?? emptyDraft();
+        setDraft(draftFor(written, state?.repositories ?? [], chosen));
         setShown({ page: 'new idea' });
       }}
       onIdea={(id) => {
