@@ -5,6 +5,7 @@ import type {
   OpenPull,
   PullChecks,
   ToMerge,
+  ToPress,
 } from '@monster-oven/core';
 import * as calls from './calls.ts';
 import { GhFailure, type Gh } from './gh.ts';
@@ -49,6 +50,7 @@ interface PullNode extends OpenIssue {
   readonly commits: {
     readonly nodes: readonly {
       readonly commit: {
+        readonly oid: string;
         readonly statusCheckRollup: {
           readonly contexts: {
             readonly totalCount: number;
@@ -145,7 +147,8 @@ function reviewOf(node: PullNode): ToMerge['review'] {
 
 function pullOf(node: PullNode, repository: number, isTold: boolean): ReadPull {
   const { number, title, url, author } = node;
-  const contexts = node.commits.nodes[0]?.commit.statusCheckRollup?.contexts;
+  const commit = node.commits.nodes[0]?.commit;
+  const contexts = commit?.statusCheckRollup?.contexts;
   const list = contexts?.nodes.filter((one) => one !== null).map(answerOf) ?? [];
   const whole = list.length === (contexts?.totalCount ?? 0);
   const review = reviewOf(node);
@@ -157,6 +160,7 @@ function pullOf(node: PullNode, repository: number, isTold: boolean): ReadPull {
     title,
     url,
     ...(author ? { author: author.login } : {}),
+    ...(commit ? { commit: commit.oid } : {}),
     draft: node.isDraft,
     conflict: CONFLICTS[node.mergeable] ?? 'not known yet',
     base: node.baseRefName,
@@ -245,4 +249,32 @@ export async function readOpen(
     next: nextOf(id, next, (body as { data: { nodes?: NextNode[] } }).data.nodes ?? [], errors),
     rate: graphqlRate(body),
   };
+}
+
+/** A pull request that is asked for alone: it can be closed, or merged. */
+export interface OnePull extends ReadPull {
+  readonly is: ToPress['is'];
+  readonly commit: string;
+  /** The first line of the commit that a squash makes. */
+  readonly headline: string;
+}
+
+const STATES: Readonly<Record<string, ToPress['is']>> = { OPEN: 'open', MERGED: 'merged' };
+
+export async function readPull(
+  gh: Pick<Gh, 'ask'>,
+  { id, nodeId }: Ids,
+  number: number,
+): Promise<OnePull> {
+  const node = nodeOf(await gh.ask(calls.pull(nodeId, number))) as {
+    readonly databaseId: number;
+    readonly pullRequest:
+      (PullNode & { readonly state: string; readonly viewerMergeHeadlineText: string }) | null;
+  };
+  const { pullRequest: one } = node;
+  if (node.databaseId !== id || one?.number !== number) throw new GhFailure('not found');
+  const { commit, ...pull } = pullOf(one, id, true);
+  if (commit === undefined) throw new GhFailure('unexpected');
+  const is = STATES[one.state] ?? 'closed';
+  return { ...pull, commit, is, headline: one.viewerMergeHeadlineText };
 }

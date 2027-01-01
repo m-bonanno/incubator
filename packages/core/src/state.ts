@@ -13,6 +13,8 @@ import type { WaitsFor } from './waits.ts';
 export interface OpenPull extends OpenIssue {
   /** Not there when the account was deleted. */
   readonly author?: string;
+  /** The last one of its branch. Not there when GitHub did not give it. */
+  readonly commit?: string;
   readonly draft: boolean;
   readonly conflict: 'yes' | 'no' | 'not known yet';
   readonly base: string;

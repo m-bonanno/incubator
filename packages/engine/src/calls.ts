@@ -14,6 +14,12 @@ function rest(name: string, id: number, rest: string): Call {
   return { name, args: [...ASK, `repositories/${String(id)}/${rest}`] };
 }
 
+/** Of what a repository has in it. */
+function numbered(number: number): string {
+  if (!Number.isSafeInteger(number) || number <= 0) throw new Error('Not a number of GitHub');
+  return String(number);
+}
+
 export const branch = (id: number, name: string): Call =>
   rest('branch', id, `branches/${encodeURIComponent(name)}`);
 
@@ -22,6 +28,10 @@ export const protection = (id: number, name: string): Call =>
 
 export const rules = (id: number, name: string, page: number): Call =>
   rest('rules', id, `rules/branches/${encodeURIComponent(name)}?per_page=100&page=${String(page)}`);
+
+/** One set of rules, which says whether the person may go round it. */
+export const ruleset = (id: number, number: number): Call =>
+  rest('ruleset', id, `rulesets/${numbered(number)}`);
 
 export const workflows = (id: number, page: number): Call =>
   rest('workflows', id, `actions/workflows?per_page=100&page=${String(page)}`);
@@ -112,7 +122,6 @@ const CONTEXTS = `contexts(first:100){totalCount nodes{
 /** What is asked of a pull request, in a list and alone. */
 const PULL = `number title url isDraft mergeable baseRefName author{login}
   mergeStateStatus reviewDecision viewerDidAuthor viewerLatestReview{state}
-  viewerMergeHeadlineText(mergeType:SQUASH)
   closingIssuesReferences(first:10){nodes{number repository{databaseId}}}
   commits(last:1){nodes{commit{oid statusCheckRollup{${CONTEXTS}}}}}
   potentialMergeCommit{statusCheckRollup{state}}`;
@@ -166,15 +175,11 @@ export const manifest = (nodeId: string, base: string): Call =>
   });
 
 const ONE_PULL = `query pull($id:ID!,$number:Int!){${RATE}
-  node(id:$id){... on Repository{databaseId pullRequest(number:$number){state ${PULL}}}}}`;
+  node(id:$id){... on Repository{databaseId pullRequest(number:$number){state
+    viewerMergeHeadlineText(mergeType:SQUASH) ${PULL}}}}}`;
 
 export const pull = (nodeId: string, number: number): Call =>
   graphql('pull', ONE_PULL, { id: nodeId, number });
-
-const numbered = (number: number): string => {
-  if (!Number.isSafeInteger(number) || number <= 0) throw new Error('Not the number of a pull');
-  return String(number);
-};
 
 /** Whether it was merged, and with which commit. By numbers alone, as the journal keeps them. */
 export const pullEnd = (id: number, number: number): Call =>

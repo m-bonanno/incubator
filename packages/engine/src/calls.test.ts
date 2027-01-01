@@ -9,6 +9,7 @@ const every = (text: string): Call[] => [
   calls.protection(7, text),
   calls.rules(7, text, 2),
   calls.workflows(7, 2),
+  calls.ruleset(7, 3),
   calls.files(7, text),
   calls.newestIssues(7),
   calls.issuesSince(7, 1),

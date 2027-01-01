@@ -2,14 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   answered,
   NOT_FOUND,
+  pullReply,
   repository,
+  SHA,
   withNext,
   type MadeUpOpen,
   type MadeUpPull,
   type Replies,
 } from './fixtures/made-up-github.ts';
 import { pretendGh } from './fixtures/pretend-gh.ts';
-import { readOpen } from './read-open.ts';
+import { readOpen, readPull } from './read-open.ts';
 
 const IDS = { id: 7, nodeId: 'R_7' };
 const read = async (replies: Replies) => (await readOpen(pretendGh(replies), IDS)).answer;
@@ -53,6 +55,7 @@ describe('what is open in a repository', () => {
           title: 'Update a tool',
           url: 'https://github.com/acme/made-up-shop/pull/200',
           author: 'dependabot',
+          commit: SHA,
           draft: true,
           conflict: 'no',
           base: 'dev',
@@ -302,5 +305,32 @@ describe('what a read costs', () => {
 
   it('is not there when GitHub does not say it', async () => {
     expect((await readOpen(pretendGh(repository({ id: 7 })), IDS)).rate).toBeUndefined();
+  });
+});
+
+describe('a pull request that is asked for alone', () => {
+  const of = (change: Parameters<typeof pullReply>[2]) =>
+    readPull(pretendGh(pullReply({ id: 7 }, 12, change)), IDS, 12);
+
+  it('has all of one in the list, its last commit and the title of its merge', async () => {
+    const commit = 'b'.repeat(40);
+    expect(await of({ title: 'fix: made up', commit, checks: [answered('Tests')] })).toMatchObject({
+      ...{ number: 12, title: 'fix: made up', commit, is: 'open', merge: 'allowed' },
+      headline: 'fix: made up (#12)',
+      checks: { list: [{ name: 'Tests', result: 'passed' }], whole: true },
+    });
+  });
+
+  it('can be closed, or merged', async () => {
+    expect(await of({ title: 'made up', state: 'CLOSED' })).toMatchObject({ is: 'closed' });
+    expect(await of({ title: 'made up', state: 'MERGED' })).toMatchObject({ is: 'merged' });
+  });
+
+  it('is not one of another repository, nor one that is not there', async () => {
+    const other = pullReply({ id: 8 }, 12, { title: 'made up' })['pull R_8 12'] ?? { body: {} };
+    await expect(readPull(pretendGh({ 'pull R_7 12': other }), IDS, 12)).rejects.toMatchObject({
+      kind: 'not found',
+    });
+    await expect(readPull(pretendGh(), IDS, 12)).rejects.toMatchObject({ kind: 'not found' });
   });
 });

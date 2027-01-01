@@ -32,6 +32,8 @@ export const isForYou = (waits: WaitsFor): boolean => FOR_YOU.some((one) => one 
 export function waitsFor(
   { draft, conflict, state, merge, review }: ToMerge,
   account: Facts['account'],
+  /** Not there when GitHub does not tell it. */
+  mayGoRound = account === 'administrator',
 ): WaitsFor {
   if (conflict !== 'no' || (state?.is !== 'green' && state?.is !== 'no required check')) {
     return 'its state';
@@ -41,8 +43,7 @@ export function waitsFor(
   if (account === 'none') return 'who can write';
   if (review === 'yours missing') return 'your approval';
   if (review === 'another missing') {
-    // GitHub does not tell who can go past this rule: an administrator is the one who decides.
-    return account === 'administrator' ? 'your ok, with no approval' : 'another approval';
+    return mayGoRound ? 'your ok, with no approval' : 'another approval';
   }
   if (merge === 'behind') return 'an update';
   if (merge === 'blocked') return 'GitHub';

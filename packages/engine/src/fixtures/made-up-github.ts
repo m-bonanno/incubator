@@ -370,6 +370,8 @@ function openReply(one: MadeUp): Reply {
 export interface Branch {
   readonly classic?: Reply;
   readonly rules?: readonly object[] | Reply;
+  /** Whether the person may go round its rules, in GitHub's words. */
+  readonly bypass?: string;
   /** `protection` of the branch's own answer. */
   readonly own?: object;
   readonly updateRule?: object | null;
@@ -438,6 +440,9 @@ function branchReplies(one: MadeUp, name: string, branch: Branch): Replies {
     [`${at}/branches/${encoded}/protection`]: branch.classic ?? NO_PROTECTION,
     [`${at}/rules/branches/${encoded}?per_page=100&page=1`]:
       'body' in rules ? rules : { body: rules },
+    ...(branch.bypass === undefined
+      ? {}
+      : { [`${at}/rulesets/1`]: { body: { id: 1, current_user_can_bypass: branch.bypass } } }),
     [`profile ${nodeIdOf(id)} ${name}`]: {
       body: {
         data: {

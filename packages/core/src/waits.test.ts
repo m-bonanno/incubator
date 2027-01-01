@@ -47,8 +47,11 @@ describe('what an open pull request waits for', () => {
       waitsFor(pull({ review, merge: 'blocked' }), account);
     expect(missing('yours missing', 'write')).toBe('your approval');
     expect(missing('another missing', 'write')).toBe('another approval');
-    // GitHub does not tell who can go past this rule: an administrator is the one who decides.
+    // When GitHub does not tell who can go past this rule, an administrator is who decides.
     expect(missing('another missing', 'administrator')).toBe('your ok, with no approval');
+    const own = pull({ review: 'another missing', merge: 'blocked' });
+    expect(waitsFor(own, 'administrator', false)).toBe('another approval');
+    expect(waitsFor(own, 'write', true)).toBe('your ok, with no approval');
   });
 
   it('is nobody that can write, when the person cannot', () => {
