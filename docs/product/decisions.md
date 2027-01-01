@@ -334,3 +334,13 @@ Recommended too, with [issue 72](https://github.com/m-bonanno/monster-oven/issue
 197. **Decision 50 is kept to the letter: "Stop" sends the issue back to "to triage", and deletes nothing.** So it asks nothing before. The works that were stopped are listed under the cards of Work, where each can be read and thrown away, also when its issue is closed on GitHub: none is left where nobody can reach it.
 198. **An issue that is started again and has such a work asks where from**: "Go on from there", or "Begin again", which deletes what was done and says so first. With another text, another base branch or other checks, or when the work had ended with no way on, only the second is offered, and the page says why.
 199. **"Throw the work away" is a choice of its own, never part of a stop.** It is offered when nothing of that work goes on, and asks once more, because what it deletes cannot be brought back.
+
+## The tests from end to end, 1 January 2027
+
+**The owner asked for these tests, and left the tool to the team.** What follows are the recommended answers of [issue 80](https://github.com/m-bonanno/monster-oven/issues/80), not the owner's words. The owner has still to see them, and can change each one.
+
+215. **The tool stays Playwright.** Recommended over Cypress, which drives pages in a browser: this is an Electron program, and Playwright drives it in the gates already.
+216. **The whole way is tried twice, not four times**: in Italian in a wide window, and in English in a narrow one. Recommended, since each language and each width is there once, and each takes about twenty seconds.
+217. **Of a test that fails, a picture of the window and what its page logged are kept, and the log of the app itself is not.** Recommended, since anybody can download them: that log is about the computer it runs on. Paths are taken out of both, and a test with the real GitHub keeps nothing.
+218. **They stay on GitHub for 14 days.** Recommended over the 90 that GitHub proposes: a failure is looked at soon or never.
+219. **The gates may take fifteen minutes, no longer ten.** Recommended, since Windows was already over eight: a slow computer of GitHub would have stopped a good change.

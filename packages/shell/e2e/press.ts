@@ -1,0 +1,36 @@
+import type { Locator, Page } from 'playwright-core';
+import { expect } from 'vitest';
+
+type Role = 'button' | 'combobox' | 'link' | 'menuitem' | 'menuitemradio' | 'option' | 'radio';
+
+/**
+ * As a person does: with the mouse, at the place where it is drawn, once it can be pressed, and only
+ * if it is what is seen there. Playwright finds a thing in the accessibility tree, where one that is
+ * drawn behind another is open all the same. Of two with the same name it is the last one drawn.
+ */
+export async function pressWhereDrawn(
+  within: Page | Locator,
+  role: Role,
+  name: string | RegExp,
+): Promise<void> {
+  const page = 'mouse' in within ? within : within.page();
+  const one = within.getByRole(role, { name, exact: true }).last();
+  await one.waitFor();
+  await expect.poll(() => one.isEnabled(), { message: `"${String(name)}" is off` }).toBe(true);
+  await one.scrollIntoViewIfNeeded();
+  let at = { x: 0, y: 0 };
+  const isSeen = async () => {
+    const box = await one.boundingBox();
+    if (!box) return false;
+    at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    return one.evaluate(
+      (element, { x, y }) => element.contains(document.elementFromPoint(x, y)),
+      at,
+    );
+  };
+  // Not at once: what was open before it can be still going away.
+  await expect
+    .poll(isSeen, { message: `"${String(name)}" is covered by something else` })
+    .toBe(true);
+  await page.mouse.click(at.x, at.y);
+}
