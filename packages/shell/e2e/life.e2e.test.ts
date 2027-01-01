@@ -108,7 +108,7 @@ it('leaves no process when its window is closed', async () => {
   expect(tree.map(({ pid }) => pid)).toContain(engine);
 
   await app.closeWindow();
-  expect(await leftAfter(tree, 10_000)).toEqual([]);
+  expect(await leftAfter(tree)).toEqual([]);
   expect(app.log()).toContain('The engine stopped when asked');
   expect(app.log()).not.toContain('by force');
 });
@@ -134,7 +134,7 @@ it('leaves no process when it is closed while the engine starts', async () => {
   expect(app.log()).not.toContain('The engine');
   await app.closeWindow();
   await writeFile(go, '');
-  expect(await leftAfter(tree, 12_000)).toEqual([]);
+  expect(await leftAfter(tree)).toEqual([]);
   expect(app.log()).toContain('The engine stopped when asked');
   expect(app.log()).not.toMatch(/by force|did not start|listens|Error/);
 });
@@ -145,9 +145,8 @@ it('ends an engine that does not stop when asked', async () => {
   const tree = await app.processTree();
   expect(tree.map(({ pid }) => pid)).toContain(await app.enginePid());
 
-  // More than the two waits of engine-process.ts together.
   await app.closeWindow();
-  expect(await leftAfter(tree, 17_000)).toEqual([]);
+  expect(await leftAfter(tree)).toEqual([]);
   expect(app.log()).toContain('The deaf engine was asked to stop.');
   expect(app.log()).toContain('The engine was ended by force');
 });
@@ -159,7 +158,7 @@ it('leaves no engine when the process of the window is killed', async () => {
   expect(tree.map(({ pid }) => pid)).toContain(await app.enginePid());
 
   process.kill(app.pid, 'SIGKILL');
-  expect(await leftAfter(tree, 5_000)).toEqual([]);
+  expect(await leftAfter(tree)).toEqual([]);
 });
 
 it('says that the engine is lost, and starts another only with the button', async () => {

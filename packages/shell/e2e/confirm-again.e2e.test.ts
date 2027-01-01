@@ -58,7 +58,7 @@ async function add(page: Page, name: string): Promise<void> {
 async function close(app: OpenedApp): Promise<void> {
   const tree = await app.processTree();
   await app.closeWindow();
-  expect(await leftAfter(tree, 10_000)).toEqual([]);
+  expect(await leftAfter(tree)).toEqual([]);
 }
 
 /** The data of an app where the repositories were confirmed. */

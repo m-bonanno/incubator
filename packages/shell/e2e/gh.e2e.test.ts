@@ -114,5 +114,5 @@ it.each<[string, (app: OpenedApp) => Promise<void> | void]>([
   expect(gh.map(({ parent }) => parent)).toContain(await app.enginePid());
 
   await end(app);
-  expect(await leftAfter(tree, 10_000)).toEqual([]);
+  expect(await leftAfter(tree)).toEqual([]);
 });

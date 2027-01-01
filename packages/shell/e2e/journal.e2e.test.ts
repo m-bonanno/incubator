@@ -234,7 +234,7 @@ describe('a journal that cannot be used', () => {
     });
     const tree = await app.processTree();
     await app.closeWindow();
-    expect(await leftAfter(tree, 10_000)).toEqual([]);
+    expect(await leftAfter(tree)).toEqual([]);
     // Two errors: that of the act, and that of the disk.
     expect(app.log().match(/failed with 25 characters/g)?.length).toBeGreaterThanOrEqual(2);
     expect(await filesWith(userData, act)).toEqual(['journal.jsonl']);
