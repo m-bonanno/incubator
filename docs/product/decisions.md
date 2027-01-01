@@ -296,3 +296,20 @@ After seeing another software factory that already goes from a request to the me
 169. **The result of a try and the end of what a check printed are kept until the program closes, and never written on the disk.** Recommended over keeping them: what a check prints can hold anything.
 170. **The install scripts of the packages never run.** A repository that needs them cannot be tried for now. Recommended over asking each time: they are the code of many others.
 171. **The checks have a page of their own, reached from the menu of the repository and from its profile.** Recommended over a part of the profile: it changes while the person looks at it.
+
+## The second part of the first whole run, 1 January 2027
+
+**These are not choices made one by one.** They are the recommended answers of [issue 79](https://github.com/m-bonanno/monster-oven/issues/79), and the owner has still to see them. They can change each one.
+
+185. **The checks that count run on a copy that Claude cannot reach.** Recommended over running them where Claude works: what it says, or leaves behind, proves nothing.
+186. **A repository needs a confirmed check named `test`**, or one that begins so. Without it nobody can see a test fail, and no issue starts.
+187. **It is Claude that says that an issue cannot have a test, before it writes anything.** The program cannot tell it from the text. The work stops there, and the page says why.
+188. **Claude gets two tries for the test and two for the change.** After the second the person decides. "Resume" gives two more.
+189. **A small issue is at most 10 files and 400 lines.** Beyond that the work stops, and the change can be read.
+190. **The whole `package.json` is a file that Claude must not touch**, not only its scripts. Recommended: a new package is the owner's to choose. Links, and files that become programs, are the same.
+191. **The test that was seen to fail is put back as it was, if the change touches it.**
+192. **After a stop, a limit or a kill nothing goes on by itself.** The card stays in Work with "Resume" and "Throw away". Recommended over sending it back to "to triage", as the flow said: what was done is there to be read.
+193. **One issue at a time, and the one that is ready holds the place.** Until its PR can be opened, it is thrown away to start another.
+194. **No issue starts while the checks of a repository are being tried**, nor the other way round: the computer has other work to do.
+195. **A turn of Claude on an issue has 30 minutes.** An interview has 15.
+196. **The lines that changed are kept on this computer with the work, and deleted with it.** What a check printed is never written on the disk.

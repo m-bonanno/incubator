@@ -18,7 +18,7 @@ Before a session changes the code of a repository, Monster Oven has to know that
 | Each check | `npm run` with the name of the script, and `CI=true`         | None, but the addresses of the container itself (`127.0.0.1`) | 15 minutes |
 
 - **No container gets a credential, a folder of Windows or the variables of the program.** The files come from the engine, as for a session. There is no git history in them.
-- **Each container has 4 GB of memory and 2 processors**, so that a trial does not stop the computer. One trial runs at a time.
+- **Each container has 4 GB of memory and 2 processors**, so that a trial does not stop the computer. One trial runs at a time, and none beside an issue that Claude does ([ADR 0008](./0008-an-issue-done-by-claude.md)), which runs the checks in the same way.
 - **The address of each package is read before anything is asked for.** When one does not come from npm, nothing is downloaded, and the page says so. A list that cannot be read is left to npm, which says what is wrong with it. npm's own option, and not the file of the repository, says where to ask and that no script runs.
 - **All the checks run, also when one is red**: the owner sees them all at once. When the packages did not come, none runs.
 
