@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { branchOf, supposeNames } from './names.ts';
+import { branchOf, isNamed, supposeNames } from './names.ts';
 
 describe('how a repository calls its branches and its pull requests', () => {
   it.each([
@@ -9,6 +9,14 @@ describe('how a repository calls its branches and its pull requests', () => {
     ['free', []],
   ] as const)('is supposed %s from %j', (names, titles) => {
     expect(supposeNames(titles)).toBe(names);
+  });
+
+  it('takes any title, or only one with its type', () => {
+    expect(isNamed('Round the total', 'free')).toBe(true);
+    expect(isNamed('fix(shop): round the total', 'conventional')).toBe(true);
+    for (const title of ['Round the total', 'Fix: round', 'fix:round', 'fix: ']) {
+      expect(isNamed(title, 'conventional')).toBe(false);
+    }
   });
 
   const run = '3f9a1c2b-0000-4000-8000-000000000000';

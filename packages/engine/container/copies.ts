@@ -20,8 +20,24 @@ const PACKAGES = 'node_modules';
 /** Without files: git reads from it how to treat each one, and not from the repository. */
 const EMPTY = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
+/** Of the two commits that the program makes for a review: nobody else is named. */
+const AUTHOR = Object.fromEntries(
+  ['AUTHOR', 'COMMITTER'].flatMap((who) => [
+    [`GIT_${who}_NAME`, 'program'],
+    [`GIT_${who}_EMAIL`, 'program@localhost'],
+  ]),
+);
+
 const split = (out: string) => out.split('\0').filter((part) => part !== '');
 const joined = (names: readonly string[]) => names.map((name) => `${name}\0`).join('');
+
+/** What a session of an issue finds in its copy. */
+export interface Given {
+  /** Its planning home, beside the repository. */
+  readonly plan: readonly { readonly name: string; readonly text: string }[];
+  /** The change to look at. Without it the files are as they came. */
+  readonly tree?: string;
+}
 
 /**
  * The files as GitHub gave them, kept with git in a folder that only the program reaches, and what
@@ -45,7 +61,7 @@ export function createCopies({
   const git = (...asked: Parameters<typeof bytesOf>): string => bytesOf(...asked).toString();
   function bytesOf(
     args: readonly string[],
-    { tree = checked, index = join(temp, 'index'), input = '', alsoOne = false } = {},
+    { tree = checked, index = join(temp, 'index'), dir = base, input = '', alsoOne = false } = {},
   ): Buffer {
     try {
       return execFileSync('git', args, {
@@ -56,8 +72,9 @@ export function createCopies({
         env: {
           PATH: process.env.PATH ?? '',
           ...(process.env.SystemRoot === undefined ? {} : { SystemRoot: process.env.SystemRoot }),
-          ...{ GIT_DIR: base, GIT_WORK_TREE: tree, GIT_INDEX_FILE: index, GIT_ATTR_SOURCE: EMPTY },
+          ...{ GIT_DIR: dir, GIT_WORK_TREE: tree, GIT_INDEX_FILE: index, GIT_ATTR_SOURCE: EMPTY },
           ...{ GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(temp, 'none'), HOME: temp },
+          ...AUTHOR,
         },
       });
     } catch (error) {
@@ -151,6 +168,27 @@ export function createCopies({
     git(['checkout-index', '-a', '-f']);
   }
 
+  /** Before and after in a git of their own, which is the session's to do with as it likes. */
+  function commits(mine: string, tree: string): void {
+    const commit = (of: string, subject: string, ...after: string[]) =>
+      git(['commit-tree', `${of}^{tree}`, '-m', subject, ...after]).trim();
+    const before = commit('base', 'The files as they were');
+    const after = commit(tree, 'The change', '-p', before);
+    git(['update-ref', 'refs/given/base', before]);
+    git(['update-ref', 'refs/given/change', after]);
+    const own = { tree: mine, dir: join(mine, '.git'), index: join(mine, '.git/index') };
+    git(['init', '-q', '--template=', '-b', 'change'], own);
+    const both = ['base', 'change'].map((name) => `refs/given/${name}:refs/heads/${name}`);
+    git(
+      ['fetch', '-q', '--no-tags', '--no-write-fetch-head', '--update-head-ok', base, ...both],
+      own,
+    );
+    git(['read-tree', 'change'], own);
+    git(['update-index', '-q', '--refresh'], { ...own, alsoOne: true });
+    mkdirSync(join(mine, '.git/info'), { recursive: true });
+    writeFileSync(join(mine, '.git/info/exclude'), `${PACKAGES}\n`);
+  }
+
   return {
     /** Keeps the files as they came. Before the packages, and before any code of theirs runs. */
     keep(): void {
@@ -175,11 +213,24 @@ export function createCopies({
     /** Makes the copy of the checks as `tree` is, with the packages as they were installed. */
     put,
 
-    /** Gives the files as they came, with the packages, to a copy of Claude's own. */
-    hand(mine: string): void {
-      put('base');
+    /** Gives the files as they came, or a change and its git, to a copy of Claude's own. */
+    hand(mine: string, tree?: string): void {
+      put(tree ?? 'base');
       rmSync(mine, { recursive: true, force: true });
       copied(checked, mine);
+      if (tree !== undefined) commits(mine, tree);
+    },
+
+    /** The files as they came, and of a change these alone. */
+    only(tree: string, names: readonly string[]): string {
+      const wanted = new Set(names);
+      git(['read-tree', 'base']);
+      git(['update-index', '-z', '--force-remove', '--stdin'], { input: joined(names) });
+      const entries = split(git(['ls-tree', '-r', '-z', tree])).filter((line) =>
+        wanted.has(line.slice(line.indexOf('\t') + 1)),
+      );
+      git(['update-index', '-z', '--index-info'], { input: joined(entries) });
+      return git(['write-tree']).trim();
     },
 
     /** What changed in Claude's copy. The files of `locked` are as they were there. */
@@ -251,12 +302,17 @@ if (import.meta.main) {
   }
   if (what === 'read') process.stdout.write(JSON.stringify(copies.read(mine, one)));
   if (what === 'outgoing') process.stdout.write(JSON.stringify(copies.outgoing(one ?? '')));
+  if (what === 'only') {
+    const names = JSON.parse(readFileSync(0, 'utf8')) as string[];
+    process.stdout.write(copies.only(one ?? '', names));
+  }
   if (what === 'hand') {
     for (const name of ['said', 'plan']) rmSync(`/mine/${name}`, { recursive: true, force: true });
     if (!existsSync('/mine')) throw new Error('No copy to fill');
-    copies.hand(mine);
+    const given = JSON.parse(readFileSync(0, 'utf8')) as Given;
+    copies.hand(mine, given.tree);
     mkdirSync('/mine/plan');
-    writeFileSync(`/mine/plan/${one ?? ''}`, readFileSync(0));
+    for (const { name, text } of given.plan) writeFileSync(`/mine/plan/${name}`, text);
     own(mine, '/mine/plan', '/work/repository');
   }
   copies.end();

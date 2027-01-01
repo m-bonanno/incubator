@@ -1,3 +1,4 @@
+import type { Given } from '../container/copies.ts';
 import type { ReadChange, TrialStep } from '@monster-oven/core';
 import { isTold, type Told } from './outgoing.ts';
 import { createPrinted } from './printed.ts';
@@ -41,19 +42,16 @@ export interface IssueBox extends TrialBox {
   end(issue: string): Promise<void>;
   /** Keeps the files as they came, or the packages. Before any code of the repository runs. */
   keep(issue: string, what: 'files' | 'packages'): Promise<void>;
-  /** Gives the files as they came, the packages and the plan to the volume of a session. */
-  hand(issue: string, session: string, plan: Plan): Promise<boolean>;
+  /** Gives the files, the packages and the plan to the volume of a session. */
+  hand(issue: string, session: string, given: Given): Promise<boolean>;
+  /** The files as they came, and of a change these alone. */
+  only(issue: string, tree: string, names: readonly string[]): Promise<string>;
   /** What is different in Claude's copy. The files that `locked` has changed are as they were there. */
   read(issue: string, session: string, locked?: string): Promise<ReadChange>;
   /** Makes the files of the checks as a change has them, and the packages as they were installed. */
   put(issue: string, tree: string): Promise<void>;
   /** What is in `tree`, which was checked, and not in the files as they came. It is to be proven. */
   outgoing(issue: string, tree: string): Promise<Told>;
-}
-
-export interface Plan {
-  readonly name: string;
-  readonly text: string;
 }
 
 const count = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
@@ -209,9 +207,16 @@ export function createTrialBox(options: {
     async keep(issue, what) {
       await copies(issue, [], 'keep', what);
     },
-    async hand(issue, session, plan) {
-      const args = asked(issue, ['-v', `${prefix}-${session}:/mine`], 'hand', plan.name);
-      return (await wslc.run(args, Buffer.from(plan.text), limits.copyMs)).code === 0;
+    async hand(issue, session, given) {
+      const args = asked(issue, ['-v', `${prefix}-${session}:/mine`], 'hand');
+      const input = Buffer.from(JSON.stringify(given));
+      return (await wslc.run(args, input, limits.copyMs)).code === 0;
+    },
+    async only(issue, tree, names) {
+      const input = Buffer.from(JSON.stringify(names));
+      const said = await wslc.must(asked(issue, [], 'only', tree), input, limits.copyMs);
+      if (!isTree(said)) throw new BoxFailure('unexpected');
+      return said;
     },
     async read(issue, session, locked) {
       const mounts = ['-v', `${prefix}-${session}:/mine:ro`];

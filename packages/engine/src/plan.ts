@@ -13,11 +13,14 @@ export const commandOf = (number: number, task: Task): string =>
   `/${RUN_SKILL} /work/plan/${planName(number)} ${TASKS[task]}`;
 
 /** Each line is quoted, so that nothing in an issue looks like a part of the plan. */
-const quoted = (text: string) =>
+export const quoted = (text: string) =>
   text
     .split('\n')
     .map((line) => `> ${line}`.trimEnd())
     .join('\n');
+
+export const named = (checks: readonly string[]): string =>
+  checks.map((name) => `\`npm run ${name}\``).join(', ');
 
 /** The least that the skill asks for: the issue, and two tasks. */
 export function planOf({
@@ -32,7 +35,6 @@ export function planOf({
   readonly checks: readonly string[];
   readonly tests: readonly string[];
 }): string {
-  const run = (names: readonly string[]) => names.map((name) => `\`npm run ${name}\``).join(', ');
   return `# One small issue
 
 ## Summary
@@ -54,7 +56,7 @@ ${quoted(`${title}\n\n${body}`)}
 ## Acceptance criteria
 
 - [ ] AC-1 The new test fails on the code as it was, and passes with the change.
-- [ ] AC-2 All the checks of the repository pass: ${run(checks)}.
+- [ ] AC-2 All the checks of the repository pass: ${named(checks)}.
 
 ## Tasks
 
@@ -63,9 +65,9 @@ ${quoted(`${title}\n\n${body}`)}
 - *Depends on* nothing
 
 - [ ] **1.1 Write the failing test** — step 1
-  - *Done when* ${run(tests)} fails because of the new test alone. Here a failure is the success: the change is task 1.2
+  - *Done when* ${named(tests)} fails because of the new test alone. Here a failure is the success: the change is task 1.2
 - [ ] **1.2 Make the change** — step 2
-  - *Done when* ${run(checks)} pass
+  - *Done when* ${named(checks)} pass
   - *Satisfies* AC-1, AC-2
 `;
 }
@@ -93,9 +95,32 @@ export function missedWords(missed: Missed, names: readonly string[]): string {
       return `Task 1.1 writes tests only, and takes none away. Put these files back as they were: ${list}.`;
     case 'test passes':
       return 'The program ran the tests on its own copy, and none was seen to fail. Make the new test fail because what the issue asks is not there yet.';
+    case 'nothing given':
+      return 'The turn ended, and the program was given nothing. End the task with the tool that it has for that.';
+    case 'other title':
+      return 'The title is not written by the rule that you were told. Give the title and the description again.';
     case 'checks red':
       return `The program ran the checks on its own copy, and these are not green: ${list}. The files of tests of task 1.1 were put back as they were. Find out why, and put it right.`;
   }
+}
+
+const AGAIN =
+  'Then call `give_review` again with every finding, those of before too, as they are now.';
+/** To the session of the review, when the person does not accept what it left. */
+export const CORRECT = `The person has read what you left that is serious, and wants it put right. Do it with the smallest safe change. ${AGAIN}`;
+/** As `undoWords`, to one that has no tool to give up with. */
+export const undoneReview = (files: readonly string[]): string =>
+  `These files must stay as they were: ${files.join(', ')}. Put them back. What cannot be right without them is a finding that is left. ${AGAIN}`;
+
+/** The same for the review, which can change the tests too, and says again what it found. */
+export function missedReview(missed: Missed, names: readonly string[]): string {
+  const again = `Put it right. ${AGAIN}`;
+  if (missed === 'test passes') {
+    return `The program ran the tests that the change has now on the files as they were, and none was seen to fail. ${again}`;
+  }
+  return missed === 'checks red'
+    ? `The program ran the checks on its own copy, with your corrections, and these are not green: ${names.join(', ')}. ${again}`
+    : missedWords(missed, names);
 }
 
 /** What a check printed is written by the code of the repository. */

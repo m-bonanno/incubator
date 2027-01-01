@@ -106,7 +106,7 @@ export const beginRun = ({ repository, number }: IssueRef, from?: StartFrom) =>
 export type RunAct =
   | { readonly act: 'answer'; readonly question: string; readonly text: string }
   | { readonly act: 'send'; readonly notPrivate: boolean }
-  | { readonly act: 'pause' | 'stop' | 'again' | 'throw-away' };
+  | { readonly act: 'pause' | 'stop' | 'again' | 'accept' | 'throw-away' };
 export const toRun = (run: string, { act, ...what }: RunAct) =>
   ask<undefined>(`/api/run/${act}`, { run, ...what });
 

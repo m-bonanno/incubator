@@ -8,6 +8,7 @@ import { Environment } from './environment.tsx';
 import { Question } from './idea-question.tsx';
 import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
+import { Found, PullWords } from './review-found.tsx';
 import { IsOpened, Send, Sending } from './run-out.tsx';
 import { runStepName, runTitle, runTrouble } from './run-words.ts';
 import { Limits } from './start-page.tsx';
@@ -32,6 +33,8 @@ export interface RunPageProps extends Lines {
 const STILL: readonly RunState['now']['is'][] = ['held', 'question', 'ready', 'stopped'];
 
 const WORKS: readonly RunState['now']['is'][] = ['at work', 'waiting', 'pausing', 'stopping'];
+/** Those that run a check of the repository. */
+const CHECKS: readonly RunState['steps'][number]['what'][] = ['before', 'after', 'last'];
 
 type NowProps = Pick<RunPageProps, 'run' | 'environment' | 'onEnvironment' | 'onAct'>;
 
@@ -92,7 +95,15 @@ function Held({
       )}
       {out && canGoOn(trouble) && <Send again out={out} onAct={onAct} />}
       {!isMissing && !out && canGoOn(trouble) && (
-        <Acts act={idea.resume} onAct={() => onAct({ act: 'again' })} />
+        <Stack direction="row" columnGap="m" rowGap="s" wrap>
+          <Acts
+            act={trouble.why === 'serious' ? say.correct : idea.resume}
+            onAct={() => onAct({ act: 'again' })}
+          />
+          {trouble.why === 'serious' && (
+            <Acts secondary act={say.accept} onAct={() => onAct({ act: 'accept' })} />
+          )}
+        </Stack>
       )}
     </>
   );
@@ -144,12 +155,11 @@ function Now(props: NowProps) {
   return (
     <Step title={runTitle(words, now)}>
       {now.is === 'held' && <Held {...props} trouble={now.trouble} />}
-      {now.is === 'ready' &&
-        [say.readyText, ...(run.out ? [] : [say.readyNext])].map((line) => (
-          <Text key={line} maxWidth="72ch" render={<p />}>
-            {line}
-          </Text>
-        ))}
+      {now.is === 'ready' && (
+        <Text maxWidth="72ch" render={<p />}>
+          {run.out ? say.readyText : say.readyNoText}
+        </Text>
+      )}
       {now.is === 'ready' && run.out && <Send out={run.out} onAct={onAct} />}
       {now.is === 'sending' && <Sending now={now} />}
       {now.is === 'opened' && <IsOpened now={now} />}
@@ -217,6 +227,8 @@ export function RunPage(props: RunPageProps) {
             {say.filesOld}
           </Text>
         )}
+        {run.review && <Found review={run.review} />}
+        {run.pull && <PullWords pull={run.pull} />}
         <ChangedFiles files={run.files} told={told} onLines={onLines} />
         {run.steps.length > 0 && (
           <Stack rowGap="m" render={<section aria-label={say.steps} />}>
@@ -228,7 +240,8 @@ export function RunPage(props: RunPageProps) {
                 <OneStep
                   key={`${step.what} ${step.name ?? ''}`}
                   name={runStepName(words, step)}
-                  isCheck={step.what === 'before' || step.what === 'after'}
+                  isCheck={CHECKS.includes(step.what)}
+                  {...(step.is === 'not run' ? { how: say.notNeeded } : {})}
                   step={step}
                 />
               ))}

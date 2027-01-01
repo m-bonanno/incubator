@@ -16,6 +16,8 @@ export function runStepName({ run, trial }: Words, { what, name = '' }: RunStep)
       return run.checkBefore(name);
     case 'after':
       return run.checkAfter(name);
+    case 'last':
+      return run.checkLast(name);
     default:
       return run.step[what];
   }

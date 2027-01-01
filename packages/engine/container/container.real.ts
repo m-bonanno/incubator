@@ -151,6 +151,8 @@ describe('the window of the sign-in', () => {
   });
 });
 
+type Begin = Extract<Parameters<ReturnType<Box['start']>['tell']>[0], { do: 'begin' }>;
+
 describe('a session', () => {
   async function archive(): Promise<Buffer> {
     const top = join(folder, 'made-up-1234');
@@ -160,7 +162,7 @@ describe('a session', () => {
     await run('tar', ['-czf', 'made-up.tgz', 'made-up-1234'], { cwd: folder });
     return readFile(join(folder, 'made-up.tgz'));
   }
-  async function begun(session: string, more: { resume?: boolean; skill?: string } = {}) {
+  async function begun(session: string, more: Partial<Begin> = {}) {
     const said: FromLead[] = [];
     const led = box.start({ repository: 7, session, act: id(9) }, (one) => said.push(one));
     const made = { model: 'haiku', skill: 'grill-me', material: '' };
@@ -202,6 +204,18 @@ describe('a session', () => {
     await box.end(id(2));
     await led.ended;
     expect(await box.list()).toEqual([]);
+  });
+
+  it.each([
+    ['issue', 'execute-plan-tasks'],
+    ['review', 'self-review'],
+    ['text', 'handover'],
+  ] as const)('is ready for the %s of an issue, with its skill', async (does, skill) => {
+    await box.fill(id(4), await archive());
+    const { said, led } = await begun(id(4), { does, skill });
+    expect(said).toEqual([{ is: 'ready' }]);
+    await box.end(id(4));
+    await led.ended;
   });
 
   it('is refused without its skill, and when there is none to take up again', async () => {

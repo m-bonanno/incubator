@@ -1,7 +1,7 @@
 # ADR 0008 — An issue done by Claude
 
 - **Date**: 1 January 2027
-- **Status**: proposed with the PR of [issue 79](https://github.com/m-bonanno/monster-oven/issues/79), the second part of [issue 70](https://github.com/m-bonanno/monster-oven/issues/70)
+- **Status**: proposed with the PR of [issue 79](https://github.com/m-bonanno/monster-oven/issues/79), the second part of [issue 70](https://github.com/m-bonanno/monster-oven/issues/70). The review and the text came with the third, [issue 85](https://github.com/m-bonanno/monster-oven/issues/85)
 
 ## Context
 
@@ -14,7 +14,7 @@ A session writes code for the first time. Claude has to run the tests while it w
 | Volume                            | What it holds                                                                                                   | Who reaches it                                   |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | `monster-oven-issue-<id>`         | The files as GitHub gave them, kept with git, the packages as they were installed, and the copy that is checked | The program, and the checks for the last of them |
-| `monster-oven-<id>`, of a session | Claude's own copy with its packages, the plan, and what was said                                                | Claude, and the program after it                 |
+| `monster-oven-<id>`, of a session | Claude's own copy with its packages, the plan, and what was said. The review and the text have one each         | Claude, and the program after it                 |
 
 The files as they came and the packages as they were installed are in two folders that only the program reaches, `/work/base` and `/work/packages`: not even the checks do. There is no history in them, no remote and no credential.
 
@@ -27,8 +27,21 @@ The files as they came and the packages as they were installed are in two folder
 1. **Before.** The issue is read again from GitHub: with another text it goes back to "to triage". Then the copy, the packages and the repository's own checks, as in a trial. If one is not green, Claude is asked nothing.
 2. **The test.** Claude gets a copy and a plan of two tasks, and the command `/execute-plan-tasks … 1.1`. When its turn ends, the program reads what changed, puts it in the other copy and runs the tests there. They have to be red.
 3. **The change.** The same session, with task `1.2`. The tests that were seen to fail are put back as they were. Then all the checks run on the other copy, and have to be green.
+4. **The review.** A new session, with a copy of its own, and nothing of what was said before. Its command is `/self-review autoaccept`: one round, which puts right what it finds.
+5. **All again.** The program reads what the review left, with the same limits. If the tests are others, it takes them alone, puts them on the files as they came, and has to see them fail. Then all the checks run on the whole change, whether the review touched it or not.
+6. **The text.** Another new session, with `/handover`, writes the title and the text of the pull request. Then the change is ready, and nothing has left the computer.
 
-**What did not go well goes back to Claude once, with what was seen.** The second time the person sees it. The skill is one for all the steps, and the program looks for it before it sends the command. The plan is written by the program from a fixed text: the issue is in it as a quotation. The model is Sonnet (decision 32).
+**What did not go well goes back to Claude once, with what was seen.** The second time the person sees it. Each session has one skill, and the program looks for it before it sends the command. The plan, and the issue as the review reads it, are written by the program from a fixed text: the issue is in them as a quotation. Sonnet writes, and Opus reviews (decision 32).
+
+### The review and the text
+
+- **Each has a git of its own**, made by the program with two commits, `base` and `change`, because both skills compare two branches. It has no history of the repository, no remote and no name of a person. The program reads the files and never that git.
+- **What the review says is shown, and never believed.** It gives a list: where, what, whether it is serious, whether it is put right or left, and why. That something is put right is what it says; that the checks pass is what the program saw.
+- **Something serious that is left stops the work.** The person has it corrected, in the same session, or goes on all the same. Going on is for that review alone: if it runs again, its new findings stop the work again.
+- **It looks at what the program only shows**: a test that was there and is weaker or gone, a setting of a check that changed, a change that does more than the issue.
+- **The text has two authors.** Claude writes what changes and why. Under it the program writes how it was tried, what was not verified, and `Closes #N`, from what it saw. A line that says by which program the text was written is taken out, and so is a word that would close another issue. The page shows all of it as it would go.
+- **The title follows the rule that the person confirmed in the profile**, as it was when the issue began. One that does not goes back to Claude once.
+- **Their volumes are deleted as soon as they are of no use.** The name of each begins as that of its work, so the program finds them also when no file tells of them.
 
 ### What changed
 
@@ -47,7 +60,7 @@ The program compares the files with those that came, with git. It believes nothi
 
 ### When it stops
 
-A pause, a limit of the plan, a sign-out or a kill leave everything where it is: both volumes, the session, and `run.json` in the folder of the app's data. **Nothing goes on by itself.** The page says why it stopped, and "Resume" goes on from the step that was not finished, in the same session, as soon as there is a place.
+A pause, a limit of the plan, a sign-out or a kill leave everything where it is: the volumes, the session, and `run.json` in the folder of the app's data. **Nothing goes on by itself.** The page says why it stopped, and "Resume" goes on from the step that was not finished, in the same session, as soon as there is a place.
 
 | Act                     | The issue                     | What was done                                             |
 | ----------------------- | ----------------------------- | --------------------------------------------------------- |
@@ -62,11 +75,11 @@ A pause, a limit of the plan, a sign-out or a kill leave everything where it is:
 
 A stop is written in `run.json` before the issue moves: if the program is killed between the two, the next start brings it to its end.
 
-`run.json` has the text of the issue that was read, the steps with their times, and the lines that changed, which the page shows. It has the last message that was sent to Claude, with the person's answer if it was one. It has nothing of what Claude said, but for a question or a reason to stop. What a check printed is on no disk. It is deleted with the work.
+`run.json` has the text of the issue that was read, the steps with their times, and the lines that changed, which the page shows. It has the last message that was sent to Claude, with the person's answer if it was one. Of what Claude said it has a question, a reason to stop, what the review found and the text of the pull request. What a check printed is on no disk. It is deleted with the work.
 
 **When `run.json` cannot be read, nothing is deleted**, since nobody knows which work the volumes are of. If the person takes the file away, the next start deletes the volumes of both copies, because nobody could reach them any more. The page says so before.
 
-**The yes to start is a decision of the journal**, with the fingerprint of the text, and the start of the session is its act. The other steps are not acts: they change nothing outside the two volumes, and can be done again.
+**The yes to start is a decision of the journal**, with the fingerprint of the text, and the start of the session is its act. The other steps are not acts: they change nothing outside its volumes, and can be done again.
 
 ## What was tried
 
@@ -88,18 +101,21 @@ To make the packages again takes **0.8 seconds for 40 000 files and 400 MB**, in
 
 **With Claude**, five turns on a made-up repository, with the same tools, words and skill, but in the Claude Code of the computer and not in the container: a test and then a change; an issue about a text, for which it gave up with `no test`; one left open on purpose, for which it asked; and one stopped half way and taken up again.
 
-**The engine was killed before each of its 26 steps**, with made-up containers, and started again: nothing was done twice, nothing was lost, and nothing was left behind. The same **before each step of a pause, of a stop and of a new beginning**: the work and its two volumes were there each time, and only a new beginning deleted the one before.
+**With Claude, the two sessions of the third part**, on the computer as above, each with the two branches in its copy. The change had four faults made on purpose: a wrong result with no orders, a rounding, a test made weaker, and a function that the issue did not ask for. The review found the four in 130 seconds, put them right, and said what it had not looked at. The text took 76 seconds, with a good title.
+
+**The engine was killed before each of its 51 steps**, with made-up containers, and started again: nothing was done twice, nothing was lost, and nothing was left behind. The same **before each step of a pause at each task of Claude, of a stop and of a new beginning**: the work and its volumes were there each time, and only a new beginning deleted the one before.
 
 **Not seen:** a whole turn of Claude in the container, which needs the person's sign-in; the real limit of the plan; a session that lasts longer than its credential.
 
 ## Consequences
 
 - **The packages and the tests run beside the sign-in to Claude**, when Claude runs them in its own container. They could read that credential, and could send it only to Claude's hosts. In a trial, and in what the program believes, they have neither. To close it, the credential has to be out of the container that runs code: a change to ADR 0006.
-- **A change may still take away or weaken a test that was there before.** The program refuses it in the test step, and only shows it in the change step. **The same is true of the settings of a check**, such as `vitest.config.ts`: a change there can make it green with no test run. Only `package.json` is refused. The review of the next part has to look at both.
+- **A change may still take away or weaken a test that was there before.** The program refuses it in the test step, and only shows it in the change step. **The same is true of the settings of a check**, such as `vitest.config.ts`: a change there can make it green with no test run. Only `package.json` is refused. The review is told to look at both. It is Claude that looks: it can miss one, and the person reads the change after it.
 - A green check proves what the repository tests, and no more.
 - Only a repository that can be tried (ADR 0007) and has a confirmed check named `test`.
 - **Within one run, a check can still change the packages for those after it.** It gains nothing by it: code that runs in a check can already make that check green. What protects from it is that the change is read.
 - An image cannot be added or changed by a small issue: it is not text.
 - The packages are there three times, so a work takes three times their space on the disk until it is thrown away, also when it was stopped. The list under Work is what reminds of it.
+- **The review is Claude's own.** It has not seen the work being done, but it can make the same mistake. It uses the best model, so it is the most expensive step of a small issue.
 - What is ready goes to GitHub with a press of the person: [ADR 0009](./0009-a-change-goes-to-github.md).
 - The image has other files, so it has another name and is made once more.

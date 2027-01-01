@@ -4,11 +4,14 @@ import type {
   ChangedFile,
   IdeaQuestion,
   OpenIssue,
-  PullText,
   IssueRef,
+  Names,
+  PullText,
+  Review,
   RunStep,
   RunTrouble,
 } from '@monster-oven/core';
+import { isReview } from './from-lead.ts';
 import type { KeptOut } from './run-sending.ts';
 import { fields, flag, id, list, oneOf, text, time, uuid, type Shape } from './shapes.ts';
 import { isReadChange, isTree } from './trial-box.ts';
@@ -26,8 +29,12 @@ export interface KeptRun extends OpenIssue, IssueRef {
   readonly commit?: string;
   /** The checks of the repository that run, as they were confirmed when it began. */
   readonly checks: readonly string[];
-  /** `before`: nothing is changed yet. Then Claude's two tasks. */
-  readonly at: 'before' | 'test' | 'change' | 'ready';
+  /** As they were confirmed when it began. */
+  readonly names?: Names;
+  /** `before`: nothing is changed yet. Then Claude's two tasks, and two sessions of their own. */
+  readonly at: 'before' | 'test' | 'change' | 'review' | 'text' | 'ready';
+  /** That of the review, or of the text. That of the two tasks has the name of the run. */
+  readonly session?: string;
   /** Never with what a step printed. */
   readonly steps: readonly Omit<RunStep, 'printed'>[];
   /** Claude's copy is there: it is not filled again. */
@@ -45,10 +52,12 @@ export interface KeptRun extends OpenIssue, IssueRef {
   readonly files: readonly ChangedFile[];
   /** Claude was at work after they were read. */
   readonly isOld?: true;
-  /** Of the change that is ready. */
-  readonly tree?: string;
-  /** What its pull request says. */
+  readonly review?: Review;
+  /** The person goes on with what the review left. */
+  readonly accepted?: true;
   readonly pull?: PullText;
+  /** Of the change that was seen to pass, or that the review has left. */
+  readonly tree?: string;
   readonly out?: KeptOut;
   readonly question?: IdeaQuestion;
   readonly trouble?: RunTrouble;
@@ -68,7 +77,10 @@ export const NO_RUNS: KeptRuns = { version: 1, runs: [], gone: [] };
 const names = list(text);
 const isStep = fields(
   {
-    what: oneOf('copy', 'packages', 'before', 'test', 'fails', 'change', 'after', ...SEND_STEPS),
+    what: oneOf(
+      ...['copy', 'packages', 'before', 'test', 'fails', 'change', 'after'],
+      ...['review', 'fails again', 'last', 'text', ...SEND_STEPS],
+    ),
     is: oneOf(
       ...['waiting', 'running', 'green', 'red', 'too long', 'stopped', 'unclear', 'not run'],
     ),
@@ -94,16 +106,18 @@ const isOut = fields(
   { yes: uuid, opened: fields({ number: id, at: time }) },
 );
 
+const PLACES = ['before', 'test', 'change', 'review', 'text', 'ready'];
 const isRun = fields(
   {
     ...{ id: uuid, repository: id, number: id, title: text, url: text, name: text, body: text },
-    ...{ base: text, checks: names, at: oneOf('before', 'test', 'change', 'ready') },
+    ...{ base: text, checks: names, at: oneOf(...PLACES) },
     ...{ steps: list(isStep), filled: flag, begun: flag, told: flag, files: areFiles },
     missed: (value) => value === 0 || value === 1,
   },
   {
     ...{ commit: isTree, owed: text, tests: isTree, tree: isTree },
-    ...{ stopped: oneOf('leaving', 'kept'), isOld: flag },
+    ...{ stopped: oneOf('leaving', 'kept'), isOld: flag, accepted: flag },
+    ...{ names: oneOf('conventional', 'free'), session: uuid, review: isReview },
     ...{ pull: fields({ title: text, body: text }), out: isOut },
     question: fields({
       ...{ id: uuid, title: text, question: text, why: text },

@@ -24,6 +24,14 @@ export interface RunStep {
     | 'change'
     /** A check of the repository, with the change. */
     | 'after'
+    /** Another session of Claude looks for what is wrong, and puts it right. */
+    | 'review'
+    /** The same as `fails`, when the review has changed the tests. */
+    | 'fails again'
+    /** A check of the repository, with the change as the review left it. */
+    | 'last'
+    /** Claude writes the title and the text of the pull request. */
+    | 'text'
     | SendStep;
   /** Of the check. */
   readonly name?: string;
@@ -40,7 +48,11 @@ export type Missed =
   /** The first task changed something else than tests. */
   | 'not only tests'
   | 'test passes'
-  | 'checks red';
+  | 'checks red'
+  /** The turn ended, and what it was for was not given. */
+  | 'nothing given'
+  /** The title is not as the repository wants it. */
+  | 'other title';
 
 /** What was fixed when an issue began: with another one, what was done is not what is asked. */
 export type WhatItRestsOn = 'text' | 'base' | 'checks';
@@ -58,6 +70,8 @@ export type RunTrouble =
         | 'no packages'
         /** By the person. */
         | 'paused'
+        /** The review left something for which the change should not be merged. */
+        | 'serious'
         /** The program was closed, or killed. */
         | 'interrupted'
         | 'to confirm'
@@ -104,6 +118,24 @@ const WITH_PLACE: readonly RunNow['is'][] = ['at work', 'pausing', 'stopping', '
 /** What only waits for the person leaves the place to the others. */
 export const hasPlace = ({ is }: RunNow): boolean => WITH_PLACE.includes(is);
 
+/** One thing that the review found. In Claude's words: it is shown, and never run. */
+export interface Finding {
+  /** A file, and its line when there is one. */
+  readonly where: string;
+  readonly what: string;
+  /** A change should not be merged with it. */
+  readonly serious: boolean;
+  readonly is: 'fixed' | 'left';
+  /** What was done about it, or why nothing was. */
+  readonly why: string;
+}
+
+export interface Review {
+  readonly findings: readonly Finding[];
+  /** What could not be looked at or tried. Empty when nothing was left out. */
+  readonly notTried: string;
+}
+
 /** What the pull request says: all of it, as it would be on GitHub. */
 export interface PullText {
   readonly title: string;
@@ -123,6 +155,8 @@ export interface RunState extends OpenIssue, IssueRef {
   readonly again: boolean;
   /** As they were when the program looked last. Their lines are asked for apart. */
   readonly files: readonly Omit<ChangedFile, 'lines'>[];
+  /** Once the review has said what it found. */
+  readonly review?: Review;
   /** Once it is written: always there when it is `ready`. */
   readonly pull?: PullText;
   /** What else of it would be public, and what the person is asked about first. */

@@ -86,7 +86,7 @@ export function StartPage(props: StartPageProps) {
   const closed = closedByWords(words, props.closedBy);
   const canBegin = isNext && whyNot === undefined;
   const happens = [...(checks.length > 0 ? [say.before(checks.join(', '))] : [])];
-  happens.push(say.test, say.change, say.end);
+  happens.push(say.test, say.change, say.review, say.end);
   return (
     <WholePage
       title={visible(issue.title)}

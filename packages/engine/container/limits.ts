@@ -10,4 +10,7 @@ export const LIMITS = {
   issueTitle: 200,
   body: 20_000,
   existing: 10,
+  findings: 30,
+  where: 300,
+  pullTitle: 200,
 };

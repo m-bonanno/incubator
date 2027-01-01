@@ -42,7 +42,9 @@ export const runEnglish = {
     `First I run the checks of the repository with nothing changed: ${names}. If one is not green, it stops there.`,
   test: 'Claude writes a test that asks for what the issue says, and I see it fail.',
   change: 'Claude writes the change, and I see the test and all the checks pass.',
-  end: 'You read what changed. It goes to GitHub, as a pull request, only if you say so.',
+  review:
+    'Another Claude, which has not written it, reads the change again and corrects what is wrong. Then I run all the checks once more.',
+  end: 'Claude writes the text of the pull request, and you read it with the change. It goes to GitHub only if you say so.',
   uses: 'It uses your Claude plan. You can pause it or stop it at any time.',
   begin: 'Start',
   toChecks: 'See its checks',
@@ -108,9 +110,9 @@ export const runEnglish = {
     'The issue is no longer in Work, and nothing goes on by itself. What was done is still on this computer. To go on, put the issue in “Next” and start it: you choose whether to go on from there or to begin again.',
   stoppedList: 'Stopped, with their work kept',
   readyText:
-    'I saw the test fail without the change, and the test and all the checks pass with it. Now read what changed.',
-  readyNext:
-    'For now it stays here: the pull request is not there yet. You can start another issue meanwhile.',
+    'I saw the test fail without the change. Another Claude read the change again, and after that I saw the test and all the checks pass. Now read what changed, what was found and the text.',
+  readyNoText:
+    'I saw the test fail without the change, and all the checks pass with it. It was done before Claude wrote the text of a pull request too: to have it, stop this work, then start the issue again and go on from there.',
 
   send: 'Open the pull request',
   sendText: (branch: string) =>
@@ -149,12 +151,30 @@ export const runEnglish = {
     test: 'Claude writes the test',
     fails: 'I see the test fail',
     change: 'Claude writes the change',
+    review: 'Another Claude reads the change again',
+    'fails again': 'I see the tests that the review changed fail',
+    text: 'Claude writes the text of the pull request',
     branch: 'I create the branch on GitHub',
     commit: 'I put the change in it, as one commit',
     pull: 'I open the pull request',
-  } satisfies Each<Exclude<RunStep['what'], 'copy' | 'packages' | 'before' | 'after'>>,
+  } satisfies Each<Exclude<RunStep['what'], 'copy' | 'packages' | 'before' | 'after' | 'last'>>,
   checkBefore: (name: string) => `${name}, with nothing changed`,
   checkAfter: (name: string) => `${name}, with the change`,
+  checkLast: (name: string) => `${name}, at the end`,
+  /** Of a step that there was no need for. */
+  notNeeded: 'Not needed',
+
+  found: 'What the review found',
+  foundNothing: 'It found nothing to correct.',
+  foundBy: 'These are the words of Claude, which read the change without having written it.',
+  findingIs: { fixed: 'Corrected', left: 'Left' },
+  serious: 'Serious',
+  notTried: 'What it could not look at',
+  correct: 'Have it corrected',
+  accept: 'Go on all the same',
+  pullText: 'The text of the pull request',
+  pullTextOf:
+    'Claude has written the first part. The last, on how it was tried, is mine: it says only what I saw.',
 
   files: filesOf,
   filesOld:
@@ -183,13 +203,16 @@ export const runEnglish = {
     'signed out': 'Claude needs you to sign in again. What was done is kept.',
     unreachable:
       'Claude could not be reached. Check the connection, then resume: what was done is kept.',
-    'no model': 'Your Claude plan does not have the model that does the work, Sonnet.',
+    'no model':
+      'Your Claude plan does not have the model of this step: Sonnet writes, and Opus reads again.',
     'no session':
       'Claude’s session could not be taken up again. Resume: a new one goes on from the files as they are.',
     'too long': 'Claude did not finish in time. What was done is kept: resume to go on.',
     unexpected: 'It stopped, and Monster Oven does not know why. Resume to try again.',
     'no skill':
-      'The closed environment does not have the skill that leads the work (execute-plan-tasks), so nothing was asked of Claude.',
+      'The closed environment does not have the skill that leads this step (execute-plan-tasks, self-review or handover), so nothing was asked of Claude.',
+    serious:
+      'The review found something serious that it could not correct. You find it below. You can have it corrected, go on all the same, or stop.',
     'not ready': 'Claude is not ready on this computer.',
     'not written':
       'The journal could not be written, so nothing more was done. Resume to try again.',
@@ -233,6 +256,9 @@ export const runEnglish = {
       'Twice the test that Claude wrote was already green without the change, so it proves nothing.',
     'checks red':
       'Twice, with the change, a check was not green. See below which one and what it printed.',
+    'nothing given':
+      'Claude said twice that it had finished, and had not given me what I asked for.',
+    'other title': 'Twice Claude wrote a title that does not follow the rule of this repository.',
   } satisfies Each<Missed>,
   failedNext: 'Resume for two more tries, or throw it away.',
   gaveUp: {

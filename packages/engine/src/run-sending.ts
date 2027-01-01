@@ -47,7 +47,7 @@ export interface RunSending {
   readonly send: (what: { readonly run: string; readonly notPrivate: boolean }) => Promise<void>;
   /** What is happening with it. Undefined when nothing is. */
   readonly nowOf: (run: KeptRun) => RunNow | undefined;
-  readonly outOf: (run: KeptRun) => Pick<RunState, 'out' | 'pull'>;
+  readonly outOf: (run: KeptRun) => Pick<RunState, 'out'>;
   /** Takes up what was going out when the program ended. */
   readonly resume: () => void;
   readonly close: () => void;
@@ -118,10 +118,12 @@ export function createRunSending(options: {
       ...pull,
     };
   }
+  /** As they were when the work began: its title was written for them. */
+  const namesOfRun = ({ names, repository }: KeptRun) =>
+    names ?? repositoryOf(repository)?.profile.choices.names;
   function branchNameOf(run: KeptRun, { number, title }: Ready): string {
     if (run.out) return run.out.branch;
-    const names = repositoryOf(run.repository)?.profile.choices.names ?? 'free';
-    return branchOf({ names, title, number, run: run.id });
+    return branchOf({ names: namesOfRun(run) ?? 'free', title, number, run: run.id });
   }
 
   sendings.of = (id) => {
@@ -239,7 +241,7 @@ export function createRunSending(options: {
     }
     const why = runs.missing(run)?.why;
     if (why) throw new Refusal(why === 'not listed' || why === 'to confirm' ? why : 'moved on');
-    if (!repositoryOf(run.repository)?.profile.choices.names) throw new Refusal('no names');
+    if (!namesOfRun(run)) throw new Refusal('no names');
     if (journal.state() !== 'usable') throw new Refusal('no journal');
     return { run, ready };
   }
@@ -304,9 +306,9 @@ export function createRunSending(options: {
 
     outOf(run) {
       const ready = readyOf(run);
-      if (!ready || !run.pull) return {};
+      if (!ready) return {};
       const { found = [] } = run.out ?? {};
-      return { pull: run.pull, out: { branch: branchNameOf(run, ready), found } };
+      return { out: { branch: branchNameOf(run, ready), found } };
     },
 
     resume() {

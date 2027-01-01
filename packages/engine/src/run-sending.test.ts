@@ -77,7 +77,11 @@ const until = <Is extends RunNow['is']>(is: Is): Promise<Now<Is>> =>
     return now as Now<Is>;
   });
 const held = async (): Promise<RunTrouble> => (await until('held')).trouble;
-const steps = () => run()?.steps.map(({ what, is }) => `${what} ${is}`);
+/** Those on GitHub, which come after all the others. */
+const sent = () =>
+  run()
+    ?.steps.slice(-3)
+    .map(({ what, is }) => `${what} ${is}`);
 /** What the read of GitHub gives, with these pull requests open. */
 const reads = (readAt: number, ...numbers: readonly number[]) => {
   const list = numbers.map((number) => ({ number }));
@@ -102,7 +106,7 @@ describe('a change that is ready', () => {
       ...{ is: 'opened', number: 300 },
       url: 'https://github.com/acme/made-up-shop/pull/300',
     });
-    expect(steps()).toEqual(['copy green', 'branch green', 'commit green', 'pull green']);
+    expect(sent()).toEqual(['branch green', 'commit green', 'pull green']);
     expect(Object.keys(remote.refs)).toEqual(['main', BRANCH]);
     expect(remote.pulls).toMatchObject([{ ...PULL, head: BRANCH, base: 'main' }]);
   });
@@ -116,7 +120,7 @@ describe('a change that is ready', () => {
       return told;
     });
     await waitFor(() => {
-      expect(steps()?.slice(1)).toEqual(['branch green', 'commit running', 'pull waiting']);
+      expect(sent()).toEqual(['branch green', 'commit running', 'pull waiting']);
     });
     expect(run()?.now).toEqual({ is: 'sending' });
     answers.resolve(undefined);
@@ -145,6 +149,13 @@ describe('a change that is ready', () => {
     await expect(send()).rejects.toThrow('not listed');
     expect(Object.keys(remote.refs)).toEqual(['main']);
   });
+});
+
+it('has its branch called as it was when the work began, whatever the profile says now', async () => {
+  await opened.close();
+  kept({ ...READY, names: 'conventional', pull: { ...PULL, title: 'fix: round the total' } });
+  await open();
+  expect(run()?.out?.branch).toBe('fix/12-round-the-total-3f9a1c2b');
 });
 
 describe('what is private', () => {
@@ -198,7 +209,7 @@ describe('a change that does not go out', () => {
     };
     await send();
     expect(await held()).toEqual({ why: 'github', failure: { kind: 'signed out' } });
-    expect(steps()?.slice(1)).toEqual(['branch green', 'commit red', 'pull waiting']);
+    expect(sent()).toEqual(['branch green', 'commit red', 'pull waiting']);
     expect(run()?.out?.branch).toBe(BRANCH);
     await opened.close();
     await open();
@@ -354,7 +365,7 @@ describe('a pull request that is there', () => {
     };
     await send();
     await waitFor(() => {
-      expect(steps()).toContain('commit green');
+      expect(sent()).toContain('commit green');
     });
     await opened.close();
     rmSync(join(dataDir, 'journal.jsonl'));
