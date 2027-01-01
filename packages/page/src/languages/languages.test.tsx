@@ -377,7 +377,8 @@ describe('every word of a page is of its language', () => {
         issue={waiting(5, { title: 'TITLE', size: 'short' })}
         {...{ name: 'NAME', checks: ['NAME'], isNext: true, whyNot: undefined }}
         {...{ there: undefined, closedBy: [] }}
-        {...{ onBegin: NOTHING, onChecks: NOTHING, onEnvironment: NOTHING, onBack: NOTHING }}
+        {...{ onBegin: NOTHING, onChecks: NOTHING, onProfile: NOTHING }}
+        {...{ onEnvironment: NOTHING, onBack: NOTHING }}
         environment="signed out"
         {...change}
       />
@@ -404,6 +405,7 @@ describe('every word of a page is of its language', () => {
       start({}),
       start({ isNext: false }),
       start({ whyNot: 'no checks' }),
+      start({ whyNot: 'no names' }),
       start({ whyNot: 'not ready' }),
       start({ there: runIn({ is: 'stopped' }) }),
       ...(['text', 'base', 'checks', 'trouble'] as const).map((cannot) =>

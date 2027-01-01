@@ -48,7 +48,7 @@ await next.only([7]);
 const file = await openRunFile(dataDir);
 const shop = {
   ...{ id: 7, name: 'acme/made-up-7', ownChecks: ['test'] },
-  profile: { choices: { base: 'main' } },
+  profile: { choices: { base: 'main', names: 'free' } },
 };
 const runs = await createRuns({
   file: stepping(file, 'write'),

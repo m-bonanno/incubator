@@ -8,7 +8,7 @@ export function looked(change: Partial<Facts> = {}, more: Partial<Looked> = {}):
     id: 7,
     name: 'acme/shop',
     facts: facts(change),
-    supposed: { base: 'main', release: { how: 'never' } },
+    supposed: { base: 'main', release: { how: 'never' }, names: 'free' },
     offered: ['Build', 'Lint', 'Tests'],
     apps: {},
     branches: ['dev', 'main'],

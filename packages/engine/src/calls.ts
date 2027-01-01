@@ -139,7 +139,7 @@ export const issue = (nodeId: string, number: number): Call =>
 const SEEN_CHECKS = `query seenChecks($id:ID!,$base:String!){${RATE}
   node(id:$id){... on Repository{
     pullRequests(first:20,baseRefName:$base,orderBy:{field:CREATED_AT,direction:DESC}){nodes{
-      commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{
+      title commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{
         __typename
         ... on CheckRun{name checkSuite{app{databaseId name} workflowRun{event}}}
         ... on StatusContext{context}}}}}}}}}}}}`;

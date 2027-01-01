@@ -57,6 +57,7 @@ const REFUSED: Readonly<Record<Refused, number>> = {
   'unreadable next': 409,
   'no environment': 409,
   'already trying': 409,
+  'no names': 409,
   'no checks': 409,
   'other checks': 409,
 };

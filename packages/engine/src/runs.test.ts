@@ -798,7 +798,7 @@ describe('a stop', () => {
         gh.says(onGitHub({ body: 'Another text' }));
       },
     ],
-    ['base', () => opened.has({ profile: { choices: { base: 'develop' } } })],
+    ['base', () => opened.has({ profile: { choices: { base: 'develop', names: 'free' } } })],
     ['checks', () => opened.has({ ownChecks: ['test'] })],
   ])('cannot go on from there with another: %s', async (of, arrange) => {
     await stopped();

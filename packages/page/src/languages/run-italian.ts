@@ -21,6 +21,7 @@ export const runItalian: RunWords = {
   uses: 'Usa il tuo piano Claude. Puoi metterla in pausa o fermarla in ogni momento.',
   begin: 'Inizia',
   toChecks: 'Vedi i suoi controlli',
+  toProfile: 'Apri il suo profilo',
   gone: 'Questa issue non è più in «Prossime».',
 
   there: "C'è già un lavoro",

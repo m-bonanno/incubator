@@ -27,6 +27,7 @@ export const runEnglish = {
   uses: 'It uses your Claude plan. You can pause it or stop it at any time.',
   begin: 'Start',
   toChecks: 'See its checks',
+  toProfile: 'Open its profile',
   gone: 'This issue is no longer in “Next”.',
 
   /** For one that was stopped, and is in “Next” again. */

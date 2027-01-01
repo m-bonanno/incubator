@@ -518,17 +518,20 @@ describe('what is seen on the latest pull requests', () => {
       }),
     );
     expect(await readSeen(gh, SHOP, 'main')).toEqual({
+      titles: Array(4).fill('fix: made-up words'),
       names: ['CodeQL', 'made-up/status', 'Nightly', 'Tests'],
       apps: { 15368: 'GitHub Actions', 57789: 'Made-up App' },
     });
   });
 
   it('is nothing where no check ever ran', async () => {
-    const none = { commits: { nodes: [{ commit: { statusCheckRollup: null } }] } };
+    const title = 'Made-up words';
+    const none = { title, commits: { nodes: [{ commit: { statusCheckRollup: null } }] } };
     const body = {
-      data: { node: { pullRequests: { nodes: [none, { commits: { nodes: [] } }] } } },
+      data: { node: { pullRequests: { nodes: [none, { title, commits: { nodes: [] } }] } } },
     };
     expect(await readSeen(pretendGh({ seenChecks: { body } }), SHOP, 'main')).toEqual({
+      titles: [title, title],
       names: [],
       apps: {},
     });

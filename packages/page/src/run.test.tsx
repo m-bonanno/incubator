@@ -108,7 +108,7 @@ describe('before an issue starts', () => {
         issue={marked(12, { title: 'Title 12\u202e' })}
         {...{ name: 'shop', checks: ['lint', 'test'], isNext: true, whyNot: undefined }}
         {...{ there: undefined, closedBy: [] }}
-        {...{ environment: 'ready', onBegin: vi.fn(), onChecks: vi.fn() }}
+        {...{ environment: 'ready', onBegin: vi.fn(), onChecks: vi.fn(), onProfile: vi.fn() }}
         {...{ onEnvironment: vi.fn(), onBack: vi.fn() }}
         {...change}
       />,
@@ -125,17 +125,19 @@ describe('before an issue starts', () => {
   });
 
   it.each([
-    ['full', 'aspetta la Preparazione', false],
-    ['at work', "un'issue alla volta", false],
-    ['to confirm', 'riconfermale', false],
-    ['no checks', 'quali controlli', true],
-    ['no test', 'si chiama «test»', true],
-    ['already trying', 'aspetta che finiscano, o fermali', true],
-    ['no journal', 'Il diario', false],
-  ] as const)('says why it cannot: %s', (whyNot, words, checks) => {
+    ['full', 'aspetta la Preparazione', undefined],
+    ['at work', "un'issue alla volta", undefined],
+    ['to confirm', 'riconfermale', 'profilo'],
+    ['no names', 'come si chiamano i rami', 'profilo'],
+    ['no checks', 'quali controlli', 'controlli'],
+    ['no test', 'si chiama «test»', 'controlli'],
+    ['already trying', 'aspetta che finiscano, o fermali', 'controlli'],
+    ['no journal', 'Il diario', undefined],
+  ] as const)('says why it cannot: %s', (whyNot, words, way) => {
     const { html, text } = page({ whyNot });
     expect(text.toLowerCase()).toContain(words.toLowerCase());
-    expect(text.includes('Vedi i suoi controlli')).toBe(checks);
+    expect(text.includes('Vedi i suoi controlli')).toBe(way === 'controlli');
+    expect(text.includes('Apri il suo profilo')).toBe(way === 'profilo');
     expect(canBegin(html)).toBe(false);
   });
 
