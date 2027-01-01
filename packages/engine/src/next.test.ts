@@ -251,8 +251,9 @@ describe('an issue that changes on GitHub while it waits', () => {
 
   it('goes back also when it is the person who reads the new text', async () => {
     await mark(1);
-    onGitHub(1, { body: 'Another text' });
+    onGitHub(1, { title: 'Another title', body: 'Another text' });
     expect((await next.read(SHOP, 1)).body).toBe('Another text');
+    expect(next.state().changedIssues).toMatchObject([{ ...ref(1), title: 'Another title' }]);
     expect([order(), changed()]).toEqual([[], [1]]);
   });
 

@@ -114,17 +114,20 @@ export async function createNext(options: {
       const of = (nodeId: string) =>
         turn > (markedAt.get(nodeId) ?? 0) ? now.get(nodeId) : undefined;
       const isThere = ({ nodeId }: { readonly nodeId: string }) => of(nodeId)?.is !== 'gone';
-      const isOther = (one: KeptOrder['next'][number]) => {
+      const otherOf = (one: KeptOrder['next'][number]) => {
         const told = of(one.nodeId);
-        return told?.is === 'open' && (told.title !== one.title || told.body !== one.body);
+        const isSame = told?.is !== 'open' || (told.title === one.title && told.body === one.body);
+        return isSame ? undefined : told;
       };
       const open = next.filter(isThere);
-      const others = open
-        .filter(isOther)
-        .map(({ repository, number, nodeId }) => ({ repository, number, nodeId }));
+      const others = open.flatMap((one) => {
+        const { repository, number, nodeId, url } = one;
+        const other = otherOf(one);
+        return other ? [{ repository, number, nodeId, title: other.title, url }] : [];
+      });
       return {
         ...rest,
-        next: open.filter((one) => !isOther(one)),
+        next: open.filter((one) => !otherOf(one)),
         changed: [...changed.filter(isThere), ...others],
       };
     });
@@ -135,7 +138,9 @@ export async function createNext(options: {
       next: kept.next.map(({ repository, number, title, url, size }) => ({
         ...{ repository, number, title, url, size },
       })),
-      changedIssues: kept.changed.map(({ repository, number }) => ({ repository, number })),
+      changedIssues: kept.changed.map(({ repository, number, title, url }) => ({
+        ...{ repository, number, title, url },
+      })),
       ...(unreadable === undefined ? {} : { unreadableNext: unreadable }),
     }),
 

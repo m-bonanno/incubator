@@ -277,7 +277,7 @@ After seeing another software factory that already goes from a request to the me
 155. **"Prossime" is one list, with one order for all the repositories.** Recommended over an order for each: the places at work are shared. When one repository is shown, each card keeps its place among all.
 156. **The text that is read and kept is the title and the description, not the comments.** The page says so. All of it is shown as it is written, what GitHub hides too: it is what a session will read.
 157. **An issue is full unless the person says short.** "Someone else" is whoever is not the account that `gh` is signed in to. When GitHub does not say who wrote it, it is full.
-158. **An issue whose text changed stays marked as changed until it is read and put in "next" again**, or closed, also if the old text comes back. Recommended: the person has to know that it lost its place.
+158. **An issue whose text changed stays marked as changed until it is read and put in "next" again**, or closed, also if the old text comes back. Recommended: the person has to know that it lost its place. It comes first in "to triage", so that the notice is seen.
 159. **An issue can be put in "next" while its repository is "to confirm again".** Nothing starts from there, so nothing can go wrong.
 160. **While the journal cannot be used, what comes next cannot be changed.** It is a yes, like those that the journal will hold.
 161. **Each of the two lists of the station shows two cards, and the rest in a panel.** Three, as before, pushed the stations below out of the window.

@@ -25,7 +25,7 @@ const ONE: KeptNext = {
 const ORDER: KeptOrder = {
   version: 1,
   next: [ONE],
-  changed: [{ repository: 7, number: 3, nodeId: 'I_3' }],
+  changed: [{ repository: 7, number: 3, nodeId: 'I_3', title: 'Another', url: ONE.url }],
 };
 
 describe('the file of what comes next', () => {

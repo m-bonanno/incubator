@@ -278,13 +278,31 @@ describe('the issues that come next', () => {
 
   it('say why one is back in "to triage"', () => {
     const text = station(
-      factory({ repositories: [shop], changedIssues: [{ repository: 1, number: 24 }] }),
+      factory({ repositories: [shop], changedIssues: [{ repository: 1, ...issue(24, 'Add it') }] }),
       'Issue',
     );
     expect(text).toMatch(
-      /Testo cambiato Add it #24 Era in «Prossime», poi il suo testo è cambiato su GitHub\. Rileggila\.$/,
+      /Testo cambiato Add it #24 Era in «Prossime», poi il suo testo è cambiato su GitHub\. Rileggila\. Fix/,
     );
     expect(text.match(/Testo cambiato/g)).toHaveLength(1);
+  });
+
+  it('put the changed ones first, also one that is older than all that GitHub gave', () => {
+    const list = Array.from({ length: 100 }, (_, at) => issue(200 - at, `Title ${String(at)}`));
+    const many = open(list, [], { issues: { total: 1118, list } });
+    const changedIssues = [
+      { repository: 1, ...issue(101, 'The last') },
+      { repository: 1, ...issue(7, 'An old one') },
+    ];
+    const text = station(
+      factory({ repositories: [added(1, 'acme/shop', { open: many })], changedIssues }),
+      'Issue',
+    );
+    expect(text.match(/Testo cambiato/g)).toHaveLength(2);
+    expect(text).toContain('Testo cambiato An old one #7');
+    expect(text).toContain('Mostra le altre 99');
+    const unread = { repositories: [added(1, 'acme/shop')], changedIssues };
+    expect(station(factory(unread), 'Issue')).toContain('Testo cambiato The last #101');
   });
 
   it('are not said to be none when their file cannot be read', () => {

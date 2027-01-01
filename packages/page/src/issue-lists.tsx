@@ -105,14 +105,20 @@ export function IssueLists({
   const ids = new Set(repositories.map(({ id }) => id));
   const here = next.filter(({ repository }) => ids.has(repository));
   const triage = repositories.flatMap(({ id, open }) => {
-    if (!open) return [];
+    const changed = changedIssues.filter(({ repository }) => repository === id);
+    if (!open && changed.length === 0) return [];
     const own = here.filter(({ repository }) => repository === id);
-    const list = open.issues.list
+    const others = (open?.issues.list ?? [])
       .map((issue): Issue => ({ ...issue, repository: id }))
-      .filter((issue) => !own.some((one) => isSameIssue(one, issue)));
-    const total = Math.max(open.issues.total - own.length, list.length);
+      .filter((issue) => ![...own, ...changed].some((one) => isSameIssue(one, issue)));
+    // GitHub gives the newest alone, and a changed one can be older.
+    const list = [...changed, ...others];
+    const total = Math.max((open?.issues.total ?? 0) - own.length, list.length);
     return [{ id, name: names?.get(id), open: { total, list } }];
   });
+  const isChanged = (issue: Issue) => changedIssues.some((one) => isSameIssue(one, issue));
+  const changedFirst = (list: readonly Issue[]) =>
+    list.toSorted((one, other) => Number(isChanged(other)) - Number(isChanged(one)));
   const isRead = repositories.every(({ open }) => open);
   const isLeft = triage.some(({ open }) => open.total > 0);
 
@@ -192,15 +198,16 @@ export function IssueLists({
             title={say.triage}
             most={MOST}
             groups={triage}
+            order={changedFirst}
             card={(card) => {
               const { of } = card;
-              const isChanged = changedIssues.some((one) => isSameIssue(one, of));
+              const hasChanged = isChanged(of);
               return (
                 <IssueCard
                   {...card}
-                  below={isChanged ? say.changedText : undefined}
+                  below={hasChanged ? say.changedText : undefined}
                   above={
-                    isChanged && (
+                    hasChanged && (
                       <Stack direction="row">
                         <Chip variant="yellow">{say.changed}</Chip>
                       </Stack>

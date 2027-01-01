@@ -161,7 +161,7 @@ describe('every word of a page is of its language', () => {
             {
               repositories: some,
               next: [waiting(5, { title: 'TITLE' }), waiting(4, { title: 'TITLE', size: 'short' })],
-              changedIssues: [{ repository: 1, number: 3 }],
+              changedIssues: [{ repository: 1, ...issue(3, 'TITLE') }],
             },
             wide,
           ),

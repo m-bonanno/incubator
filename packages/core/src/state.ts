@@ -61,7 +61,7 @@ export interface State {
   /** What the person marked, in their order, which is one for all the repositories. */
   readonly next: readonly NextIssue[];
   /** Those that left it because their text is no longer the one that was read. */
-  readonly changedIssues: readonly IssueRef[];
+  readonly changedIssues: readonly (OpenIssue & IssueRef)[];
   /** The path of the file of both, when it cannot be read: then nothing is known of them. */
   readonly unreadableNext?: string;
   /** Whether Claude can be asked, and if not what is missing. */
