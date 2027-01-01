@@ -797,7 +797,8 @@ export async function createRuns(options: {
       return { is: drive.waits ? 'waiting' : 'at work' };
     }
     if (waiting.includes(run.id)) return { is: 'waiting' };
-    const now = run.stopped ? undefined : sending.nowOf(run);
+    // A pull request can have been opened while the stop was being written.
+    const now = run.stopped && !run.out?.opened ? undefined : sending.nowOf(run);
     if (now) return now;
     if (run.stopped) {
       const cannot = whyNotGoOn(run);

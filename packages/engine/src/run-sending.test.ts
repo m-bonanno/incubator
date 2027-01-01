@@ -1,4 +1,5 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RunNow, RunTrouble } from '@monster-oven/core';
@@ -65,7 +66,8 @@ beforeEach(async () => {
 afterEach(async () => {
   await opened.close();
   vi.restoreAllMocks();
-  rmSync(dataDir, { recursive: true, force: true });
+  // What was being written ends meanwhile, so the wait is not one that holds it.
+  await rm(dataDir, { recursive: true, force: true, maxRetries: 10 });
 });
 
 const run = () => opened.runs.state().runs[0];
@@ -295,27 +297,54 @@ describe('a change that does not go out', () => {
   });
 });
 
-describe('a stop that is pressed while the yes waits for its turn', () => {
-  it('leaves nothing of the yes', async () => {
-    const answer = Promise.withResolvers<never>();
-    vi.spyOn(opened.next, 'toStart').mockReturnValue(answer.promise);
-    await opened.sessions.look();
-    const other = opened.runs.begin({ repository: 7, number: 99 }).catch(() => undefined);
-    await waitFor(() => {
-      expect(opened.next.toStart).toHaveBeenCalled();
-    });
+/** Another work that has the turn, until it is let go. */
+async function otherInTurn(): Promise<() => Promise<unknown>> {
+  const answer = Promise.withResolvers<never>();
+  vi.spyOn(opened.next, 'toStart').mockReturnValue(answer.promise);
+  await opened.sessions.look();
+  const other = opened.runs.begin({ repository: 7, number: 99 }).catch(() => undefined);
+  await waitFor(() => {
+    expect(opened.next.toStart).toHaveBeenCalled();
+  });
+  return () => {
+    answer.reject(new Error('made up'));
+    return other;
+  };
+}
+
+describe('a stop that waits for its turn', () => {
+  it('leaves nothing of a yes that came before it', async () => {
+    const letGo = await otherInTurn();
     const sending = send();
     await waitFor(() => {
       expect(made.box.issues.outgoing).toHaveBeenCalled();
     });
     await new Promise((resolve) => setTimeout(resolve, 100));
+    first = () => {
+      throw new GhFailure('no answer');
+    };
     const stopping = opened.runs.stop({ run: RUN });
-    answer.reject(new Error('made up'));
-    await Promise.all([other, sending, stopping]);
+    await Promise.all([letGo(), sending, stopping]);
     expect(run()?.now).toEqual({ is: 'stopped' });
     expect(readFileSync(join(dataDir, 'run.json'), 'utf8')).not.toContain('"yes"');
     await opened.runs.throwAway({ run: RUN });
     expect(run()).toBeUndefined();
+  });
+
+  it('does not hide a pull request that was opened meanwhile', async () => {
+    first = ({ name }) => {
+      if (name === 'create branch') throw new GhFailure('no answer');
+      return undefined;
+    };
+    await send();
+    const letGo = await otherInTurn();
+    const stopping = opened.runs.stop({ run: RUN });
+    first = () => undefined;
+    await waitFor(() => {
+      expect(sent()).toEqual(['branch green', 'commit green', 'pull green']);
+    });
+    await Promise.all([letGo(), stopping]);
+    expect((await until('opened')).number).toBe(300);
   });
 });
 
