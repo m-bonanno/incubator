@@ -39,7 +39,7 @@ import type { Next } from './next.ts';
 import {
   answerWords,
   commandOf,
-  CORRECT,
+  correctWords,
   GO_ON,
   interruptedWords,
   missedReview,
@@ -47,6 +47,7 @@ import {
   planName,
   planOf,
   printedWords,
+  TOO_LARGE,
   RUN_MODEL,
   RUN_SKILL,
   undoneReview,
@@ -129,6 +130,9 @@ interface Shown {
 }
 
 const pathsOf = (files: readonly ChangedFile[]) => files.map(({ path }) => path);
+
+const seriousIn = (review?: Review) =>
+  (review?.findings ?? []).filter(({ serious, is }) => serious && is === 'left');
 
 const stepsOf = (checks: readonly string[]): Live<RunStep>[] => [
   { what: 'copy', is: 'waiting' },
@@ -586,10 +590,12 @@ export async function createRuns(options: {
     const { id, review, accepted, tests } = run;
     const { tree, files } = await box.read(id, sessionOf(run));
     const trouble = unfit(files);
+    if (trouble?.why === 'change too large' && run.missed === 0) {
+      return { files, owed: TOO_LARGE, told: false, missed: 1 };
+    }
     if (trouble) return { files, trouble };
     const seen = { files, tree };
-    const isLeft = review?.findings.some(({ serious, is }) => serious && is === 'left');
-    if (isLeft && !accepted) return { ...seen, trouble: { why: 'serious' } };
+    if (seriousIn(review).length > 0 && !accepted) return { ...seen, trouble: { why: 'serious' } };
 
     const own = pathsOf(files.filter(({ path }) => isTestFile(path)));
     const now = await box.only(id, tree, own);
@@ -734,10 +740,14 @@ export async function createRuns(options: {
   const resumed = (run: KeptRun): Patch => ({
     ...owedTo(run),
     ...{ trouble: undefined, missed: 0 },
+    // One of before this was asked has none.
+    names: run.names ?? repositoryOf(run.repository)?.profile.choices.names,
   });
 
-  function owedTo({ at, trouble }: KeptRun): Patch {
-    if (trouble?.why === 'serious') return { owed: CORRECT, told: false };
+  function owedTo({ at, trouble, review }: KeptRun): Patch {
+    if (trouble?.why === 'serious') {
+      return { owed: correctWords(seriousIn(review)), told: false };
+    }
     if (trouble?.why !== 'protected' && trouble?.why !== 'not text') return {};
     const words = at === 'review' ? undoneReview : undoWords;
     return { owed: words(trouble.files), told: false };

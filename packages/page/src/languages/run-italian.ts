@@ -108,7 +108,7 @@ export const runItalian: RunWords = {
   accept: 'Vai avanti lo stesso',
   pullText: 'Il testo della pull request',
   pullTextOf:
-    "La prima parte l'ha scritta Claude. L'ultima, su come è stata provata, è mia: dice solo quello che ho visto.",
+    "La prima parte l'ha scritta Claude. L'ultima, su come è stata provata, è mia: quello che ho visto, e quello che la rilettura dice di avere fatto.",
 
   files: filesOf,
   filesOld:
