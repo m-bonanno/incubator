@@ -8,6 +8,11 @@ const isTree = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export const text = (value: unknown): value is string => typeof value === 'string';
+/** Of a text that is written by others, or by the person. */
+export const textOf =
+  (least: number, most: number): Any =>
+  (value) =>
+    text(value) && value.trim().length >= least && value.length <= most;
 const flag: Any = (value) => typeof value === 'boolean';
 const count: Any = (value) => Number.isSafeInteger(value) && Number(value) >= 0;
 export const id = (value: unknown): value is number =>

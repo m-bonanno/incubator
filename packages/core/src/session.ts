@@ -1,3 +1,5 @@
+import type { Asked, Proposed } from './idea.ts';
+
 /** Whether a session can be started on this computer, and if not what is missing. */
 export type Closed =
   /** It was not looked at yet. */
@@ -48,5 +50,8 @@ export type ToLead =
 export type FromLead =
   | { readonly is: 'ready' }
   | { readonly is: 'refused'; readonly why: 'no skill' | 'unexpected' }
+  /** What the interview gives, before its turn ends. */
+  | { readonly is: 'asked'; readonly asked: Asked }
+  | { readonly is: 'proposed'; readonly proposed: Proposed }
   /** `until`, for a limit: when it ends, in milliseconds. */
   | { readonly is: 'ended'; readonly how: Ended; readonly until?: number };

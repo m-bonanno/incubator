@@ -1,8 +1,8 @@
-import { open, readFile, rename, rm } from 'node:fs/promises';
+import { readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import { setTimeout as wait } from 'node:timers/promises';
 import type { Facts, Profile } from '@monster-oven/core';
 import { fields, id, isFacts, isProfile, list, text } from './shapes.ts';
+import { codeOf, nextOf, writeWhole } from './whole-file.ts';
 
 /** A repository that was added, with the profile that the person confirmed. */
 export interface Kept {
@@ -32,42 +32,10 @@ const isOurs = fields({
   ),
 }) as (value: unknown) => value is { readonly repositories: readonly Kept[] };
 
-const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code ?? '';
-
-/** On Windows an antivirus that reads the file can have the rename refused for a moment. */
-async function renameSoon(from: string, to: string): Promise<void> {
-  for (let left = 10; ; left -= 1) {
-    try {
-      await rename(from, to);
-      return;
-    } catch (error) {
-      if (left === 0 || !['EPERM', 'EACCES', 'EBUSY'].includes(codeOf(error))) throw error;
-      await wait(100);
-    }
-  }
-}
-
 export async function openProfilesFile(dataDir: string): Promise<ProfilesFile> {
   const path = join(dataDir, 'profiles.json');
-  const next = `${path}.new`;
   // Left by a crash: it was never confirmed, and could hold a profile that was taken off.
-  await rm(next, { force: true });
-
-  async function writeNow(repositories: readonly Kept[]): Promise<void> {
-    try {
-      const file = await open(next, 'w');
-      try {
-        await file.writeFile(JSON.stringify({ version: VERSION, repositories }));
-        await file.sync();
-      } finally {
-        await file.close();
-      }
-      await renameSoon(next, path);
-    } catch (error) {
-      await rm(next, { force: true });
-      throw error;
-    }
-  }
+  await rm(nextOf(path), { force: true });
 
   let last: Promise<unknown> = Promise.resolve();
   return {
@@ -81,7 +49,7 @@ export async function openProfilesFile(dataDir: string): Promise<ProfilesFile> {
       return { readable: false, path };
     },
     write(repositories) {
-      const written = last.then(() => writeNow(repositories));
+      const written = last.then(() => writeWhole(path, { version: VERSION, repositories }));
       last = written.catch(() => undefined);
       return written;
     },

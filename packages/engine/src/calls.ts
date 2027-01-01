@@ -30,6 +30,28 @@ export const workflows = (id: number, page: number): Call =>
 export const files = (id: number, name: string): Call =>
   rest('files', id, `tarball/${encodeURIComponent(name)}`);
 
+/** The newest issues, closed ones too. GitHub puts the pull requests among them. */
+export const newestIssues = (id: number): Call =>
+  rest('newest issues', id, 'issues?state=all&sort=created&direction=desc&per_page=100');
+
+/** Those that changed since then, in milliseconds. */
+export const issuesSince = (id: number, since: number): Call =>
+  rest(
+    'issues since',
+    id,
+    `issues?state=all&sort=created&direction=desc&per_page=100&since=${encodeURIComponent(new Date(since).toISOString())}`,
+  );
+
+/** The one call that writes on GitHub. What it writes travels on the standard input. */
+export function createIssue(id: number, title: string, body: string): Call {
+  const { name, args } = rest('create issue', id, 'issues');
+  return {
+    name,
+    args: [...args.slice(0, -1), '--method', 'POST', '--input', '-', ...args.slice(-1)],
+    input: JSON.stringify({ title, body }),
+  };
+}
+
 /** The query is constant and the values travel beside it, on the standard input. */
 function graphql(name: string, query: string, variables: Readonly<Record<string, unknown>>): Call {
   return {

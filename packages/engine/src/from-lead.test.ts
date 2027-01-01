@@ -16,6 +16,30 @@ it('hears whole lines, however they are cut', () => {
   ]);
 });
 
+const asked = { title: 'T', question: 'Q', why: 'W', options: [{ label: 'L', description: '' }] };
+const issue = { title: 'T', body: 'B', after: [] as number[] };
+const proposed = { title: 'T', issues: [issue], existing: [{ number: 4, why: 'W' }], none: '' };
+
+it('hears the questions and the issues of the interview', () => {
+  const said = [
+    { is: 'asked', asked },
+    { is: 'proposed', proposed },
+  ];
+  expect(heard(said.map((one) => `${JSON.stringify(one)}\n`).join(''))).toEqual(said);
+});
+
+it.each([
+  { is: 'asked', asked: { ...asked, question: ' ' } },
+  { is: 'asked', asked: { ...asked, question: 'x'.repeat(601) } },
+  { is: 'asked', asked: { ...asked, options: Array(7).fill(asked.options[0]) } },
+  { is: 'asked', asked: { ...asked, more: 1 } },
+  { is: 'proposed', proposed: { ...proposed, issues: [{ ...issue, after: [1] }] } },
+  { is: 'proposed', proposed: { ...proposed, issues: Array(11).fill(issue) } },
+  { is: 'proposed', proposed: { ...proposed, existing: [{ number: -1, why: 'W' }] } },
+])('drops a question or an issue that is not as agreed (%#)', (said) => {
+  expect(heard(`${JSON.stringify(said)}\n`)).toEqual([]);
+});
+
 it.each([
   'not JSON',
   '{"is":"other"}',
