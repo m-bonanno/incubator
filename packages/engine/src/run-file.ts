@@ -43,6 +43,8 @@ export interface KeptRun extends OpenIssue, IssueRef {
   /** The files with the tests that were seen to fail. */
   readonly tests?: string;
   readonly files: readonly ChangedFile[];
+  /** Claude was at work after they were read. */
+  readonly isOld?: true;
   /** Of the change that is ready. */
   readonly tree?: string;
   /** What its pull request says. */
@@ -101,7 +103,7 @@ const isRun = fields(
   },
   {
     ...{ commit: isTree, owed: text, tests: isTree, tree: isTree },
-    stopped: oneOf('leaving', 'kept'),
+    ...{ stopped: oneOf('leaving', 'kept'), isOld: flag },
     ...{ pull: fields({ title: text, body: text }), out: isOut },
     question: fields({
       ...{ id: uuid, title: text, question: text, why: text },
@@ -110,7 +112,7 @@ const isRun = fields(
     trouble: fields(
       { why: text },
       {
-        ...{ until: time, names, files: names, of: text, said: text },
+        ...{ until: time, names, files: names, of: text, said: text, than: text },
         failure: fields({ kind: text }, { until: time }),
         gaveUp: fields({ why: text, words: text }),
       },

@@ -96,6 +96,7 @@ export function pretendBox() {
     issues: {
       ...copies(),
       end: vi.fn<IssueBox['end']>(() => Promise.resolve()),
+      hand: vi.fn<IssueBox['hand']>(() => Promise.resolve(true)),
       keep: vi.fn<IssueBox['keep']>(() => Promise.resolve()),
       read: vi.fn<IssueBox['read']>(() => Promise.resolve({ tree: 'a'.repeat(40), files: [] })),
       put: vi.fn<IssueBox['put']>(() => Promise.resolve()),

@@ -2,9 +2,12 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { killChildren, startChild } from './fixtures/child.ts';
 import { waitFor } from './fixtures/wait-for.ts';
+
+// A whole work, twice, and each thing that is asked of a container is a process.
+vi.setConfig({ testTimeout: 120_000 });
 
 const { prepare } = createRequire(import.meta.url)('./fixtures/pretend-wslc.cjs') as {
   prepare: (folder: string, cwd: string) => void;
@@ -54,7 +57,7 @@ function world(says: object = {}) {
 }
 
 /** What is asked of the containers, and the writing: each is a place to be killed before. */
-const STEPS = 25;
+const STEPS = 26;
 
 describe.concurrent('an issue', () => {
   it('has as many steps as are killed here', async () => {
@@ -102,7 +105,7 @@ const isReady = (line: string) => line === READY;
 describe.concurrent.each([
   ['pause', 12, 12, { stays: true }],
   ['there', 5, 5, {}],
-  ['zero', 31, 10, {}],
+  ['zero', 32, 10, {}],
 ] as const)('a work that is stopped or paused, then: %s', (then, many, own, says) => {
   it('has as many steps as are killed here', async () => {
     const one = world(says);

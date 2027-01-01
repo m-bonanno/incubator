@@ -7,7 +7,7 @@ import { proven } from '../src/outgoing.ts';
 import { createCopies } from './copies.ts';
 
 // Each of them is a dozen processes.
-vi.setConfig({ testTimeout: 60_000 });
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 let folder: string;
 let checked: string;
@@ -33,9 +33,17 @@ beforeEach(() => {
     'kept.log': 'in the repository, though ignored\n',
     'src/fixtures/node_modules/c/index.js': 'of the repository too\n',
   });
-  copies = createCopies({ base: join(folder, 'base'), checked });
+  copies = createCopies({
+    base: join(folder, 'base'),
+    packages: join(folder, 'packages'),
+    checked,
+  });
   copies.keep();
-  write(checked, { 'node_modules/p/index.js': 'a package\n' });
+  write(checked, {
+    'node_modules/p/index.js': 'a package\n',
+    'packages/a/node_modules/q/index.js': 'another\n',
+  });
+  copies.keepPackages();
   copies.hand(mine);
 });
 afterEach(() => {
@@ -116,6 +124,32 @@ it('puts a change where the checks run, with the packages that were there and no
   copies.put('base');
   expect(read(checked, 'src/b.ts')).toBe('b\n');
   expect(existsSync(join(checked, 'new.ts'))).toBe(false);
+});
+
+it('puts the packages back as they were installed, whatever a check did to them', () => {
+  write(checked, {
+    'node_modules/p/index.js': 'always green\n',
+    'node_modules/.cache/a': 'x\n',
+    'packages/a/node_modules/q/index.js': 'always green\n',
+    'src/node_modules/p/index.js': 'found first\n',
+    '.git/config': 'x\n',
+    'src/.git/config': 'x\n',
+  });
+  copies.put('base');
+  expect(read(checked, 'node_modules/p/index.js')).toBe('a package\n');
+  expect(read(checked, 'packages/a/node_modules/q/index.js')).toBe('another\n');
+  const left = ['node_modules/.cache', 'src/node_modules', '.git', 'src/.git'];
+  expect(left.filter((name) => existsSync(join(checked, name)))).toEqual([]);
+});
+
+it('has the files of the repository that are in such a folder as the change has them', () => {
+  const name = 'src/fixtures/node_modules/c/index.js';
+  write(mine, { [name]: 'changed\n' });
+  copies.put(copies.read(mine).tree);
+  expect(read(checked, name)).toBe('changed\n');
+  rmSync(join(mine, name));
+  copies.put(copies.read(mine).tree);
+  expect(existsSync(join(checked, name))).toBe(false);
 });
 
 it('leaves the files that are locked as they were seen', () => {

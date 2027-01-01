@@ -55,7 +55,7 @@ it('gives the copies of an issue more time than a question to `wslc`', async () 
   const issues = createTrialBox({
     ...{ wslc: { ...wslc, must }, image: 'made-up', prefix: 'made-up', kind: 'issue' },
   });
-  await issues.keep(id(1));
+  await issues.keep(id(1), 'files');
   await issues.read(id(1), id(1));
   await issues.put(id(1), 'a'.repeat(40));
   expect(must.mock.calls.map(([, , ms]) => ms)).toEqual(Array(3).fill(TRIAL_LIMITS.copyMs));
@@ -167,16 +167,17 @@ describe('the copies of an issue', () => {
   it('are kept, filled and read with no network, by the program alone', async () => {
     const mine = issue();
     writeFileSync(join(folder, 'volumes', `made-up-${id(2)}`), JSON.stringify({ change }));
-    await mine.keep(id(1));
+    await mine.keep(id(1), 'files');
+    await mine.keep(id(1), 'packages');
     await mine.put(id(1), change.tree);
     expect(await mine.read(id(1), id(2))).toEqual(change);
     await mine.read(id(1), id(2), change.tree);
     const asked = calls().map((args) => args.join(' '));
     for (const one of asked) expect(one).toContain('--network none --entrypoint node');
     expect(asked.map((one) => one.split('copies.ts ')[1])).toEqual([
-      ...['keep', `put ${change.tree}`, 'read', `read ${change.tree}`],
+      ...['keep files', 'keep packages', `put ${change.tree}`, 'read', `read ${change.tree}`],
     ]);
-    expect(asked[2]).toContain(`-v made-up-${id(2)}:/mine:ro`);
+    expect(asked[3]).toContain(`-v made-up-${id(2)}:/mine:ro`);
   });
 
   it('are not believed when they are not as agreed', async () => {
@@ -184,8 +185,18 @@ describe('the copies of an issue', () => {
     await expect(issue().read(id(1), id(2))).rejects.toThrow('unexpected');
   });
 
+  it('go to Claude by one that is found again and ended, when the program was killed', async () => {
+    const plan = { name: '12.PLAN.md', text: 'made-up plan' };
+    expect(await issue().hand(id(1), id(2), plan)).toBe(true);
+    const { args } = { args: calls().at(-1) ?? [] };
+    expect(args.join(' ')).toContain(
+      `--name made-up-issue-${id(1)} -l monster-oven.issues=made-up`,
+    );
+    expect(args.join(' ')).toContain(`-v made-up-${id(2)}:/mine`);
+  });
+
   it('are not those of a trial', async () => {
-    await issue().keep(id(1));
+    await issue().keep(id(1), 'files');
     expect([await box.left(), await issue().left()]).toEqual([[], [id(1)]]);
     await box.takeAway(id(1));
     expect(there()).toEqual([0, 1]);

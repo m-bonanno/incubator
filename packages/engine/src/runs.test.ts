@@ -15,7 +15,7 @@ import {
   type Now,
 } from './fixtures/made-up-run.ts';
 import { asked } from './fixtures/made-up-idea.ts';
-import { issueReply } from './fixtures/made-up-github.ts';
+import { issueReply, repository } from './fixtures/made-up-github.ts';
 import { pretendBox } from './fixtures/pretend-box.ts';
 import { pretendGh } from './fixtures/pretend-gh.ts';
 import { waitFor } from './fixtures/wait-for.ts';
@@ -120,6 +120,9 @@ describe('an issue that is done', () => {
     expect(text).toContain('`npm run lint`, `npm run test` pass');
     const order = [issues.copy, issues.keep, issues.packages, issues.check, fill];
     const places = order.map(({ mock }) => mock.invocationCallOrder[0] ?? 0);
+    // The packages too, before any check can change them.
+    expect(issues.keep.mock.calls.map(([, what]) => what)).toEqual(['files', 'packages']);
+    places.splice(3, 0, issues.keep.mock.invocationCallOrder[1] ?? 0);
     expect(places).toEqual([...places].sort((one, other) => one - other));
     expect(begun()).toMatchObject([
       { does: 'issue', model: 'sonnet', skill: RUN_SKILL, resume: false },
@@ -329,11 +332,22 @@ describe('what the program sees of the change', () => {
     await expect(again()).rejects.toThrow('moved on');
   });
 
+  it('stops at a file whose lines cannot be read, and asks to have it back', async () => {
+    const hidden = { path: 'src/seed.ts', is: 'changed' } as const;
+    claude.gives({ does: TEST }, { does: change(6, hidden) }, { does: WHOLE });
+    await begin();
+    expect(await held('not text')).toMatchObject({ files: ['src/seed.ts'] });
+    await again();
+    await until('ready');
+    expect(claude.heard[2]).toContain('must stay as they were: src/seed.ts');
+  });
+
   it('is not known when it cannot be read', async () => {
     made.box.issues.read.mockRejectedValue(new Error('made up'));
     claude.gives({ does: TEST });
     await begin();
     await held('unexpected');
+    expect(run()).toMatchObject({ files: [], isOld: true });
   });
 });
 
@@ -354,6 +368,14 @@ describe('what Claude says', () => {
     );
     expect(new Set(made.runs.map(({ what }) => what.session))).toEqual(new Set([id()]));
     await expect(opened.runs.answer(answer)).rejects.toThrow('moved on');
+  });
+
+  it('asks after it has changed something, and the person sees what', async () => {
+    claude.gives({ does: TEST, says: [{ is: 'asked', asked }] });
+    await begin();
+    await until('question');
+    expect(run()?.files).toMatchObject([{ path: 'src/seed.test.ts' }]);
+    expect(run()?.isOld).toBeUndefined();
   });
 
   it.each([
@@ -550,9 +572,13 @@ describe('a pause', () => {
 });
 
 describe('its repository', () => {
+  const UNCONFIRMED = {
+    ...{ id: 7, name: 'acme/made-up-shop', ownChecks: ['lint', 'test'] },
+    profile: { choices: { base: 'main' } },
+  };
   const GONE = [
     ['not listed', []],
-    ['to confirm', [{ id: 7, name: 'acme/made-up-shop', changes: [{}] }]],
+    ['to confirm', [{ ...UNCONFIRMED, changes: [{}] }]],
   ] as const;
 
   it.each(GONE)('is looked at again when the place of Claude is free: %s', async (why, now) => {
@@ -585,7 +611,7 @@ describe('its repository', () => {
 
   it.each([
     ['not listed', []],
-    ['to confirm', [{ id: 7, name: 'acme/made-up-shop', changes: [{}] }]],
+    ['to confirm', [{ ...UNCONFIRMED, changes: [{}] }]],
   ] as const)('stops it when it is %s', async (why, now) => {
     claude.gives({ does: TEST });
     made.box.issues.read.mockImplementation(() => {
@@ -596,6 +622,101 @@ describe('its repository', () => {
     made.box.issues.put.mockImplementation((...what) => real?.(...what) ?? Promise.resolve());
     await begin();
     await held(why);
+  });
+});
+
+describe('what an issue rests on', () => {
+  const toOther = async () => {
+    gh.says(onGitHub({ body: 'Another text' }));
+    await opened.next.read({ id: 7, nodeId: 'R_7' }, 12);
+  };
+  const OTHERS: [string, () => unknown][] = [
+    ['text', toOther],
+    ['base', () => opened.has({ profile: { choices: { base: 'develop', names: 'free' } } })],
+    ['checks', () => opened.has({ ownChecks: ['test'] })],
+  ];
+
+  it.each(OTHERS)('is another when it is resumed: %s', async (than, arrange) => {
+    claude.gives({ does: TEST, stays: true });
+    await begin();
+    await waitFor(() => {
+      expect(claude.heard).toHaveLength(1);
+    });
+    await opened.runs.pause({ run: id() });
+    await held('paused');
+    await arrange();
+    await again();
+    expect(await held('other now')).toEqual({ why: 'other now', than });
+    expect(claude.heard).toHaveLength(1);
+    await expect(again()).rejects.toThrow('moved on');
+  });
+
+  it('is another when the person answers', async () => {
+    claude.gives({ says: [{ is: 'asked', asked }] });
+    await begin();
+    const { question } = await until('question');
+    await toOther();
+    await opened.runs.answer({ run: id(), question: question.id, text: 'All' });
+    await held('other now');
+    expect(claude.heard).toHaveLength(1);
+  });
+
+  it.each(OTHERS)(
+    'is another while the last checks run: it is not ready: %s',
+    async (than, arrange) => {
+      claude.gives({ does: TEST }, { does: WHOLE });
+      const real = made.box.issues.check.getMockImplementation();
+      made.box.issues.check.mockImplementation(async (...what) => {
+        if (claude.heard.length === 2) await arrange();
+        return real?.(...what) ?? { is: 'green', printed: '' };
+      });
+      await begin();
+      expect(await held('other now')).toMatchObject({ than });
+    },
+  );
+
+  it('is said as soon as it is known, also of one that was ready', async () => {
+    claude.gives({ does: TEST }, { does: WHOLE });
+    await begin();
+    await until('ready');
+    await toOther();
+    expect(run()?.now).toEqual({ is: 'held', trouble: { why: 'other now', than: 'text' } });
+    await expect(again()).rejects.toThrow('moved on');
+  });
+
+  it('can go on again from there once it is as it was', async () => {
+    claude.gives({ does: TEST, stays: true }, { does: TEST }, { does: WHOLE });
+    await begin();
+    await waitFor(() => {
+      expect(claude.heard).toHaveLength(1);
+    });
+    await opened.runs.pause({ run: id() });
+    await held('paused');
+    opened.has({ ownChecks: ['test'] });
+    await again();
+    await held('other now');
+    await opened.runs.stop({ run: id() });
+    opened.has({});
+    await mark(12);
+    expect(run()?.now).toEqual({ is: 'stopped' });
+    await opened.runs.begin({ ...ISSUE, from: 'there' });
+    await until('ready');
+  });
+
+  it('is taken as it is now when nothing was changed yet', async () => {
+    claude.red[''] = ['lint'];
+    await begin();
+    await held('not green before');
+    opened.has({ ownChecks: ['test'], profile: { choices: { base: 'develop', names: 'free' } } });
+    gh.says({
+      ...onGitHub(),
+      ...repository({ id: 7, name: 'acme/made-up-shop', branches: { main: {}, develop: {} } }),
+    });
+    claude.gives({ does: TEST }, { does: WHOLE });
+    await again();
+    await until('ready');
+    expect(run()?.base).toBe('develop');
+    expect(steps()).not.toContain('lint green');
   });
 });
 
@@ -921,10 +1042,7 @@ describe('what is thrown away', () => {
 });
 
 describe('the next start of the program', () => {
-  const reopen = async () => {
-    await opened.close();
-    await open();
-  };
+  const ISSUE_LEFT = '00000000-0000-4000-8000-000000000007';
 
   it('says that it was interrupted, does nothing by itself, and goes on when it is asked', async () => {
     claude.gives({ does: TEST }, { does: TEST, stays: true });
@@ -941,10 +1059,15 @@ describe('the next start of the program', () => {
     await opened.sessions.look();
     await held('interrupted');
     expect(steps()).toContain('change stopped');
+    // Claude was at work after the last look.
+    expect(run()?.isOld).toBe(true);
     expect(steps()).toContain('fails green');
     await waitFor(() => {
       expect(made.box.issues.takeAway.mock.calls).toEqual([['left']]);
+      // The copy of Claude too: nobody else can reach it.
+      expect(made.box.forget.mock.calls).toEqual([['left']]);
     });
+    expect(run()?.isOld).toBe(true);
     expect(made.runs).toEqual([]);
     claude.gives({ does: WHOLE });
     await again();
@@ -957,7 +1080,16 @@ describe('the next start of the program', () => {
 
   it('leaves a file that cannot be read as it is', async () => {
     writeFileSync(join(dataDir, 'run.json'), '{"version":9}');
-    await reopen();
+    await opened.close();
+    made = pretendBox();
+    claude = pretendWork(made);
+    made.box.issues.left.mockResolvedValue([ISSUE_LEFT]);
+    opened = await openRuns({ dataDir, made, gh });
+    await opened.sessions.look();
+    // What is there can be of the works that the file tells.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(made.box.issues.takeAway).not.toHaveBeenCalled();
+    expect(made.box.forget).not.toHaveBeenCalled();
     expect(opened.runs.state()).toEqual({
       ...{ runs: [], unreadableRun: join(dataDir, 'run.json') },
     });

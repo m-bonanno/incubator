@@ -216,6 +216,19 @@ describe('a change that does not go out', () => {
     expect(remote.pulls).toEqual([]);
   });
 
+  it('stops before the next act when what the work rests on is another thing', async () => {
+    first = (call) => {
+      if (call.name === 'create commit') {
+        opened.has({ profile: { choices: { base: 'dev', names: 'free' } } });
+      }
+      return undefined;
+    };
+    await send();
+    expect(await held()).toEqual({ why: 'other now', than: 'base' });
+    expect(remote.pulls).toEqual([]);
+    await expect(send()).rejects.toThrow('moved on');
+  });
+
   it('tells the files that GitHub has otherwise', async () => {
     remote = remoteWith({ id: 7, files: { ...BEFORE, 'src/a.ts': '$Id$' } });
     await send();

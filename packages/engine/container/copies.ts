@@ -30,10 +30,13 @@ const joined = (names: readonly string[]) => names.map((name) => `${name}\0`).jo
  */
 export function createCopies({
   base,
+  packages,
   checked,
 }: {
   /** Where the files as they came are kept. */
   readonly base: string;
+  /** Where the packages as they were installed are kept. */
+  readonly packages: string;
   /** The copy in which the checks run. Claude never reaches it. */
   readonly checked: string;
 }) {
@@ -126,10 +129,24 @@ export function createCopies({
     });
   }
 
+  /** The folders of packages, without those that are in another. */
+  function packagesIn(folder: string, under = ''): string[] {
+    return readdirSync(join(folder, under), { withFileTypes: true }).flatMap((one) => {
+      const name = join(under, one.name);
+      if (!one.isDirectory()) return [];
+      return one.name === PACKAGES ? [name] : packagesIn(folder, name);
+    });
+  }
+  const copied = (from: string, to: string) => {
+    cpSync(from, to, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true });
+  };
+
   function put(tree: string): void {
-    // With no file that it knows git takes away them all, but the packages.
-    git(['read-tree', '--empty']);
-    git(['clean', '-ffdxq', '-e', PACKAGES]);
+    // All of it: git would leave a git of theirs, and packages that a check has changed.
+    for (const name of readdirSync(checked)) {
+      rmSync(join(checked, name), { recursive: true, force: true });
+    }
+    copied(packages, checked);
     git(['read-tree', tree]);
     git(['checkout-index', '-a', '-f']);
   }
@@ -144,14 +161,25 @@ export function createCopies({
       git(['update-ref', 'refs/tags/base', git(['write-tree']).trim()]);
     },
 
-    /** Makes the copy of the checks as `tree` is, with the packages that are there. */
+    /** Keeps the packages, once they are there and before any code of theirs runs. */
+    keepPackages(): void {
+      rmSync(packages, { recursive: true, force: true });
+      mkdirSync(packages, { mode: 0o700 });
+      for (const name of packagesIn(checked)) copied(join(checked, name), join(packages, name));
+      // What the repository itself has in such a folder is a file as the others.
+      for (const name of split(git(['ls-tree', '-r', '-z', '--name-only', 'base']))) {
+        if (name.split('/').includes(PACKAGES)) rmSync(join(packages, name), { force: true });
+      }
+    },
+
+    /** Makes the copy of the checks as `tree` is, with the packages as they were installed. */
     put,
 
     /** Gives the files as they came, with the packages, to a copy of Claude's own. */
     hand(mine: string): void {
       put('base');
       rmSync(mine, { recursive: true, force: true });
-      cpSync(checked, mine, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true });
+      copied(checked, mine);
     },
 
     /** What changed in Claude's copy. The files of `locked` are as they were there. */
@@ -210,10 +238,13 @@ export function createCopies({
 /* v8 ignore start -- in the container: `container/issue.real.ts` proves it. */
 if (import.meta.main) {
   const [, , what = '', one] = process.argv;
-  const copies = createCopies({ base: '/work/base', checked: '/work/repository' });
+  const copies = createCopies({
+    ...{ base: '/work/base', packages: '/work/packages', checked: '/work/repository' },
+  });
   const own = (...names: string[]) => execFileSync('chown', ['-Rh', 'node:node', ...names]);
   const mine = '/mine/repository';
-  if (what === 'keep') copies.keep();
+  if (what === 'keep' && one === 'files') copies.keep();
+  if (what === 'keep' && one === 'packages') copies.keepPackages();
   if (what === 'put') {
     copies.put(one ?? '');
     own('/work/repository');

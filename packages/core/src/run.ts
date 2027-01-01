@@ -42,6 +42,9 @@ export type Missed =
   | 'test passes'
   | 'checks red';
 
+/** What was fixed when an issue began: with another one, what was done is not what is asked. */
+export type WhatItRestsOn = 'text' | 'base' | 'checks';
+
 /** Why an issue does not go on by itself. What was done is kept. */
 export type RunTrouble =
   | {
@@ -66,14 +69,15 @@ export type RunTrouble =
   /** These checks were not green before anything was changed. */
   | { readonly why: 'not green before'; readonly names: readonly string[] }
   | { readonly why: 'gave up'; readonly gaveUp: GaveUp }
-  | { readonly why: 'protected'; readonly files: readonly string[] }
+  | { readonly why: 'protected' | 'not text'; readonly files: readonly string[] }
+  | { readonly why: 'other now'; readonly than: WhatItRestsOn }
   | { readonly why: 'change too large' }
   | { readonly why: 'failed twice'; readonly of: Missed }
   | SendTrouble;
 
 /** Whether to take it up again can help. */
 export const canGoOn = (trouble: RunTrouble): boolean =>
-  !['change too large', 'cannot send', 'not ours'].includes(trouble.why) &&
+  !['change too large', 'other now', 'cannot send', 'not ours'].includes(trouble.why) &&
   !(trouble.why === 'gave up' && trouble.gaveUp.why !== 'blocked');
 
 export type RunNow =
@@ -91,7 +95,7 @@ export type RunNow =
   | { readonly is: 'stopped'; readonly cannot?: WhyNotGoOn };
 
 /** Why a stopped one can only begin again: what is another since then, or how it had ended. */
-export type WhyNotGoOn = 'text' | 'base' | 'checks' | 'trouble';
+export type WhyNotGoOn = WhatItRestsOn | 'trouble';
 
 /** Where an issue that was stopped starts from. `zero` deletes what was done. */
 export type StartFrom = 'there' | 'zero';
@@ -123,6 +127,8 @@ export interface RunState extends OpenIssue, IssueRef {
   readonly pull?: PullText;
   /** What else of it would be public, and what the person is asked about first. */
   readonly out?: { readonly branch: string; readonly found: readonly PrivateIn[] };
+  /** Claude was at work after that look: what it changed since is not known. */
+  readonly isOld?: true;
   readonly now: RunNow;
 }
 

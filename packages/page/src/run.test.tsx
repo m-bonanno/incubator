@@ -170,6 +170,13 @@ describe('before an issue starts', () => {
     expect(text).toContain('Ricomincia da capo…');
   });
 
+  it('says that it does not know what changed, and never that it is nothing', () => {
+    const there = runIn({ is: 'stopped' }, { files: [], isOld: true });
+    const { text } = page({ there });
+    expect(text).toContain('non ho letto quali file');
+    expect(text).not.toMatch(/0 file/);
+  });
+
   it('offers neither while something else is missing', () => {
     const there = runIn({ is: 'stopped' });
     const { text } = page({ there, whyNot: 'at work' });
@@ -255,6 +262,9 @@ describe('the page of the issue that Claude does', () => {
     [{ why: 'github', failure: { kind: 'no network' } }, 'GitHub non si raggiunge', true],
     [{ why: 'not green before', names: ['lint', 'test'] }, 'ogni modifica: lint, test.', true],
     [{ why: 'protected', files: ['.github/a.yml'] }, 'toccare: .github/a.yml.', true],
+    [{ why: 'not text', files: ['src/a.ts'] }, 'non sono testo: src/a.ts.', true],
+    [{ why: 'other now', than: 'text' }, "Il testo dell'issue è cambiato", false],
+    [{ why: 'other now', than: 'base' }, 'è un altro da quando', false],
     [{ why: 'failed twice', of: 'checks red' }, 'un controllo non era verde', true],
     [{ why: 'change too large' }, 'più di 10 file', false],
     [{ why: 'gave up', gaveUp: { why: 'no test', words: 'WORDS <i>' } }, 'WORDS <i>', false],

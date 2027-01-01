@@ -212,6 +212,11 @@ export function RunPage(props: RunPageProps) {
       <Stack rowGap="xl">
         <Now key={placeOf(run)} {...props} />
         <Leave run={run} onAct={onAct} />
+        {isStill && run.isOld && (
+          <Text maxWidth="72ch" render={<p />}>
+            {say.filesOld}
+          </Text>
+        )}
         <ChangedFiles files={run.files} told={told} onLines={onLines} />
         {run.steps.length > 0 && (
           <Stack rowGap="m" render={<section aria-label={say.steps} />}>

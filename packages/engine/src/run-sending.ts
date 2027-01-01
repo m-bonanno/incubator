@@ -3,7 +3,6 @@ import { setTimeout as wait } from 'node:timers/promises';
 import {
   branchOf,
   canGoOn,
-  isToConfirm,
   SEND_STEPS,
   type PrivateIn,
   type RepositoryState,
@@ -74,6 +73,8 @@ export function createRunSending(options: {
   readonly runs: {
     readonly all: () => readonly KeptRun[];
     readonly stepsOf: (id: string) => Live<RunStep>[];
+    /** What it rests on that is not as it was. */
+    readonly missing: (run: KeptRun) => RunTrouble | undefined;
     readonly inTurn: <T>(act: () => Promise<T>) => Promise<T>;
     /** It fails when it cannot be written. */
     readonly change: (run: KeptRun, patch: Pick<KeptRun, 'out'> & Untroubled) => Promise<void>;
@@ -96,11 +97,6 @@ export function createRunSending(options: {
   const runOf = (id: string) => runs.all().find((run) => run.id === id);
   const repositoryOf = (id: number): RepositoryState | undefined =>
     repositories.state().repositories.find((one) => one.id === id);
-  const missing = ({ repository }: KeptRun): 'not listed' | 'to confirm' | undefined => {
-    const one = repositoryOf(repository);
-    if (!one) return 'not listed';
-    return isToConfirm(one) ? 'to confirm' : undefined;
-  };
 
   function readyOf(run: KeptRun): Ready | undefined {
     const { id, number, name, base, commit, tree, files, pull } = run;
@@ -136,7 +132,7 @@ export function createRunSending(options: {
         isUnknown || !repositoryOf(run.repository)
           ? { id: run.repository, nodeId: '' }
           : repositories.idsOf(run.repository),
-      isWanted: isMeant && (isUnknown ? 'unreachable' : missing(run) === undefined),
+      isWanted: isMeant && (isUnknown ? 'unreachable' : runs.missing(run) === undefined),
     };
   };
 
@@ -186,8 +182,7 @@ export function createRunSending(options: {
           all.some(({ outcome }) => outcome === 'failed') ||
           SEND_STEPS.some((what) => memory.isVoid(yes, ACTS[what]));
         if (isOver) {
-          const why = missing(run);
-          await stop(why ? { why } : (sendings.troubles.get(id) ?? { why: 'unexpected' }));
+          await stop(runs.missing(run) ?? sendings.troubles.get(id) ?? { why: 'unexpected' });
           return;
         }
       }
@@ -205,7 +200,7 @@ export function createRunSending(options: {
       const { readAt = 0, pulls } = listed?.open ?? {};
       const isThere = pulls?.list.some((one) => one.number === number) ?? false;
       // One that was merged or closed at once is never in the list.
-      if (isThere || readAt > at + READ_MS || missing(run) === 'not listed') {
+      if (isThere || readAt > at + READ_MS || !listed) {
         try {
           await next.toTriage(run);
           await runs.forget(id);
@@ -236,8 +231,8 @@ export function createRunSending(options: {
     if (!ready || run.stopped || (run.trouble && !canGoOn(run.trouble))) {
       throw new Refusal('moved on');
     }
-    const why = missing(run);
-    if (why) throw new Refusal(why);
+    const why = runs.missing(run)?.why;
+    if (why) throw new Refusal(why === 'not listed' || why === 'to confirm' ? why : 'moved on');
     if (!repositoryOf(run.repository)?.profile.choices.names) throw new Refusal('no names');
     if (journal.state() !== 'usable') throw new Refusal('no journal');
     return { run, ready };

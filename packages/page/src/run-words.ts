@@ -36,6 +36,10 @@ export function runTrouble(words: Words, trouble: RunTrouble): string {
       return run.notGreenBefore(visible(trouble.names.join(', ')));
     case 'protected':
       return run.protectedFiles(visible(trouble.files.join(', ')));
+    case 'not text':
+      return run.notTextFiles(visible(trouble.files.join(', ')));
+    case 'other now':
+      return run.otherNow[trouble.than];
     case 'failed twice':
       return `${run.failedTwice[trouble.of]} ${run.failedNext}`;
     case 'cannot send':

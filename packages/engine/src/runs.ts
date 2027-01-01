@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { setTimeout as wait } from 'node:timers/promises';
 import {
   canGoOn,
+  isHidden,
   isProtected,
   isSameIssue,
   isTestCheck,
@@ -22,6 +23,7 @@ import {
   type StartFrom,
   type State,
   type Trial,
+  type WhatItRestsOn,
   type WhyNotGoOn,
 } from '@monster-oven/core';
 import type { Acts } from './acts.ts';
@@ -126,10 +128,13 @@ export async function createRuns(options: {
   readonly file: WholeFile<KeptRuns>;
   readonly gh: Pick<Gh, 'ask' | 'fetch'>;
   readonly repositories: Pick<Repositories, 'state' | 'idsOf'>;
-  readonly next: Pick<Next, 'marked' | 'toStart' | 'toTriage'>;
+  readonly next: Pick<Next, 'marked' | 'hasChanged' | 'toStart' | 'toTriage'>;
   readonly journal: Pick<Journal, 'state' | 'onUsable' | 'memory'>;
   readonly acts: Pick<Acts, 'decide'>;
-  readonly sessions: Pick<Sessions, 'environment' | 'turn' | 'end' | 'forget' | 'sweep'>;
+  readonly sessions: Pick<
+    Sessions,
+    'environment' | 'turn' | 'end' | 'forget' | 'forgetLost' | 'sweep'
+  >;
   readonly box: IssueBox;
   readonly sendings: Sendings;
   /** The names of the computer and of its person, which nothing public should have. */
@@ -266,7 +271,7 @@ export async function createRuns(options: {
     ...{ gh, box, journal, acts, repositories, next },
     ...{ sendings: options.sendings, own: options.own },
     runs: {
-      ...{ all: () => kept.runs, stepsOf: (id) => liveOf(id).steps, inTurn, note },
+      ...{ all: () => kept.runs, stepsOf: (id) => liveOf(id).steps, inTurn, note, missing },
       change: ({ id }, patch) => save(withRun(id, patch)),
       forget: (id) =>
         inTurn(async () => {
@@ -285,9 +290,14 @@ export async function createRuns(options: {
       clean();
       for (const run of kept.runs) if (run.stopped === 'leaving') void untilDone(() => leave(run));
       sending.resume();
+      // With a file that cannot be read nobody knows whose it is.
+      if (unreadable !== undefined) return;
       void untilDone(async () => {
         for (const id of await box.left()) {
-          if (!runOf(id) && !cleaning.has(id)) await box.takeAway(id);
+          if (runOf(id) || cleaning.has(id)) continue;
+          // Claude's first: by the name of the other it is found again after a kill.
+          await sessions.forgetLost(id);
+          await box.takeAway(id);
         }
       });
     });
@@ -320,8 +330,11 @@ export async function createRuns(options: {
     const { stop } = now;
     const { signal } = stop;
     const { id, repository } = run;
-    liveOf(id).steps = stepsOf(run.checks);
-    const base = repositoryOf(repository)?.profile.choices.base ?? run.base;
+    // Nothing was done yet: it begins from what is there now.
+    const listed = repositoryOf(repository);
+    const checks = listed?.ownChecks ?? run.checks;
+    const base = listed?.profile.choices.base ?? run.base;
+    liveOf(id).steps = stepsOf(checks);
     await box.takeAway(id);
     let commit: string | undefined;
     await perform(stepOf(id, 'copy'), { signal }, async () => {
@@ -329,17 +342,19 @@ export async function createRuns(options: {
         ...{ gh, box, id, repository, base, signal },
         onCommit: (one) => (commit = one),
       });
-      if (held.is === 'green') await box.keep(id);
+      if (held.is === 'green') await box.keep(id, 'files');
       return held;
     });
     if (isStopped(now)) return {};
-    const begun = { base, commit };
-    const packages = await perform(stepOf(id, 'packages'), { signal }, () =>
-      box.packages(id, signal),
-    );
+    const begun = { base, commit, checks };
+    const packages = await perform(stepOf(id, 'packages'), { signal }, async () => {
+      const held = await box.packages(id, signal);
+      if (held.is === 'green') await box.keep(id, 'packages');
+      return held;
+    });
     if (isStopped(now)) return begun;
     if (packages !== 'green') return { ...begun, trouble: { why: 'no packages' } };
-    const { names } = await check('before', run, stop);
+    const { names } = await check('before', { ...run, checks }, stop);
     // Those that did not run have said nothing: all of them run again.
     if (isStopped(now)) return begun;
     if (names.length > 0) return { ...begun, trouble: { why: 'not green before', names } };
@@ -347,10 +362,24 @@ export async function createRuns(options: {
   }
 
   /** What the work rests on can go away while it goes on. */
-  function missing({ repository }: KeptRun): RunTrouble | undefined {
-    const one = repositoryOf(repository);
+  function missing(run: KeptRun): RunTrouble | undefined {
+    const one = repositoryOf(run.repository);
     if (!one) return { why: 'not listed' };
-    return isToConfirm(one) ? { why: 'to confirm' } : undefined;
+    if (isToConfirm(one)) return { why: 'to confirm' };
+    const than = otherThan(run);
+    return than && { why: 'other now', than };
+  }
+
+  /** What is another now than when it began. The text is what the person has read of it. */
+  function otherThan(run: KeptRun): WhatItRestsOn | undefined {
+    const marked = next.marked(run);
+    const isRead = !marked || (marked.title === run.title && marked.body === run.body);
+    if (!isRead || next.hasChanged(run)) return 'text';
+    const listed = repositoryOf(run.repository);
+    if (!listed || run.at === 'before') return undefined;
+    if (listed.profile.choices.base !== run.base) return 'base';
+    const isSame = JSON.stringify(listed.ownChecks) === JSON.stringify(run.checks);
+    return isSame ? undefined : 'checks';
   }
 
   /** Says to Claude what is owed, and waits for the end of its turn. */
@@ -382,7 +411,7 @@ export async function createRuns(options: {
         working.resolve(undefined);
       },
       onFilled: () => note(id, { filled: true }),
-      onReady: () => note(id, { begun: true, told: true }),
+      onReady: () => note(id, { begun: true, told: true, isOld: true }),
       onSaid: (said) => {
         if (said.is === 'asked') asked ??= said.asked;
         if (said.is === 'gave up') gaveUp ??= said.gaveUp;
@@ -449,6 +478,8 @@ export async function createRuns(options: {
     if (untouchable.length > 0) {
       return { files, trouble: { why: 'protected', files: untouchable } };
     }
+    const hidden = names(files.filter(isHidden));
+    if (hidden.length > 0) return { files, trouble: { why: 'not text', files: hidden } };
     if (isTooLarge(files)) return { files, trouble: { why: 'change too large' } };
     if (files.length === 0 || tree === tests) {
       return { files, ...missed(run, 'nothing changed', []) };
@@ -537,9 +568,13 @@ export async function createRuns(options: {
       // The program is closing: what is not known to have ended is done again.
       if (isClosed()) return;
       if (isStopped(now) && !patch.trouble) patch = { ...patch, trouble: { why: 'paused' } };
-      if (patch.trouble && !patch.files) patch = { ...(await seen(runOf(id) ?? run)), ...patch };
+      const late = patch.at === 'ready' ? missing(run) : undefined;
+      if (late) patch = { files: patch.files, trouble: late };
+      if ((patch.trouble ?? patch.question) && !patch.files) {
+        patch = { ...(await seen(runOf(id) ?? run)), ...patch };
+      }
       if (isClosed()) return;
-      await note(id, patch);
+      await note(id, patch.files ? { ...patch, isOld: undefined } : patch);
     }
   }
 
@@ -581,19 +616,17 @@ export async function createRuns(options: {
 
   /** What its person wants back: more attempts, and its files as they have to be. */
   const resumed = ({ trouble }: KeptRun): Patch => ({
-    ...(trouble?.why === 'protected' ? { owed: undoWords(trouble.files) } : {}),
+    ...(trouble?.why === 'protected' || trouble?.why === 'not text'
+      ? { owed: undoWords(trouble.files) }
+      : {}),
     ...{ trouble: undefined, missed: 0 },
   });
 
   function whyNotGoOn(run: KeptRun): WhyNotGoOn | undefined {
-    if (run.trouble && !canGoOn(run.trouble)) return 'trouble';
-    const marked = next.marked(run);
-    if (marked && (marked.title !== run.title || marked.body !== run.body)) return 'text';
-    const listed = repositoryOf(run.repository);
-    if (!listed) return undefined;
-    if (listed.profile.choices.base !== run.base) return 'base';
-    const isSame = JSON.stringify(listed.ownChecks) === JSON.stringify(run.checks);
-    return isSame ? undefined : 'checks';
+    const { trouble } = run;
+    // That one is looked at anew: it can be as it was again.
+    if (trouble && trouble.why !== 'other now' && !canGoOn(trouble)) return 'trouble';
+    return otherThan(run);
   }
 
   function nowOf(run: KeptRun): RunNow {
@@ -607,6 +640,10 @@ export async function createRuns(options: {
     if (run.stopped) {
       const cannot = whyNotGoOn(run);
       return { is: 'stopped', ...(cannot && { cannot }) };
+    }
+    const than = otherThan(run);
+    if (than && (!run.trouble || canGoOn(run.trouble))) {
+      return { is: 'held', trouble: { why: 'other now', than } };
     }
     if (run.trouble) return { is: 'held', trouble: run.trouble };
     if (run.question) return { is: 'question', question: run.question };
@@ -624,6 +661,7 @@ export async function createRuns(options: {
       again: run.missed > 0 && run.at !== 'ready',
       files: run.files.map((one) => without(one, 'lines')),
       ...sending.outOf(run),
+      ...(run.isOld && { isOld: true as const }),
       now: nowOf(run),
     };
   };

@@ -27,6 +27,8 @@ export const runItalian: RunWords = {
   there: "C'è già un lavoro",
   thereText: (files) =>
     `Avevi fermato questa issue. Quello che era fatto è ancora su questo computer: ${filesOf(files)}.`,
+  thereNotKnown:
+    'Avevi fermato questa issue. Quello che era fatto è ancora su questo computer, ma non ho letto quali file ha cambiato Claude per ultimi.',
   fromThere: "Riprendi da dov'era",
   fromZero: 'Ricomincia da capo…',
   fromZeroTitle: 'Ricominciare da capo?',
@@ -51,7 +53,7 @@ export const runItalian: RunWords = {
   openOf: (title) => `Apri il lavoro su «${title}»`,
   sentence: (name) => `${name}. Puoi uscire e tornare quando vuoi.`,
   unreadable:
-    "Il lavoro in corso non si può leggere, quindi non parte nessuna issue. Ho lasciato il file dov'è: sistemalo o toglilo, poi chiudi e riapri Monster Oven.",
+    "Il lavoro in corso non si può leggere, quindi non parte nessuna issue. Ho lasciato tutto dov'è: sistema il file, poi chiudi e riapri Monster Oven. Se invece lo togli, quando riapri si cancella anche quello che Claude ha fatto, e non si può recuperare.",
 
   is: {
     'at work': 'In corso',
@@ -129,6 +131,8 @@ export const runItalian: RunWords = {
   checkAfter: (name) => `${name}, con la modifica`,
 
   files: filesOf,
+  filesOld:
+    "Claude ha lavorato dopo l'ultima volta che ho letto i suoi file: quello che ha cambiato da allora non è qui.",
   fileIs: { new: 'Nuovo', changed: 'Cambiato', deleted: 'Cancellato' },
   odd: 'È un collegamento, oppure è diventato un programma o non lo è più.',
   lines: 'Vedi le righe',
@@ -189,6 +193,14 @@ export const runItalian: RunWords = {
     `Non erano verdi già prima di ogni modifica: ${names}. Quindi a Claude non ho chiesto niente. Sistema il repository, poi riprendi.`,
   protectedFiles: (files) =>
     `Claude ha cambiato file che non deve toccare: ${files}. Questa modifica non la usa nessuno. Riprendi per farli rimettere a posto, oppure buttala.`,
+  notTextFiles: (files) =>
+    `Quello che è cambiato in questi file non si può mostrare, perché non sono testo: ${files}. Quindi questa modifica non la può leggere nessuno. Riprendi per farli rimettere com'erano, oppure buttala.`,
+  otherNow: {
+    text: "Il testo dell'issue è cambiato su GitHub da quando è iniziata, quindi quello che è fatto può essere sbagliato. Fermala: l'issue torna in «Da valutare», e lì leggi il testo nuovo.",
+    base: 'Il ramo di base del repository è un altro da quando è iniziata, quindi quello che è fatto può essere sbagliato. Fermala, e iniziala di nuovo da quello nuovo.',
+    checks:
+      'I controlli del repository sono altri da quando è iniziata, quindi quello che ho visto non basta più. Fermala, e iniziala di nuovo con quelli nuovi.',
+  },
   failedTwice: {
     'nothing changed': 'Claude ha detto due volte di avere finito, e non aveva cambiato niente.',
     'not only tests':
