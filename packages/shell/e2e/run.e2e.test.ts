@@ -97,7 +97,7 @@ async function start(page: Page): Promise<void> {
 async function close(app: OpenedApp): Promise<void> {
   const tree = await app.processTree();
   await app.closeWindow();
-  expect(await leftAfter(tree, 10_000)).toEqual([]);
+  expect(await leftAfter(tree)).toEqual([]);
 }
 
 it('does a short issue, from its button to the lines that changed', async () => {

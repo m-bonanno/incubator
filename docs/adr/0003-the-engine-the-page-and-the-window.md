@@ -27,7 +27,7 @@
 - Each start makes a new secret of 32 random bytes. A request that reads the state or stops the engine needs the exact Host, no other Origin, and the secret. Whatever is wrong, the answer is the same, and empty.
 - **The window adds the secret to the page's requests**, and the page never holds it. The engine gives it to the window on the channel between the two processes: it is in no argument, variable, file, address or log.
 - A page's file needs the right Host only: it holds nothing private.
-- The window stops the engine with the same guarded request. One that does not end in 5 seconds is ended by force.
+- The window stops the engine with the same guarded request. One that does not end in 5 seconds is ended by force. It ends only after the files that it is saving are whole, so that no half of one stays beside them.
 
 **No web framework**: there are a few guarded routes ([ADR 0004](./0004-github-through-gh.md) adds the first after the state and the stop) and a page's files, read once at the start, so an address never reaches the disk.
 

@@ -74,7 +74,7 @@ async function withShop(issues: Issues, size = WIDE): Promise<{ app: OpenedApp; 
 async function close(app: OpenedApp): Promise<void> {
   const tree = await app.processTree();
   await app.closeWindow();
-  expect(await leftAfter(tree, 10_000)).toEqual([]);
+  expect(await leftAfter(tree)).toEqual([]);
 }
 
 /** What has the focus, by the name that is read aloud, as far as these pages need. */

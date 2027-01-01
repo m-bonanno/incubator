@@ -77,7 +77,7 @@ const canBegin = (page: Page) =>
 async function close(app: OpenedApp): Promise<void> {
   const tree = await app.processTree();
   await app.closeWindow();
-  expect(await leftAfter(tree, 10_000)).toEqual([]);
+  expect(await leftAfter(tree)).toEqual([]);
 }
 const created = async (app: OpenedApp) =>
   (await app.github.calls())

@@ -1,5 +1,6 @@
 import { once } from 'node:events';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import type * as files from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { request, type IncomingHttpHeaders } from 'node:http';
 import { connect, Server } from 'node:net';
 import { networkInterfaces, tmpdir } from 'node:os';
@@ -17,6 +18,11 @@ import { seal } from './journal-file.ts';
 import { createJournal } from './journal.ts';
 import { takeLead } from './lead.ts';
 import type { Work } from './work.ts';
+
+vi.mock('node:fs/promises', async (original) => {
+  const real = await original<typeof files>();
+  return { ...real, rename: vi.fn(real.rename) };
+});
 
 interface Answer {
   readonly status: number | undefined;
@@ -475,6 +481,29 @@ describe('the stop, asked rightly', () => {
     expect(answer.status).toBe(204);
     await engine.stopped;
     expect(await tryToConnect('127.0.0.1', engine.port)).toBe('ECONNREFUSED');
+  });
+});
+
+describe('what is being saved at the stop', () => {
+  it('is saved before the engine ends, and leaves nothing beside it', async () => {
+    const engine = await start();
+    const { rename: really } = await vi.importActual<typeof files>('node:fs/promises');
+    const go = Promise.withResolvers<undefined>();
+    vi.mocked(rename).mockImplementationOnce(async (from, to) => {
+      await go.promise;
+      await really(from, to);
+    });
+    const body = JSON.stringify({ id: id(1), text: 'made-up words' });
+    // Its connection is cut by the stop.
+    ask(engine, 'POST', '/api/idea/keep-new', withSecret(engine), body).catch(() => undefined);
+    await waitFor(async () => {
+      expect(await readdir(join(dataDir, 'ideas'))).toContain('new-idea.unsent.new');
+    });
+
+    await ask(engine, 'POST', '/api/stop', withSecret(engine));
+    setTimeout(go.resolve, 200, undefined);
+    await engine.stopped;
+    expect(await readdir(join(dataDir, 'ideas'))).toEqual(['new-idea.unsent']);
   });
 });
 
