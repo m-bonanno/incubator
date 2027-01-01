@@ -26,7 +26,8 @@ interface Reply {
 
 type Act = (body: unknown) => Reply | Promise<Reply>;
 
-const LONGEST_BODY = 64 * 1024;
+/** Far more than can be sent to Claude: what is too long for that is kept all the same. */
+const LONGEST_BODY = 1024 * 1024;
 const REFUSED: Readonly<Record<Refused, number>> = {
   'not listed': 404,
   'look again': 409,

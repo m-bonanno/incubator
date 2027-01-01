@@ -601,6 +601,20 @@ describe('an idea whose repository is taken off', () => {
     expect(world.gh.asked.map(({ name }) => name)).not.toContain('create issue');
   });
 
+  it('does not say that GitHub refused what it was never asked', async () => {
+    const { id: proposal } = await toRead();
+    world.gh.says('issues since', () => {
+      // Before the ideas are told.
+      opened.lists({ repositories: [] });
+      return { body: [] };
+    });
+    await create(proposal);
+    await stopped();
+    addAgain();
+    expect(one()?.now.is).toBe('to read');
+    expect(one()?.trouble).toBeUndefined();
+  });
+
   it('creates nothing when it is taken off after an answer was lost', async () => {
     const { id: proposal } = await toRead();
     world.gh.says('create issue', () => {
@@ -915,6 +929,16 @@ describe('what was written and not sent', () => {
     await keep(proposal.id, 'Only o');
     expect(one()?.unsent).toEqual({ at: proposal.id, text: 'Only o' });
     await opened.ideas.keep({ idea: id(9), at: open, text: 'Of no idea' });
+  });
+
+  it('does not stay once the issues are created, also when it comes after the yes', async () => {
+    const { id: proposal } = await toRead();
+    await create(proposal);
+    await keep(proposal, 'Only o');
+    await until('created');
+    expect(one()?.unsent).toBeUndefined();
+    await keep(proposal, 'Only on');
+    expect(one()?.unsent).toBeUndefined();
   });
 
   it('is a new idea too, until it has begun', async () => {

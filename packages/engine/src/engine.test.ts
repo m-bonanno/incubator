@@ -320,7 +320,7 @@ describe('a repository, asked rightly', () => {
     const { engine, state } = await ready();
     const send = (body: string) => ask(engine, 'POST', '/api/look', withSecret(engine), body);
     expect((await send('{"id":')).status).toBe(400);
-    const exact = JSON.stringify({ id: 7 }).padEnd(65_536);
+    const exact = JSON.stringify({ id: 7 }).padEnd(1_048_576);
     expect((await send(exact)).status).toBe(200);
     expect(await send(`${exact} `)).toMatchObject({ status: 413, body: '' });
     expect(await state()).toEqual(NOTHING);
@@ -573,6 +573,9 @@ describe('an idea and its closed environment', () => {
     const { body } = await ask(engine, 'GET', '/api/state', withSecret(engine));
     expect(JSON.parse(body)).toMatchObject({ newIdea });
     expect(await send(engine, 'idea/keep-new', { ...newIdea, id: '../made-up' })).toBe(400);
+    // Too long to be sent, and still not lost.
+    const long = { ...newIdea, text: 'x'.repeat(200_000) };
+    expect(await send(engine, 'idea/keep-new', long)).toBe(204);
     const answer = { idea, at: question, text: 'Made u', chosen: '1' };
     expect(await send(engine, 'idea/keep', answer)).toBe(204);
     expect(await send(engine, 'idea/keep', { ...answer, chosen: 1 })).toBe(400);

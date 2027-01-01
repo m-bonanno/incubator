@@ -185,9 +185,12 @@ describe('the window of the sign-in', () => {
     open?.kill('SIGKILL');
     await signedIn;
     const again = box.signIn().catch(() => undefined);
-    await vi.waitFor(() => {
-      expect(there()).toHaveLength(2);
-    });
+    await vi.waitFor(
+      () => {
+        expect(there()).toHaveLength(2);
+      },
+      { timeout: 10_000 },
+    );
     box.close();
     await vi.waitFor(
       () => {

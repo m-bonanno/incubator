@@ -340,7 +340,10 @@ export async function createIdeas(options: {
       const { repository } = idea;
       const draft = idea.proposal.issues.find(({ created }) => !created);
       if (!draft) {
-        await note(id, (now) => ({ ...without(now, 'yes', 'trouble'), text: '', decided: [] }));
+        await note(id, (now) => ({
+          ...without(now, 'yes', 'trouble', 'unsent'),
+          ...{ text: '', decided: [] },
+        }));
         await forget(idea);
         return;
       }
@@ -350,7 +353,11 @@ export async function createIdeas(options: {
         const name = repositoryOf(repository)?.name ?? idea.name;
         const url = `https://github.com/${name}/issues/${String(outcome)}`;
         await note(id, (now) => withCreated(now, draft.id, { number: outcome, url }));
-      } else await note(id, (now) => ({ ...without(now, 'yes'), trouble: now.trouble ?? outcome }));
+      } else {
+        // One that was taken off meanwhile was not sent at all.
+        const trouble = isListed(repository) === false ? NOT_LISTED : outcome;
+        await note(id, (now) => ({ ...without(now, 'yes'), trouble: now.trouble ?? trouble }));
+      }
     }
   }
 
@@ -621,6 +628,7 @@ export async function createIdeas(options: {
         const idea = kept.get(id);
         // It can come after what it was for.
         if (!idea || ![idea.question?.id, idea.proposal?.id].includes(at)) return;
+        if (idea.yes !== undefined || nowOf(idea).is === 'created') return;
         const unsent = { at, text, ...(chosen === undefined ? {} : { chosen }) };
         const isNothing = text === '' && chosen === undefined;
         await save(isNothing ? without(idea, 'unsent') : { ...idea, unsent });
