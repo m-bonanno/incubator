@@ -69,6 +69,8 @@ export const runEnglish = {
     ready: 'Ready to read',
     stopped: 'You stopped it',
   } satisfies Each<RunNow['is']>,
+  /** In place of `held`, when it was the person. */
+  paused: 'Paused',
   looks: 'I am looking at what Claude changed.',
   again: 'The first try was not good. Claude is at the second, which is the last.',
   waitsLong: 'Claude is at something else. This goes on by itself when there is a place.',

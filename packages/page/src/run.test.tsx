@@ -260,6 +260,14 @@ describe('the page of the issue that Claude does', () => {
     expect(text).toContain('Butta il lavoro…');
   });
 
+  it('is paused, not stopped, when the person paused it', () => {
+    const now = { is: 'held', trouble: { why: 'paused' } } as const;
+    for (const text of [held(now.trouble), factory({ runs: [runIn(now)] }).work]) {
+      expect(text).toContain(' In pausa ');
+      expect(text).not.toContain('Si è fermata');
+    }
+  });
+
   it('leads to the sign-in, and offers to resume only when it is there', () => {
     const before = held({ why: 'signed out' }, { environment: 'signed out' });
     expect(before).toContain('Accedi a Claude');

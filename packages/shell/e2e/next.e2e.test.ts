@@ -135,7 +135,7 @@ it('chooses what comes next, its size and its order, by keyboard alone', async (
   await tabTo(page, 'Metti in «Prossime»');
   await press(page, 'Enter');
   await expect.poll(() => focused(page)).toBe('Cosa fare di «Fix the door», posto 1');
-  expect(await nextText(page)).toMatch(/^Breve\s+Fix the door\s+Posto 1, #100$/);
+  expect(await nextText(page)).toMatch(/^Breve\s+Fix the door\s+Posto 1, #100\s+Inizia…$/);
 
   // At a place of their choice: before the other.
   await tabTo(page, 'Cosa fare di «Paint the wall»');

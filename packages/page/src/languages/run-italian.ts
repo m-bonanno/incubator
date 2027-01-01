@@ -62,6 +62,7 @@ export const runItalian: RunWords = {
     ready: 'Pronta da leggere',
     stopped: "L'hai fermata",
   },
+  paused: 'In pausa',
   looks: 'Guardo cosa ha cambiato Claude.',
   again: "Il primo tentativo non andava bene. Claude è al secondo, che è anche l'ultimo.",
   waitsLong: "Claude sta facendo altro. Questa issue va avanti da sola quando c'è posto.",

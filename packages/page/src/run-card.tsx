@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { CardList } from './card-list.tsx';
 import { Card, nameOf } from './cards.tsx';
 import { useWords } from './languages/speak.tsx';
-import { runLine } from './run-words.ts';
+import { runLine, runTitle } from './run-words.ts';
 
 const VARIANTS = {
   'at work': 'secondary',
@@ -56,7 +56,7 @@ function RunCard({
       above={
         // Nothing that moves, as in the trials: it took a third of a processor.
         <Stack direction="row">
-          <Chip variant={VARIANTS[is]}>{say.is[is]}</Chip>
+          <Chip variant={VARIANTS[is]}>{runTitle(words, run.now)}</Chip>
         </Stack>
       }
       below={runLine(words, run)}

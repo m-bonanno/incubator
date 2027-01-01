@@ -1,4 +1,4 @@
-import type { RunState, RunStep, RunTrouble } from '@monster-oven/core';
+import type { RunNow, RunState, RunStep, RunTrouble } from '@monster-oven/core';
 import type { Words } from './languages/english.ts';
 import { visible } from './next-order.ts';
 import { problem } from './words.ts';
@@ -16,6 +16,9 @@ export function runStepName({ run, trial }: Words, { what, name = '' }: RunStep)
       return run.step[what];
   }
 }
+
+export const runTitle = ({ run }: Words, now: RunNow): string =>
+  now.is === 'held' && now.trouble.why === 'paused' ? run.paused : run.is[now.is];
 
 /** Why it does not go on, and what the person can do. */
 export function runTrouble(words: Words, trouble: RunTrouble): string {

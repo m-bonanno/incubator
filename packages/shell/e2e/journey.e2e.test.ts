@@ -162,7 +162,7 @@ it.each([
     await pressWhereDrawn(page, 'menuitem', next.read);
     await heading(page, INVITE);
     await page.getByText(`Made-up words of: ${INVITE}`).waitFor();
-    await pressWhereDrawn(page, 'radio', next.size.short);
+    await pressWhereDrawn(page, 'radio', new RegExp(`^${next.size.short}`));
     await pressWhereDrawn(page, 'button', next.put);
     await expect.poll(() => cards(page, next.title)).toEqual([INVITE]);
 

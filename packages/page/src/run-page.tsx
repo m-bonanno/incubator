@@ -8,7 +8,7 @@ import { Environment } from './environment.tsx';
 import { Question } from './idea-question.tsx';
 import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
-import { runStepName, runTrouble } from './run-words.ts';
+import { runStepName, runTitle, runTrouble } from './run-words.ts';
 import { Limits } from './start-page.tsx';
 import { Step } from './step.tsx';
 import { Sure } from './sure.tsx';
@@ -136,7 +136,7 @@ function Now(props: NowProps) {
     );
   }
   return (
-    <Step title={say.is[now.is]}>
+    <Step title={runTitle(words, now)}>
       {now.is === 'held' && <Held {...props} trouble={now.trouble} />}
       {now.is === 'ready' &&
         [say.readyText, say.readyNext].map((line) => (
