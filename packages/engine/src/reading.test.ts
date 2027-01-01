@@ -238,6 +238,28 @@ describe('what was merged', () => {
     ...{ runs: [], whole: true },
   };
 
+  it('is told together with what is open, so that no pull request is in neither', async () => {
+    const late = (list: readonly ReadMerged[]) =>
+      merged.mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        return { list, rate: undefined };
+      });
+    added = some(1);
+    late([]);
+    reading.start();
+    await pass(1_200);
+    // At the start nothing is there yet: what is open is told at once.
+    expect(readAt(1)).toBe(START + 1_000);
+    await pass(300);
+    late([one]);
+    await pass(MINUTE - 300);
+    expect(reading.of(1)).toMatchObject({ open: { readAt: START + 1_000 }, merged: [] });
+    await pass(500);
+    expect(reading.of(1)).toMatchObject({
+      ...{ open: { readAt: START + MINUTE + 1_000 }, merged: [one] },
+    });
+  });
+
   it('is read with what is open, and stays when a read fails', async () => {
     merged.mockResolvedValue({ list: [one], rate: undefined });
     reading.start();

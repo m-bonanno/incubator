@@ -129,11 +129,17 @@ export function createReading<T extends Ids>(
       const read = await readOpen(gh, one, ids);
       rate = read.rate;
       told(read.next);
-      known.set(id, { ...known.get(id), open: { ...read.answer, readAt: Date.now() } });
-      const merged = await readMerged(one);
-      cost = merged.rate?.cost ?? 0;
-      const { open } = known.get(id) ?? {};
-      known.set(id, { ...(open && { open }), merged: merged.list });
+      const open = { ...read.answer, readAt: Date.now() };
+      // Together but for the first time: one that was just merged would be in neither.
+      if (!known.get(id)?.merged) known.set(id, { ...known.get(id), open });
+      try {
+        const merged = await readMerged(one);
+        cost = merged.rate?.cost ?? 0;
+        known.set(id, { open, merged: merged.list });
+      } catch (error) {
+        known.set(id, { ...known.get(id), open });
+        throw error;
+      }
       failure = undefined;
     } catch (error) {
       const why = failureOf(error);
