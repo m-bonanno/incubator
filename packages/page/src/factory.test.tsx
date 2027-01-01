@@ -237,6 +237,8 @@ describe('the issues that come next', () => {
     marked(25, { title: 'Fix <b>it</b>' }),
   ];
   const state = { repositories: [shop, site], next: ORDER };
+  const SHARED =
+    "L'ordine è uno solo per tutti i repository. Per vederlo e cambiarlo intero, scegli «Tutti».";
 
   it('are first, with their place, and nothing is said to start', () => {
     expect(station(factory(state), 'Issue')).toBe(
@@ -248,6 +250,11 @@ describe('the issues that come next', () => {
   it('keep their place among all when one repository is shown', () => {
     const text = station(factory(state, { chosen: 1 }), 'Issue');
     expect(text).toContain('Posto 2, #25 Da valutare Add it #24');
+    // Or its place, and a step that is off, would have no reason.
+    expect(text).toContain(SHARED);
+    expect(station(factory(state), 'Issue')).not.toContain(SHARED);
+    const alone = { repositories: [shop, site], next: ORDER.slice(1) };
+    expect(station(factory(alone, { chosen: 1 }), 'Issue')).not.toContain(SHARED);
     expect(text).not.toContain('Draw it');
   });
 
