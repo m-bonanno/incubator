@@ -363,3 +363,13 @@ Recommended answers of [issue 77](https://github.com/m-bonanno/monster-oven/issu
 206. **A rule of GitHub that is not handled is told in plain words, with GitHub's name for it beside.** One that is not known says so, and still gives the name.
 207. **When the saved profiles cannot be read, the page says to put back a copy, or to take the file away and add the repositories again**, and what is lost by that. It never takes the file away by itself.
 208. **The label of a field starts at the edge of the field.** It is made of ViraUI's texts, as the names in the profile were already, because ViraUI's own label is set in by half a corner. None of its styles is changed.
+
+## The text of an issue, 1 January 2027
+
+**These are not choices made one by one.** They are the recommended answers, taken with [issue 78](https://github.com/m-bonanno/monster-oven/issues/78) on the same words as the first sessions above. The owner has still to see them, and can change each one. How it is made: [ADR 0009](../adr/0009-the-text-of-an-issue.md).
+
+220. **The text of an issue is shown as it is meant, and with all that GitHub hides.** It changes how decision 156 is done, not what it asks: comments and HTML are there as they are written, and nothing is left out.
+221. **What is pressed in a link is its address, written whole.** Recommended over a question before each link: there is nothing to confirm, and no words can stand for another address.
+222. **A link opens on any site, if its address is `https://`.** Before, only GitHub's opened. The others are written and do not open.
+223. **No picture is shown**, only its words and its address. Recommended, since loading it would tell its site that somebody is reading.
+224. **A text that is too much to be drawn is shown with its signs**, as it is written, after three seconds at most.

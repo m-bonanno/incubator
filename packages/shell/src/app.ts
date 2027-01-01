@@ -3,7 +3,7 @@ import { app, BrowserWindow, ipcMain, session, shell, utilityProcess } from 'ele
 import { engineEnv } from './engine-env.ts';
 import { followEngine, type Ending, type FollowedEngine } from './engine-process.ts';
 import { openLanguage } from './language.ts';
-import { gitHubAddress } from './outside.ts';
+import { outsideAddress } from './outside.ts';
 
 const PAGE_DIR = join(import.meta.dirname, '../../page/dist');
 /** Only Windows reads an .ico, which has a picture for each size. */
@@ -134,10 +134,10 @@ function openWindow(): BrowserWindow {
     window.show();
   });
   window.webContents.setWindowOpenHandler(({ url }) => {
-    const address = gitHubAddress(url);
+    const address = outsideAddress(url);
     if (address !== undefined) {
       shell.openExternal(address).catch(() => {
-        console.error('An address of GitHub could not be opened in the browser');
+        console.error('An address could not be opened in the browser');
       });
     }
     return { action: 'deny' };
