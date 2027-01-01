@@ -162,10 +162,14 @@ export function createTrialBox(options: {
     );
   /** What the program itself does on the copies, as the one user who reaches all of them. */
   const copies = (issue: string, mounts: readonly string[], ...what: readonly string[]) =>
-    wslc.must([
-      ...[...common(issue), ...mounts, '--network', 'none', '--entrypoint', 'node', image],
-      ...['/opt/monster-oven/copies.ts', ...what],
-    ]);
+    wslc.must(
+      [
+        ...[...common(issue), ...mounts, '--network', 'none', '--entrypoint', 'node', image],
+        ...['/opt/monster-oven/copies.ts', ...what],
+      ],
+      undefined,
+      limits.copyMs,
+    );
 
   return {
     async copy(trial, archive, signal) {

@@ -16,9 +16,6 @@ import { Acts, OneStep } from './trial-page.tsx';
 import { WholePage } from './whole-page.tsx';
 import { problem as wordsOf, type Problem } from './words.ts';
 
-/** With these Claude can be ready again only after the person has done something. */
-const NOT_READY: ReadonlySet<string> = new Set(['signed out', 'not ready']);
-
 export interface RunPageProps extends Lines {
   readonly run: RunState;
   /** Of its repository. */
@@ -71,7 +68,7 @@ function Held({
   const words = useWords();
   const { run: say, idea } = words;
   const claude = trouble.why === 'gave up' ? trouble.gaveUp.words.trim() : '';
-  const isMissing = NOT_READY.has(trouble.why) && environment !== 'ready';
+  const isMissing = canGoOn(trouble) && environment !== 'ready';
   return (
     <>
       <Text maxWidth="72ch" render={<p role="alert" />}>
@@ -98,7 +95,7 @@ function Held({
 }
 
 function Now(props: NowProps) {
-  const { run, onAct } = props;
+  const { run, environment, onEnvironment, onAct } = props;
   const { now } = run;
   const words = useWords();
   const { run: say } = words;
@@ -108,6 +105,9 @@ function Now(props: NowProps) {
     return (
       <Stack rowGap="l">
         {problem && <Text render={<p role="alert" />}>{wordsOf(words, problem)}</Text>}
+        {environment !== 'ready' && (
+          <Environment environment={environment} words={say.environment} onAct={onEnvironment} />
+        )}
         <Question
           question={question}
           above={say.is.question}

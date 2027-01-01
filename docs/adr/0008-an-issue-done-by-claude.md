@@ -75,7 +75,7 @@ Also seen there: a test that fails alone and passes with the change; a test made
 ## Consequences
 
 - **The packages and the tests run beside the sign-in to Claude**, when Claude runs them in its own container. They could read that credential, and could send it only to Claude's hosts. In a trial, and in what the program believes, they have neither. To close it, the credential has to be out of the container that runs code: a change to ADR 0006.
-- **A change may still take away or weaken a test that was there before.** The program refuses it in the test step, and only shows it in the change step. The review of the next part has to look at it.
+- **A change may still take away or weaken a test that was there before.** The program refuses it in the test step, and only shows it in the change step. **The same is true of the settings of a check**, such as `vitest.config.ts`: a change there can make it green with no test run. Only `package.json` is refused. The review of the next part has to look at both.
 - A green check proves what the repository tests, and no more.
 - Only a repository that can be tried (ADR 0007) and has a confirmed check named `test`.
 - The packages are there twice, so an issue takes twice their space on the disk until it is thrown away.

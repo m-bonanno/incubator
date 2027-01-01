@@ -173,7 +173,7 @@ it('chooses what comes next, its size and its order, by keyboard alone', async (
 
   // Nothing looks like a start: the other stations are as they were, and GitHub was only read.
   const main = await page.locator('main').innerText();
-  expect(main).toContain("Non parte niente: la Preparazione non c'è ancora.");
+  expect(main).toContain("Le complete aspettano: la Preparazione non c'è ancora.");
   expect(await page.getByRole('switch').count()).toBe(0);
   const asked = (await app.github.calls()).filter(({ args }) => args[0] === 'graphql');
   expect(asked.length).toBeGreaterThan(0);

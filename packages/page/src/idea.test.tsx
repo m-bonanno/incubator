@@ -127,7 +127,7 @@ describe('an idea', () => {
   it.each([
     [{ waits: false, first: true }, 'Claude legge i file'],
     [{ waits: false, first: false }, 'Claude pensa'],
-    [{ waits: true, first: true }, "Claude è su un'altra idea"],
+    [{ waits: true, first: true }, 'Claude è su un altro lavoro'],
   ])('says what is going on (%#)', (now, words) => {
     const { html, text } = page({ is: 'working', ...now });
     expect(text).toContain(words);
@@ -224,7 +224,7 @@ describe('the words of an idea', () => {
   it.each<[IdeaNow, string]>([
     [{ is: 'working', waits: false, first: true }, 'Claude legge il repository'],
     [{ is: 'working', waits: false, first: false }, 'Claude ci pensa'],
-    [{ is: 'working', waits: true, first: true }, "In attesa: Claude è su un'altra idea"],
+    [{ is: 'working', waits: true, first: true }, 'In attesa: Claude è su un altro lavoro'],
     [{ is: 'held' }, 'Si è fermata'],
     [{ is: 'question', question }, 'Una domanda ti aspetta'],
     [{ is: 'to read', proposal: halfCreated, found: {} }, '1 issue da leggere'],

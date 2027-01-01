@@ -48,6 +48,19 @@ afterEach(() => {
   for (const one of [folder, cwd]) rmSync(one, { recursive: true, force: true, maxRetries: 10 });
 });
 
+it('gives the copies of an issue more time than a question to `wslc`', async () => {
+  const must = vi.fn((..._: Parameters<Wslc['must']>) =>
+    Promise.resolve(JSON.stringify({ tree: 'a'.repeat(40), files: [] })),
+  );
+  const issues = createTrialBox({
+    ...{ wslc: { ...wslc, must }, image: 'made-up', prefix: 'made-up', kind: 'issue' },
+  });
+  await issues.keep(id(1));
+  await issues.read(id(1), id(1));
+  await issues.put(id(1), 'a'.repeat(40));
+  expect(must.mock.calls.map(([, , ms]) => ms)).toEqual(Array(3).fill(TRIAL_LIMITS.copyMs));
+});
+
 describe('the files', () => {
   it('are copied with no network', async () => {
     expect(await box.copy(id(1), files, on())).toBe('copied');

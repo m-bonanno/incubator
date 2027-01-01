@@ -26,7 +26,7 @@ export const ideaEnglish = {
   line: {
     first: 'Claude is reading the repository',
     thinks: 'Claude is thinking',
-    waits: 'It waits: Claude is busy with another idea',
+    waits: 'It waits: Claude is busy with other work',
     held: 'It has stopped',
     question: 'A question waits for you',
     toRead: (many: number) =>
@@ -46,7 +46,7 @@ export const ideaEnglish = {
   firstLong:
     'Claude is reading the files and the issues of the repository. The first question can take a few minutes.',
   thinksLong: 'Claude is thinking of what comes next.',
-  waitsLong: 'Claude is busy with another idea: this one goes on by itself when that one is done.',
+  waitsLong: 'Claude is busy with other work: this idea goes on by itself when that is done.',
   goesOn: 'You can leave this page: it goes on by itself as long as Monster Oven is open.',
 
   question: (at: number) => `Question ${String(at)}`,

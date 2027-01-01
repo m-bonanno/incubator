@@ -13,7 +13,7 @@ export interface Wslc {
   /** It always answers, or throws. What `wslc` says can hold a path: it never reaches the log. */
   run(args: readonly string[], input?: Buffer, limitMs?: number): Promise<Ran>;
   /** What it says, or a failure when it did not do it. */
-  must(args: readonly string[], input?: Buffer): Promise<string>;
+  must(args: readonly string[], input?: Buffer, limitMs?: number): Promise<string>;
   /** The labels of each container that has this one, also of those that have ended. */
   labels(label: string): Promise<readonly string[]>;
   /** Also the anonymous ones of other programs. */
@@ -75,8 +75,8 @@ export function createWslc(options: {
     });
   }
 
-  async function must(args: readonly string[], input?: Buffer): Promise<string> {
-    const { code, out } = await run(args, input);
+  async function must(args: readonly string[], input?: Buffer, limitMs?: number): Promise<string> {
+    const { code, out } = await run(args, input, limitMs);
     if (code !== 0) throw new BoxFailure('refused');
     return out;
   }

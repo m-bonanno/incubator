@@ -206,6 +206,17 @@ describe('the page of the issue that Claude does', () => {
     expect(held({ why: 'signed out' })).toMatch(/ Riprendi /);
   });
 
+  it('looks for what Claude needs when the program was opened again, whatever it waits for', () => {
+    const closed = { environment: 'signed out' } as const;
+    const before = held({ why: 'interrupted' }, closed);
+    expect(before).toContain('Accedi a Claude');
+    expect(before).not.toMatch(/ Riprendi /);
+    expect(held({ why: 'change too large' }, closed)).not.toContain('Accedi a Claude');
+    const { text } = page(runIn({ is: 'question', question }), closed);
+    expect(text).toContain('Accedi a Claude');
+    expect(text).toContain('Manda la risposta');
+  });
+
   it('shows what changed, and the lines as text', () => {
     const files: ChangedFile[] = [
       { path: 'src/a.ts', is: 'changed', added: 2, removed: 1 },
