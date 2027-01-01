@@ -347,7 +347,8 @@ describe('a change that does not go out', () => {
 
   it('has its three steps also in a program that is started again half way', async () => {
     first = ({ name }) => {
-      if (name === 'create commit') throw new GhFailure('no answer');
+      // That one is asked again for as long as it takes: three that have no answer are a no.
+      if (name === 'create commit') throw new GhFailure('no network');
       return undefined;
     };
     await send();
@@ -368,7 +369,7 @@ describe('a change that does not go out', () => {
   it('can be stopped while GitHub does not answer, and goes on from there', async () => {
     let isLost = true;
     first = ({ name }) => {
-      if (isLost && name === 'create branch') throw new GhFailure('no answer');
+      if (isLost && name === 'create branch') throw new GhFailure('no network');
       return undefined;
     };
     await send();
@@ -435,7 +436,7 @@ describe('a stop that waits for its turn', () => {
   it('holds from the press: no act begins after it', async () => {
     let isLost = true;
     first = ({ name }) => {
-      if (isLost && name === 'create branch') throw new GhFailure('no answer');
+      if (isLost && name === 'create branch') throw new GhFailure('no network');
       return undefined;
     };
     await send();
@@ -455,7 +456,7 @@ describe('a stop that waits for its turn', () => {
   it('holds also when the disk refuses it: then it is a pause', async () => {
     let isLost = true;
     first = ({ name }) => {
-      if (isLost && name === 'create branch') throw new GhFailure('no answer');
+      if (isLost && name === 'create branch') throw new GhFailure('no network');
       return undefined;
     };
     await send();
@@ -575,7 +576,7 @@ describe('a pull request that is there', () => {
 
   it('is there once also when the program was closed half way, and its journal is lost', async () => {
     first = ({ name }) => {
-      if (name === 'open pull') throw new GhFailure('no answer');
+      if (name === 'open pull') throw new GhFailure('no network');
       return undefined;
     };
     await send();
