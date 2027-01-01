@@ -260,3 +260,15 @@ Asked after the drawings of the page were tried with three simulated users, who 
 148. **When private data is found, nothing is created, and the page offers to take it out or to say that it is not private.** The yes counts for that text only.
 149. **When GitHub refuses an issue, the ones before it stay, and the ones after it wait.** The button creates those that are missing.
 150. **The interview uses Opus**, as [the flow](./flow.md) says. Where the plan does not have it, the page says so. It does not choose a lesser one by itself.
+
+## Ideas after the first testers, 1 January 2027
+
+**These are not choices made one by one.** They are the recommended answers, taken with [issue 76](https://github.com/m-bonanno/monster-oven/issues/76) on the same words as the first sessions above. The owner has still to see them, and can change each one.
+
+172. **Taking a repository off stops its ideas and does not delete them.** Recommended over deleting them, since what was written would be lost with one press. Nothing more of them is created on GitHub, and the question of "Togli" says so.
+173. **After the repository is added again, an idea goes on only when the person presses.** Recommended over going on by itself: a yes that was given before "Togli" does not count any more.
+174. **An idea can be moved to another repository, until one of its issues is on GitHub.** Claude reads the other repository and prepares the issues again from what was decided. It is offered where the idea cannot go on: the repository was taken off, GitHub does not find it, or it is too large.
+175. **What is written and not sent is kept on this computer as it is written**: a new idea, an answer, a change. Recommended over asking before leaving the page, which a kill does not wait for.
+176. **The issues stay on the page when a change cannot be made**, with the words of the change, and can be created as they are.
+177. **While the program waits for GitHub, the page says for what**: an answer that is slow, half a minute to be sure after an interruption, or a GitHub that cannot be reached.
+178. **Closing the window of the sign-in ends the sign-in.** Recommended over leaving it open unseen.

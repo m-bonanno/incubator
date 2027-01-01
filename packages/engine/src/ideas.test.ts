@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { IdeaNow, Proposal, State } from '@monster-oven/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { id } from './fixtures/entries.ts';
+import { made7 } from './fixtures/made-7.ts';
 import {
   asked,
   openIdeas,
@@ -329,16 +330,6 @@ describe('what goes wrong', () => {
     expect(one()).toMatchObject({ trouble, text });
   });
 
-  it('is said when the repository is not in the list any more', async () => {
-    claude.gives(asked);
-    await begin();
-    await until('question');
-    await reopen({ repositories: [] });
-    await answer('One');
-    await until('held');
-    expect(one()?.trouble).toEqual({ why: 'not listed' });
-  });
-
   it('is not lost when it cannot be written', async () => {
     const folder = openIdeasFolder(dataDir);
     let isFull = false;
@@ -579,6 +570,375 @@ describe('an idea that is thrown away', () => {
       expect(files()).toEqual([]);
     });
     expect(made.box.forget).toHaveBeenCalledWith(IDEA);
+  });
+});
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** As the engine does when the person takes it off. */
+function takeOff(): Promise<void> {
+  opened.lists({ repositories: [] });
+  return opened.ideas.takenOff(7);
+}
+const addAgain = () => {
+  opened.lists({ repositories: [made7] });
+};
+
+describe('an idea whose repository is taken off', () => {
+  const stopped = () =>
+    vi.waitFor(() => {
+      expect(one()).toMatchObject({ now: { is: 'to read' }, trouble: { why: 'not listed' } });
+    });
+
+  it('creates nothing when it is taken off while GitHub is asked', async () => {
+    const { id: proposal } = await toRead();
+    world.gh.says('issues since', () => {
+      void takeOff();
+      return { body: [] };
+    });
+    await create(proposal);
+    await stopped();
+    await wait(100);
+    expect(world.gh.asked.map(({ name }) => name)).not.toContain('create issue');
+  });
+
+  it('creates nothing when it is taken off after an answer was lost', async () => {
+    const { id: proposal } = await toRead();
+    world.gh.says('create issue', () => {
+      // Each look from now on.
+      world.gh.says('issues since', () => {
+        void takeOff();
+        return { body: [] };
+      });
+      return new GhFailure('no answer');
+    });
+    await create(proposal);
+    await stopped();
+    world.gh.says('create issue', ({ input }) => world.create(input));
+    await wait(100);
+    expect(titles()).toEqual([]);
+  });
+
+  it('creates nothing in the program that is opened after a kill', async () => {
+    const { id: proposal } = await toRead();
+    world.gh.says('create issue', () => {
+      void opened.close();
+      return new GhFailure('no answer');
+    });
+    await create(proposal);
+    await vi.waitFor(() => {
+      expect(world.gh.asked.map(({ name }) => name)).toContain('create issue');
+    });
+    world.gh.says('create issue', ({ input }) => world.create(input));
+    await reopen({ repositories: [] });
+    await stopped();
+    await wait(100);
+    expect(titles()).toEqual([]);
+  });
+
+  it('has the one that was on its way, and no other until the person says yes again', async () => {
+    const { id: proposal } = await toRead();
+    world.gh.says('create issue', ({ input }) => {
+      void takeOff();
+      world.create(input);
+      return new GhFailure('no answer');
+    });
+    await create(proposal);
+    await vi.waitFor(() => {
+      expect(one()?.now).toMatchObject({ is: 'creating' });
+      expect(one()?.trouble).toEqual({ why: 'not listed' });
+    });
+    await stopped();
+    expect(titles()).toEqual(['The list']);
+    world.gh.says('create issue', ({ input }) => world.create(input));
+    await expect(create(proposal)).rejects.toMatchObject({ kind: 'not listed' });
+
+    addAgain();
+    expect(one()?.trouble).toBeUndefined();
+    await wait(100);
+    expect(titles()).toEqual(['The list']);
+    await create(proposal);
+    await until('created');
+    expect(titles()).toEqual(['The list', 'The button']);
+  });
+
+  it('has Claude stop, and goes on from the same words when the person resumes it', async () => {
+    claude.gives(asked);
+    await begin();
+    await answer('One');
+    await vi.waitFor(() => {
+      expect(claude.heard).toHaveLength(2);
+    });
+    await takeOff();
+    expect(one()).toMatchObject({ now: { is: 'held' }, trouble: { why: 'not listed' } });
+    await vi.waitFor(() => {
+      expect(made.there.size).toBe(0);
+    });
+    await expect(opened.ideas.again({ idea: IDEA })).rejects.toMatchObject({ kind: 'not listed' });
+
+    addAgain();
+    expect(one()).toMatchObject({ now: { is: 'held' } });
+    expect(one()?.trouble).toBeUndefined();
+    claude.gives(proposed);
+    await opened.ideas.again({ idea: IDEA });
+    await until('to read');
+    expect(claude.heard.slice(1)).toEqual(Array(2).fill('The person answers:\n\nOne'));
+  });
+
+  it('does not have Claude begin when it was waiting for its place', async () => {
+    await begin({ id: id(2) });
+    await vi.waitFor(() => {
+      expect(claude.heard).toHaveLength(1);
+    });
+    await begin();
+    await takeOff();
+    await wait(100);
+    expect(claude.heard).toHaveLength(1);
+    expect(made.there.size).toBe(0);
+    expect(opened.ideas.state().ideas.map(({ now }) => now.is)).toEqual(['held', 'held']);
+  });
+
+  it('keeps its question, its name and its issues, and refuses what would go on', async () => {
+    claude.gives(asked);
+    await begin();
+    const open = await question();
+    await takeOff();
+    expect(one()).toMatchObject({ name: 'acme/made-up', trouble: { why: 'not listed' } });
+    const sent = opened.ideas.answer({ idea: IDEA, question: open, text: 'One' });
+    await expect(sent).rejects.toMatchObject({ kind: 'not listed' });
+    const enough = opened.ideas.enough({ idea: IDEA, question: open });
+    await expect(enough).rejects.toMatchObject({ kind: 'not listed' });
+    expect(await question()).toBe(open);
+    opened.lists({ repositories: [], unreadable: 'made-up' });
+    const again = opened.ideas.answer({ idea: IDEA, question: open, text: 'One' });
+    await expect(again).rejects.toMatchObject({ kind: 'unreadable' });
+    addAgain();
+    expect(one()?.trouble).toBeUndefined();
+  });
+});
+
+describe('the repositories that cannot be read', () => {
+  it('are not taken off: the issues wait for them', async () => {
+    const { id: proposal } = await toRead();
+    world.gh.says('create issue', () => {
+      void opened.close();
+      return new GhFailure('no answer');
+    });
+    await create(proposal);
+    await vi.waitFor(() => {
+      expect(world.gh.asked.map(({ name }) => name)).toContain('create issue');
+    });
+    world.gh.says('create issue', ({ input }) => world.create(input));
+    await reopen({ unreadable: 'made-up' });
+    await wait(100);
+    expect(titles()).toEqual([]);
+    expect(one()?.now.is).toBe('creating');
+    expect(one()?.trouble).toBeUndefined();
+  });
+});
+
+describe('an idea that is moved to another repository', () => {
+  const other = { ...made7, id: 8, name: 'acme/other' };
+  const move = (repository = 8) => opened.ideas.move({ idea: IDEA, repository });
+
+  it('has its questions go on there, with what was decided', async () => {
+    claude.gives(asked);
+    await begin();
+    await answer('One');
+    opened.lists({ repositories: [other] });
+    await opened.ideas.takenOff(7);
+    claude.gives(proposed);
+    await move();
+    await until('to read');
+    expect(one()).toMatchObject({ repository: 8, name: 'acme/other', text });
+    expect(claude.heard.at(-1)).toMatch(/^\/grill-me A list[^]*Who sees it\?\n {2}One/);
+    expect(world.gh.fetch.mock.calls.at(-1)?.[0].args.at(-1)).toContain('repositories/8/');
+  });
+
+  it('is not while Claude works, when an issue is there, or to one that is not there', async () => {
+    opened.lists({ repositories: [made7, other] });
+    await begin();
+    await until('working');
+    await expect(move()).rejects.toMatchObject({ kind: 'moved on' });
+    await takeOff();
+    await expect(move()).rejects.toMatchObject({ kind: 'not listed' });
+    opened.lists({ repositories: reposToConfirm });
+    await expect(move(7)).rejects.toMatchObject({ kind: 'to confirm' });
+  });
+
+  it('is not when one of its issues is on GitHub', async () => {
+    const { id: proposal } = await toRead();
+    opened.lists({ repositories: [made7, other] });
+    world.gh.says('create issue', ({ input }) =>
+      input?.includes('The button') === true ? { status: 422, body: {} } : world.create(input),
+    );
+    await create(proposal);
+    await vi.waitFor(() => {
+      expect(one()?.trouble).toEqual({ why: 'not created' });
+    });
+    await expect(move()).rejects.toMatchObject({ kind: 'moved on' });
+  });
+});
+
+describe('a change of the issues', () => {
+  const change = (proposal: string, words = 'Only one') =>
+    opened.ideas.change({ idea: IDEA, proposal, text: words });
+  async function notReady(): Promise<Proposal> {
+    const proposal = await toRead();
+    await opened.sessions.end({ repository: 7, session: IDEA });
+    made.settings.signedIn = false;
+    await opened.sessions.look();
+    return proposal;
+  }
+
+  it('leaves the issues there when Claude is not ready, to be created as they are', async () => {
+    const proposal = await notReady();
+    await change(proposal.id);
+    await vi.waitFor(() => {
+      expect(one()).toMatchObject({
+        now: { is: 'to read', proposal, change: 'Only one' },
+        trouble: { why: 'not ready' },
+      });
+    });
+    await reopen();
+    expect(one()).toMatchObject({ now: { is: 'to read', proposal, change: 'Only one' } });
+    await create(proposal.id);
+    await until('created');
+    expect(titles()).toEqual(['The list', 'The button']);
+    expect(claude.heard).toEqual([]);
+  });
+
+  it('is made once Claude is ready, and is not said to be missing any more', async () => {
+    const proposal = await notReady();
+    await change(proposal.id);
+    await vi.waitFor(() => {
+      expect(one()?.trouble).toEqual({ why: 'not ready' });
+    });
+    made.settings.signedIn = true;
+    await opened.sessions.look();
+    expect(one()).toMatchObject({ now: { is: 'to read', change: 'Only one' } });
+    expect(one()?.trouble).toBeUndefined();
+    await change(proposal.id, 'Only the first');
+    await vi.waitFor(() => {
+      expect(claude.heard.at(-1)).toContain('Only the first');
+    });
+    // While it is made the issues are not to be created, and what was asked can be seen.
+    expect(one()?.now).toMatchObject({ is: 'working', change: 'Only the first' });
+    await expect(create(proposal.id)).rejects.toMatchObject({ kind: 'moved on' });
+  });
+
+  it('leaves them there also when Claude has a question before it', async () => {
+    const proposal = await toRead();
+    claude.gives(asked, { is: 'ended', how: 'limit' });
+    await change(proposal.id);
+    await answer('One');
+    await vi.waitFor(() => {
+      expect(one()).toMatchObject({
+        now: { is: 'to read', proposal, change: 'Only one' },
+        decided: [{ answer: 'One' }],
+        trouble: { why: 'limit' },
+      });
+    });
+  });
+
+  it('is asked with the issues when the session is lost', async () => {
+    const proposal = await toRead();
+    claude.gives({ is: 'ended', how: 'no session' }, proposed);
+    await change(proposal.id);
+    await vi.waitFor(() => {
+      expect(claude.heard).toHaveLength(3);
+    });
+    expect(claude.heard[2]).toMatch(/^\/grill-me [^]*The list[^]*The button[^]*Only one/);
+  });
+});
+
+describe('the creation that does not go on', () => {
+  it('says that GitHub cannot be reached, and why it waits once it can', async () => {
+    const { id: proposal } = await toRead();
+    world.gh.says('create issue', () => {
+      world.gh.says('issues since', new GhFailure('no network'));
+      return new GhFailure('no answer');
+    });
+    await create(proposal);
+    await vi.waitFor(() => {
+      expect(one()?.now).toMatchObject({
+        is: 'creating',
+        waits: { for: 'github', failure: { kind: 'no network' } },
+      });
+    });
+    world.gh.says('issues since', { body: [] });
+    await opened.close();
+    await open({ quietMs: 60_000 });
+    await vi.waitFor(() => {
+      expect(one()?.now).toMatchObject({ is: 'creating', waits: { for: 'certainty' } });
+    });
+  });
+
+  it('says when GitHub is slow to answer', async () => {
+    const { id: proposal } = await toRead();
+    const answers = Promise.withResolvers<{ body: unknown }>();
+    world.gh.says('issues since', () => answers.promise);
+    await create(proposal);
+    await vi.waitFor(() => {
+      expect(world.gh.asked.map(({ name }) => name)).toContain('issues since');
+    });
+    expect(one()?.now).not.toHaveProperty('waits');
+    const now = performance.now();
+    vi.spyOn(performance, 'now').mockReturnValue(now + 6_000);
+    expect(one()?.now).toMatchObject({ is: 'creating', waits: { for: 'answer' } });
+    answers.resolve({ body: [] });
+  });
+});
+
+describe('what was written and not sent', () => {
+  const keep = (at: string, words: string, chosen?: string) =>
+    opened.ideas.keep({
+      ...{ idea: IDEA, at, text: words },
+      ...(chosen === undefined ? {} : { chosen }),
+    });
+
+  it('is there again, for its question only', async () => {
+    claude.gives(asked);
+    await begin();
+    const open = await question();
+    await keep(open, 'Half an ans', '1');
+    expect(one()?.unsent).toEqual({ at: open, text: 'Half an ans', chosen: '1' });
+    await reopen();
+    expect(one()?.unsent).toEqual({ at: open, text: 'Half an ans', chosen: '1' });
+    await keep(id(9), 'Of another question');
+    await keep(open, '');
+    expect(one()?.unsent).toBeUndefined();
+    await keep(open, 'One');
+    claude.gives(proposed);
+    await answer('One');
+    const { proposal } = await until('to read');
+    expect(one()?.unsent).toBeUndefined();
+    await keep(proposal.id, 'Only o');
+    expect(one()?.unsent).toEqual({ at: proposal.id, text: 'Only o' });
+    await opened.ideas.keep({ idea: id(9), at: open, text: 'Of no idea' });
+  });
+
+  it('is a new idea too, until it has begun', async () => {
+    const written = { id: IDEA, repository: 7, text: 'A list of ma' };
+    await opened.ideas.keepNew(written);
+    await reopen();
+    expect(opened.ideas.state().newIdea).toEqual(written);
+    await opened.sessions.look();
+    await begin();
+    expect(opened.ideas.state().newIdea).toBeUndefined();
+    // One that was on its way.
+    await opened.ideas.keepNew(written);
+    expect(opened.ideas.state().newIdea).toBeUndefined();
+    expect(files()).toEqual([`${IDEA}.json`]);
+    await opened.ideas.keepNew({ id: id(2), text: 'Another' });
+    await opened.ideas.keepNew({ id: id(2), text: '' });
+    expect(files()).toEqual([`${IDEA}.json`]);
+  });
+
+  it('is left alone when its file cannot be read', async () => {
+    await opened.ideas.keepNew({ id: IDEA, text: 'Made up' });
+    writeFileSync(join(dataDir, 'ideas', 'new-idea.unsent'), '{');
+    await reopen();
+    expect(opened.ideas.state()).toEqual({ ideas: [] });
   });
 });
 

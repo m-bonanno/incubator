@@ -549,6 +549,7 @@ describe('an idea and its closed environment', () => {
     ['change', { idea, proposal: question, text: 'Made up' }, 409, 'moved on'],
     ['create', { idea, proposal: question, notPrivate: false }, 409, 'moved on'],
     ['again', { idea }, 409, 'moved on'],
+    ['move', { idea, repository: 7 }, 409, 'moved on'],
   ])(
     'is refused to "%s" what is not there, or what has another shape',
     async (name, body, status, refused) => {
@@ -563,5 +564,17 @@ describe('an idea and its closed environment', () => {
 
   it('is thrown away also when it is not there any more', async () => {
     expect(await send(await start(), 'idea/throw-away', { idea })).toBe(204);
+  });
+
+  it('is kept while it is written', async () => {
+    const engine = await start();
+    const newIdea = { id: idea, repository: 7, text: 'Made u' };
+    expect(await send(engine, 'idea/keep-new', newIdea)).toBe(204);
+    const { body } = await ask(engine, 'GET', '/api/state', withSecret(engine));
+    expect(JSON.parse(body)).toMatchObject({ newIdea });
+    expect(await send(engine, 'idea/keep-new', { ...newIdea, id: '../made-up' })).toBe(400);
+    const answer = { idea, at: question, text: 'Made u', chosen: '1' };
+    expect(await send(engine, 'idea/keep', answer)).toBe(204);
+    expect(await send(engine, 'idea/keep', { ...answer, chosen: 1 })).toBe(400);
   });
 });

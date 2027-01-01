@@ -52,7 +52,7 @@ const isLook = fields({ id }, { base: text }) as Shape<{ id: number; base?: stri
 const isConfirmed = fields({ id, seen: text, choices: isChoices }) as Shape<Confirmed>;
 const isOne = fields({ id }) as Shape<{ id: number }>;
 const isNothing = fields({}) as Shape<object>;
-type Of<Name extends 'begin' | 'answer' | 'enough' | 'change' | 'create' | 'again'> = Shape<
+type Of<Name extends Exclude<keyof Ideas, 'start' | 'state' | 'takenOff' | 'stop'>> = Shape<
   Parameters<Ideas[Name]>[0]
 >;
 const isBegun = fields({ id: uuid, repository: id, text: isWords }) as Of<'begin'>;
@@ -61,6 +61,9 @@ const isEnough = fields({ idea: uuid, question: uuid }) as Of<'enough'>;
 const isChange = fields({ idea: uuid, proposal: uuid, text: isWords }) as Of<'change'>;
 const isCreate = fields({ idea: uuid, proposal: uuid, notPrivate: flag }) as Of<'create'>;
 const isIdea = fields({ idea: uuid }) as Of<'again'>;
+const isMoved = fields({ idea: uuid, repository: id }) as Of<'move'>;
+const isKept = fields({ idea: uuid, at: uuid, text }, { chosen: text }) as Of<'keep'>;
+const isNewIdea = fields({ id: uuid, text }, { repository: id }) as Of<'keepNew'>;
 
 /** The body as JSON, or the status that refuses it. */
 async function jsonOf(
@@ -167,6 +170,7 @@ export async function startEngine(options: {
     }),
     'POST /api/remove': checked(isOne, async (what) => {
       await repositories.remove(what.id);
+      await ideas.takenOff(what.id);
       return DONE;
     }),
     'POST /api/environment/look': toEnvironment(sessions.look),
@@ -178,6 +182,9 @@ export async function startEngine(options: {
     'POST /api/idea/change': toIdea(isChange, ideas.change),
     'POST /api/idea/create': toIdea(isCreate, ideas.create),
     'POST /api/idea/again': toIdea(isIdea, ideas.again),
+    'POST /api/idea/move': toIdea(isMoved, ideas.move),
+    'POST /api/idea/keep': toIdea(isKept, ideas.keep),
+    'POST /api/idea/keep-new': toIdea(isNewIdea, ideas.keepNew),
     'POST /api/idea/throw-away': toIdea(isIdea, ideas.throwAway),
     'POST /api/journal/set-aside': checked(isNothing, () =>
       Promise.resolve(journal.setAside() ? DONE : NOT_DONE),

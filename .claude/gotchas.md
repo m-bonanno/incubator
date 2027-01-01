@@ -21,3 +21,5 @@ Read before every push. An entry is one or two sentences: the rule, and where it
 - A container's first program goes on before what it has put in the background is ready: the first session found its only way to Claude still closed. Wait until the port is listened on (same issue).
 - A ViraUI `Select` with no `items` shows the value that was chosen, not its words: an internal number was on the page, and only a picture told. Give it `items` (issue 32, 1 January 2027).
 - The kinds of act are given before the journal starts, and what they ask must be read before it too: an idea that was not loaded yet looked like one no longer wanted, and its issue was never made (same issue).
+- `wslc run --rm -it` does not end its container when its window is closed: it goes on with its volumes, also after the app is closed. Give it a name, and take it away by that name (issue 76, 1 January 2027).
+- "Is it still wanted?" was asked of the idea's text only, so its issues were created after the repository had been taken off. Ask it of all that the act rests on, and again after each wait, just before what cannot be undone (same issue).

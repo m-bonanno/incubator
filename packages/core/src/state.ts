@@ -1,7 +1,7 @@
 import type { Change } from './changes.ts';
 import type { PullState } from './checks.ts';
 import type { Failure } from './failure.ts';
-import type { IdeaState } from './idea.ts';
+import type { IdeaState, NewIdea } from './idea.ts';
 import type { JournalState } from './journal.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
 import type { Closed } from './session.ts';
@@ -63,6 +63,7 @@ export interface State {
   readonly ideas: readonly IdeaState[];
   /** The folder of the ideas, when one of them cannot be read. */
   readonly unreadableIdeas?: string;
+  readonly newIdea?: NewIdea;
   /** Whether Claude can be asked, and if not what is missing. */
   readonly environment: Closed;
 }

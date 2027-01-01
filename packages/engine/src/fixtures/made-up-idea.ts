@@ -3,6 +3,7 @@ import { createIdeas } from '../ideas.ts';
 import { openIdeasFolder, type IdeasFolder } from '../ideas-file.ts';
 import { createWork } from '../work.ts';
 import { ghByName } from './gh-by-name.ts';
+import { made7 } from './made-7.ts';
 import type { pretendBox } from './pretend-box.ts';
 
 export const asked: Asked = {
@@ -52,10 +53,7 @@ export function pretendIssues(issues: MadeUpIssue[] = []) {
   return { gh, issues, create };
 }
 
-const repository = {
-  ...{ id: 7, name: 'acme/made-up', facts: {} },
-  profile: { choices: { base: 'trunk' } },
-} as unknown as State['repositories'][number];
+type Listed = Pick<State, 'repositories' | 'unreadable'>;
 
 /** The ideas with all that they stand on: made up are only the containers and GitHub. */
 export async function openIdeas(options: {
@@ -64,20 +62,28 @@ export async function openIdeas(options: {
   readonly gh: ReturnType<typeof ghByName>;
   readonly folder?: IdeasFolder;
   readonly repositories?: State['repositories'];
+  readonly unreadable?: string;
   readonly own?: readonly string[];
+  readonly quietMs?: number;
 }) {
-  const { dataDir, made, gh, folder = openIdeasFolder(dataDir), own = [] } = options;
-  const { repositories = [repository] } = options;
-  const work = createWork({ dataDir, gh, box: made.box, quietMs: 30, log: () => undefined });
+  const { dataDir, made, gh, folder = openIdeasFolder(dataDir), own = [], quietMs = 30 } = options;
+  let listed: Listed = {
+    repositories: options.unreadable === undefined ? (options.repositories ?? [made7]) : [],
+    ...(options.unreadable === undefined ? {} : { unreadable: options.unreadable }),
+  };
+  const work = createWork({ dataDir, gh, box: made.box, quietMs, log: () => undefined });
   const { journal, acts, sessions } = work;
   const ideas = await createIdeas({
     ...{ folder, gh, own, ...work },
-    repositories: { state: () => ({ repositories }) },
+    repositories: { state: () => listed },
   });
   await journal.start();
   ideas.start();
   return {
     ...{ ideas, journal, sessions },
+    lists(next: Listed) {
+      listed = next;
+    },
     async close() {
       ideas.stop();
       sessions.stop();

@@ -24,7 +24,7 @@ function Actions({
   onProfile,
   onRemove,
 }: Acts & { readonly repository: RepositoryState }) {
-  const { page } = useWords();
+  const { page, idea } = useWords();
   const [takingOff, setTakingOff] = useState(false);
   const { id, name } = repository;
   return (
@@ -59,7 +59,7 @@ function Actions({
       </Menu>
       <Sure
         title={page.takeOffTitle(name)}
-        text={page.takeOffText}
+        text={`${page.takeOffText} ${idea.takeOffText}`}
         act={page.takeOff}
         open={takingOff}
         onOpen={setTakingOff}

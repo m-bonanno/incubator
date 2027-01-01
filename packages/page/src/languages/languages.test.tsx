@@ -199,10 +199,14 @@ describe('every word of a page is of its language', () => {
     const idea = (now: IdeaNow, trouble?: IdeaTrouble) => (
       <IdeaPage
         idea={ideaIn(now, trouble ? { trouble } : {})}
-        name="NAME"
+        repositories={[added(2, 'ACME/OTHER')]}
+        names={new Map([[1, 'NAME']])}
         environment="signed out"
+        unsent={undefined}
         onEnvironment={NOTHING}
+        onUnsent={NOTHING}
         onAct={NOTHING}
+        onAdd={NOTHING}
         onBack={NOTHING}
       />
     );
@@ -219,7 +223,18 @@ describe('every word of a page is of its language', () => {
         onBack={NOTHING}
       />,
       idea({ is: 'working', waits: false, first: true }),
+      idea({ is: 'working', waits: false, first: false, change: 'CHANGE' }),
+      idea({ is: 'held' }),
       idea({ is: 'held' }, { why: 'signed out' }),
+      idea({ is: 'held' }, { why: 'not listed' }),
+      idea({ is: 'creating', proposal }, { why: 'not listed' }),
+      ...(['answer', 'certainty'] as const).map((why) =>
+        idea({ is: 'creating', proposal, waits: { for: why } }),
+      ),
+      idea({
+        ...{ is: 'creating', proposal },
+        waits: { for: 'github', failure: { kind: 'no network' } },
+      }),
       idea({ is: 'question', question }),
       idea({ is: 'to read', proposal, found: {} }),
       idea({ is: 'to read', proposal, found }),
