@@ -5,6 +5,7 @@ import {
   type IdeaNow,
   type PrivateFound,
   type Proposal,
+  type Unsent,
 } from '@monster-oven/core';
 import { Button, ButtonLink, Separator, Stack, Surface, Text, Title } from '@viraui/react';
 import { TriangleAlert } from 'lucide-react';
@@ -12,6 +13,7 @@ import { useState } from 'react';
 import type { IdeaAct } from './ask.ts';
 import { afterOf, leftOf } from './idea-words.ts';
 import { useWords } from './languages/speak.tsx';
+import { problem } from './words.ts';
 import { isSendable, OwnWords } from './own-words.tsx';
 import { Step } from './step.tsx';
 
@@ -123,14 +125,22 @@ function Existing({ existing }: { readonly existing: readonly Covering[] }) {
 }
 
 export function ToRead({
-  now: { proposal, found },
+  now: { proposal, found, change = '' },
+  unsent,
+  held,
+  onUnsent,
   onAct,
 }: {
   readonly now: IdeaNow & { readonly is: 'to read' };
+  readonly unsent: Unsent | undefined;
+  /** Nothing can be done with them now: the page says why. */
+  readonly held: boolean;
+  readonly onUnsent: (unsent: Unsent) => void;
   readonly onAct: (act: IdeaAct) => Promise<void>;
 }) {
   const { idea } = useWords();
-  const [text, setText] = useState('');
+  // The change that was asked for and not made is still there, to be asked again.
+  const [text, setText] = useState(unsent?.text ?? change);
   const [sending, setSending] = useState<'create' | 'change' | 'take out'>();
   const { id, issues, existing, none } = proposal;
   const left = leftOf(proposal);
@@ -146,7 +156,7 @@ export function ToRead({
   const create = (variant: 'primary' | 'secondary', words: string) => (
     <Button
       variant={variant}
-      disabled={sending !== undefined && sending !== 'create'}
+      disabled={held || (sending !== undefined && sending !== 'create')}
       loading={sending === 'create'}
       onClick={() => void send('create', { act: 'create', proposal: id, notPrivate: isPrivate })}
     >
@@ -175,7 +185,7 @@ export function ToRead({
         <Stack direction="row" columnGap="s" rowGap="s" wrap>
           {isPrivate && !begun && (
             <Button
-              disabled={sending !== undefined && sending !== 'take out'}
+              disabled={held || (sending !== undefined && sending !== 'take out')}
               loading={sending === 'take out'}
               onClick={() =>
                 void send('take out', {
@@ -201,14 +211,25 @@ export function ToRead({
             description={idea.changeText}
             rows={2}
             value={text}
-            onValue={setText}
+            onValue={(next) => {
+              setText(next);
+              onUnsent({ at: id, text: next });
+            }}
           />
           <Stack direction="row">
             <Button
               variant="secondary"
-              disabled={!isSendable(text) || (sending !== undefined && sending !== 'change')}
+              disabled={
+                held || !isSendable(text) || (sending !== undefined && sending !== 'change')
+              }
               loading={sending === 'change'}
-              onClick={() => void send('change', { act: 'change', proposal: id, text })}
+              onClick={() =>
+                void send(
+                  'change',
+                  // The same words go on from where they stopped, with what was answered since.
+                  text === change ? { act: 'again' } : { act: 'change', proposal: id, text },
+                )
+              }
             >
               {idea.askChange}
             </Button>
@@ -219,12 +240,30 @@ export function ToRead({
   );
 }
 
-export function Creating({ proposal }: { readonly proposal: Proposal }) {
-  const { idea } = useWords();
+export function Creating({
+  now: { proposal, waits },
+  held,
+}: {
+  readonly now: IdeaNow & { readonly is: 'creating' };
+  /** Its repository was taken off: one that was on its way is looked for, and no other is made. */
+  readonly held: boolean;
+}) {
+  const words = useWords();
+  const { idea } = words;
+  const waiting = waits && idea.creationWaits[waits.for];
   return (
     <Stack rowGap="l">
-      <Step title={idea.line.creating}>
-        <Text render={<p role="status" />}>{idea.creating}</Text>
+      <Step title={waits ? idea.line.waitsGitHub : held ? idea.line.held : idea.line.creating}>
+        <Stack rowGap="s" render={<div role="status" />}>
+          {waits?.for === 'github' && (
+            <Text maxWidth="72ch" render={<p />}>
+              {problem(words, waits.failure)}
+            </Text>
+          )}
+          <Text maxWidth="72ch" render={<p />}>
+            {held ? idea.lastOne : (waiting ?? idea.creating)}
+          </Text>
+        </Stack>
       </Step>
       <Issues proposal={proposal} whole={false} />
     </Stack>
