@@ -7,8 +7,8 @@ import { visible } from './next-order.ts';
 
 type Of<Is extends Piece['is']> = Extract<Piece, { is: Is }>;
 
-/** Most texts take a few thousandths of a second. */
-export const LIMIT_MS = 1_000;
+/** Most texts take a few thousandths of a second. The rest is for a computer that is busy. */
+export const LIMIT_MS = 3_000;
 
 /**
  * Lays a text out away from the page, and gives up after a while: anybody can have written it, and
@@ -194,7 +194,6 @@ function drawn(piece: Piece, under: number, inline: boolean): ReactNode {
       return (
         <Surface border="all" color={2} radius="m" hPadding="m" vPadding="m">
           <Stack rowGap="s">
-            {' '}
             {piece.about !== '' && (
               <Text size="s" tone="muted" render={<p />}>
                 {visible(piece.about)}
@@ -203,7 +202,7 @@ function drawn(piece: Piece, under: number, inline: boolean): ReactNode {
             <Text family="mono" size="s" whiteSpace="pre-wrap" render={<pre />}>
               {visible(piece.text)}
             </Text>
-          </Stack>{' '}
+          </Stack>
         </Surface>
       );
     case 'list':

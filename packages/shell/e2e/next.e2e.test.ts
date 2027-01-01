@@ -1,4 +1,4 @@
-import { appendFile, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from 'playwright-core';
 import { afterEach, expect, it } from 'vitest';
@@ -329,8 +329,6 @@ it('shows the text of an issue as it is meant, and opens what it shows', async (
   await read(page, 'Write it well');
   const text = page.getByRole('region', { name: "Il testo dell'issue" });
   await text.getByRole('heading', { level: 3, name: 'Done when' }).waitFor();
-  if (process.env.SHOTS)
-    await page.screenshot({ path: process.env.SHOTS + '/rich.png', fullPage: true });
   const boxes = text.getByRole('checkbox');
   expect(await boxes.evaluateAll((all) => all.map((one) => one.ariaChecked))).toEqual([
     'false',
@@ -354,8 +352,6 @@ it('shows the text of an issue as it is meant, and opens what it shows', async (
     .toEqual(['https://example.com/guide?of=doors']);
   expect(asked.filter((url) => !url.startsWith('http://127.0.0.1:'))).toEqual([]);
   await page.setViewportSize(NARROW);
-  if (process.env.SHOTS)
-    await page.screenshot({ path: process.env.SHOTS + '/narrow.png', fullPage: true });
 });
 
 // Each keeps a reader of Markdown busy for more than a minute, or is more than a page can draw.
@@ -370,28 +366,22 @@ it.each([
   ['# a\n'.repeat(2_400)],
 ])('goes on with a text that is made to stop it (%#)', async (body) => {
   const { page } = await withShop([{ title: 'Stop it', body }]);
-  const from = Date.now();
   await read(page, 'Stop it');
-  const late = page.evaluate(async () => {
+  const longestStop = await page.evaluate(async () => {
     let most = 0;
     let last = performance.now();
-    for (const end = last + 2_500; last < end;) {
+    for (const end = last + 4_000; last < end;) {
       await new Promise((resolve) => setTimeout(resolve, 10));
       const now = performance.now();
       most = Math.max(most, now - last);
       last = now;
     }
-    return Math.round(most);
+    return most;
   });
-  const most = await late;
-  if (process.env.SHOTS)
-    await appendFile(
-      process.env.SHOTS + '/times.txt',
-      JSON.stringify([body.slice(0, 12), most, Date.now() - from]) + '\n',
-    );
-  expect(await page.getByRole('region', { name: "Il testo dell'issue" }).innerText()).toMatch(
-    /a|>/,
-  );
+  // A third of a second here. What is not held back stops the page for many.
+  expect(longestStop).toBeLessThan(5_000);
+  const text = page.getByRole('region', { name: "Il testo dell'issue" });
+  await expect.poll(() => text.innerText()).toMatch(/^[a>\]|#-]/);
   await button(page, 'Metti in «Prossime»').click();
   await button(page, 'Indietro').waitFor({ state: 'detached' });
 });

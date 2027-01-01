@@ -10,6 +10,8 @@ interface Address {
 export interface Item {
   /** Undefined without a box to tick. */
   readonly done: boolean | undefined;
+  /** As it is written. It is drawn as the next one, so it can be another. */
+  readonly number: string | undefined;
   readonly of: readonly Piece[];
 }
 
@@ -23,7 +25,12 @@ export type Piece =
     }
   | { readonly is: 'title'; readonly depth: number; readonly of: readonly Piece[] }
   /** Without words of its own when it is written as an address. */
-  | (Address & { readonly is: 'link'; readonly of: readonly Piece[] })
+  | (Address & {
+      readonly is: 'link';
+      readonly of: readonly Piece[];
+      /** When its address is told elsewhere, where the name is shown. */
+      readonly name?: string;
+    })
   | (Address & { readonly is: 'picture'; readonly text: string })
   | { readonly is: 'block'; readonly about: string; readonly text: string }
   | {
@@ -102,7 +109,11 @@ export function layOut(text: string): readonly Piece[] | undefined {
         return { is: 'block', about: token.lang ?? '', text: token.text };
       case 'link': {
         const address = addressOf(token.href, token.title);
-        if (!token.autolink) return { is: 'link', ...address, of: inside(token.tokens) };
+        const name = /\]\[([^\]]+)\]$/.exec(token.raw)?.[1];
+        if (!token.autolink) {
+          const named = name === undefined ? {} : { name };
+          return { is: 'link', ...address, of: inside(token.tokens), ...named };
+        }
         return address.opens !== undefined
           ? { is: 'link', ...address, of: [] }
           : { is: 'words', text: token.text };
@@ -113,8 +124,9 @@ export function layOut(text: string): readonly Piece[] | undefined {
         return {
           is: 'list',
           first: token.start === '' ? undefined : token.start,
-          items: token.items.map(({ task, checked, tokens }) => ({
+          items: token.items.map(({ raw, task, checked, tokens }) => ({
             done: task ? checked === true : undefined,
+            number: /^\s*(\d+)[.)]/.exec(raw)?.[1],
             of: inside(tokens),
           })),
         };
@@ -134,13 +146,9 @@ export function layOut(text: string): readonly Piece[] | undefined {
 
   try {
     const tokens = new Lexer({ gfm: true, breaks: true }).lex(text);
-    // A link can be told by a name. The name is shown where its address is told.
-    const names = new Set(
-      tokens.flatMap((token) => (token.type === 'def' ? wordsIn(token.raw) : [])),
-    );
     return tokens.flatMap((token) => {
       const pieces = all([token], 0);
-      return token.type === 'html' || isWhole(token.raw, pieces, names) ? pieces : asWritten(token);
+      return token.type === 'html' || isWhole(token.raw, pieces) ? pieces : asWritten(token);
     });
   } catch (error) {
     // The second is a text so deep that it cannot even be read.
@@ -154,7 +162,8 @@ const asWritten = ({ raw }: Pick<Token, 'raw'>): Piece => ({
   text: raw.replace(/\n+$/, ''),
 });
 
-const wordsIn = (text: string): string[] => text.match(/[\p{L}\p{N}]+/gu) ?? [];
+/** With the symbols, such as an emoji, that are no sign of Markdown. */
+const wordsIn = (text: string): string[] => text.match(/[\p{L}\p{N}]+|\p{So}/gu) ?? [];
 
 function countOf(words: readonly string[]): ReadonlyMap<string, number> {
   const count = new Map<string, number>();
@@ -163,13 +172,18 @@ function countOf(words: readonly string[]): ReadonlyMap<string, number> {
 }
 
 /** Some words are dropped by who reads Markdown, such as a cell with no column. */
-function isWhole(raw: string, pieces: readonly Piece[], names: ReadonlySet<string>): boolean {
+function isWhole(raw: string, pieces: readonly Piece[]): boolean {
   const shown = countOf(wordsIn(textsOf(pieces).join(' ')));
-  return [...countOf(wordsIn(raw))].every(([word, many]) => {
-    // GitHub and this page count by themselves the numbers of a list.
-    const least = /^\d+$/.test(word) ? 1 : many;
-    return (shown.get(word) ?? 0) >= least || names.has(word);
-  });
+  return [...countOf(wordsIn(raw))].every(([word, many]) => (shown.get(word) ?? 0) >= many);
+}
+
+/** One that is not the next is drawn as the next: "1." three times is 1, 2 and 3. */
+function isDrawn(
+  number: string | undefined,
+  { first, items }: Extract<Piece, { is: 'list' }>,
+): number is string {
+  const place = Number(number) - (first ?? 0);
+  return number !== undefined && first !== undefined && place >= 0 && place < items.length;
 }
 
 function textsOf(pieces: readonly Piece[]): string[] {
@@ -182,12 +196,12 @@ function textsOf(pieces: readonly Piece[]): string[] {
       case 'block':
         return [piece.about, piece.text];
       case 'link':
-        return [...textsOf(piece.of), piece.address, piece.title ?? ''];
+        return [...textsOf(piece.of), piece.address, piece.title ?? '', piece.name ?? ''];
       case 'picture':
         return [piece.text, piece.address, piece.title ?? ''];
       case 'list':
-        return piece.items.flatMap((item, at) => [
-          ...(piece.first === undefined ? [] : [String(piece.first + at)]),
+        return piece.items.flatMap((item) => [
+          ...(isDrawn(item.number, piece) ? [item.number] : []),
           ...(item.done ? ['x', 'X'] : []),
           ...textsOf(item.of),
         ]);

@@ -19,7 +19,7 @@ The repository is public: anybody can write an issue, also to do harm. And what 
 - **Only `https://`, with no name or password in it, opens**, in the person's own browser, and on any site. The page decides it, and the window decides it again. Any other address is only written.
 - **Nothing that is written is left out.** A name of a link that is never used, a cell with no column, a comment: GitHub drops them without a word. Each block is compared with its own text, word by word, and is shown as it is written when a word is missing.
 - **Our own mark is told apart**: the comment that Monster Oven adds to an issue, and nothing but it, is one line that says what it is. Anybody can write one by hand, so the line does not say who made the issue.
-- **The text is read away from the page**, in a [worker](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API) that is ended after one second. Then, or when there are more than 5,000 pieces or 24 levels, the text is shown as it is written, with its signs.
+- **The text is read away from the page**, in a [worker](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API) that is ended after three seconds. Then, or when there are more than 5,000 pieces or 24 levels, the text is shown as it is written, with its signs.
 
 What is kept, compared and given to Claude is the text itself. Only what is drawn has changed.
 

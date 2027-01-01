@@ -333,4 +333,4 @@ Recommended too, with [issue 72](https://github.com/m-bonanno/monster-oven/issue
 221. **What is pressed in a link is its address, written whole.** Recommended over a question before each link: there is nothing to confirm, and no words can stand for another address.
 222. **A link opens on any site, if its address is `https://`.** Before, only GitHub's opened. The others are written and do not open.
 223. **No picture is shown**, only its words and its address. Recommended, since loading it would tell its site that somebody is reading.
-224. **A text that is too much to be drawn is shown with its signs**, as it is written, after one second at most.
+224. **A text that is too much to be drawn is shown with its signs**, as it is written, after three seconds at most.

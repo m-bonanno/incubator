@@ -105,8 +105,6 @@ it('goes from an idea to the issues on GitHub, and leaves nothing behind', async
   await heading(page, '2 issue da leggere').waitFor();
   await page.getByText('Dopo «Elenco dei semi da offrire».').waitFor();
   expect(await page.getByRole('checkbox', { name: 'Da fare' }).count()).toBe(1);
-  if (process.env.SHOTS)
-    await page.screenshot({ path: process.env.SHOTS + '/idea.png', fullPage: true });
   expect(await created(app)).toEqual([]);
   await button(page, 'Crea le 2 issue').dblclick();
 

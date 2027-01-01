@@ -3,8 +3,8 @@ import { layOut, type Piece } from './lay-out.ts';
 
 const words = (text: string): Piece => ({ is: 'words', text });
 const em = (text: string): Piece => ({ is: 'em', of: [words(text)] });
-const item = (text: string, done?: boolean) =>
-  ({ done, of: [{ is: 'line', of: [words(text)] }] }) as const;
+const item = (text: string, done?: boolean, number?: string) =>
+  ({ done, number, of: [{ is: 'line', of: [words(text)] }] }) as const;
 const line = (...of: Piece[]): Piece => ({ is: 'paragraph', of });
 const written = (text: string): Piece => ({ is: 'written', text });
 
@@ -44,7 +44,7 @@ it.each<[string, string, Piece[]]>([
       {
         is: 'list',
         first: 3,
-        items: [item('a'), item('b')],
+        items: [item('a', undefined, '3'), item('b', undefined, '4')],
       },
     ],
   ],
@@ -126,14 +126,28 @@ it('keeps HTML as it is written, comments too, and tells our own mark apart', ()
 it.each([
   ['what a link is called elsewhere', '[//]: # (hidden)'],
   ['a cell that has no column', '| a |\n|---|\n| b | hidden |'],
+  ['a cell with no column and no letter', '| a |\n|---|\n| b | 🚫 |'],
+  ['a number that is there already', '| 5 |\n|---|\n| b | 5 |'],
   ['a number that is not the next', '1. a\n7. b'],
 ])('leaves as it is written what would hide %s', (_what, text) => {
   expect(layOut(text)).toEqual([written(text)]);
 });
 
+it('hides no word behind the names of links', () => {
+  const table = '| a |\n|---|\n| b | delete all |';
+  const [first] = layOut(`${table}\n\n[delete]: https://a.example\n[all]: https://b.example`) ?? [];
+  expect(first).toEqual(written(table));
+});
+
+it('counts by itself a list whose numbers are all the same', () => {
+  expect(layOut('1. a\n1. b')).toEqual([
+    { is: 'list', first: 1, items: [item('a', undefined, '1'), item('b', undefined, '1')] },
+  ]);
+});
+
 it('knows a link by the name that is told elsewhere', () => {
   expect(layOut('[a][name]\n\n[name]: https://example.com/')).toEqual([
-    line(link('https://example.com/', 'https://example.com/')),
+    line({ ...link('https://example.com/', 'https://example.com/'), name: 'name' } as Piece),
     written('[name]: https://example.com/'),
   ]);
 });
