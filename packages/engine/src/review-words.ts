@@ -1,4 +1,5 @@
 import type { Names, PullText, Review, Written } from '@monster-oven/core';
+import { harmless, harmlessTitle, seenWhole } from './harmless.ts';
 import { named, quoted } from './plan.ts';
 
 /** One skill for each session, as for the two tasks. The review is for the best model (decision 32). */
@@ -10,7 +11,7 @@ export const reviewCommand = (): string => `/${REVIEW_JOB.skill} autoaccept base
 
 const RULES: Readonly<Record<Names, string>> = {
   conventional:
-    'The title is a conventional commit: a type, an optional scope, a colon, a space, and a subject in lower case.',
+    'The title is a conventional commit: a type in lower case, an optional scope, a colon, a space, and a subject, as in `fix: round the total`.',
   free: 'The title is one plain sentence.',
 };
 export const textCommand = (number: number, names: Names): string =>
@@ -79,23 +80,6 @@ const WORDS = {
 /** A line that says by which program it was written: whether to say it is for the person. */
 const SIGNED = /^(?:.*Generated with \[?Claude Code.*|Co-Authored-By:.*)$/gim;
 
-/** GitHub closes what stands after one of these words, and what an issue says is not trusted. */
-const CLOSES =
-  /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?=(?:[\w.-]+\/[\w.-]+)?#\d|https?:\/\/\S+\/issues\/\d)/gi;
-
-const closing = (text: string) => text.replaceAll(CLOSES, '');
-
-/** One that is open, a comment or a block of code, would hide on GitHub all that comes after it. */
-function whole(body: string): string {
-  const text = body.replaceAll(/<!--[^]*?(?:-->|$)/g, '').trim();
-  let open = '';
-  for (const [, fence = '', rest = ''] of text.matchAll(/^ {0,3}(`{3,}|~{3,})(.*)$/gm)) {
-    if (open === '') open = fence;
-    else if (fence.startsWith(open) && rest.trim() === '') open = '';
-  }
-  return open === '' ? text : `${text}\n${open}`;
-}
-
 /** What Claude wrote, and under it what the program saw: nothing of what Claude says it tried. */
 export function pullOf(
   { title, body, language }: Written,
@@ -110,9 +94,10 @@ export function pullOf(
     ...left.map(({ where, what }) => say.left(line(where), line(what))),
     ...(notTried === '' ? [] : [`- ${line(notTried)}`]),
   ];
+  const words = harmless(seenWhole(body).replaceAll(SIGNED, '').trim());
+  const ours = seen.map((one) => harmless(seenWhole(one))).join('\n');
   return {
-    // With its type in front, `fix: #9` closes that one.
-    title: line(title).replaceAll(/#(?=\d)/g, ''),
-    body: `${whole(closing(body.replaceAll(SIGNED, '')))}\n\n${closing(seen.join('\n'))}\n\nCloses #${String(number)}\n`,
+    title: harmlessTitle(title),
+    body: `${words}\n\n${ours}\n\nCloses #${String(number)}\n`,
   };
 }

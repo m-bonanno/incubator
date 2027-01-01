@@ -1,6 +1,7 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import type { RunNow, RunTrouble } from '@monster-oven/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -212,6 +213,15 @@ describe('a change that the review made too large', () => {
     await held('change too large');
     expect(heardBy('review')).toHaveLength(2);
   });
+
+  it('goes back once also when the review had missed something else before', async () => {
+    claude.reviews({}, { does: LARGE, says: [REVIEWED] }, { does: FIXED, says: [REVIEWED] });
+    putRight();
+    await begin();
+    await until('ready');
+    expect(heardBy('review')[1]).toContain('was given nothing');
+    expect(heardBy('review')[2]).toContain('too large');
+  });
 });
 
 describe('something serious that the review has left', () => {
@@ -312,6 +322,43 @@ describe('the text of the pull request', () => {
     expect(run()?.pull?.title).toBe('fix: made-up title');
   });
 
+  it('is not ready when what it rests on became another meanwhile, also when opened again', async () => {
+    claude.writes({ stays: true });
+    await begin();
+    await hears('text');
+    opened.has({ ownChecks: ['lint'] });
+    made.runs.at(-1)?.says(WROTE);
+    made.runs.at(-1)?.says({ is: 'ended', how: 'done' });
+    expect(await held('other now')).toMatchObject({ than: 'checks' });
+    expect(opened.runs.changes({ run: id() })).toEqual(WHOLE.files);
+    expect(run()?.pull).toBeUndefined();
+    await opened.close();
+    await open();
+    expect(opened.runs.state().unreadableRun).toBeUndefined();
+    expect(opened.runs.changes({ run: id() })).toEqual(WHOLE.files);
+  });
+
+  it('has the rule confirmed since, for an old one that waited with a question', async () => {
+    await opened.close();
+    await open();
+    const asked = { ...{ title: 'Which', question: 'Which one?', why: 'Made up' }, options: [] };
+    claude.gives({ says: [{ is: 'asked', asked }] });
+    await begin();
+    await until('question');
+    await opened.close();
+    const path = join(dataDir, 'run.json');
+    const file = JSON.parse(readFileSync(path, 'utf8')) as { runs: Record<string, unknown>[] };
+    delete file.runs[0]?.names;
+    writeFileSync(path, JSON.stringify(file));
+    await open();
+    opened.has({ profile: { choices: { base: 'main', names: 'conventional' } } });
+    const { question } = await until('question');
+    claude.gives({ does: TEST }, { does: WHOLE });
+    await opened.runs.answer({ run: id(), question: question.id, text: 'Made-up answer' });
+    await until('ready');
+    expect(heardBy('text')[0]).toContain('conventional commit');
+  });
+
   it('changes nothing of what was seen, whatever is in its copy', async () => {
     claude.writes({ does: change(8, changed('package.json')), says: [WROTE] });
     await begin();
@@ -408,6 +455,27 @@ describe.each(['review', 'text'] as const)('while Claude is at the %s', (what) =
 });
 
 describe('what the two sessions leave', () => {
+  it('stays while the file still names it, and goes once that is written', async () => {
+    claude.reviews({ stays: true });
+    await begin();
+    await hears('review');
+    const [session = ''] = sessionsOf('review');
+    const path = join(dataDir, 'run.json');
+    // A folder in the place of the file that is written first: the disk refuses it.
+    mkdirSync(`${path}.new`);
+    made.runs.at(-1)?.says(REVIEWED);
+    made.runs.at(-1)?.says({ is: 'ended', how: 'done' });
+    await until('ready');
+    await wait(200);
+    expect(readFileSync(path, 'utf8')).toContain(session);
+    expect(made.box.forget).not.toHaveBeenCalled();
+    rmdirSync(`${path}.new`);
+    await opened.runs.throwAway({ run: id() });
+    await waitFor(() => {
+      expect(made.box.forget).toHaveBeenCalledWith(session);
+    });
+  });
+
   it('is deleted as soon as it is of no use, and the change stays', async () => {
     await begin();
     await until('ready');

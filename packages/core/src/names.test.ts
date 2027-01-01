@@ -13,6 +13,7 @@ describe('how a repository calls its branches and its pull requests', () => {
 
   it('takes any title, or only one with its type', () => {
     expect(isNamed('Round the total', 'free')).toBe(true);
+    expect(isNamed('', 'free')).toBe(false);
     expect(isNamed('fix(shop): round the total', 'conventional')).toBe(true);
     for (const title of ['Round the total', 'Fix: round', 'fix:round', 'fix: ']) {
       expect(isNamed(title, 'conventional')).toBe(false);

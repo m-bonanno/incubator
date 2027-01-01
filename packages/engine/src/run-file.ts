@@ -47,6 +47,8 @@ export interface KeptRun extends OpenIssue, IssueRef {
   readonly told: boolean;
   /** The attempts at the task of now that were not good. */
   readonly missed: number;
+  /** The review was told once already that its change is too large. */
+  readonly cut?: true;
   /** The files with the tests that were seen to fail. */
   readonly tests?: string;
   readonly files: readonly ChangedFile[];
@@ -116,7 +118,7 @@ const isRun = fields(
   },
   {
     ...{ commit: isTree, owed: text, tests: isTree, tree: isTree },
-    ...{ stopped: oneOf('leaving', 'kept'), isOld: flag, accepted: flag },
+    ...{ stopped: oneOf('leaving', 'kept'), isOld: flag, accepted: flag, cut: flag },
     ...{ names: oneOf('conventional', 'free'), session: uuid, review: isReview },
     ...{ pull: fields({ title: text, body: text }), out: isOut },
     question: fields({
