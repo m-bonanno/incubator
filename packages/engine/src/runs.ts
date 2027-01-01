@@ -107,8 +107,11 @@ export interface Runs {
 const TURN_MS = 30 * 60_000;
 const AGAIN_MS = 5_000;
 
-type Patch = { readonly [Key in keyof KeptRun]?: KeptRun[Key] | undefined };
-/** With `undefined` a field goes away. */
+/** With `undefined` a field goes away: only one that a run can be without. */
+type Patch = {
+  readonly [Key in keyof KeptRun]?:
+    KeptRun[Key] | (Partial<Pick<KeptRun, Key>> extends Pick<KeptRun, Key> ? undefined : never);
+};
 const patched = (run: KeptRun, patch: Patch): KeptRun =>
   Object.fromEntries(
     Object.entries({ ...run, ...patch }).filter(([, value]) => value !== undefined),
@@ -165,7 +168,7 @@ const newSession = (id: string) => `${id.slice(0, BEGINS)}${randomBytes(6).toStr
 /** A session of its own, which knows nothing of those before it. */
 const afresh = (run: KeptRun, at: 'review' | 'text'): Patch => ({
   ...{ at, session: newSession(run.id), filled: false, begun: false },
-  ...{ told: false, missed: 0, owed: firstOf(run, at) },
+  ...{ told: false, missed: 0, cut: undefined, owed: firstOf(run, at) },
 });
 
 /** One that was ready before there was a review goes on to it, when the person wants it. */
@@ -279,7 +282,13 @@ export async function createRuns(options: {
     inTurn(async () => {
       const steps = liveOf(id).steps.map((step) => without(shownStep(step), 'printed'));
       const change = withRun(id, { ...patch, steps });
-      await save(change).catch(() => (kept = change));
+      try {
+        await save(change);
+      } catch {
+        kept = change;
+        // The file still names what would be deleted.
+        return;
+      }
       if ('session' in patch) clean();
     });
 
@@ -590,8 +599,8 @@ export async function createRuns(options: {
     const { id, review, accepted, tests } = run;
     const { tree, files } = await box.read(id, sessionOf(run));
     const trouble = unfit(files);
-    if (trouble?.why === 'change too large' && run.missed === 0) {
-      return { files, owed: TOO_LARGE, told: false, missed: 1 };
+    if (trouble?.why === 'change too large' && !run.cut) {
+      return { files, owed: TOO_LARGE, told: false, cut: true };
     }
     if (trouble) return { files, trouble };
     const seen = { files, tree };
@@ -691,7 +700,7 @@ export async function createRuns(options: {
       if (isClosed()) return;
       if (isStopped(now) && !patch.trouble) patch = { ...patch, trouble: { why: 'paused' } };
       const late = patch.at === 'ready' ? missing(run) : undefined;
-      if (late) patch = { files: patch.files, trouble: late };
+      if (late) patch = { ...(patch.files && { files: patch.files }), trouble: late };
       if ((patch.trouble ?? patch.question) && !patch.files) {
         patch = { ...(await seen(runOf(id) ?? run)), ...patch };
       }
@@ -739,10 +748,12 @@ export async function createRuns(options: {
   /** What its person wants back: more attempts, and its files as they have to be. */
   const resumed = (run: KeptRun): Patch => ({
     ...owedTo(run),
-    ...{ trouble: undefined, missed: 0 },
-    // One of before this was asked has none.
-    names: run.names ?? repositoryOf(run.repository)?.profile.choices.names,
+    ...{ trouble: undefined, missed: 0, cut: undefined, names: namesOf(run) },
   });
+
+  /** One of before this was asked has none. */
+  const namesOf = (run: KeptRun) =>
+    run.names ?? repositoryOf(run.repository)?.profile.choices.names;
 
   function owedTo({ at, trouble, review }: KeptRun): Patch {
     if (trouble?.why === 'serious') {
@@ -787,7 +798,7 @@ export async function createRuns(options: {
       ...{ id, repository, number, title, url, name, base },
       ...(commit === undefined ? {} : { commit }),
       steps: liveOf(id).steps.map(shownStep),
-      again: run.missed > 0 && run.at !== 'ready',
+      again: (run.missed > 0 || run.cut === true) && run.at !== 'ready',
       files: run.files.map((one) => without(one, 'lines')),
       ...(run.isOld && { isOld: true as const }),
       ...(run.review && { review: run.review }),
@@ -863,7 +874,8 @@ export async function createRuns(options: {
         if (isActive(id) || !run.question || !isAsked) throw new Refusal('moved on');
         refuseStart(run.repository, 'short');
         const owed = answerWords(run.question.question, text);
-        await change(run, { question: undefined, owed, told: false });
+        const names = namesOf(run);
+        await change(run, { question: undefined, owed, told: false, names });
         goOn(id);
       }),
 
@@ -907,7 +919,7 @@ export async function createRuns(options: {
         if (isActive(id)) return;
         if (run.stopped || run.trouble?.why !== 'serious') throw new Refusal('moved on');
         refuseStart(run.repository, 'short');
-        await change(run, { trouble: undefined, accepted: true, missed: 0 });
+        await change(run, { trouble: undefined, accepted: true, missed: 0, cut: undefined });
         goOn(id);
       }),
 
