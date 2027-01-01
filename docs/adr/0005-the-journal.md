@@ -7,7 +7,7 @@
 
 The program will open PRs, merge them and create issues. It can be killed at any moment, also between asking GitHub for a merge and hearing that it was done. After that it must neither forget what the owner said yes to, nor do a thing twice. [The flow](../product/flow.md) answers with a journal on the computer, written before each act.
 
-This ADR says how the journal is made. The app starts with it since the second PR of issue 13. Its rules are proven with made-up acts. The real ones come one issue at a time: today [the start and the stop of a session](./0006-a-session-in-its-container.md#the-start-and-the-stop-are-acts-of-the-journal) and [a new issue](#a-new-issue).
+This ADR says how the journal is made. The app starts with it since the second PR of issue 13. Its rules are proven with made-up acts. The real ones come one issue at a time: today [the start and the stop of a session](./0006-a-session-in-its-container.md#the-start-and-the-stop-are-acts-of-the-journal) and [a new issue](#a-new-issue). The yes to the start of an issue is a decision of it too ([ADR 0008](./0008-an-issue-done-by-claude.md#when-it-stops)).
 
 ## Decision
 
@@ -97,7 +97,7 @@ A kind that does not say its thing, or how the world is asked, is refused before
 
 Whoever reads GitHub, for whatever reason, compares what it says with the journal.
 
-**"Next" is not in the journal yet.** Putting an issue there is a decision that no act follows today, and its order changes often. It is in a file of its own ([ADR 0004](./0004-github-through-gh.md#what-comes-next)), and the yes, with the fingerprint of the text, enters the journal with the first act that follows it: the start of the work.
+**"Next" is not in the journal.** Putting an issue there is a decision that no act follows by itself, and its order changes often. It is in a file of its own ([ADR 0004](./0004-github-through-gh.md#what-comes-next)), and the yes, with the fingerprint of the text, enters the journal with the first act that follows it: the start of the work.
 
 ### A new issue
 

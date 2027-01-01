@@ -4,7 +4,7 @@ export const nextItalian: NextWords = {
   title: 'Prossime',
   triage: 'Da valutare',
   nothingStarts:
-    "Per ora qui c'è solo il tuo ordine. Non parte niente: la Preparazione non c'è ancora.",
+    "Le brevi partono con il loro bottone, una alla volta. Le complete aspettano: la Preparazione non c'è ancora.",
   shared: (all) =>
     `L'ordine è uno solo per tutti i repository. Per vederlo e cambiarlo intero, scegli «${all}».`,
   forgets: (many) =>
@@ -30,7 +30,8 @@ export const nextItalian: NextWords = {
   size: { full: 'Completa', short: 'Breve' },
   sizeText: {
     full: 'Prima Claude scrive cosa fare e come, e tu lo approvi. Poi il lavoro.',
-    short: 'Per una correzione piccola: salta la Preparazione.',
+    short:
+      'Per una correzione piccola: salta la Preparazione, e la fai partire con il suo bottone.',
   },
   changed: 'Testo cambiato',
   changedText: 'Era in «Prossime», poi il suo testo è cambiato su GitHub. Rileggila.',

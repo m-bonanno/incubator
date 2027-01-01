@@ -1,11 +1,10 @@
-# Only the door goes out, and everyone else reaches only the door.
+# Only the door goes out. Everyone else reaches the door, and what is opened in here.
 flush ruleset
 
 table inet closed {
   chain out {
     type filter hook output priority 0; policy drop;
-    oif lo tcp dport 3128 accept
-    oif lo tcp sport 3128 ct state established accept
+    oif lo accept
     meta skuid "door" accept
   }
 

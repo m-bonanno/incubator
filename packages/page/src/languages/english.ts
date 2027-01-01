@@ -15,6 +15,7 @@ import type { StationName } from '../stations.ts';
 import { formatsOf, upperFirst } from './formats.ts';
 import { ideaEnglish } from './idea-english.ts';
 import { nextEnglish } from './next-english.ts';
+import { runEnglish } from './run-english.ts';
 import { trialEnglish } from './trial-english.ts';
 
 type Each<T extends string> = Readonly<Record<T, string>>;
@@ -91,7 +92,7 @@ export const english = {
   empty: {
     issues: 'No open issues',
     preparation: 'This part is not there yet.',
-    work: 'This part is not there yet.',
+    work: 'Nothing here',
     checks: 'No open PRs',
     'your ok': 'No PR waits for you',
     merged: 'This part is not there yet. You find the merged PRs on GitHub.',
@@ -224,7 +225,7 @@ export const english = {
     'no journal':
       'The journal cannot be used: to be safe, nothing starts. The first page says why.',
     'not ready': 'Claude is not ready on this computer yet.',
-    'moved on': 'This idea has moved on meanwhile: here it is as it is now.',
+    'moved on': 'It has moved on meanwhile: here it is as it is now.',
     private: 'There is private data in the issues: decide about it first.',
     'not saved': 'It could not be written to the disk, and nothing has changed. Try again.',
     'not open': 'This issue is no longer open on GitHub: it was closed, deleted or moved.',
@@ -235,7 +236,16 @@ export const english = {
     'no environment': 'The closed environment is not ready: make it first, on this page.',
     'already trying':
       'The checks of a repository are already running: wait for them to end, or stop them.',
-    'no checks': 'Nobody has confirmed yet which checks run here.',
+    'no checks':
+      'Nobody has confirmed yet which checks of this repository run here. Without them I could not see that the work is good.',
+    'no test':
+      'None of the confirmed checks is called “test”. Without one I could not see that the work is good.',
+    full: 'Only short issues start for now. A full one waits for Preparation, which is not there yet.',
+    'at work':
+      'Claude does one issue at a time, and is at another now. Wait for it, or pause it in Work.',
+    'has work': 'There is work already for this issue: say whether to go on from there.',
+    'text changed':
+      'Its text has changed on GitHub since you read it, so nothing started. It is in “To triage” again: read it, and put it back.',
     'other checks':
       'The checks of the repository have to be read again. Go back and come here again.',
     broken: 'The engine did not answer as it should. Try again.',
@@ -403,7 +413,7 @@ export const english = {
     } satisfies Each<NotYet>,
     next: 'What happens next',
     nextText:
-      'You see its issues and PRs, and you can turn an idea into issues. For now no work starts and nothing is merged from here.',
+      'You see its issues and PRs, and you can turn an idea into issues. Claude can do a short one on this computer. For now nothing of it goes to GitHub, and nothing is merged from here.',
     leave: 'If you leave now',
     leaveAdded: 'The profile you confirmed stays.',
     leaveNew: 'Nothing is added. Nothing changes on GitHub.',
@@ -456,6 +466,7 @@ export const english = {
 
   idea: ideaEnglish,
   next: nextEnglish,
+  run: runEnglish,
   trial: trialEnglish,
 
   /** The page shown in place of the others when there is no engine. */

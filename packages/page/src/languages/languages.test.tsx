@@ -1,4 +1,11 @@
-import { LANGUAGES, type IdeaNow, type IdeaTrouble, type State } from '@monster-oven/core';
+import {
+  LANGUAGES,
+  type IdeaNow,
+  type IdeaTrouble,
+  type RunNow,
+  type RunState,
+  type State,
+} from '@monster-oven/core';
 import type { ComponentProps, ReactElement } from 'react';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { ChooseRepository } from '../choose-repository.tsx';
@@ -15,12 +22,15 @@ import {
   pull,
 } from '../fixtures/open.ts';
 import { allCreated, ideaIn, proposal, question } from '../fixtures/idea.ts';
+import { runIn } from '../fixtures/run.ts';
 import { shown } from '../fixtures/shown.tsx';
 import { IdeaList } from '../idea-list.tsx';
 import { IdeaPage } from '../idea-page.tsx';
 import { IssuePage } from '../issue-page.tsx';
 import { NewIdea } from '../new-idea.tsx';
 import { ProfileForm } from '../profile-form.tsx';
+import { RunPage } from '../run-page.tsx';
+import { StartPage } from '../start-page.tsx';
 import { Stopped } from '../stopped.tsx';
 import { TrialNotice } from '../trial-notice.tsx';
 import { TrialPage, type TrialPageProps } from '../trial-page.tsx';
@@ -155,7 +165,8 @@ const factory = (told: Partial<State> | undefined, wide: boolean) => (
     onJournal={NOTHING}
     onNewIdea={NOTHING}
     onIdea={NOTHING}
-    issues={{ onRead: NOTHING, onMove: NOTHING, onTriage: NOTHING }}
+    onRun={NOTHING}
+    issues={{ onRead: NOTHING, onStart: NOTHING, onMove: NOTHING, onTriage: NOTHING }}
   />
 );
 const now = looked();
@@ -185,7 +196,14 @@ describe('every word of a page is of its language', () => {
             },
             wide,
           ),
-          factory({ repositories: some, unreadableNext: 'FILE' }, wide),
+          factory({ repositories: some, unreadableNext: 'FILE', unreadableRun: 'FILE' }, wide),
+          factory(
+            {
+              repositories: some,
+              runs: [runIn({ is: 'at work' }), runIn({ is: 'stopped' }, { ...issue(13, 'TITLE') })],
+            },
+            wide,
+          ),
           factory({ repositories: [] }, wide),
           factory({ repositories: [], unreadable: 'FILE' }, wide),
           factory(undefined, wide),
@@ -348,6 +366,60 @@ describe('every word of a page is of its language', () => {
       page({ trial: { ...trial, is: 'over', trouble: { why: 'too large' } } }),
       page({ cut: { repository: 1, at: AT } }),
       <TrialNotice key="notice" trial={{ ...trial, is: 'running' }} name="NAME" onOpen={NOTHING} />,
+    ];
+    const words = pages.flatMap(strangers).filter((word) => word !== word.toUpperCase());
+    expect(words).toEqual([]);
+  });
+
+  it('before an issue starts, and while Claude does it', () => {
+    const start = (change: Partial<ComponentProps<typeof StartPage>>) => (
+      <StartPage
+        issue={waiting(5, { title: 'TITLE', size: 'short' })}
+        {...{ name: 'NAME', checks: ['NAME'], isNext: true, whyNot: undefined }}
+        {...{ there: undefined, closedBy: [] }}
+        {...{ onBegin: NOTHING, onChecks: NOTHING, onEnvironment: NOTHING, onBack: NOTHING }}
+        environment="signed out"
+        {...change}
+      />
+    );
+    const run = (now: RunNow, more?: Partial<RunState>) => (
+      <RunPage
+        run={runIn(now, more)}
+        {...{ name: 'NAME', environment: 'signed out', told: undefined }}
+        {...{ onEnvironment: NOTHING, onAct: NOTHING, onLines: NOTHING, onBack: NOTHING }}
+      />
+    );
+    const is = 'running' as const;
+    const steps = [
+      ...(['copy', 'packages', 'test', 'fails', 'change'] as const).map((what) => ({ what, is })),
+      ...(['before', 'after'] as const).map((what) => ({ what, name: 'NAME', is })),
+    ] as const;
+    const files = [
+      { path: 'FILE', is: 'changed', added: 1, removed: 1 },
+      { path: 'FILE2', is: 'new', odd: true },
+    ] as const;
+    const held = { is: 'held' } as const;
+    const gaveUp = { why: 'blocked', words: 'TEXT' } as const;
+    const pages = [
+      start({}),
+      start({ isNext: false }),
+      start({ whyNot: 'no checks' }),
+      start({ whyNot: 'not ready' }),
+      start({ there: runIn({ is: 'stopped' }) }),
+      ...(['text', 'base', 'checks', 'trouble'] as const).map((cannot) =>
+        start({ there: runIn({ is: 'stopped', cannot }, { files }) }),
+      ),
+      run({ is: 'at work' }, { steps, files, again: true }),
+      run({ is: 'at work' }),
+      run({ is: 'waiting' }),
+      run({ is: 'pausing' }),
+      run({ is: 'stopping' }),
+      run({ is: 'stopped' }, { files }),
+      run({ is: 'ready' }, { files }),
+      run({ ...held, trouble: { why: 'signed out' } }),
+      run({ ...held, trouble: { why: 'gave up', gaveUp } }),
+      run({ ...held, trouble: { why: 'protected', files: ['FILE'] } }),
+      run({ ...held, trouble: { why: 'failed twice', of: 'test passes' } }),
     ];
     const words = pages.flatMap(strangers).filter((word) => word !== word.toUpperCase());
     expect(words).toEqual([]);

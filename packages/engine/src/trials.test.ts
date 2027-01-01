@@ -30,6 +30,7 @@ let own: readonly string[] | undefined;
 let change: object;
 let confirmChecks: ReturnType<typeof vi.fn<Repositories['confirmChecks']>>;
 let trials: Trials;
+let atWork: boolean;
 let kept: KeptTrial;
 let write: ReturnType<typeof vi.fn<WholeFile<KeptTrial>['write']>>;
 
@@ -62,6 +63,7 @@ beforeEach(() => {
   environment = 'ready';
   own = ['lint', 'test'];
   change = {};
+  atWork = false;
   let state: ReturnType<Journal['state']> = 'usable';
   journal = {
     state: () => state,
@@ -87,6 +89,7 @@ beforeEach(() => {
     journal,
     box: box.trials,
     againMs: 20,
+    isAtWork: () => atWork,
     endMs: 200,
     file: { read: () => Promise.resolve({ readable: true, content: kept }), write },
     sessions: { environment: () => environment },
@@ -136,6 +139,12 @@ describe('the checks of a repository', () => {
 });
 
 describe('a trial', () => {
+  it('waits for the issue that is being done', async () => {
+    atWork = true;
+    await expect(trials.begin({ id: 7 })).rejects.toMatchObject({ kind: 'at work' });
+    expect(trial()).toBeUndefined();
+  });
+
   it('goes step by step, on one commit, and is all taken away', async () => {
     await trials.begin({ id: 7 });
     expect(trial()?.is).toBe('running');

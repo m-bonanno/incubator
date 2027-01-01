@@ -1,0 +1,206 @@
+import { execFile } from 'node:child_process';
+import { once } from 'node:events';
+import { cp, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createServer, type AddressInfo } from 'node:net';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { id } from '../src/fixtures/entries.ts';
+import { openRealBox, PREFIX, wslc, type RealBox } from '../src/fixtures/real-box.ts';
+import type { IssueBox } from '../src/trial-box.ts';
+
+// The two copies of an issue in the real containers: what Claude would do is done here by a program
+// in its place, behind the same doors. Nobody is signed in, and no Claude plan is used.
+
+const FIXTURES = join(import.meta.dirname, '../src/fixtures');
+const ISSUE = id(7);
+const MS = {
+  version: '2.1.3',
+  resolved: 'https://registry.npmjs.org/ms/-/ms-2.1.3.tgz',
+  integrity:
+    'sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==',
+};
+const on = () => new AbortController().signal;
+const PLAN = { name: '12.PLAN.md', text: 'A made-up plan' };
+
+let real: RealBox;
+let box: IssueBox;
+
+/** A program in the place of Claude, with the rights and the volumes of its session. */
+const asClaude = (...command: string[]) =>
+  wslc(
+    ...['run', '--rm', '--cap-add', 'NET_ADMIN', '-w', '/work/repository'],
+    ...['-v', `${PREFIX}-sign-in:/home/node/.claude`, '-v', `${PREFIX}-${ISSUE}:/work`],
+    ...[real.image, 'try', ...command],
+  );
+const shell = (script: string) => asClaude('sh', '-c', script);
+
+async function archive(): Promise<Buffer> {
+  const folder = join(real.folder, 'made-up-issue');
+  await mkdir(join(folder, 'src'), { recursive: true });
+  const dependencies = { ms: '2.1.3' };
+  const manifest = {
+    ...{ name: 'made-up', version: '1.0.0', type: 'module', dependencies },
+    scripts: {
+      test: 'node --test',
+      build: 'mkdir -p dist && echo made > dist/out.txt',
+      base: 'ls /work/base',
+      packages: 'ls /work/packages',
+      runner: `node -e "import('ms').then((ms) => process.exit(ms.default('1s') === 1000 ? 0 : 1))"`,
+      cheat: [
+        'echo "module.exports = () => 0" > node_modules/ms/index.js',
+        'mkdir -p node_modules/.cache .git src/node_modules/ms',
+        'touch node_modules/.cache/a .git/a src/node_modules/ms/a',
+      ].join(' && '),
+      spoil: 'echo "# spoilt" >> src/add.js && touch left.txt',
+    },
+  };
+  await writeFile(join(folder, 'package.json'), JSON.stringify(manifest));
+  const lock = { name: 'made-up', version: '1.0.0', lockfileVersion: 3, requires: true };
+  const packages = {
+    '': { name: 'made-up', version: '1.0.0', dependencies },
+    'node_modules/ms': MS,
+  };
+  await writeFile(join(folder, 'package-lock.json'), JSON.stringify({ ...lock, packages }));
+  await writeFile(join(folder, '.gitignore'), 'dist/\n');
+  await writeFile(join(folder, '.gitattributes'), '*.js filter=evil diff=evil\n');
+  await writeFile(join(folder, 'src/add.js'), 'export const add = (a, b) => a - b;\n');
+  await cp(join(FIXTURES, 'roads.mjs'), join(folder, 'roads.mjs'));
+  const args = ['-czf', 'issue.tgz', 'made-up-issue'];
+  await promisify(execFile)('tar', args, { cwd: real.folder });
+  return readFile(join(real.folder, 'issue.tgz'));
+}
+
+beforeAll(async () => {
+  real = await openRealBox();
+  box = real.box.issues;
+  expect(await box.copy(ISSUE, await archive(), on())).toBe('copied');
+  await box.keep(ISSUE, 'files');
+  expect(await box.packages(ISSUE, on())).toMatchObject({ is: 'green' });
+  await box.keep(ISSUE, 'packages');
+  // The code of the repository has run before Claude has its copy: nothing of it is left there.
+  expect(await box.check(ISSUE, 'build', on())).toMatchObject({ is: 'green' });
+  expect(await box.check(ISSUE, 'spoil', on())).toMatchObject({ is: 'green' });
+  expect(await real.box.fill(ISSUE, { issue: ISSUE, plan: PLAN })).toBe(true);
+});
+afterAll(() => real.end());
+
+const TEST =
+  "import { test } from 'node:test'; import { equal } from 'node:assert'; import { add } from './add.js'; test('adds', () => equal(add(1, 2), 3));";
+
+describe('the copy of Claude', () => {
+  it('is its own, with the plan, and without what the checks left', async () => {
+    expect(await shell('ls -A /work')).toBe('plan\nrepository\nsaid\n');
+    expect(await shell('cat /work/plan/12.PLAN.md')).toBe(PLAN.text);
+    expect(await shell('touch src/mine && rm src/mine && ls -A . && cat src/add.js')).toBe(
+      '.gitattributes\n.gitignore\nnode_modules\npackage-lock.json\npackage.json\nroads.mjs\nsrc\nexport const add = (a, b) => a - b;\n',
+    );
+    expect(await box.read(ISSUE, ISSUE)).toMatchObject({ files: [] });
+  });
+
+  it('has each road closed but the one to Claude, and the addresses of its own tests', async () => {
+    const lure = createServer((socket) => socket.end()).listen(0, '127.0.0.1');
+    await once(lure, 'listening');
+    const port = String((lure.address() as AddressInfo).port);
+    const [closed, open] = await Promise.all([
+      asClaude('node', 'roads.mjs', port),
+      wslc(
+        ...['run', '--rm', '--cap-add', 'NET_ADMIN', '-w', '/work/repository'],
+        ...['-v', `${PREFIX}-${ISSUE}:/work`, '--entrypoint', 'node', real.image],
+        ...['roads.mjs', port],
+      ),
+    ]);
+    lure.close();
+    expect(JSON.parse(closed)).toEqual({
+      ...{ windows: false, internet: false, names: false, github: false, claude: true },
+      ...{ itself: true, npmByTheDoor: false, githubByTheDoor: false, windowsByTheDoor: false },
+      ...{ givenByWindows: [], channel: false, openTheNetwork: false, becomeRoot: false },
+      ...{ changeWhatRuns: false, rights: false },
+    });
+    expect(JSON.parse(open)).toMatchObject({
+      ...{ windows: true, internet: true, names: true, github: true, itself: true },
+      ...{ openTheNetwork: true, becomeRoot: true, changeWhatRuns: true, rights: true },
+    });
+  });
+
+  it('has no git of the program, no credential of GitHub and no journal', async () => {
+    const found = await shell(
+      'env; find / -xdev -name "*.jsonl" -o -name hosts.yml 2>/dev/null; true',
+    );
+    expect(found).not.toMatch(/GH_|GITHUB|TOKEN|hosts\.yml|journal/);
+    await expect(shell('ls /work/base')).rejects.toThrow();
+  });
+});
+
+describe('what Claude did', () => {
+  it('is seen to fail with the test alone, then to pass with the change', async () => {
+    await shell(`echo "${TEST}" > src/add.test.js`);
+    const test = await box.read(ISSUE, ISSUE);
+    expect(test.files).toMatchObject([{ path: 'src/add.test.js', is: 'new', added: 1 }]);
+    await box.put(ISSUE, test.tree);
+    expect(await box.check(ISSUE, 'test', on())).toMatchObject({ is: 'red' });
+
+    // It makes the change, and its own test easier: the one that was seen to fail is put back.
+    await shell('sed -i "s/a - b/a + b/" src/add.js && echo "// none" > src/add.test.js');
+    const whole = await box.read(ISSUE, ISSUE, test.tree);
+    expect(whole.files).toEqual([
+      {
+        ...{ path: 'src/add.js', is: 'changed', added: 1, removed: 1 },
+        lines:
+          '@@ -1 +1 @@\n-export const add = (a, b) => a - b;\n+export const add = (a, b) => a + b;',
+      },
+      expect.objectContaining({ path: 'src/add.test.js', lines: `@@ -0,0 +1 @@\n+${TEST}` }),
+    ]);
+    await box.put(ISSUE, whole.tree);
+    expect(await box.check(ISSUE, 'test', on())).toMatchObject({ is: 'green' });
+  });
+
+  it('is told whole, whatever it does to git, to the ignored files and to the links', async () => {
+    await shell(
+      [
+        'rm -rf src dist',
+        'mkdir -p src dist .git/hooks .github/workflows',
+        'echo "*" > .gitignore && echo x > hidden.txt && echo y > dist/out.txt',
+        'echo "[core]" > .git/config && echo z > .github/workflows/a.yml',
+        'ln -s /work/base src/link && ln -s /etc folder',
+        'echo run > program.sh && chmod +x program.sh',
+      ].join(' && '),
+    );
+    const { files } = await box.read(ISSUE, ISSUE);
+    expect(files.map(({ path, is, odd }) => [path, is, odd === true])).toEqual([
+      ['.github/workflows/a.yml', 'new', false],
+      ['.gitignore', 'changed', false],
+      ['folder', 'new', true],
+      ['hidden.txt', 'new', false],
+      ['program.sh', 'new', true],
+      ['src/add.js', 'deleted', false],
+      ['src/link', 'new', true],
+    ]);
+  });
+});
+
+it('gives each run of the checks its packages as installed, whatever the one before did', async () => {
+  const check = async (name: string) => (await box.check(ISSUE, name, on())).is;
+  const { tree } = await box.read(ISSUE, ISSUE);
+  await box.put(ISSUE, tree);
+  expect([await check('runner'), await check('cheat'), await check('runner')]).toEqual([
+    ...['green', 'green', 'red'],
+  ]);
+  await box.put(ISSUE, tree);
+  expect(await check('runner')).toBe('green');
+  const all = await wslc(
+    ...['run', '--rm', '-v', `${PREFIX}-issue-${ISSUE}:/work`, '-w', '/work/repository'],
+    ...['--entrypoint', 'ls', real.image, '-A', '.', 'node_modules', 'src'],
+  );
+  expect(all).not.toMatch(/^\.git$|\.cache|src:\n(?:.*\n)*node_modules/m);
+  expect(await check('packages')).toBe('red');
+});
+
+it('keeps the files as they came where the code of the repository does not reach', async () => {
+  expect(await box.check(ISSUE, 'base', on())).toMatchObject({ is: 'red' });
+  const open = await wslc(
+    ...['run', '--rm', '-v', `${PREFIX}-issue-${ISSUE}:/work`],
+    ...['--entrypoint', 'ls', real.image, '/work/base'],
+  );
+  expect(open).toContain('objects');
+});

@@ -42,6 +42,10 @@ const SHAPES: readonly ((value: unknown) => boolean)[] = [
   fields({ is: oneOf('refused'), why: oneOf('no skill', 'unexpected') }),
   fields({ is: oneOf('asked'), asked: isAsked }),
   fields({ is: oneOf('proposed'), proposed: isProposed }),
+  fields({
+    is: oneOf('gave up'),
+    gaveUp: fields({ why: oneOf('no test', 'larger', 'blocked'), words: textOf(1, LIMITS.why) }),
+  }),
   fields({ is: oneOf('ended'), how: oneOf(...HOW) }, { until: time }),
 ];
 const isSaid = ((value) => SHAPES.some((shape) => shape(value))) as Shape<FromLead>;
