@@ -3,7 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { afterEach, expect, it } from 'vitest';
-import { cleanUp, newFolder, runCommand } from './open-app.ts';
+import { cleanUp, NARROW, newFolder, runCommand } from './open-app.ts';
 
 const DRIVE = join(import.meta.dirname, 'drive');
 const env: Record<string, string> = {
@@ -22,6 +22,19 @@ async function act(...words: string[]): Promise<string> {
   return stdout;
 }
 
+/** As a PNG says it, after its width. */
+const heightOf = async (picture: string) => (await readFile(picture.trim())).readUInt32BE(20);
+
+async function begin(engine: string): Promise<string> {
+  const temporary = await newFolder();
+  Object.assign(env, { TMPDIR: temporary, TEMP: temporary, TEST_ENGINE: engine });
+  await expect(act('look')).rejects.toThrow('npm run drive');
+  const drive = runCommand(process.execPath, [join(DRIVE, 'drive.ts')], { env });
+  expect(await drive.exit, drive.log()).toBe(0);
+  expect(drive.log()).toContain('Ready');
+  return temporary;
+}
+
 afterEach(async () => {
   // It is no child of the test, which cannot end it in another way.
   await act('end').catch(() => undefined);
@@ -29,13 +42,8 @@ afterEach(async () => {
 });
 
 it('keeps one app open, does one act at a time, and leaves nothing behind', async () => {
-  const temporary = await newFolder();
-  Object.assign(env, { TMPDIR: temporary, TEMP: temporary });
-  await expect(act('look')).rejects.toThrow('npm run drive');
-
-  const drive = runCommand(process.execPath, [join(DRIVE, 'drive.ts')], { env });
-  expect(await drive.exit, drive.log()).toBe(0);
-  expect(drive.log()).toContain('Ready');
+  // Ready is when a person sees the page, not when its window opens.
+  const temporary = await begin('late-engine.ts');
   expect(await act('look')).toContain('heading "Add your first repository"');
 
   await act('press', 'button', 'Add a repository');
@@ -71,12 +79,19 @@ it('keeps one app open, does one act at a time, and leaves nothing behind', asyn
   await act('kill');
   await expect(act('look')).rejects.toThrow('open');
   await act('open');
-  await act('wait', 'seed-swap');
+  expect(await act('look')).toContain('heading "seed-swap"');
   await act('github', 'away');
   await act('size', 'narrow');
+  expect(await heightOf(await act('picture'))).toBe(NARROW.height);
+  expect(await heightOf(await act('picture', 'whole'))).toBeGreaterThan(NARROW.height);
 
   await act('end');
   await expect(act('look')).rejects.toThrow('npm run drive');
   await expect(readFile(picture)).rejects.toThrow('ENOENT');
   expect((await readdir(temporary)).filter((one) => one.startsWith('monster-oven'))).toEqual([]);
+}, 120_000);
+
+it('is ready also when its engine does not start, on the page that says so', async () => {
+  await begin('failing-engine.ts');
+  expect(await act('look')).toContain('heading "The engine did not start"');
 }, 120_000);
