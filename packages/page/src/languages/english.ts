@@ -246,6 +246,7 @@ export const english = {
     'has work': 'There is work already for this issue: say whether to go on from there.',
     'text changed':
       'Its text has changed on GitHub since you read it, so nothing started. It is in “To triage” again: read it, and put it back.',
+    merging: 'Another pull request is being merged: one at a time. Wait for it to end.',
     'other checks':
       'The checks of the repository have to be read again. Go back and come here again.',
     broken: 'The engine did not answer as it should. Try again.',

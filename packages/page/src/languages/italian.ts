@@ -221,6 +221,7 @@ export const italian: Words = {
     'has work': "Per questa issue c'è già un lavoro: di' se riprendere da dov'era.",
     'text changed':
       "Il suo testo è cambiato su GitHub da quando l'hai letta, quindi non è partito niente. È di nuovo in «Da valutare»: leggila, e rimettila.",
+    merging: 'Sto già unendo un’altra pull request: una alla volta. Aspetta che finisca.',
     'other checks':
       'I controlli del repository vanno riletti. Torna indietro e riapri questa pagina.',
     broken: 'Il motore non ha risposto come doveva. Riprova.',

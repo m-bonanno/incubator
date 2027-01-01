@@ -19,6 +19,7 @@ export const NOTHING: State = {
   journal: 'usable',
   ideas: [],
   runs: [],
+  merges: [],
   environment: 'ready',
   next: [],
   changedIssues: [],

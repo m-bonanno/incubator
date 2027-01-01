@@ -3,6 +3,7 @@ import type { PullState } from './checks.ts';
 import type { Failure } from './failure.ts';
 import type { IdeaState, NewIdea } from './idea.ts';
 import type { JournalState } from './journal.ts';
+import type { MergeState } from './merging.ts';
 import type { IssueRef, NextIssue, OpenIssue } from './next.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
 import type { RunState, WhyNotStart } from './run.ts';
@@ -85,6 +86,8 @@ export interface State {
   readonly runs: readonly RunState[];
   /** The path of their file, when it cannot be read. */
   readonly unreadableRun?: string;
+  /** What the person asked to merge, until the list of GitHub says the same. */
+  readonly merges: readonly MergeState[];
 }
 
 /** What GitHub says of a repository now, to be confirmed as it was seen. */
@@ -133,6 +136,9 @@ export type Refused =
   | 'unreadable next'
   /** No container can be started on this computer now. */
   | 'no environment'
+
+  /** Another pull request is being merged. */
+  | 'merging'
 
   /** The scripts of the repository are not those that the page showed. */
   | 'other checks';

@@ -29,6 +29,8 @@ export interface Reading {
   start(): void;
   /** After a change of the list: what was never read is read now. */
   wake(): void;
+  /** One that changed by our hand: it does not wait for its turn. */
+  readSoon(id: number): void;
   of(id: number): Known;
   /** Why none can be read. */
   failure(): Failure | undefined;
@@ -215,6 +217,10 @@ export function createReading<T extends Ids>(
       void round();
     },
     wake,
+    readSoon(id) {
+      triedAt.delete(id);
+      wake();
+    },
     of: (id) => ({
       ...known.get(id),
       ...(rulesNotRead.has(id) || now() < rulesRestUntil ? { rulesNotRead: true } : {}),

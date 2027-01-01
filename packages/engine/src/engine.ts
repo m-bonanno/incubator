@@ -7,12 +7,24 @@ import { GhFailure, type Gh } from './gh.ts';
 import { hasEngineHost, isAllowed } from './guard.ts';
 import { createIdeas, isWords, type Ideas } from './ideas.ts';
 import { openIdeasFolder } from './ideas-file.ts';
+import { createMerges, type Merges } from './merging.ts';
 import { createNext, type Next } from './next.ts';
 import { openNextFile } from './next-file.ts';
 import { readPage } from './page-files.ts';
 import { openProfilesFile } from './profiles-file.ts';
 import { createRepositories, Refusal, type Confirmed } from './repositories.ts';
-import { fields, flag, id, isChoices, list, oneOf, text, uuid, type Shape } from './shapes.ts';
+import {
+  fields,
+  flag,
+  id,
+  isChoices,
+  isSha,
+  list,
+  oneOf,
+  text,
+  uuid,
+  type Shape,
+} from './shapes.ts';
 import { openRunFile } from './run-file.ts';
 import { createRuns, type Runs } from './runs.ts';
 import { openTrialFile } from './trial-file.ts';
@@ -59,6 +71,7 @@ const REFUSED: Readonly<Record<Refused, number>> = {
   'already trying': 409,
   'no checks': 409,
   'other checks': 409,
+  merging: 409,
 };
 const DONE: Reply = { status: 204 };
 /** The state says why. */
@@ -102,6 +115,11 @@ const isMark = fields({
   ...{ seen: uuid, size: oneOf('full', 'short'), after: isAfter },
 }) as OfNext<'mark'>;
 
+const isPull = isIssue as Shape<Parameters<Merges['look']>[0]>;
+const isMerge = fields({ ...issue, commit: isSha, round: flag }) as Shape<
+  Parameters<Merges['merge']>[0]
+>;
+
 /** The body as JSON, or the status that refuses it. */
 async function jsonOf(
   request: IncomingMessage,
@@ -134,7 +152,7 @@ export async function startEngine(options: {
   readonly own: readonly string[];
 }): Promise<Engine> {
   const { gh, own } = options;
-  const { journal, acts, sessions, drafts, trialBox, issueBox } = options.work;
+  const { journal, acts, sessions, drafts, merging, trialBox, issueBox } = options.work;
   const page = await readPage(options.pageDir);
   const next = await createNext({ gh, file: await openNextFile(options.dataDir), journal });
   const repositories = await createRepositories({
@@ -158,6 +176,7 @@ export async function startEngine(options: {
     box: issueBox,
     trial: () => trials.state().trial,
   });
+  const merges = createMerges({ repositories, journal, acts, merging });
   const secret = randomBytes(32).toString('base64url');
   const stopped = Promise.withResolvers<undefined>();
 
@@ -207,6 +226,7 @@ export async function startEngine(options: {
         ...next.state(),
         ...trials.state(),
         ...runs.state(),
+        ...merges.state(),
         journal: journal.state(),
         environment: sessions.environment(),
       };
@@ -254,6 +274,11 @@ export async function startEngine(options: {
     'POST /api/run/changes': checked(isRun, (what) =>
       Promise.resolve({ status: 200, body: runs.changes(what) }),
     ),
+    'POST /api/pull/look': checked(isPull, async (what) => ({
+      status: 200,
+      body: await merges.look(what),
+    })),
+    'POST /api/pull/merge': then(isMerge, merges.merge),
     'POST /api/environment/look': toEnvironment(sessions.look),
     'POST /api/environment/prepare': toEnvironment(sessions.prepare),
     'POST /api/environment/sign-in': toEnvironment(sessions.signIn),

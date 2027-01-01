@@ -90,7 +90,7 @@ const listed = {
 
 const NOTHING = {
   ...{ repositories: [], journal: 'usable', ideas: [], environment: 'not known' },
-  ...{ next: [], changedIssues: [], runs: [] },
+  ...{ next: [], changedIssues: [], runs: [], merges: [] },
 };
 
 type JournalOptions = Partial<Parameters<typeof createJournal>[0]>;
@@ -285,7 +285,7 @@ describe('a repository, asked rightly', () => {
       expect(await state()).toEqual({
         repositories: [{ id: 7, name: 'acme/made-up-7', profile, open }],
         ...{ journal: 'usable', ideas: [], environment: 'not known' },
-        ...{ next: [], changedIssues: [], runs: [] },
+        ...{ next: [], changedIssues: [], runs: [], merges: [] },
       });
     });
 
@@ -681,5 +681,41 @@ describe('an idea and its closed environment', () => {
     const answer = { idea, at: question, text: 'Made u', chosen: '1' };
     expect(await send(engine, 'idea/keep', answer)).toBe(204);
     expect(await send(engine, 'idea/keep', { ...answer, chosen: 1 })).toBe(400);
+  });
+});
+
+describe('a merge', () => {
+  const body = { repository: 7, number: 12, commit: 'a'.repeat(40), round: false };
+  const press = (engine: Engine, headers: Record<string, string>, what: object = body) =>
+    ask(engine, 'POST', '/api/pull/merge', headers, JSON.stringify(what));
+
+  it('is only for who has the secret: no session and no container has it', async () => {
+    const engine = await start();
+    for (const path of ['/api/pull/merge', '/api/pull/look']) {
+      for (const headers of [{}, { authorization: 'Bearer made-up' }]) {
+        const answer = await ask(engine, 'POST', path, headers, JSON.stringify(body));
+        expect(answer.status).toBe(403);
+      }
+    }
+    const host = { ...withSecret(engine), host: 'host.docker.internal' };
+    expect((await press(engine, host)).status).toBe(403);
+  });
+
+  it('is of a commit by its whole name, and says whether it goes round an approval', async () => {
+    const engine = await start();
+    const { commit, round, ...others } = body;
+    const wrong = [
+      ...[others, { ...others, commit }, { ...others, round }],
+      ...[
+        { ...body, commit: 'aaaaaaa' },
+        { ...body, number: 0 },
+        { ...body, force: true },
+      ],
+    ];
+    for (const what of wrong) {
+      expect((await press(engine, withSecret(engine), what)).status).toBe(400);
+    }
+    const answer = await press(engine, withSecret(engine));
+    expect([answer.status, answer.body]).toEqual([404, '{"refused":"not listed"}']);
   });
 });

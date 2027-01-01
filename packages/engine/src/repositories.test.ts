@@ -10,9 +10,11 @@ import {
   checksRule,
   mineOf,
   NOT_FOUND,
+  pullReply,
   pullRequestRule,
   repository,
   type MadeUp,
+  type MadeUpPull,
   type Replies,
 } from './fixtures/made-up-github.ts';
 import { noWatch } from './fixtures/no-watch.ts';
@@ -763,5 +765,68 @@ describe('a profile that changes on GitHub', () => {
     expect(changes).toEqual([CHECKS]);
     expect(first(repositories).changes).toEqual([CHECKS]);
     expect(log.mock.calls.flat().join(' ')).not.toContain('made-up-shop');
+  });
+});
+
+describe('one pull request, asked for now', () => {
+  const commit = 'b'.repeat(40);
+  const checks = [answered('Build'), answered('Lint')];
+  const says = (pull: Partial<MadeUpPull>, shop: MadeUp = SHOP) => {
+    const one = { title: 'made up', commit, checks, ...pull };
+    gh.says({ ...github(shop, TOOLS, OLD), ...pullReply(shop, 12, one) });
+  };
+  const ruled = (bypass: string): MadeUp => {
+    const rules = [checksRule(['Build']), pullRequestRule({ required_approving_review_count: 0 })];
+    return { ...SHOP, branches: { main: { ...SHOP.branches?.main, rules, bypass } } };
+  };
+
+  it('has its last commit, and waits for the person when it is green', async () => {
+    const repositories = await withShop();
+    says({});
+    const { press, pull, profile } = await repositories.pullNow(7, 12);
+    expect(press).toEqual({ is: 'open', commit, waits: 'your ok', isToConfirm: false });
+    expect(pull).toMatchObject({ commit, state: { is: 'green' }, headline: 'made up (#12)' });
+    expect(profile.choices.way).toBe('squash');
+  });
+
+  it('counts the checks of GitHub and those of the profile', async () => {
+    const repositories = await withShop();
+    for (const red of ['Build', 'Lint']) {
+      const now = checks.map((one) => (one.name === red ? answered(red, 'FAILURE') : one));
+      says({ checks: now });
+      expect((await repositories.pullNow(7, 12)).press.waits).toBe('its state');
+    }
+    says({ checks: checks.slice(1) });
+    expect((await repositories.pullNow(7, 12)).press.waits).toBe('its state');
+  });
+
+  it('has the rules as they are now: one that is new has to be confirmed first', async () => {
+    const repositories = await withShop();
+    const main = { ...SHOP.branches?.main, rules: [checksRule(['Build', 'Added'])] };
+    says({}, { ...SHOP, branches: { main } });
+    expect((await repositories.pullNow(7, 12)).press).toMatchObject({
+      ...{ isToConfirm: true, waits: 'its state' },
+    });
+  });
+
+  it('goes round an approval only when GitHub says that the person may', async () => {
+    gh.says(github(ruled('never'), TOOLS, OLD));
+    const repositories = await withShop();
+    const own = { mine: true, review: 'REVIEW_REQUIRED', mergeState: 'BLOCKED' } as const;
+    for (const [bypass, waits] of [
+      ['never', 'another approval'],
+      ['pull_requests_only', 'your ok, with no approval'],
+    ] as const) {
+      says(own, ruled(bypass));
+      expect((await repositories.pullNow(7, 12)).press.waits).toBe(waits);
+    }
+    // And a red check is never gone round.
+    says({ ...own, checks: [answered('Build', 'FAILURE')] }, ruled('pull_requests_only'));
+    expect((await repositories.pullNow(7, 12)).press.waits).toBe('its state');
+  });
+
+  it('is refused for a repository that was not added', async () => {
+    const repositories = await open();
+    await expect(repositories.pullNow(7, 12)).rejects.toMatchObject({ kind: 'not listed' });
   });
 });

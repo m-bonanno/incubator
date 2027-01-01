@@ -1,5 +1,8 @@
 import type { Failure } from './failure.ts';
 import type { IssueRef } from './next.ts';
+import type { Way } from './profile.ts';
+import type { ComesOut } from './release.ts';
+import type { OpenPull } from './state.ts';
 import type { WaitsFor } from './waits.ts';
 
 /** What the person said yes to. */
@@ -42,6 +45,17 @@ export function whyNotMerge(now: ToPress, { commit, round }: Press): WhyNotMerge
   if (now.isToConfirm) return 'to confirm';
   if (!isYes(now.waits)) return now.waits;
   return goesRound(now) && !round ? 'not told' : undefined;
+}
+
+/** What the person sees before they say yes, asked of GitHub at that moment. */
+export interface PullLook {
+  readonly pull: OpenPull & { readonly commit: string };
+  readonly way?: Way;
+  /** It goes round an approval that is missing. */
+  readonly round: boolean;
+  readonly comesOut: ComesOut;
+  /** Not there when it can be merged. */
+  readonly whyNot?: WhyNotMerge;
 }
 
 export type MergeTrouble =
