@@ -1,5 +1,5 @@
 import type { PullState } from './checks.ts';
-import type { Facts } from './profile.ts';
+import type { Facts, Unhandled } from './profile.ts';
 
 /** What GitHub tells of a pull request, beside its checks, that can stop its merge. */
 export interface ToMerge {
@@ -22,16 +22,32 @@ export type WaitsFor =
   | 'a change'
   | 'another approval'
   | 'an update'
+  /** With an approval missing: going round it would go round them too. */
+  | 'other rules'
   | 'GitHub'
   | 'an answer of GitHub'
   | 'who can write';
 
 export const isForYou = (waits: WaitsFor): boolean => FOR_YOU.some((one) => one === waits);
 
+/** Those of GitHub that no merge can break. */
+const OF_NO_MERGE: ReadonlySet<string> = new Set(['non_fast_forward', 'deletion', 'creation']);
+const OF_APPROVALS: ReadonlySet<string | undefined> = new Set([
+  ...['dismiss_stale_reviews_on_push', 'require_code_owner_review', 'require_last_push_approval'],
+  ...['required_reviewers', 'dismissal_restriction'],
+  'require_extra_approval_for_unattributed_changes',
+]);
+
+/** One that is not known is about more: GitHub goes round all of them together. */
+function isOfMore({ source, rule, setting }: Unhandled): boolean {
+  if (source === 'classic') return rule !== 'required_pull_request_reviews';
+  return rule === 'pull_request' ? !OF_APPROVALS.has(setting) : !OF_NO_MERGE.has(rule);
+}
+
 /** What an open pull request waits for before it can be merged: the first thing that is missing. */
 export function waitsFor(
   { draft, conflict, state, merge, review }: ToMerge,
-  account: Facts['account'],
+  { account, unhandled }: Pick<Facts, 'account' | 'unhandled'>,
   /** Not there when GitHub does not tell it. */
   mayGoRound = account === 'administrator',
 ): WaitsFor {
@@ -43,7 +59,9 @@ export function waitsFor(
   if (account === 'none') return 'who can write';
   if (review === 'yours missing') return 'your approval';
   if (review === 'another missing') {
-    return mayGoRound ? 'your ok, with no approval' : 'another approval';
+    if (!mayGoRound) return 'another approval';
+    const isMore = !unhandled.whole || unhandled.list.some(isOfMore);
+    return isMore ? 'other rules' : 'your ok, with no approval';
   }
   if (merge === 'behind') return 'an update';
   if (merge === 'blocked') return 'GitHub';

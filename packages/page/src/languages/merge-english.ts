@@ -92,10 +92,10 @@ export const mergeEnglish = {
     seeFailed: 'See the release that failed',
     yourYes: 'Your yes is enough',
     yourYesText:
-      'GitHub would like the approval of another person. The PR is yours and you are an administrator: when you press, you go past that rule. The checks are still required.',
+      'GitHub would like the approval of another person. The PR is yours, and your account can go past that rule: it does when you press. The checks are still required.',
     missing: 'The approval of somebody else is missing',
     missingText: (repository: string) =>
-      `A rule of ${repository} on GitHub asks for it. If you work alone it is normal that it is missing: you are an administrator, and if you press you skip it. GitHub can still say no, and then nothing is merged.`,
+      `A rule of ${repository} on GitHub asks for it. If you work alone it is normal that it is missing: your account can go past it, and it does if you press. GitHub can still say no, and then nothing is merged.`,
     noUndo: 'Once merged, it cannot be undone from here.',
     merge: 'Merge',
     mergeWithout: 'Merge without the approval',
@@ -155,6 +155,9 @@ export const mergeEnglish = {
     otherApproval: 'The approval of another person is missing',
     otherApprovalText: (repository: string) =>
       `A rule of ${repository} on GitHub asks for it, and your account cannot go past it.`,
+    otherRules: 'This one is merged on GitHub',
+    otherRulesText: (repository: string) =>
+      `The approval of another person is missing, and ${repository} has other rules that Monster Oven cannot check. Going past the approval would skip them too, so I do not merge it from here.`,
     blocked: 'For now GitHub does not let it be merged',
     blockedText:
       'It does not tell why. Open it on GitHub: what is missing is at the bottom of its page.',
@@ -185,7 +188,8 @@ export const mergeEnglish = {
     waiting: 'Release waiting',
     waitingText: (at: number) => `Merged ${when(at)}. The release has not started yet`,
     late: 'Release not started',
-    lateText: (at: number) => `Merged ${when(at)}, but no release has started from it`,
+    lateText: (at: number) =>
+      `Merged ${when(at)}, but GitHub shows no release that started from it`,
     atWork: 'Release at work',
     startedAt: (at: number) => `Started ${when(at)}`,
     comesOut: {
@@ -246,7 +250,7 @@ export const mergeEnglish = {
     waitingText: 'GitHub starts it by itself, often after it has tried the merge once more.',
     isLate: 'The release has not started',
     lateText:
-      'The change is merged, but GitHub has started no release from it. A check that failed after the merge can be the reason: on GitHub you see it.',
+      'The change is merged, but after an hour GitHub shows no release that started from it. A check that failed after the merge can be the reason: on GitHub you see it.',
     isReplaced: 'A newer release has taken its place',
     replacedText: (pull: number) =>
       `That of PR ${String(pull)} has started, and GitHub has cancelled this one. It is normal. If that one succeeds, it brings this change too.`,

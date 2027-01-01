@@ -296,7 +296,10 @@ describe('the press of the person', () => {
       expect(last()).toEqual({ repository: 7, number: 12, commit: COMMIT, is: 'merged' });
     });
     expect(readSoon).toHaveBeenCalledWith(7);
+    // The list of those that are merged can come later than that of those that are open.
     open = [];
+    expect(last()?.is).toBe('merged');
+    merged = [{ number: 12, release: { is: 'not started' } }];
     expect(merges.state().merges).toEqual([]);
   });
 
@@ -325,6 +328,9 @@ describe('the press of the person', () => {
     await waitFor(() => {
       expect(last()).toMatchObject({ is: 'not merged', trouble: { why: 'other commit' } });
     });
+    // Also when it is not in the list any more: the person can still be on its page.
+    open = [];
+    expect(last()).toMatchObject({ is: 'not merged', trouble: { why: 'other commit' } });
     now = { ...now, commit: COMMIT };
     await merges.merge(pressed);
     expect(last()?.is).toBe('merging');

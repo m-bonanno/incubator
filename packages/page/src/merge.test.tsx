@@ -186,6 +186,7 @@ describe('a pull request, before the yes', () => {
       [{ why: 'a change' }, 'Qualcuno ha chiesto una modifica', orto()],
       [{ why: 'your approval' }, 'Approvala su GitHub', orto()],
       [{ why: 'another approval' }, 'il tuo account non può passarci oltre', orto()],
+      [{ why: 'other rules' }, 'orto ha altre regole che Monster Oven non sa controllare', orto()],
       [{ why: 'GitHub' }, 'GitHub per ora non la lascia unire', orto()],
       [{ why: 'an answer of GitHub' }, 'GitHub non dice ancora se si può unire', orto()],
       [{ why: 'who can write' }, 'Il tuo account non può unirla', orto()],
@@ -351,7 +352,7 @@ describe('the release of one that is merged', () => {
       'not started since long',
       () => release({ is: 'not started' }, { at: AT - 61 * MINUTE }),
       ['Il rilascio non è partito', 'Rilascio Non partito'],
-      'Unita alle 13:31, ma non ne è partito nessun rilascio',
+      'Unita alle 13:31, ma GitHub non mostra nessun rilascio partito da lei',
     ],
     [
       'over, with nothing out',

@@ -382,12 +382,12 @@ The owner's own words, in [issue 92](https://github.com/m-bonanno/monster-oven/i
 
 270. **The button on a card never merges: it opens the page of the PR, and the button in that page does.** The page says what the PR contains, its commit, its checks, what was skipped, and what usually comes out. It takes the place of decision 203.
 271. **The yes goes to GitHub with the commit that was read**, so that GitHub itself refuses any other. Everything is asked again just before, and what is not known is not merged.
-272. **A PR of the person, where only the approval of somebody else is missing, is merged past that rule**, when GitHub says that the account may. The page says so before the press, and the button too. With a required check that is red, missing or not known, GitHub is never asked to go past a rule.
+272. **A PR of the person, where only the approval of somebody else is missing, is merged past that rule**, when GitHub says that the account may. The page says so before the press, and the button too. With a required check that is red, missing or not known, GitHub is never asked to go past a rule. Nor when the PR has to be updated first, nor when the repository has other rules that the program cannot check, as a conversation to be resolved: then it is merged on GitHub, and the page says so.
 273. **Where the account may not go past it, the PR waits for another person**, and has no button.
 274. **One press is one request.** A yes that was cut, because the program was closed or GitHub did not answer, is never repeated by itself: GitHub is asked what became of it, and if nothing was merged the person says yes again.
 275. **One merge at a time, in all the repositories.** Simpler than one for each, and a merge takes seconds.
 276. **A change is out when a tag holds its commit**, not when its own release is green. So one whose release failed is out with the next version that succeeds, and one whose release ended with no version is "merged", and nothing more.
 277. **What comes out is said before only as what usually happens**, and only where the repository uses semantic-release and a version has come out of that branch before. Elsewhere the page says that it is not known.
 278. **The last ten merged PRs of each repository are shown.** The first page tells at its top of a release that is at work or that failed, and for twelve hours of a version that is out, until its page is opened.
-279. **A release that has not started an hour after the merge is said not to have started.** Until then it is waited for.
+279. **A release that has not started an hour after the merge is said not to have started**, or better that GitHub shows none. Until then it is waited for.
 280. **The page does not restart a release that failed.** It has the link to do it on GitHub, and a button that opens "New idea" with the address of what failed.

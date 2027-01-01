@@ -401,7 +401,15 @@ describe('every word of a page is of its language', () => {
     const troubles: readonly MergeTrouble[] = [
       ...([
         ...['other commit', 'its state', 'an update', 'closed', 'merged already', 'to confirm'],
-        ...['not told', 'its author', 'a change', 'your approval', 'another approval', 'GitHub'],
+        ...[
+          'not told',
+          'its author',
+          'a change',
+          'your approval',
+          'another approval',
+          'GitHub',
+          'other rules',
+        ],
         ...['an answer of GitHub', 'who can write', 'refused', 'cut', 'unexpected'],
       ].map((why) => ({ why })) as MergeTrouble[]),
       { why: 'refused', said: 'SAID' },

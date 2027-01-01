@@ -109,12 +109,14 @@ export const italian: Words = {
       'a change': 'Su GitHub qualcuno ha chiesto una modifica',
       'another approval': "Aspetta l'approvazione di un'altra persona",
       'an update': 'Prima va aggiornata con il ramo di base',
+      'other rules':
+        "Manca l'approvazione di un'altra persona, e ci sono altre regole che qui non si controllano: si unisce su GitHub",
       GitHub: 'GitHub per ora non la lascia unire, e non dice perché',
       'an answer of GitHub': 'GitHub non dice ancora se si può unire',
       'who can write': 'Il tuo account non può unirla: aspetta chi può scrivere qui',
       'your approval': "Su GitHub manca un'approvazione: puoi darla tu",
       'your ok, with no approval':
-        "Su GitHub manca l'approvazione di un'altra persona. Sei amministratore: se le regole lo permettono, puoi unirla lo stesso",
+        "Su GitHub manca l'approvazione di un'altra persona. Se le regole lo permettono, puoi unirla lo stesso",
     },
     green: 'Verde',
     red: 'Rossa',

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { facts, workflow } from './fixtures/facts.ts';
 import type { Facts, Workflow } from './profile.ts';
-import { canRelease, comesOut, releaseOf, supposeRelease } from './release.ts';
+import { canRelease, comesOut, isBeta, releaseOf, supposeRelease } from './release.ts';
 
 const having = (workflows: Workflow[], change: Partial<Facts> = {}) =>
   facts({ workflows: { told: true, value: workflows }, ...change });
@@ -52,6 +52,17 @@ describe('the release that is supposed', () => {
   ])('is %s', (_, told, supposed) => {
     expect(supposeRelease(told)).toEqual(supposed);
   });
+});
+
+it.each([
+  ['v1.5.0-beta.2', true],
+  ['my-shop-v1.5.0-rc.1', true],
+  ['1.5-beta', true],
+  ['v1.5.0', false],
+  ['my-shop-v1.5.0', false],
+  ['my-shop@1.5.0', false],
+])('knows a beta by what is after its numbers: %s', (name, is) => {
+  expect(isBeta(name)).toBe(is);
 });
 
 describe('the release of a change that was merged', () => {

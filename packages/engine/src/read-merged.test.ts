@@ -66,7 +66,7 @@ it.each([
   expect(first?.runs).toMatchObject([{ is }]);
 });
 
-it('has the last run of a workflow, and only those that a push began', async () => {
+it('has the last run of a workflow, and only those that the merge began', async () => {
   const runs = [
     { path: RELEASE, word: 'FAILURE', number: 4 },
     { path: RELEASE, word: 'SUCCESS', number: 5 },
@@ -74,6 +74,14 @@ it('has the last run of a workflow, and only those that a push began', async () 
   ];
   const [first] = await from([one(1, 'a', 9, { runs })]).read();
   expect(first?.runs).toMatchObject([{ path: RELEASE, is: 'ended' }]);
+});
+
+it('has one that began after another workflow', async () => {
+  const runs = [{ path: RELEASE, event: 'workflow_run', word: 'FAILURE', number: 2 }];
+  const [first] = await from([one(1, 'a', 9, { runs })]).read();
+  expect(first?.runs).toMatchObject([{ path: RELEASE, is: 'failed' }]);
+  const [unnamed] = await from([one(1, 'a', 9, { runs: [{ event: 'workflow_run' }] })]).read();
+  expect(unnamed?.whole).toBe(false);
 });
 
 it('is not whole when GitHub left a run out, or does not say of which file it is', async () => {

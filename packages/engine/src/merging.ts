@@ -285,12 +285,12 @@ export function createMerges(options: {
     );
   }
 
-  /** Whether the list of GitHub still has it open. */
-  const isOpen = ({ repository, number }: { repository: number; number: number }) =>
+  /** Whether the list of those that are merged has it. */
+  const isTold = ({ repository, number }: { repository: number; number: number }) =>
     repositories
       .state()
       .repositories.find(({ id }) => id === repository)
-      ?.open?.pulls.list.some((pull) => pull.number === number) ?? false;
+      ?.merged?.some((pull) => pull.number === number) ?? false;
 
   const lastVersion = (repository: number) =>
     repositories
@@ -309,11 +309,11 @@ export function createMerges(options: {
       };
     });
     const busy = new Set(now.map((one) => thingKey(thingOf(one))));
-    // Each is said until GitHub's list says it, or has nothing more to say it of.
+    // Each is said until GitHub's list says that it is merged.
     const ended = decisions().flatMap(({ kind, on, commit: decided }): MergeState[] => {
       const key = thingKey(on);
       const what = { repository: on.repository, number: Number(on.id) };
-      if (kind !== MERGE_PULL || busy.has(key) || !isOpen(what)) return [];
+      if (kind !== MERGE_PULL || busy.has(key) || isTold(what) || !isListed(on)) return [];
       if (decided === undefined) return [];
       const failed = merging.troubles.get(key);
       if (failed?.commit === decided) return [{ ...what, ...failed, is: 'not merged' }];

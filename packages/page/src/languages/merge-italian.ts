@@ -91,10 +91,10 @@ export const mergeItalian: MergeWords = {
     seeFailed: 'Vedi il rilascio fallito',
     yourYes: 'Basta il tuo sì',
     yourYesText:
-      "GitHub vorrebbe l'approvazione di un'altra persona. La PR è tua e sei amministratore: quando premi, passi oltre quella regola. I controlli restano obbligatori.",
+      "GitHub vorrebbe l'approvazione di un'altra persona. La PR è tua, e il tuo account può passare oltre quella regola: succede quando premi. I controlli restano obbligatori.",
     missing: "Manca l'approvazione di un'altra persona",
     missingText: (repository) =>
-      `La chiede una regola di ${repository} su GitHub. Se lavori da solo è normale che manchi: sei amministratore, e se premi la salti. GitHub può ancora dire di no, e allora non si unisce niente.`,
+      `La chiede una regola di ${repository} su GitHub. Se lavori da solo è normale che manchi: il tuo account può passarci oltre, e succede se premi. GitHub può ancora dire di no, e allora non si unisce niente.`,
     noUndo: 'Una volta unita, da qui non si annulla.',
     merge: 'Unisci',
     mergeWithout: 'Unisci senza approvazione',
@@ -153,6 +153,9 @@ export const mergeItalian: MergeWords = {
     otherApproval: "Manca l'approvazione di un'altra persona",
     otherApprovalText: (repository) =>
       `La chiede una regola di ${repository} su GitHub, e il tuo account non può passarci oltre.`,
+    otherRules: 'Questa si unisce su GitHub',
+    otherRulesText: (repository) =>
+      `Manca l'approvazione di un'altra persona, e ${repository} ha altre regole che Monster Oven non sa controllare. Passando oltre l'approvazione salterei anche quelle, quindi da qui non la unisco.`,
     blocked: 'GitHub per ora non la lascia unire',
     blockedText:
       'Non dice perché. Aprila su GitHub: che cosa manca è scritto in fondo alla sua pagina.',
@@ -181,7 +184,7 @@ export const mergeItalian: MergeWords = {
     waiting: 'Rilascio in attesa',
     waitingText: (at) => `Unita ${when(at)}. Il rilascio non è ancora partito`,
     late: 'Rilascio non partito',
-    lateText: (at) => `Unita ${when(at)}, ma non ne è partito nessun rilascio`,
+    lateText: (at) => `Unita ${when(at)}, ma GitHub non mostra nessun rilascio partito da lei`,
     atWork: 'Rilascio in corso',
     startedAt: (at) => `Partito ${when(at)}`,
     comesOut: {
@@ -242,7 +245,7 @@ export const mergeItalian: MergeWords = {
     waitingText: 'Lo fa partire GitHub da solo, spesso dopo aver riprovato la modifica unita.',
     isLate: 'Il rilascio non è partito',
     lateText:
-      'La modifica è unita, ma GitHub non ne ha fatto partire nessun rilascio. Il motivo può essere un controllo fallito dopo l’unione: su GitHub lo vedi.',
+      'La modifica è unita, ma dopo un’ora GitHub non mostra nessun rilascio partito da lei. Il motivo può essere un controllo fallito dopo l’unione: su GitHub lo vedi.',
     isReplaced: 'Un rilascio più nuovo ha preso il suo posto',
     replacedText: (pull) =>
       `È partito quello della PR ${String(pull)}, e GitHub ha annullato questo. È normale. Se quello riesce, porta anche questa modifica.`,

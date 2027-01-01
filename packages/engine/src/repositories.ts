@@ -28,7 +28,7 @@ import type { Gh } from './gh.ts';
 import type { Watch } from './next.ts';
 import type { Kept, ProfilesFile } from './profiles-file.ts';
 import { bothOf } from './rate.ts';
-import { createReadMerged, type ReadMerged } from './read-merged.ts';
+import { createReadMerged, holds, type ReadMerged } from './read-merged.ts';
 import { readPull, type OnePull, type ReadPull } from './read-open.ts';
 import { readMine, type Mine } from './read-mine.ts';
 import { readBranches, readProfile, readSeen, type Ids } from './read-profile.ts';
@@ -105,13 +105,13 @@ function pullsOf(
   mayGoRound: boolean | undefined,
 ) {
   const required = requiredOf(profile, now);
-  const { account } = now ?? profile.facts;
+  const facts = now ?? profile.facts;
   return <T extends ReadPull>({ checks, merge, review, ...pull }: T) => {
     const known = {
       ...pull,
       ...(pull.base === profile.choices.base ? { state: pullState(required, checks) } : {}),
     };
-    return { ...known, waits: waitsFor({ ...known, merge, review }, account, mayGoRound) };
+    return { ...known, waits: waitsFor({ ...known, merge, review }, facts, mayGoRound) };
   };
 }
 
@@ -295,12 +295,19 @@ export async function createRepositories(options: {
       const one = added(id);
       if (one?.profile !== before.profile) throw new Refusal('look again');
       const { is, ...known } = pullsOf(one, rules.mayGoRound)(pull);
-      const { commit, waits } = known;
+      const { commit, base } = known;
+      const facts = one.now ?? one.profile.facts;
+      const { upToDate } = facts;
+      // GitHub says only that it is blocked, and going round the approval goes round this too.
+      const canBeBehind =
+        known.waits === 'your ok, with no approval' && !(upToDate.told && !upToDate.value);
+      const isBehind = canBeBehind && !(await holds(gh, id, base, commit));
+      const waits = isBehind ? 'an update' : known.waits;
       return {
-        pull: known,
+        pull: { ...known, waits },
         press: { is, commit, waits, isToConfirm: isToConfirm(changesOf(one)) },
         profile: one.profile,
-        facts: one.now ?? one.profile.facts,
+        facts,
         required: requiredOf(one.profile, one.now).list.map(({ name }) => name),
       };
     },

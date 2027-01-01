@@ -76,6 +76,9 @@ const MOST_TAGS = 5;
 /** Not `latest`, nor a `v1` that moves. */
 const IS_VERSION = /\d+\.\d+/;
 
+/** What a merge begins: a push, or a workflow that waits for another one. */
+const AFTER_MERGE: ReadonlySet<string | undefined> = new Set(['push', 'workflow_run']);
+
 const ENDS: Readonly<Record<string, Run['is']>> = {
   SUCCESS: 'ended',
   NEUTRAL: 'ended',
@@ -86,7 +89,7 @@ const ENDS: Readonly<Record<string, Run['is']>> = {
 function runsOf(suites: readonly Suite[]): readonly Run[] {
   const last = new Map<string, Run & { readonly number: number }>();
   for (const { status, conclusion, createdAt, updatedAt, workflowRun: run } of suites) {
-    if (run?.event !== 'push' || !run.file) continue;
+    if (!run?.file || !AFTER_MERGE.has(run.event)) continue;
     const { path } = run.file;
     if ((last.get(path)?.number ?? 0) > run.runNumber) continue;
     const isOver = status === 'COMPLETED' && conclusion !== null;
@@ -95,6 +98,19 @@ function runsOf(suites: readonly Suite[]): readonly Run[] {
     last.set(path, { path, is, url: run.url, began, ended, number: run.runNumber });
   }
   return [...last.values()].map(({ number: _, ...run }) => run);
+}
+
+/** Whether `later` has `commit` in it. */
+export async function holds(
+  gh: Pick<Gh, 'ask'>,
+  id: number,
+  commit: string,
+  later: string,
+): Promise<boolean> {
+  const { status, body } = await gh.ask(calls.compare(id, commit, later));
+  const { status: is } = (body ?? {}) as { status?: unknown };
+  if (status !== 200 || typeof is !== 'string') throw new GhFailure('unexpected');
+  return is === 'ahead' || is === 'identical';
 }
 
 /** Reads the last ones that were merged in a branch, each with the first version that holds it. */
@@ -107,10 +123,7 @@ export function createReadMerged(gh: Pick<Gh, 'ask'>) {
     const key = `${commit} ${later}`;
     const before = known.get(key);
     if (before !== undefined) return before;
-    const { status, body } = await gh.ask(calls.compare(id, commit, later));
-    const { status: is } = (body ?? {}) as { status?: unknown };
-    if (status !== 200 || typeof is !== 'string') throw new GhFailure('unexpected');
-    const answer = is === 'ahead' || is === 'identical';
+    const answer = await holds(gh, id, commit, later);
     known.set(key, answer);
     return answer;
   }
@@ -175,7 +188,9 @@ export function createReadMerged(gh: Pick<Gh, 'ask'>) {
         if (error instanceof GhFailure) return 'unknown' as const;
         throw error;
       });
-      const isNamed = suites.every(({ workflowRun: run }) => run?.event !== 'push' || run.file);
+      const isNamed = suites.every(
+        ({ workflowRun: run }) => !AFTER_MERGE.has(run?.event) || run?.file,
+      );
       list.push({
         ...pull,
         commit: mergeCommit.oid,

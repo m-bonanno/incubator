@@ -131,12 +131,14 @@ export const english = {
       'a change': 'Somebody has asked for a change on GitHub',
       'another approval': 'It waits for the approval of another person',
       'an update': 'First it has to be updated with the base branch',
+      'other rules':
+        'The approval of another person is missing, and there are other rules that are not checked here: it is merged on GitHub',
       GitHub: 'For now GitHub does not let it be merged, and does not say why',
       'an answer of GitHub': 'GitHub does not say yet whether it can be merged',
       'who can write': 'Your account cannot merge it: it waits for somebody who can write here',
       'your approval': 'An approval is missing on GitHub: you can give it',
       'your ok, with no approval':
-        'The approval of another person is missing on GitHub. You are an administrator: if the rules allow it, you can merge it all the same',
+        'The approval of another person is missing on GitHub. If the rules allow it, you can merge it all the same',
     } satisfies Each<Exclude<WaitsFor, 'your ok' | 'its state'>>,
     green: 'Green',
     red: 'Red',

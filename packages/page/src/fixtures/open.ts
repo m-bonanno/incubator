@@ -54,7 +54,7 @@ export const pull = (number: number, change: Change = {}): OpenPull => {
     state: { is: 'green', skipped: [] },
     ...change,
   };
-  const waits = waitsFor({ ...all, merge: 'allowed' } as ToMerge, 'write');
+  const waits = waitsFor({ ...all, merge: 'allowed' } as ToMerge, facts({ account: 'write' }));
   return Object.fromEntries(
     Object.entries({ waits, ...all }).filter(([, value]) => value !== undefined),
   ) as unknown as OpenPull;

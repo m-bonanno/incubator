@@ -95,6 +95,11 @@ export function stopOf(words: Words, trouble: MergeTrouble, of: Of): Stop {
         ...{ title: say.otherApproval, lines: [say.otherApprovalText(repository)] },
         link: onGitHub,
       };
+    case 'other rules':
+      return {
+        ...{ title: say.otherRules, lines: [say.otherRulesText(repository)] },
+        link: onGitHub,
+      };
     case 'GitHub':
       return { title: say.blocked, lines: [say.blockedText], link: onGitHub };
     case 'an answer of GitHub':

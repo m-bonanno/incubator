@@ -829,6 +829,46 @@ describe('one pull request, asked for now', () => {
     expect((await repositories.pullNow(7, 12)).press.waits).toBe('its state');
   });
 
+  it.each<[string, string | undefined, boolean, string]>([
+    ['holds its base', 'ahead', true, 'your ok, with no approval'],
+    ['is its base', 'identical', true, 'your ok, with no approval'],
+    ['is behind its base', 'diverged', true, 'an update'],
+    ['is behind, and nobody asks for it', 'diverged', false, 'your ok, with no approval'],
+  ])(
+    'does not go round an update with the approval: one that %s',
+    async (_, status, strict, waits) => {
+      const may = ruled('always');
+      const rules = [
+        checksRule(['Build'], { strict_required_status_checks_policy: strict }),
+        pullRequestRule(),
+      ];
+      const shop = { ...may, branches: { main: { ...may.branches?.main, rules } } };
+      gh.says(github(shop, TOOLS, OLD));
+      const repositories = await withShop();
+      const own = { mine: true, review: 'REVIEW_REQUIRED', mergeState: 'BLOCKED' } as const;
+      const one = { title: 'made up', commit, checks, ...own };
+      const compared = `repositories/7/compare/main...${commit}?per_page=1&page=2`;
+      gh.says({
+        ...{ ...github(shop, TOOLS, OLD), ...pullReply(shop, 12, one) },
+        [compared]: { body: { status } },
+      });
+      expect((await repositories.pullNow(7, 12)).press.waits).toBe(waits);
+    },
+  );
+
+  it('is not known when GitHub does not say whether it holds its base', async () => {
+    const may = ruled('always');
+    const rules = [
+      checksRule(['Build'], { strict_required_status_checks_policy: true }),
+      pullRequestRule(),
+    ];
+    const shop = { ...may, branches: { main: { ...may.branches?.main, rules } } };
+    gh.says(github(shop, TOOLS, OLD));
+    const repositories = await withShop();
+    says({ mine: true, review: 'REVIEW_REQUIRED', mergeState: 'BLOCKED' }, shop);
+    await expect(repositories.pullNow(7, 12)).rejects.toThrow('unexpected');
+  });
+
   it('is refused for a repository that was not added', async () => {
     const repositories = await open();
     await expect(repositories.pullNow(7, 12)).rejects.toMatchObject({ kind: 'not listed' });
