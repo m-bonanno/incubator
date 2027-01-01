@@ -13,9 +13,10 @@ export const large = (letter: string): KeptOrder => ({
 if (import.meta.main) {
   const file = await openNextFile(process.argv[2] ?? '');
   await file.write(large('a'));
-  process.stdout.write('ready');
   for (;;) {
+    process.stdout.write('a');
     await file.write(large('b'));
+    process.stdout.write('b');
     await file.write(large('a'));
   }
 }

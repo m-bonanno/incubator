@@ -12,6 +12,7 @@ import {
   proposed,
 } from './fixtures/made-up-idea.ts';
 import { pretendBox } from './fixtures/pretend-box.ts';
+import { waitFor } from './fixtures/wait-for.ts';
 import { GhFailure } from './gh.ts';
 import { isWords } from './ideas.ts';
 import { openIdeasFolder } from './ideas-file.ts';
@@ -54,7 +55,7 @@ afterEach(async () => {
 
 const one = () => opened.ideas.state().ideas[0];
 async function until<Is extends IdeaNow['is']>(is: Is): Promise<IdeaNow & { readonly is: Is }> {
-  return vi.waitFor(() => {
+  return waitFor(() => {
     const now = one()?.now;
     expect(now?.is).toBe(is);
     return now as IdeaNow & { readonly is: Is };
@@ -122,7 +123,7 @@ describe('the interview', () => {
     const second = opened.ideas.answer({ idea: IDEA, question: open, text: 'Two' });
     await expect(second).rejects.toMatchObject({ kind: 'moved on' });
     await first;
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(claude.heard.slice(1)).toEqual(['The person answers:\n\nOne']);
     });
     expect(one()?.now).toEqual({ is: 'working', waits: false, first: false });
@@ -142,7 +143,7 @@ describe('the interview', () => {
     const { id: proposal } = await toRead();
     claude.gives({ ...proposed, issues: proposed.issues.slice(0, 1) });
     await opened.ideas.change({ idea: IDEA, proposal, text: 'Only one' });
-    const now = await vi.waitFor(async () => {
+    const now = await waitFor(async () => {
       const read = await until('to read');
       expect(read.proposal.issues).toHaveLength(1);
       return read;
@@ -176,7 +177,7 @@ describe('the interview', () => {
   it('has one place: a second idea waits for it', async () => {
     await begin();
     await begin({ id: id(2) });
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(opened.ideas.state().ideas.map(({ now }) => now)).toEqual([
         { is: 'working', waits: false, first: true },
         { is: 'working', waits: true, first: true },
@@ -185,7 +186,7 @@ describe('the interview', () => {
     claude.gives(asked);
     made.runs[0]?.says({ is: 'asked', asked });
     made.runs[0]?.says({ is: 'ended', how: 'done' });
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(opened.ideas.state().ideas.map(({ now }) => now.is)).toEqual(['question', 'question']);
     });
   });
@@ -378,7 +379,7 @@ describe('a program that is closed and opened again', () => {
     claude.gives(asked);
     await begin();
     await answer('One');
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(claude.heard).toHaveLength(2);
     });
     await reopen();
@@ -389,13 +390,13 @@ describe('a program that is closed and opened again', () => {
 
   it('begins again an idea that had no question yet', async () => {
     await begin();
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(claude.heard).toHaveLength(1);
     });
     await reopen();
     await until('working');
     claude.gives(asked);
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(made.box.fill).toHaveBeenCalledOnce();
     });
   });
@@ -427,7 +428,7 @@ describe('the issues', () => {
     expect(titles()).toEqual(['The list', 'The button']);
     expect(world.issues[2]?.body).toContain('It needs #41');
     // What was said is not needed any more.
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(made.box.forget).toHaveBeenCalledWith(IDEA);
     });
     expect(one()).toMatchObject({ text: '', decided: [] });
@@ -466,7 +467,7 @@ describe('the issues', () => {
         : world.create(input),
     );
     await create(proposal);
-    const now = await vi.waitFor(async () => {
+    const now = await waitFor(async () => {
       expect(one()?.trouble).toEqual({ why: 'not created' });
       return until('to read');
     });
@@ -485,7 +486,7 @@ describe('the issues', () => {
     const { id: proposal } = await toRead();
     world.gh.says('issues since', new GhFailure('no network'));
     await create(proposal);
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(one()?.trouble).toEqual({ why: 'github', failure: { kind: 'no network' } });
     });
     expect(titles()).toEqual([]);
@@ -511,7 +512,7 @@ describe('the issues', () => {
       return new GhFailure('no answer');
     });
     await create(proposal);
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(titles()).toEqual(['The list']);
     });
     world.gh.says('create issue', ({ input }) => world.create(input));
@@ -528,14 +529,14 @@ describe('the issues', () => {
       return new GhFailure('no answer');
     });
     await create(proposal);
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(titles()).toEqual(['The list']);
     });
     await opened.close();
     writeFileSync(join(dataDir, 'journal.jsonl'), 'made up\n');
     world.gh.says('create issue', ({ input }) => world.create(input));
     await reopen();
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(one()?.trouble).toEqual({ why: 'not written' });
     });
     await expect(create(proposal)).rejects.toMatchObject({ kind: 'no journal' });
@@ -549,13 +550,13 @@ describe('the issues', () => {
 describe('an idea that is thrown away', () => {
   it('leaves nothing on the computer, also while Claude works on it', async () => {
     await begin();
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(claude.heard).toHaveLength(1);
     });
     await opened.ideas.throwAway({ idea: IDEA });
     await opened.ideas.throwAway({ idea: IDEA });
     expect(opened.ideas.state().ideas).toEqual([]);
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(files()).toEqual([]);
     });
     expect(made.box.forget).toHaveBeenCalledWith(IDEA);
@@ -569,13 +570,13 @@ describe('an idea that is thrown away', () => {
     await until('question');
     made.box.forget.mockRejectedValue(new Error('made-up'));
     await opened.ideas.throwAway({ idea: IDEA });
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(made.box.forget).toHaveBeenCalled();
     });
     expect(readFileSync(join(dataDir, 'ideas', `${IDEA}.json`), 'utf8')).not.toContain(text);
     await reopen();
     expect(opened.ideas.state().ideas).toEqual([]);
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(files()).toEqual([]);
     });
     expect(made.box.forget).toHaveBeenCalledWith(IDEA);

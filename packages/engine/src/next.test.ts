@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { issueReply, type MadeUpIssue, type Replies } from './fixtures/made-up-github.ts';
 import { pretendGh } from './fixtures/pretend-gh.ts';
 import { GhFailure } from './gh.ts';
-import { openNextFile } from './next-file.ts';
+import { NO_ORDER, openNextFile, type KeptNext } from './next-file.ts';
 import { createNext, type Next, type ToldIssue } from './next.ts';
 import type { WholeFile } from './whole-file.ts';
 
@@ -219,7 +219,15 @@ describe('a choice of the person', () => {
   });
 
   it('is refused for one more than GitHub can be asked about', async () => {
-    for (let number = 1; number <= 100; number += 1) await mark(number);
+    const one = { repository: 7, mine: true, title: '', url: '', body: '' };
+    const full = Array.from({ length: 100 }, (_, at) => at + 1).map((number): KeptNext => ({
+      ...one,
+      size: 'full',
+      number,
+      nodeId: `I_7_${String(number)}`,
+    }));
+    await (await openNextFile(folder)).write({ ...NO_ORDER, next: full });
+    next = await open();
     await expect(mark(101)).rejects.toMatchObject({ kind: 'too many' });
     await mark(100, {}, 'short');
     expect(order()).toHaveLength(100);
