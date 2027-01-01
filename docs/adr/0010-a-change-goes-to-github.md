@@ -55,18 +55,18 @@ With a made-up GitHub, which refuses as the schema of the real one says:
 - The same with the answer of each of the three lost, and with the journal lost.
 - A branch with the commit of somebody else, with one file more, or with a commit after ours: nothing was written.
 
-With the real one, in a private trial repository, with the three acts of this program and a made-up change:
+With the real one, in a trial repository, with the three acts of this program and a made-up change:
 
 - The program was killed after the branch, before the commit, after the commit and after the pull request. At the end there was one of each.
 - The author of the commit is the account of `gh`. GitHub is its committer, and signs it: "Verified".
 - The tree of the commit is the one that was worked out here, to the last byte.
 - Each act asked twice was refused the second time. A refused commit answers with status 200, no commit and `errors`: `STALE_DATA` when the branch has moved.
 - A write took from 4 to 20 seconds. After 30 there is no answer, and GitHub is asked what it has.
+- From the window of the app, with one press: the checks started by themselves, and the card went from "Checks" to "Your OK" in less than a minute. The change was made by hand, not by Claude.
 
 ## To see in the first real run
 
 - The whole way in the window, with a real turn of Claude.
-- That the checks start for a pull request that is opened this way. In the trial repository no workflow has ever started, not for a push either.
 - The words of a refusal for a rule of the branch, or for an account that cannot write.
 - How large a commit GitHub takes in one call. A small issue is at most 10 files and 400 lines.
 
