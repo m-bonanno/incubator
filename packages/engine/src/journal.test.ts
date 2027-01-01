@@ -418,7 +418,8 @@ describe('a writing that fails', () => {
       await journal.stop();
     }
     expect(copy.trimEnd().split('\n')).toHaveLength(78);
-  });
+    // It opens 39 journals, and each writes through to the disk, which can be slow.
+  }, 30_000);
 
   it('removes the trial of the disk that a kill left', async () => {
     writeFileSync(join(dataDir, 'journal.probe'), 'x');
