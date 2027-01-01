@@ -177,6 +177,8 @@ describe('an idea', () => {
   it('shows the issues with their links, and cannot be thrown away while they are made', () => {
     const creating = page({ is: 'creating', proposal: halfCreated });
     expect(creating.text).toContain("Creo le issue su GitHub, una dopo l'altra.");
+    // A heading of its own: those of the issues are under it.
+    expect(creating.html).toMatch(/<h2[^>]*>Le issue stanno nascendo<\/h2>/);
     expect(buttonsOf(creating.html)).toEqual([['Indietro', true]]);
     const { html, text } = page({ is: 'created', proposal: allCreated }, { text: '', decided: [] });
     expect(text).toContain('Sono nate 2 issue Sono su GitHub, tra le issue da valutare.');

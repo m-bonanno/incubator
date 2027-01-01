@@ -223,7 +223,9 @@ export function Creating({ proposal }: { readonly proposal: Proposal }) {
   const { idea } = useWords();
   return (
     <Stack rowGap="l">
-      <Text render={<p role="status" />}>{idea.creating}</Text>
+      <Step title={idea.line.creating}>
+        <Text render={<p role="status" />}>{idea.creating}</Text>
+      </Step>
       <Issues proposal={proposal} whole={false} />
     </Stack>
   );
