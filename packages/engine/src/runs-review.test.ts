@@ -48,6 +48,10 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await opened.close();
+  // What was stopped still writes where it got to, in the folder that goes away.
+  await waitFor(() => {
+    expect(opened.runs.isAtWork()).toBe(false);
+  });
   vi.restoreAllMocks();
   rmSync(dataDir, { recursive: true, force: true, maxRetries: 5 });
 });
