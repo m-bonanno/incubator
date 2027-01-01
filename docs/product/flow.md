@@ -55,7 +55,7 @@ The steps of Preparation and Work are the skills of [agent-toolkit](../../.claud
 2. The review is `self-review`, with fresh eyes, three rounds at most, and one for a short issue (decision 232). It fixes what it finds by itself (its `autoaccept`), and asks the owner only before a fix that would reshape the change.
 3. `handover` writes the PR's text.
 
-**Today, for a short issue, the PR opens when the owner says so**, after they have read the change. All that would be public is searched for private data first. It is one commit, on a branch of its own, and the files are proven to be those that were checked ([ADR 0009](../adr/0009-a-change-goes-to-github.md)).
+**Today, for a short issue, the PR opens when the owner says so**, after they have read the change. All that would be public is searched for private data first. It is one commit, on a branch of its own, and the files are proven to be those that were checked ([ADR 0010](../adr/0010-a-change-goes-to-github.md)).
 
 **A plan that fits in one PR is executed directly**, without splitting it, and that PR closes the issue.
 

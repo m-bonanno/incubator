@@ -1,4 +1,4 @@
-import { readdir, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Page } from 'playwright-core';
 import { afterEach, expect, it } from 'vitest';
@@ -55,9 +55,12 @@ const ready = (body: string) => ({
   ...{ url: 'https://github.com/acme/made-up-shop/issues/100', body: 'Made-up words.' },
   ...{ base: 'main', commit: SHA, checks: ['lint', 'test'], at: 'ready' },
   steps: [
-    { what: 'change', is: 'green', ms: 1_000 },
-    { what: 'after', name: 'test', is: 'green', ms: 1_000 },
-  ],
+    ...['copy', 'packages', 'before lint', 'before test', 'test', 'fails', 'change'],
+    ...['after lint', 'after test', 'review', 'fails again', 'last lint', 'last test', 'text'],
+  ].map((step) => {
+    const [, what = step, name] = /^(before|after|last) (.+)$/.exec(step) ?? [];
+    return { what, ...(name && { name }), is: 'green', ms: 1_000 };
+  }),
   ...{ filled: true, begun: true, told: false, missed: 0, tree },
   files: [{ path: 'src/door.ts', is: 'changed', added: 1, removed: 1, lines: '-left\n+right' }],
   pull: { title: PULL, body },
@@ -68,6 +71,14 @@ const heading = (page: Page, name: string) =>
   page.getByRole('heading', { name, exact: true }).waitFor({ timeout: 40_000 });
 const inList = (page: Page, name: string) =>
   page.getByRole('list', { name, exact: true }).getByRole('link').allInnerTexts();
+
+/** As the person does on the page of the checks, which has tests of its own. */
+async function confirmChecks(userData: string): Promise<void> {
+  const path = join(userData, 'profiles.json');
+  const kept = JSON.parse(await readFile(path, 'utf8')) as { repositories: object[] };
+  const repositories = kept.repositories.map((one) => ({ ...one, ownChecks: ['lint', 'test'] }));
+  await writeFile(path, JSON.stringify({ ...kept, repositories }));
+}
 
 /** An app that has a repository, and there a change that is ready. */
 async function prepared(body: string) {
@@ -83,6 +94,7 @@ async function prepared(body: string) {
   await button(page, 'Conferma e aggiungi').click();
   await button(page, `Cosa fare di «${TITLE}»`).waitFor();
   await first.closeWindow();
+  await confirmChecks(userData);
   await writeFile(
     join(userData, 'run.json'),
     JSON.stringify({ version: 1, runs: [ready(body)], gone: [] }),

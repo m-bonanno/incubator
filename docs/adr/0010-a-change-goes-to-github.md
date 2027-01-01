@@ -1,4 +1,4 @@
-# ADR 0009 — A change goes to GitHub
+# ADR 0010 — A change goes to GitHub
 
 - **Date**: 1 January 2027
 - **Status**: proposed with the PR of [issue 86](https://github.com/m-bonanno/monster-oven/issues/86), the fourth part of [issue 70](https://github.com/m-bonanno/monster-oven/issues/70)

@@ -115,7 +115,7 @@ What stays open: a person who takes the comment out of the issue within those se
 
 ### A change that goes to GitHub
 
-Three acts after one yes: a branch, a commit and a pull request. They are on the work, by its id. What each asks the world is in [ADR 0009](./0009-a-change-goes-to-github.md#the-three-acts).
+Three acts after one yes: a branch, a commit and a pull request. They are on the work, by its id. What each asks the world is in [ADR 0010](./0010-a-change-goes-to-github.md#the-three-acts).
 
 ## Limits
 
