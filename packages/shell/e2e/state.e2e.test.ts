@@ -126,7 +126,7 @@ describe('what is open on GitHub', () => {
     const issue = 'https://github.com/acme/made-up-shop/issues/100';
     await expect.poll(opened).toEqual([issue]);
     await page.evaluate(() => {
-      for (const other of ['https://github.com.example.com/', 'http://github.com/', 'file:///C:/'])
+      for (const other of ['http://github.com/', 'ms-settings:privacy', 'file:///C:/'])
         window.open(other);
     });
     await page.getByRole('link', { name: 'It breaks' }).press('Enter');

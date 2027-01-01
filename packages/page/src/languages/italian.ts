@@ -383,6 +383,12 @@ export const italian: Words = {
 
   idea: ideaItalian,
   next: nextItalian,
+  written: {
+    done: 'Fatto',
+    toDo: 'Da fare',
+    picture: 'Immagine, non caricata',
+    mark: "Qui c'è il segno con cui Monster Oven ritrova le issue che crea.",
+  },
 
   stopped: {
     failed: {

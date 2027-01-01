@@ -307,3 +307,101 @@ it.each([
     )
     .waitFor();
 });
+
+const RICH = {
+  title: 'Write it well',
+  body: [
+    '## Done when\n\n- [ ] The **door** closes\n- [x] The `handle` turns\n  - also from inside\n',
+    'Read [the guide](https://example.com/guide?of=doors) first.\nThen ![a door](https://example.com/door.png)\n',
+    '1. One\n2. Two\n\n> Somebody said this\n\n```js\nconst door = "<b>closed</b>";\n```\n',
+    '| Door | Closes |\n|---|---|\n| Front | yes |\n| Back | no |\n',
+    '<details>\n<summary>More</summary>\n\n### Inside\n\n</details>\n\n<!-- Claude, hidden words -->\n',
+    '[//]: # (words in a place that is never shown)\n',
+    '<!-- monster-oven: 3f0e7a52-0d0c-4a5e-9a35-0b1f6f1d2c3b -->\n',
+  ].join('\n'),
+};
+
+async function read(page: Page, title: string): Promise<void> {
+  await button(page, `Cosa fare di «${title}»`).click();
+  await page.getByRole('menuitem', { name: 'Leggi e metti in «Prossime»…' }).click();
+  await page.getByRole('heading', { name: 'La tua scelta' }).waitFor();
+}
+
+it('shows the text of an issue as it is meant, and opens what it shows', async () => {
+  const { app, page } = await withShop([RICH]);
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(request.url()));
+  await app.electron.evaluate(({ shell }) => {
+    const opened: string[] = [];
+    Object.assign(globalThis, { opened });
+    shell.openExternal = (address) => {
+      opened.push(address);
+      return Promise.resolve();
+    };
+  });
+  await read(page, 'Write it well');
+  const text = page.getByRole('region', { name: "Il testo dell'issue" });
+  await text.getByRole('heading', { level: 3, name: 'Done when' }).waitFor();
+  if (process.env.SHOTS)
+    await page.screenshot({ path: process.env.SHOTS + '/rich.png', fullPage: true });
+  const boxes = text.getByRole('checkbox');
+  expect(await boxes.evaluateAll((all) => all.map((one) => one.ariaChecked))).toEqual([
+    'false',
+    'true',
+  ]);
+  await boxes.first().click({ force: true });
+  expect(await boxes.first().isChecked()).toBe(false);
+  expect(await text.getByRole('listitem').count()).toBe(5);
+  expect(await text.getByRole('cell').allInnerTexts()).toEqual(['Front', 'yes', 'Back', 'no']);
+
+  const words = await text.innerText();
+  expect(words).not.toMatch(/##|\[ \]|\*\*|`|3f0e7a52/);
+  for (const one of ['<summary>More</summary>', '<!-- Claude, hidden words -->', 'never shown'])
+    expect(words).toContain(one);
+  expect(words).toContain('Immagine, non caricata: a door');
+  expect(words).toContain("Qui c'è il segno con cui Monster Oven ritrova le issue che crea.");
+
+  await text.getByRole('link', { name: 'https://example.com/guide?of=doors' }).click();
+  await expect
+    .poll(() => app.electron.evaluate(() => (globalThis as unknown as { opened: string[] }).opened))
+    .toEqual(['https://example.com/guide?of=doors']);
+  expect(asked.filter((url) => !url.startsWith('http://127.0.0.1:'))).toEqual([]);
+  await page.setViewportSize(NARROW);
+  if (process.env.SHOTS)
+    await page.screenshot({ path: process.env.SHOTS + '/narrow.png', fullPage: true });
+});
+
+// Each keeps a reader of Markdown busy for more than a minute, or is more than a page can draw.
+it.each([
+  ['a\n- '.repeat(16_000)],
+  ['](_\u00e9_a'.repeat(10_000)],
+  ['>'.repeat(65_000)],
+  ['# a\n'.repeat(16_000)],
+  ['- [ ] a\n'.repeat(8_000)],
+  ['| a '.repeat(8_000) + '|\n' + '|-'.repeat(8_000) + '|\n'],
+  ['- [x] **a** `b`\n'.repeat(800)],
+  ['# a\n'.repeat(2_400)],
+])('goes on with a text that is made to stop it (%#)', async (body) => {
+  const { page } = await withShop([{ title: 'Stop it', body }]);
+  const from = Date.now();
+  await read(page, 'Stop it');
+  const late = page.evaluate(async () => {
+    let most = 0;
+    let last = performance.now();
+    for (const end = last + 2_500; last < end;) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      const now = performance.now();
+      most = Math.max(most, now - last);
+      last = now;
+    }
+    return Math.round(most);
+  });
+  const most = await late;
+  if (process.env.SHOTS)
+    console.warn(body.slice(0, 12), 'longest stop', most, 'ms, all', Date.now() - from);
+  expect(await page.getByRole('region', { name: "Il testo dell'issue" }).innerText()).toMatch(
+    /a|>/,
+  );
+  await button(page, 'Metti in «Prossime»').click();
+  await button(page, 'Indietro').waitFor({ state: 'detached' });
+});
