@@ -515,6 +515,39 @@ describe('a stop', () => {
 });
 
 describe('its repository', () => {
+  const GONE = [
+    ['not listed', []],
+    ['to confirm', [{ id: 7, name: 'acme/made-up-shop', changes: [{}] }]],
+  ] as const;
+
+  it.each(GONE)('is looked at again when the place of Claude is free: %s', async (why, now) => {
+    const place = Promise.withResolvers<string>();
+    const other = opened.sessions.turn({
+      ...{ repository: 7, session: '00000000-0000-4000-8000-000000000009', model: 'made-up' },
+      ...{ skill: 'made-up', text: 'made-up', files: () => Promise.resolve(Buffer.from('x')) },
+      material: () => place.promise,
+    });
+    await begin();
+    await until('waiting');
+    opened.now.repositories = now as never;
+    claude.gives({});
+    place.resolve('');
+    await other;
+    await held(why);
+    expect(claude.heard).toEqual(['made-up']);
+  });
+
+  it.each(GONE)('is looked at again before anything is said to Claude: %s', async (why, now) => {
+    const real = made.box.fill.getMockImplementation();
+    made.box.fill.mockImplementation((...what) => {
+      opened.now.repositories = now as never;
+      return real?.(...what) ?? Promise.resolve(true);
+    });
+    await begin();
+    await held(why);
+    expect(claude.heard).toEqual([]);
+  });
+
   it.each([
     ['not listed', []],
     ['to confirm', [{ id: 7, name: 'acme/made-up-shop', changes: [{}] }]],

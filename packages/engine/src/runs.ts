@@ -271,6 +271,13 @@ export async function createRuns(options: {
     return { ...begun, at: 'test', owed: commandOf(run.number, 'test'), told: false };
   }
 
+  /** What the work rests on can go away while it goes on. */
+  function missing({ repository }: KeptRun): RunTrouble | undefined {
+    const one = repositoryOf(repository);
+    if (!one) return { why: 'not listed' };
+    return isToConfirm(one) ? { why: 'to confirm' } : undefined;
+  }
+
   /** Says to Claude what is owed, and waits for the end of its turn. */
   async function claude(run: KeptRun, now: Drive, what: 'test' | 'change'): Promise<Patch> {
     const { id, repository, number, filled, begun, owed = '' } = run;
@@ -293,7 +300,7 @@ export async function createRuns(options: {
       material: () => Promise.resolve(''),
       ...(filled ? {} : { files: () => Promise.resolve({ issue: id, plan }) }),
       ...(filled && !begun ? { isNew: true } : {}),
-      isMeant: () => !signal.aborted,
+      isMeant: () => !signal.aborted && !missing(run),
       onWork: () => {
         now.waits = false;
         working.resolve(undefined);
@@ -312,8 +319,11 @@ export async function createRuns(options: {
     };
     signal.addEventListener('abort', onStop);
     if (signal.aborted) onStop();
-    const first = await Promise.race([working.promise, stopped.promise]);
-    if (first) return {};
+    const first = await Promise.race([working.promise, stopped.promise, turn]);
+    if (first) {
+      const trouble = missing(run) ?? troubleOf(first);
+      return signal.aborted ? {} : { trouble };
+    }
 
     const step = stepOf(what);
     let turned: Turned = { how: 'unexpected' };
@@ -341,7 +351,7 @@ export async function createRuns(options: {
       const all = owed.startsWith(command) ? owed : `${command}\n\n${owed}`;
       return { begun: false, told: false, owed: all };
     }
-    return { trouble: troubleOf(turned) };
+    return { trouble: missing(run) ?? troubleOf(turned) };
   }
 
   /** What was not good goes back to Claude once. The second time the person sees it. */
@@ -418,9 +428,8 @@ export async function createRuns(options: {
   }
 
   function part(run: KeptRun, now: Drive): Promise<Patch> {
-    const one = repositoryOf(run.repository);
-    if (!one) return Promise.resolve({ trouble: { why: 'not listed' } });
-    if (isToConfirm(one)) return Promise.resolve({ trouble: { why: 'to confirm' } });
+    const trouble = missing(run);
+    if (trouble) return Promise.resolve({ trouble });
     if (run.at === 'test' || run.at === 'change') {
       return run.owed === undefined ? look(run, now, run.at) : claude(run, now, run.at);
     }
