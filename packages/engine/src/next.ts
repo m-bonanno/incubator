@@ -46,6 +46,8 @@ export interface Next extends Watch {
   readonly toTriage: (what: IssueRef) => Promise<void>;
   /** One that is there, once GitHub has said that its text is still the one that was read. */
   readonly toStart: (repository: Ids, number: number) => Promise<KeptNext>;
+  /** With the text that the person read. */
+  readonly marked: (what: IssueRef) => KeptNext | undefined;
 }
 
 /** What the person was given to read. */
@@ -162,6 +164,8 @@ export async function createNext(options: {
     };
   }
 
+  const marked = (what: IssueRef) => kept.next.find((one) => isSameIssue(one, what));
+
   return {
     state: () => ({
       next: kept.next.map(({ repository, number, title, url, size }) => ({
@@ -226,10 +230,12 @@ export async function createNext(options: {
 
     async toStart(ids, number) {
       await read(ids, number);
-      const one = kept.next.find((other) => isSameIssue(other, { repository: ids.id, number }));
+      const one = marked({ repository: ids.id, number });
       if (!one) throw new Refusal('text changed');
       return one;
     },
+
+    marked,
 
     toTriage: (what) =>
       choose((now) => ({ ...now, next: now.next.filter((one) => !isSameIssue(one, what)) })),

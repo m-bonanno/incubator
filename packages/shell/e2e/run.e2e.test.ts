@@ -164,15 +164,15 @@ it('asks the person, and goes on with the same session from the answer', async (
   expect(await volumes()).toEqual(session);
 });
 
-it('can be stopped, and killed, and goes on only when the person says so', async () => {
+it('can be paused, and killed, and goes on only when the person says so', async () => {
   const { app, page, userData, claude, containers } = await prepared([
     ...['nothing ever', 'nothing ever', TEST, CHANGE],
   ] as Gives[]);
   await start(page);
   await page.getByText('Adesso: Claude scrive il test').waitFor({ timeout: 40_000 });
   await expect.poll(claude.heard).toHaveLength(1);
-  await button(page, 'Ferma').click();
-  await page.getByText("L'hai fermata tu").waitFor({ timeout: 20_000 });
+  await button(page, 'Metti in pausa').click();
+  await page.getByText("L'hai messa in pausa").waitFor({ timeout: 20_000 });
   expect(await containers()).toEqual([]);
 
   await button(page, 'Riprendi').click();
@@ -187,6 +187,47 @@ it('can be stopped, and killed, and goes on only when the person says so', async
   await button(again, 'Riprendi').click();
   await heading(again, 'Pronta da leggere');
   expect(await claude.heard()).toHaveLength(4);
+});
+
+it('can be stopped: its issue goes back, its work stays, and the person says where to start from', async () => {
+  const { page, claude, containers, volumes } = await prepared([
+    ...[TEST, 'nothing ever', CHANGE, TEST, CHANGE],
+  ] as Gives[]);
+  const markAgain = async () => {
+    await button(page, `Cosa fare di «${TITLE}»`).click();
+    await page.getByRole('menuitem', { name: 'Leggi e metti in «Prossime»…' }).click();
+    await page.getByRole('radio', { name: 'Breve' }).click();
+    await button(page, 'Metti in «Prossime»').click();
+    await button(page, `Inizia «${TITLE}»`).click();
+    await page.getByText("C'è già un lavoro").waitFor();
+  };
+  await start(page);
+  await expect.poll(claude.heard, { timeout: 40_000 }).toHaveLength(2);
+  await button(page, 'Ferma').click();
+  await page.getByText("L'issue non è più nel Lavoro").waitFor({ timeout: 20_000 });
+  await expect.poll(containers, { timeout: 20_000 }).toEqual([]);
+  const kept = await volumes();
+  expect(kept).toHaveLength(2);
+
+  await button(page, 'Indietro').click();
+  expect(await inList(page, 'Da valutare')).toContain(TITLE);
+  expect(await inList(page, 'Fermate, con il lavoro rimasto qui')).toEqual([TITLE]);
+  await markAgain();
+  await button(page, "Riprendi da dov'era").click();
+  await heading(page, 'Pronta da leggere');
+  expect(await claude.heard()).toHaveLength(3);
+  expect(await volumes()).toEqual(kept);
+
+  await button(page, 'Ferma').click();
+  await heading(page, "L'hai fermata");
+  await button(page, 'Indietro').click();
+  await markAgain();
+  await button(page, 'Ricomincia da capo…').click();
+  await button(page, 'Cancella e ricomincia').click();
+  await heading(page, 'Pronta da leggere');
+  expect(await claude.heard()).toHaveLength(5);
+  await expect.poll(volumes, { timeout: 20_000 }).toHaveLength(2);
+  for (const one of kept) expect(await volumes()).not.toContain(one);
 });
 
 it('does not start when the text has changed on GitHub', async () => {

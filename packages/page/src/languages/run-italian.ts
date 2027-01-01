@@ -5,6 +5,9 @@ import type { RunWords } from './run-english.ts';
 const { number, time, day } = formatsOf('it-IT', { day: 'numeric', month: 'numeric' });
 const closed = ideaItalian.environment;
 
+const filesOf = (many: number) =>
+  many === 1 ? '1 file cambiato' : `${number(many)} file cambiati`;
+
 export const runItalian: RunWords = {
   start: 'Inizia…',
   startOf: (title) => `Inizia «${title}»`,
@@ -15,10 +18,26 @@ export const runItalian: RunWords = {
   test: "Claude scrive un test che chiede quello che dice l'issue, e io lo vedo fallire.",
   change: 'Claude scrive la modifica, e io vedo passare il test e tutti i controlli.',
   end: "Tu leggi cosa è cambiato. Su GitHub non va niente: quella parte non c'è ancora.",
-  uses: 'Usa il tuo piano Claude. Puoi fermarla in ogni momento.',
+  uses: 'Usa il tuo piano Claude. Puoi metterla in pausa o fermarla in ogni momento.',
   begin: 'Inizia',
   toChecks: 'Vedi i suoi controlli',
   gone: 'Questa issue non è più in «Prossime».',
+
+  there: "C'è già un lavoro",
+  thereText: (files) =>
+    `Avevi fermato questa issue. Quello che era fatto è ancora su questo computer: ${filesOf(files)}.`,
+  fromThere: "Riprendi da dov'era",
+  fromZero: 'Ricomincia da capo…',
+  fromZeroTitle: 'Ricominciare da capo?',
+  fromZeroText:
+    'Quello che Claude ha fatto per questa issue si cancella da questo computer, e non si può recuperare. Poi si riparte dai file come sono adesso su GitHub.',
+  fromZeroAct: 'Cancella e ricomincia',
+  cannot: {
+    text: "Il testo dell'issue adesso è un altro, quindi non si può riprendere da lì.",
+    base: 'Il ramo di base del repository adesso è un altro, quindi non si può riprendere da lì.',
+    checks: 'I controlli del repository adesso sono altri, quindi non si può riprendere da lì.',
+    trouble: 'Era finito in un modo che non può andare avanti, quindi non si può riprendere da lì.',
+  },
 
   reach: 'Che cosa può raggiungere Claude',
   reachText:
@@ -35,19 +54,29 @@ export const runItalian: RunWords = {
 
   is: {
     'at work': 'In corso',
+    pausing: 'La sto mettendo in pausa…',
     stopping: 'La sto fermando…',
     waiting: 'Aspetta il suo turno',
     question: 'Una domanda per te',
     held: 'Si è fermata',
     ready: 'Pronta da leggere',
+    stopped: "L'hai fermata",
   },
   looks: 'Guardo cosa ha cambiato Claude.',
   again: "Il primo tentativo non andava bene. Claude è al secondo, che è anche l'ultimo.",
-  waitsLong: "Claude è su un'idea. Questa issue va avanti da sola quando ha finito.",
+  waitsLong: "Claude sta facendo altro. Questa issue va avanti da sola quando c'è posto.",
+  pause: 'Metti in pausa',
+  stop: 'Ferma',
+  pauseOrStop:
+    "La pausa lascia il posto a un'altra issue, e questa resta nel Lavoro. Se la fermi, torna in «Da valutare». In tutti e due i casi quello che è fatto resta.",
+  stopOnly: "Se la fermi, l'issue torna in «Da valutare», e quello che è fatto resta.",
+  stoppedText:
+    "L'issue non è più nel Lavoro, e niente va avanti da solo. Quello che era fatto è ancora su questo computer. Per andare avanti, metti l'issue in «Prossime» e iniziala: scegli tu se riprendere da dov'era o ricominciare da capo.",
+  stoppedList: 'Fermate, con il lavoro rimasto qui',
   readyText:
     'Ho visto il test fallire senza la modifica, e il test e tutti i controlli passare con la modifica. Ora leggi cosa è cambiato.',
   readyNext:
-    "Per ora resta qui: la pull request non c'è ancora. Per iniziare un'altra issue, butta questa.",
+    "Per ora resta qui: la pull request non c'è ancora. Intanto puoi iniziare un'altra issue.",
 
   steps: 'I passi',
   step: {
@@ -58,7 +87,7 @@ export const runItalian: RunWords = {
   checkBefore: (name) => `${name}, senza cambiare niente`,
   checkAfter: (name) => `${name}, con la modifica`,
 
-  files: (many) => (many === 1 ? '1 file cambiato' : `${number(many)} file cambiati`),
+  files: filesOf,
   fileIs: { new: 'Nuovo', changed: 'Cambiato', deleted: 'Cancellato' },
   odd: 'È un collegamento, oppure è diventato un programma o non lo è più.',
   lines: 'Vedi le righe',
@@ -70,12 +99,13 @@ export const runItalian: RunWords = {
   throwAway: 'Butta il lavoro…',
   throwAwayTitle: 'Buttare questo lavoro?',
   throwAwayText:
-    "Quello che ha fatto Claude si cancella da questo computer, e non si può recuperare. L'issue torna in «Da valutare». Su GitHub non cambia niente.",
+    'Quello che ha fatto Claude si cancella da questo computer, e non si può recuperare. Su GitHub non cambia niente.',
+  andToTriage: "L'issue torna in «Da valutare».",
   throwAwayAct: 'Butta',
   claudeSays: 'Con le parole di Claude:',
 
   trouble: {
-    stopped: "L'hai fermata tu. Quello che era fatto è rimasto: riprendi quando vuoi.",
+    paused: "L'hai messa in pausa. Quello che era fatto è rimasto: riprendi quando vuoi.",
     interrupted:
       'Monster Oven si è chiuso mentre lavorava. Quello che era fatto è rimasto: riprendi quando vuoi.',
     'signed out': "Claude ti chiede di rifare l'accesso. Quello che era fatto è rimasto.",

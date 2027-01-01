@@ -16,6 +16,7 @@ export const NOTHING: State = {
   repositories: [],
   journal: 'usable',
   ideas: [],
+  runs: [],
   environment: 'ready',
   next: [],
   changedIssues: [],

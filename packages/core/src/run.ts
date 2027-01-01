@@ -52,7 +52,7 @@ export type RunTrouble =
         | 'not filled'
         | 'no packages'
         /** By the person. */
-        | 'stopped'
+        | 'paused'
         /** The program was closed, or killed. */
         | 'interrupted'
         | 'to confirm'
@@ -75,13 +75,25 @@ export const canGoOn = (trouble: RunTrouble): boolean =>
 
 export type RunNow =
   /** The steps say at what. */
-  | { readonly is: 'at work' | 'stopping' | 'ready' }
-  /** Another session has the one place of Claude. */
+  | { readonly is: 'at work' | 'pausing' | 'stopping' | 'ready' }
+  /** Another issue, or an idea, has the place. */
   | { readonly is: 'waiting' }
   | { readonly is: 'question'; readonly question: IdeaQuestion }
-  | { readonly is: 'held'; readonly trouble: RunTrouble };
+  | { readonly is: 'held'; readonly trouble: RunTrouble }
+  /** Its issue went back to triage, and what was done is still on the computer. */
+  | { readonly is: 'stopped'; readonly cannot?: WhyNotGoOn };
 
-/** The one issue that Claude does. */
+/** Why a stopped one can only begin again: what is another since then, or how it had ended. */
+export type WhyNotGoOn = 'text' | 'base' | 'checks' | 'trouble';
+
+/** Where an issue that was stopped starts from. `zero` deletes what was done. */
+export type StartFrom = 'there' | 'zero';
+
+const WITH_PLACE: readonly RunNow['is'][] = ['at work', 'pausing', 'stopping', 'waiting'];
+/** What only waits for the person leaves the place to the others. */
+export const hasPlace = ({ is }: RunNow): boolean => WITH_PLACE.includes(is);
+
+/** An issue that Claude does. */
 export interface RunState extends OpenIssue, IssueRef {
   readonly id: string;
   /** Of its repository. */
@@ -99,7 +111,7 @@ export interface RunState extends OpenIssue, IssueRef {
 
 export type WhyNotStart =
   | 'full'
-  /** Claude does one issue at a time, and there is one already. */
+  /** Claude does one issue at a time, and is at another. */
   | 'at work'
   | 'not listed'
   /** The rules of its repository are to confirm again. */
@@ -121,13 +133,13 @@ export function whyNotStart({
 }: {
   readonly size: Size;
   readonly repository: RepositoryState | undefined;
-  readonly run?: unknown;
+  readonly runs?: readonly { readonly now: RunNow }[];
   readonly trial?: Trial | undefined;
   readonly journal: JournalState;
   readonly environment: Closed;
 }): WhyNotStart | undefined {
   if (size !== 'short') return 'full';
-  if (now.run !== undefined) return 'at work';
+  if (now.runs?.some((run) => hasPlace(run.now))) return 'at work';
   if (!repository) return 'not listed';
   if (isToConfirm(repository)) return 'to confirm';
   if (!repository.ownChecks?.length) return 'no checks';

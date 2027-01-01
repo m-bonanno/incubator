@@ -9,6 +9,7 @@ import type {
   OwnChecks,
   Refused,
   Size,
+  StartFrom,
   Unsent,
 } from '@monster-oven/core';
 import type { Mine } from './choose-repository.tsx';
@@ -97,13 +98,14 @@ export const moveIssue = (issue: IssueRef, after: IssueRef | null) =>
 export const issueToTriage = (issue: IssueRef) =>
   ask<undefined>('/api/issue/to-triage', { ...refOf(issue) });
 
-export const beginRun = ({ repository, number }: IssueRef) =>
-  ask<undefined>('/api/run/begin', { repository, number });
+/** `from` only when there is work already. */
+export const beginRun = ({ repository, number }: IssueRef, from?: StartFrom) =>
+  ask<undefined>('/api/run/begin', { repository, number, ...(from && { from }) });
 
 /** What the person does with the issue that Claude does. */
 export type RunAct =
   | { readonly act: 'answer'; readonly question: string; readonly text: string }
-  | { readonly act: 'stop' | 'again' | 'throw-away' };
+  | { readonly act: 'pause' | 'stop' | 'again' | 'throw-away' };
 export const toRun = (run: string, { act, ...what }: RunAct) =>
   ask<undefined>(`/api/run/${act}`, { run, ...what });
 

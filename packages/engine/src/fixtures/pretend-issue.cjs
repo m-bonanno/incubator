@@ -32,6 +32,8 @@ module.exports = ({ folder, args }) => {
     }
     const change = text.includes(' 1.1') ? TEST : WHOLE;
     writeFileSync(volume, JSON.stringify({ said: true, change }));
+    const says = JSON.parse(readFileSync(join(folder, 'says.json'), 'utf8'));
+    if (says.stays === true && / 1\.2$/.test(text) && text.startsWith('/')) return;
     tell({ is: 'ended', how: 'done' });
   });
 };

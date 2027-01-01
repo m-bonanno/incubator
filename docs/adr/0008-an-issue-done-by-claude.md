@@ -20,7 +20,7 @@ The files as they came are in a folder that only the program reaches, `/work/bas
 
 ### The steps
 
-`runs.ts` leads them, one issue at a time.
+`runs.ts` leads them. There can be several works, one for an issue at the most, and **one is at work at a time**.
 
 1. **Before.** The issue is read again from GitHub: with another text it goes back to "to triage". Then the copy, the packages and the repository's own checks, as in a trial. If one is not green, Claude is asked nothing.
 2. **The test.** Claude gets a copy and a plan of two tasks, and the command `/execute-plan-tasks … 1.1`. When its turn ends, the program reads what changed, puts it in the other copy and runs the tests there. They have to be red.
@@ -44,7 +44,16 @@ The program compares the files with those that came, with git. It believes nothi
 
 ### When it stops
 
-The person's stop, a limit of the plan, a sign-out or a kill leave everything where it is: both volumes, the session, and `run.json` in the folder of the app's data. **Nothing goes on by itself.** The page says why it stopped, and "Resume" goes on from the step that was not finished, in the same session. "Throw away" deletes all of it and sends the issue back to "to triage".
+A pause, a limit of the plan, a sign-out or a kill leave everything where it is: both volumes, the session, and `run.json` in the folder of the app's data. **Nothing goes on by itself.** The page says why it stopped, and "Resume" goes on from the step that was not finished, in the same session, as soon as there is a place.
+
+| Act                     | The issue                     | What was done                                             |
+| ----------------------- | ----------------------------- | --------------------------------------------------------- |
+| **Pause**               | Stays in Work                 | Stays. The place is free for another                      |
+| **Stop**                | Goes back to "to triage"      | Stays, in a list under Work, until the person decides     |
+| **Begin again**         | Starts, after it is in "next" | Is deleted, once the new work is written in the same file |
+| **Throw the work away** | Goes back to "to triage"      | Is deleted                                                |
+
+A stop is written in `run.json` before the issue moves: if the program is killed between the two, the next start brings it to its end.
 
 `run.json` has the text of the issue that was read, the steps with their times, and the lines that changed, which the page shows. It has the last message that was sent to Claude, with the person's answer if it was one. It has nothing of what Claude said, but for a question or a reason to stop. What a check printed is on no disk. It is deleted with the work.
 
@@ -68,7 +77,7 @@ Also seen there: a test that fails alone and passes with the change; a test made
 
 **With Claude**, five turns on a made-up repository, with the same tools, words and skill, but in the Claude Code of the computer and not in the container: a test and then a change; an issue about a text, for which it gave up with `no test`; one left open on purpose, for which it asked; and one stopped half way and taken up again.
 
-**The engine was killed before each of its 25 steps**, with made-up containers, and started again: nothing was done twice, nothing was lost, and nothing was left behind.
+**The engine was killed before each of its 25 steps**, with made-up containers, and started again: nothing was done twice, nothing was lost, and nothing was left behind. The same **before each step of a pause, of a stop and of a new beginning**: the work and its two volumes were there each time, and only a new beginning deleted the one before.
 
 **Not seen:** a whole turn of Claude in the container, which needs the person's sign-in; the real limit of the plan; a session that lasts longer than its credential.
 
@@ -78,5 +87,5 @@ Also seen there: a test that fails alone and passes with the change; a test made
 - **A change may still take away or weaken a test that was there before.** The program refuses it in the test step, and only shows it in the change step. **The same is true of the settings of a check**, such as `vitest.config.ts`: a change there can make it green with no test run. Only `package.json` is refused. The review of the next part has to look at both.
 - A green check proves what the repository tests, and no more.
 - Only a repository that can be tried (ADR 0007) and has a confirmed check named `test`.
-- The packages are there twice, so an issue takes twice their space on the disk until it is thrown away.
+- The packages are there twice, so a work takes twice their space on the disk until it is thrown away, also when it was stopped. The list under Work is what reminds of it.
 - The image has other files, so it has another name and is made once more.

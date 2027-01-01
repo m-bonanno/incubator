@@ -25,11 +25,11 @@ afterAll(async () => {
 });
 
 /** An engine with its containers, outside of it. */
-function world() {
+function world(says: object = {}) {
   const [folder, dataDir] = [newFolder(), newFolder()];
   prepare(folder, dataDir);
   const red = { ['1'.repeat(40)]: ['test'] };
-  writeFileSync(join(folder, 'says.json'), JSON.stringify({ session, red }));
+  writeFileSync(join(folder, 'says.json'), JSON.stringify({ session, red, ...says }));
   writeFileSync(join(folder, 'heard.jsonl'), '');
   const linesOf = (path: string) =>
     readFileSync(path, 'utf8')
@@ -37,7 +37,8 @@ function world() {
       .filter(Boolean)
       .map((line) => JSON.parse(line) as unknown);
   return {
-    start: (step = '') => startChild('running-process.ts', dataDir, step),
+    start: (step = '', then = '') =>
+      startChild('running-process.ts', dataDir, step, then, join(folder, 'heard.jsonl')),
     there: (kind: 'containers' | 'volumes') => readdirSync(join(folder, kind)),
     heard: () => linesOf(join(folder, 'heard.jsonl')) as string[],
     /** How many times Claude's copy was filled. */
@@ -87,6 +88,54 @@ describe.concurrent('an issue', () => {
       });
       expect(one.there('volumes'), where).toHaveLength(2);
       expect(one.decided(), where).toBeLessThanOrEqual(step === 1 ? 2 : 1);
+      await next.kill();
+    },
+  );
+});
+
+const isReady = (line: string) => line === READY;
+
+/**
+ * What the person does, how many steps it has with what follows it, and how many of them are its
+ * own: the others of a new beginning are those of above.
+ */
+describe.concurrent.each([
+  ['pause', 12, 12, { stays: true }],
+  ['there', 5, 5, {}],
+  ['zero', 31, 10, {}],
+] as const)('a work that is stopped or paused, then: %s', (then, many, own, says) => {
+  it('has as many steps as are killed here', async () => {
+    const one = world(says);
+    const engine = one.start('', then);
+    expect(await engine.said((line) => line.startsWith('steps: '))).toBe(`steps: ${String(many)}`);
+    await engine.kill();
+  });
+
+  it.each(Array.from({ length: own }, (_, at) => at + 1))(
+    'is killed at step %i: nothing is lost, and nothing is deleted that was not asked for',
+    async (step) => {
+      const one = world(says);
+      const engine = one.start(String(step), then);
+      const where = await engine.said((line) => line.startsWith('stopped '));
+      await engine.kill();
+      const before = one.heard().length;
+
+      const next = one.start();
+      await next.said(isReady);
+      const given = one.heard().flatMap((text) => COMMAND.exec(text)?.[1] ?? []);
+      if (then === 'zero') {
+        // Whole twice at the most: the work before, and the one that the person asked for.
+        expect(given.length, where).toBeLessThanOrEqual(4);
+      } else {
+        expect(given, where).toEqual(['1.1', '1.2']);
+        expect(one.filled(), where).toBe(1);
+        if (then === 'there') expect(one.heard(), where).toHaveLength(before);
+      }
+      // One work for the issue, with its two copies, and nothing that runs.
+      await waitFor(() => {
+        expect(one.there('containers'), where).toEqual([]);
+        expect(one.there('volumes'), where).toHaveLength(2);
+      });
       await next.kill();
     },
   );

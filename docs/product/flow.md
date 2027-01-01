@@ -79,7 +79,7 @@ Each move is in the card's menu, for the mouse, the keyboard and the phone. Drag
 A move never approves by itself: it opens what there is to read. Nothing else can be moved, because the program would have to lie about work that was not done. For the rest there are buttons: answer, pause, resume, stop, try again, close as not to be done.
 
 - **Pause** frees the place, so another piece of work can take it. After "resume", the session goes on as soon as there is a place.
-- **Stop** ends the work and keeps what was done. The card stays in Work, and says so. From there the owner resumes it, or throws it away: then the issue goes back to "to triage", and what was done is deleted. Whether this is what [decision 50](./decisions.md) meant is still to be said by the owner (decision 192).
+- **Stop** sends the issue back to "to triage". What was done stays on the computer, and the work starts again only if the owner puts the issue in "next" and starts it: they choose whether to go on from there or to begin again. Only a new beginning, or "Throw the work away", deletes it, and both say so first.
 
 Always in view, before the drawing: **what waits for the owner**, oldest first, each with its one button.
 
@@ -102,7 +102,7 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 ## Several repositories
 
 - A sidebar with each repository, its version, and how many things wait. "All" shows them together. Today, in place of what waits, it counts the PRs that are red or in conflict, and has no version.
-- Today one issue at a time is done, for all the repositories, and the one that is ready holds the place until it is thrown away. The places at work will be shared: two to begin with ([open](./roadmap.md#open-for-the-owner)). Heavy test suites run one at a time on the computer.
+- Today one issue at a time is done, for all the repositories. One that is paused, that asks, or that is ready leaves the place to another. The places at work will be shared: two to begin with ([open](./roadmap.md#open-for-the-owner)). Heavy test suites run one at a time on the computer.
 - Each repository has a **profile**, read from GitHub when it is added and confirmed by the owner. No two repositories are taken to be the same. It holds:
   - what the owner confirms or changes: the base branch, the way of merging, what makes a release, and the checks that count beside those that GitHub requires;
   - what GitHub alone tells: the required checks, the approvals, whether a PR has to be up to date with the base, what the owner's account can do, and the rules that are there and that Monster Oven does not handle.

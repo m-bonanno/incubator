@@ -1,4 +1,5 @@
-import { writeSync } from 'node:fs';
+import { readFileSync, writeSync } from 'node:fs';
+import type { RunNow } from '@monster-oven/core';
 import { createBox } from '../box.ts';
 import { createNext } from '../next.ts';
 import { openNextFile } from '../next-file.ts';
@@ -10,12 +11,15 @@ import { pretendAsk } from './pretend-ask.ts';
 
 // Has an issue done by a made-up Claude, and stops for good at the step that it is told, to be
 // killed there. Each step is before something that stays: what it asks of the containers, and the
-// writing. Started again it goes on as a person would: with one press.
-const [dataDir = '', step = ''] = process.argv.slice(2);
+// writing. Started again it goes on as a person would: with one press. With `then` the steps are
+// those of a pause or a stop, and of what the person does next.
+const [dataDir = '', step = '', then = '', heard = ''] = process.argv.slice(2);
 
 const say = (line: string) => writeSync(1, `${line}\n`);
 let steps = 0;
+let counts = then === '';
 function stepHere(what: string): void {
+  if (!counts) return;
   steps += 1;
   if (String(steps) !== step) return;
   say(`stopped before: ${what}`);
@@ -37,7 +41,9 @@ const ask = pretendAsk({ ...repository({ id: 7 }), ...issueReply(7, 12) });
 const gh = { ask, fetch: () => Promise.resolve(Buffer.from('x')), close: () => undefined };
 const work = createWork({ dataDir, gh, box, quietMs: 50, log: say });
 const { journal, sessions } = work;
-const next = await createNext({ gh, file: await openNextFile(dataDir), journal });
+const order = await openNextFile(dataDir);
+const nextFile = then === '' ? order : stepping(order, 'write');
+const next = await createNext({ gh, file: nextFile, journal });
 await next.only([7]);
 const file = await openRunFile(dataDir);
 const shop = {
@@ -55,24 +61,57 @@ const runs = await createRuns({
 await journal.start();
 await sessions.look();
 const SHOP = { id: 7, nodeId: 'R_7' };
-for (;;) {
-  const { run } = runs.state();
-  if (!run) {
-    if (next.state().next.length === 0) {
-      const { seen } = await next.read(SHOP, 12);
-      await next.mark({ seen, size: 'short', after: null });
-    }
-    await runs.begin({ repository: 7, number: 12 });
-  } else if (run.now.is === 'held') {
-    const { why } = run.now.trouble;
-    say(`held: ${why}`);
-    if (why !== 'interrupted') break;
-    await runs.again({ run: run.id });
-  } else if (run.now.is === 'ready') {
-    say(`ready: ${run.files.map(({ path }) => path).join(' ')}`);
-    break;
+const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
+const ISSUE = { repository: 7, number: 12 };
+const mark = async () => {
+  const { seen } = await next.read(SHOP, 12);
+  await next.mark({ seen, size: 'short', after: null });
+};
+const only = () => runs.state().runs[0];
+async function until(is: RunNow['is']): Promise<string> {
+  for (;;) {
+    const run = only();
+    if (run?.now.is === is && (is !== 'stopped' || next.state().next.length === 0)) return run.id;
+    await pause();
   }
-  await new Promise((resolve) => setTimeout(resolve, 20));
 }
+
+/** From what is there, whatever it is, to a change that is ready. */
+async function toReady(): Promise<boolean> {
+  for (;;) {
+    const run = only();
+    if (!run || run.now.is === 'stopped') {
+      if (next.state().next.length === 0) await mark();
+      // A stop that was cut can still be on its way to its end.
+      await runs.begin({ ...ISSUE, ...(run && { from: 'there' }) }).catch(() => undefined);
+    } else if (run.now.is === 'held') {
+      const { why } = run.now.trouble;
+      say(`held: ${why}`);
+      if (why !== 'interrupted' && why !== 'paused') return false;
+      await runs.again({ run: run.id });
+    } else if (run.now.is === 'ready') {
+      say(`ready: ${run.files.map(({ path }) => path).join(' ')}`);
+      return true;
+    }
+    await pause();
+  }
+}
+
+if (then === 'pause') {
+  await mark();
+  await runs.begin(ISSUE);
+  while (!readFileSync(heard, 'utf8').includes(' 1.2')) await pause();
+  counts = true;
+  await runs.pause({ run: await until('at work') });
+  await runs.again({ run: await until('held') });
+} else if (then !== '') {
+  await toReady();
+  counts = true;
+  await runs.stop({ run: await until('ready') });
+  await until('stopped');
+  await mark();
+  await runs.begin({ ...ISSUE, from: then === 'zero' ? 'zero' : 'there' });
+}
+await toReady();
 say(`steps: ${String(steps)}`);
 setInterval(() => undefined, 1_000);

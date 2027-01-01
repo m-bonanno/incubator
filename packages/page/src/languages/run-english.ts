@@ -1,4 +1,4 @@
-import type { GaveUp, Missed, RunNow, RunStep, RunTrouble } from '@monster-oven/core';
+import type { GaveUp, Missed, RunNow, RunStep, RunTrouble, WhyNotGoOn } from '@monster-oven/core';
 import { formatsOf } from './formats.ts';
 import { ideaEnglish } from './idea-english.ts';
 
@@ -11,6 +11,8 @@ type Said = Exclude<
 const { number, time, day } = formatsOf('en-GB', { day: 'numeric', month: 'short' });
 const closed = ideaEnglish.environment;
 
+const filesOf = (many: number) => `${number(many)} ${many === 1 ? 'file' : 'files'} changed`;
+
 /** The words of an issue that Claude does, from the button that starts it. */
 export const runEnglish = {
   start: 'Start…',
@@ -22,10 +24,27 @@ export const runEnglish = {
   test: 'Claude writes a test that asks for what the issue says, and I see it fail.',
   change: 'Claude writes the change, and I see the test and all the checks pass.',
   end: 'You read what changed. Nothing goes to GitHub: that part is not there yet.',
-  uses: 'It uses your Claude plan. You can stop it at any time.',
+  uses: 'It uses your Claude plan. You can pause it or stop it at any time.',
   begin: 'Start',
   toChecks: 'See its checks',
   gone: 'This issue is no longer in “Next”.',
+
+  /** For one that was stopped, and is in “Next” again. */
+  there: 'There is work already',
+  thereText: (files: number) =>
+    `You stopped this issue. What was done is still on this computer: ${filesOf(files)}.`,
+  fromThere: 'Go on from there',
+  fromZero: 'Begin again…',
+  fromZeroTitle: 'Begin again from nothing?',
+  fromZeroText:
+    'What Claude did for this issue is deleted from this computer, and cannot be brought back. Then it begins from the files as they are now on GitHub.',
+  fromZeroAct: 'Delete and begin',
+  cannot: {
+    text: 'The issue has another text now, so it cannot go on from there.',
+    base: 'The repository has another base branch now, so it cannot go on from there.',
+    checks: 'The checks of the repository are others now, so it cannot go on from there.',
+    trouble: 'It had ended in a way that cannot go on, so it cannot go on from there.',
+  } satisfies Each<WhyNotGoOn>,
 
   reach: 'What Claude can reach',
   reachText:
@@ -42,19 +61,30 @@ export const runEnglish = {
 
   is: {
     'at work': 'Under way',
+    pausing: 'I am pausing it…',
     stopping: 'I am stopping it…',
     waiting: 'Waiting for its turn',
     question: 'A question for you',
     held: 'It has stopped',
     ready: 'Ready to read',
+    stopped: 'You stopped it',
   } satisfies Each<RunNow['is']>,
   looks: 'I am looking at what Claude changed.',
   again: 'The first try was not good. Claude is at the second, which is the last.',
-  waitsLong: 'Claude is on an idea. This goes on by itself when that one is done.',
+  waitsLong: 'Claude is at something else. This goes on by itself when there is a place.',
+  pause: 'Pause',
+  stop: 'Stop',
+  /** What the two do, beside their buttons. */
+  pauseOrStop:
+    'Pause leaves the place to another issue, and this one stays in Work. Stop sends it back to “To triage”. Both keep what was done.',
+  stopOnly: 'Stop sends the issue back to “To triage”, and keeps what was done.',
+  stoppedText:
+    'The issue is no longer in Work, and nothing goes on by itself. What was done is still on this computer. To go on, put the issue in “Next” and start it: you choose whether to go on from there or to begin again.',
+  stoppedList: 'Stopped, with their work kept',
   readyText:
     'I saw the test fail without the change, and the test and all the checks pass with it. Now read what changed.',
   readyNext:
-    'For now it stays here: the pull request is not there yet. To start another issue, throw this one away.',
+    'For now it stays here: the pull request is not there yet. You can start another issue meanwhile.',
 
   steps: 'The steps',
   step: {
@@ -65,7 +95,7 @@ export const runEnglish = {
   checkBefore: (name: string) => `${name}, with nothing changed`,
   checkAfter: (name: string) => `${name}, with the change`,
 
-  files: (many: number) => `${number(many)} ${many === 1 ? 'file' : 'files'} changed`,
+  files: filesOf,
   fileIs: { new: 'New', changed: 'Changed', deleted: 'Deleted' },
   odd: 'It is a link, or it became a program or is one no more.',
   lines: 'See the lines',
@@ -77,13 +107,14 @@ export const runEnglish = {
   throwAway: 'Throw the work away…',
   throwAwayTitle: 'Throw this work away?',
   throwAwayText:
-    'What Claude did is deleted from this computer, and cannot be brought back. The issue goes back to “To triage”. On GitHub nothing changes.',
+    'What Claude did is deleted from this computer, and cannot be brought back. On GitHub nothing changes.',
+  andToTriage: 'The issue goes back to “To triage”.',
   throwAwayAct: 'Throw away',
   claudeSays: 'In Claude’s words:',
 
   /** Why it stopped, and what the person can do. */
   trouble: {
-    stopped: 'You stopped it. What was done is kept: resume when you want.',
+    paused: 'You paused it. What was done is kept: resume when you want.',
     interrupted:
       'Monster Oven was closed while it was at work. What was done is kept: resume when you want.',
     'signed out': 'Claude needs you to sign in again. What was done is kept.',

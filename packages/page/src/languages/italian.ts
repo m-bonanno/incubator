@@ -197,7 +197,9 @@ export const italian: Words = {
     'no test':
       'Nessuno dei controlli confermati si chiama «test». Senza, non potrei vedere se il lavoro va bene.',
     full: "Per ora partono solo le issue brevi. Una completa aspetta la Preparazione, che non c'è ancora.",
-    'at work': "Claude fa un'issue alla volta, e nel Lavoro ce n'è già una.",
+    'at work':
+      "Claude fa un'issue alla volta, e adesso ne sta facendo un'altra. Aspetta che finisca, o mettila in pausa dal Lavoro.",
+    'has work': "Per questa issue c'è già un lavoro: di' se riprendere da dov'era.",
     'text changed':
       "Il suo testo è cambiato su GitHub da quando l'hai letta, quindi non è partito niente. È di nuovo in «Da valutare»: leggila, e rimettila.",
     'other checks':

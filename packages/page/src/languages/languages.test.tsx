@@ -197,7 +197,13 @@ describe('every word of a page is of its language', () => {
             wide,
           ),
           factory({ repositories: some, unreadableNext: 'FILE', unreadableRun: 'FILE' }, wide),
-          factory({ repositories: some, run: runIn({ is: 'at work' }) }, wide),
+          factory(
+            {
+              repositories: some,
+              runs: [runIn({ is: 'at work' }), runIn({ is: 'stopped' }, { ...issue(13, 'TITLE') })],
+            },
+            wide,
+          ),
           factory({ repositories: [] }, wide),
           factory({ repositories: [], unreadable: 'FILE' }, wide),
           factory(undefined, wide),
@@ -369,7 +375,7 @@ describe('every word of a page is of its language', () => {
     const start = (change: Partial<ComponentProps<typeof StartPage>>) => (
       <StartPage
         issue={waiting(5, { title: 'TITLE', size: 'short' })}
-        {...{ name: 'NAME', checks: ['NAME'], isNext: true, whyNot: undefined }}
+        {...{ name: 'NAME', checks: ['NAME'], isNext: true, whyNot: undefined, there: undefined }}
         {...{ onBegin: NOTHING, onChecks: NOTHING, onEnvironment: NOTHING, onBack: NOTHING }}
         environment="signed out"
         {...change}
@@ -398,10 +404,16 @@ describe('every word of a page is of its language', () => {
       start({ isNext: false }),
       start({ whyNot: 'no checks' }),
       start({ whyNot: 'not ready' }),
+      start({ there: runIn({ is: 'stopped' }) }),
+      ...(['text', 'base', 'checks', 'trouble'] as const).map((cannot) =>
+        start({ there: runIn({ is: 'stopped', cannot }, { files }) }),
+      ),
       run({ is: 'at work' }, { steps, files, again: true }),
       run({ is: 'at work' }),
       run({ is: 'waiting' }),
+      run({ is: 'pausing' }),
       run({ is: 'stopping' }),
+      run({ is: 'stopped' }, { files }),
       run({ is: 'ready' }, { files }),
       run({ ...held, trouble: { why: 'signed out' } }),
       run({ ...held, trouble: { why: 'gave up', gaveUp } }),

@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { RunNow, RunTrouble } from '@monster-oven/core';
@@ -15,6 +15,7 @@ import {
   type Now,
 } from './fixtures/made-up-run.ts';
 import { asked } from './fixtures/made-up-idea.ts';
+import { issueReply } from './fixtures/made-up-github.ts';
 import { pretendBox } from './fixtures/pretend-box.ts';
 import { pretendGh } from './fixtures/pretend-gh.ts';
 import { waitFor } from './fixtures/wait-for.ts';
@@ -52,7 +53,7 @@ afterEach(async () => {
   rmSync(dataDir, { recursive: true, force: true });
 });
 
-const run = () => opened.runs.state().run;
+const run = () => opened.runs.state().runs[0];
 const id = () => run()?.id ?? '';
 const begin = () => opened.runs.begin(ISSUE);
 const again = () => opened.runs.again({ run: id() });
@@ -428,16 +429,16 @@ describe('what Claude says', () => {
   });
 });
 
-describe('a stop', () => {
+describe('a pause', () => {
   it('ends Claude, and shows what was done', async () => {
     claude.gives({ does: TEST, stays: true }, { does: TEST }, { does: WHOLE });
     await begin();
     await waitFor(() => {
       expect(claude.heard).toHaveLength(1);
     });
-    await opened.runs.stop({ run: id() });
-    expect(run()?.now.is).toBe('stopping');
-    await held('stopped');
+    await opened.runs.pause({ run: id() });
+    expect(run()?.now.is).toBe('pausing');
+    await held('paused');
     expect(made.there.size).toBe(0);
     expect(steps()).toContain('test stopped');
     expect(run()?.files).toHaveLength(1);
@@ -469,8 +470,8 @@ describe('a stop', () => {
         ...[id(), when === 'before' ? 'lint' : 'test', expect.anything()],
       );
     });
-    await opened.runs.stop({ run: id() });
-    await held('stopped');
+    await opened.runs.pause({ run: id() });
+    await held('paused');
     expect(steps()).toContain(when === 'before' ? step : 'fails stopped');
   });
 
@@ -481,8 +482,8 @@ describe('a stop', () => {
     await waitFor(() => {
       expect(made.box.issues.check).toHaveBeenCalled();
     });
-    await opened.runs.stop({ run: id() });
-    await held('stopped');
+    await opened.runs.pause({ run: id() });
+    await held('paused');
     expect(claude.heard).toEqual([]);
     made.box.issues.check.mockImplementation(real as never);
     claude.gives({ does: TEST }, { does: WHOLE });
@@ -491,7 +492,7 @@ describe('a stop', () => {
     expect(steps()?.filter((step) => !step.endsWith(' green'))).toEqual([]);
   });
 
-  it('is a stop also among the packages', async () => {
+  it('is a pause also among the packages', async () => {
     made.box.issues.packages.mockImplementationOnce(
       (_, signal) =>
         new Promise<Held>((resolve) => {
@@ -504,8 +505,8 @@ describe('a stop', () => {
     await waitFor(() => {
       expect(made.box.issues.packages).toHaveBeenCalled();
     });
-    await opened.runs.stop({ run: id() });
-    await held('stopped');
+    await opened.runs.pause({ run: id() });
+    await held('paused');
   });
 
   it('is at once while another session has the place', async () => {
@@ -518,8 +519,8 @@ describe('a stop', () => {
     await begin();
     await until('waiting');
     expect(steps()).toContain('test waiting');
-    await opened.runs.stop({ run: id() });
-    await held('stopped');
+    await opened.runs.pause({ run: id() });
+    await held('paused');
     claude.gives({}, { does: TEST }, { does: WHOLE });
     place.resolve('');
     await other;
@@ -533,7 +534,7 @@ describe('a stop', () => {
     opened.runs.drop(8);
     expect(run()?.now.is).toBe('at work');
     opened.runs.drop(7);
-    await held('stopped');
+    await held('paused');
     opened.now.repositories = [];
     await expect(again()).rejects.toThrow('not listed');
   });
@@ -542,7 +543,7 @@ describe('a stop', () => {
     claude.gives({ does: TEST }, { does: WHOLE });
     await begin();
     await until('ready');
-    await opened.runs.stop({ run: id() });
+    await opened.runs.pause({ run: id() });
     expect(run()?.now).toEqual({ is: 'ready' });
     await expect(again()).rejects.toThrow('moved on');
   });
@@ -598,6 +599,280 @@ describe('its repository', () => {
   });
 });
 
+/** A second issue, in "next" too. */
+const OTHER = { repository: 7, number: 13 };
+const mark = async (number: number) => {
+  const { seen } = await opened.next.read({ id: 7, nodeId: 'R_7' }, number);
+  await opened.next.mark({ seen, size: 'short', after: null });
+};
+const markOther = async () => {
+  gh.says({ ...onGitHub(), ...issueReply(7, 13, { title: 'Another issue' }) });
+  await mark(13);
+};
+const nowOf = (number: number) =>
+  opened.runs.state().runs.find((one) => one.number === number)?.now.is;
+const isNow = (number: number, is: RunNow['is']) =>
+  waitFor(() => {
+    expect(nowOf(number)).toBe(is);
+  });
+
+describe('the one place at work', () => {
+  const pausedAtTest = async () => {
+    claude.gives({ does: TEST, stays: true });
+    await begin();
+    await waitFor(() => {
+      expect(claude.heard).toHaveLength(1);
+    });
+    await opened.runs.pause({ run: id() });
+    await held('paused');
+  };
+
+  it('is free for another issue once one is paused, which goes on when the place is free', async () => {
+    await pausedAtTest();
+    await markOther();
+    claude.gives({ stays: true });
+    await opened.runs.begin(OTHER);
+    await waitFor(() => {
+      expect(claude.heard).toHaveLength(2);
+    });
+    await Promise.all([again(), again()]);
+    await isNow(12, 'waiting');
+    expect(nowOf(13)).toBe('at work');
+    expect(claude.heard).toHaveLength(2);
+    claude.gives({ does: TEST }, { does: WHOLE });
+    const other = opened.runs.state().runs[1]?.id ?? '';
+    await opened.runs.pause({ run: other });
+    await isNow(12, 'ready');
+    expect(nowOf(13)).toBe('held');
+    expect(claude.heard).toHaveLength(4);
+  });
+
+  it('is not waited for any more by one that is paused again', async () => {
+    await pausedAtTest();
+    await markOther();
+    claude.gives({ stays: true });
+    await opened.runs.begin(OTHER);
+    await again();
+    await isNow(12, 'waiting');
+    await opened.runs.pause({ run: id() });
+    await held('paused');
+    await opened.runs.pause({ run: opened.runs.state().runs[1]?.id ?? '' });
+    await isNow(13, 'held');
+    expect(opened.runs.isAtWork()).toBe(false);
+    expect(nowOf(12)).toBe('held');
+  });
+
+  it('is not held by a question, and its answer is kept until there is a place', async () => {
+    claude.gives({ says: [{ is: 'asked', asked }] });
+    await begin();
+    const { question } = await until('question');
+    await markOther();
+    claude.gives({ stays: true });
+    await opened.runs.begin(OTHER);
+    await waitFor(() => {
+      expect(claude.heard).toHaveLength(2);
+    });
+    await opened.runs.answer({ run: id(), question: question.id, text: 'All' });
+    await isNow(12, 'waiting');
+    claude.gives({ does: TEST }, { does: WHOLE });
+    await opened.runs.pause({ run: opened.runs.state().runs[1]?.id ?? '' });
+    await isNow(12, 'ready');
+    expect(claude.heard.filter((text) => text.includes('The person answers'))).toHaveLength(1);
+  });
+
+  it('never gives to one issue what the checks of another printed', async () => {
+    const wrong = change(5, changed('src/seed.ts'));
+    claude.red[wrong.tree] = ['lint'];
+    claude.gives({ does: TEST }, { does: wrong }, { does: wrong });
+    await begin();
+    await held('failed twice');
+    claude.red[wrong.tree] = [];
+    await markOther();
+    claude.gives({ does: TEST }, { does: WHOLE });
+    await opened.runs.begin(OTHER);
+    await isNow(13, 'ready');
+    expect(claude.heard.slice(3).join()).not.toContain('printed');
+    claude.gives({ does: WHOLE });
+    await again();
+    await isNow(12, 'ready');
+    expect(claude.heard[5]).toContain('lint printed');
+  });
+});
+
+describe('a stop', () => {
+  /** Stopped while Claude writes the test, which is there already. */
+  const stopped = async () => {
+    claude.gives({ does: TEST, stays: true });
+    await begin();
+    await waitFor(() => {
+      expect(claude.heard).toHaveLength(1);
+    });
+    await opened.runs.stop({ run: id() });
+    await until('stopped');
+    await waitFor(() => {
+      expect(opened.next.state().next).toEqual([]);
+    });
+  };
+
+  it('sends the issue back to triage, and what was done stays on the computer', async () => {
+    const cleared = made.box.issues.takeAway.mock.calls.length;
+    await stopped();
+    expect(made.there.size).toBe(0);
+    expect(run()?.files).toHaveLength(1);
+    expect(opened.runs.changes({ run: id() })).toEqual(TEST.files);
+    // Once, before the copy was made.
+    expect(made.box.issues.takeAway.mock.calls.length).toBe(cleared + 1);
+    expect(made.box.forget).not.toHaveBeenCalled();
+    // It does not go on by itself, nor from its own page.
+    await expect(again()).rejects.toThrow('moved on');
+    await expect(begin()).rejects.toThrow('text changed');
+  });
+
+  it('is said while its processes end', async () => {
+    claude.gives({ stays: true });
+    await begin();
+    await waitFor(() => {
+      expect(claude.heard).toHaveLength(1);
+    });
+    const stopping = opened.runs.stop({ run: id() });
+    await waitFor(() => {
+      expect(['stopping', 'stopped']).toContain(run()?.now.is);
+    });
+    await stopping;
+    await until('stopped');
+  });
+
+  it('is also of one that is paused, or that waits for the place', async () => {
+    claude.gives({ stays: true });
+    await begin();
+    await opened.runs.pause({ run: id() });
+    await held('paused');
+    await markOther();
+    claude.gives({ stays: true });
+    await opened.runs.begin(OTHER);
+    await again();
+    await isNow(12, 'waiting');
+    await opened.runs.stop({ run: id() });
+    await opened.runs.stop({ run: id() });
+    await until('stopped');
+    expect(opened.next.state().next).toMatchObject([{ number: 13 }]);
+    await opened.runs.pause({ run: opened.runs.state().runs[1]?.id ?? '' });
+    await isNow(13, 'held');
+    expect(nowOf(12)).toBe('stopped');
+  });
+
+  it('asks where to start from when the person starts the issue again', async () => {
+    await stopped();
+    await mark(12);
+    await expect(begin()).rejects.toThrow('has work');
+    expect(run()?.now).toEqual({ is: 'stopped' });
+    const was = id();
+    claude.gives({ does: TEST }, { does: WHOLE });
+    await opened.runs.begin({ ...ISSUE, from: 'there' });
+    await until('ready');
+    expect(id()).toBe(was);
+    expect(made.box.fill).toHaveBeenCalledOnce();
+    expect(claude.heard[1]).toMatch(/^You were interrupted/);
+    expect(opened.journal.memory().decisions()).toHaveLength(2);
+  });
+
+  it('is deleted only by a new beginning', async () => {
+    await stopped();
+    await mark(12);
+    const was = id();
+    claude.gives({ does: TEST }, { does: WHOLE });
+    await opened.runs.begin({ ...ISSUE, from: 'zero' });
+    await until('ready');
+    expect(opened.runs.state().runs).toHaveLength(1);
+    expect(id()).not.toBe(was);
+    await waitFor(() => {
+      expect(made.box.forget.mock.calls).toEqual([[was]]);
+      expect(made.box.issues.takeAway).toHaveBeenCalledWith(was);
+    });
+  });
+
+  it.each<[string, () => unknown]>([
+    [
+      'text',
+      () => {
+        gh.says(onGitHub({ body: 'Another text' }));
+      },
+    ],
+    ['base', () => opened.has({ profile: { choices: { base: 'develop' } } })],
+    ['checks', () => opened.has({ ownChecks: ['test'] })],
+  ])('cannot go on from there with another: %s', async (of, arrange) => {
+    await stopped();
+    arrange();
+    await mark(12);
+    expect(run()?.now).toEqual({ is: 'stopped', cannot: of });
+    const there = opened.runs.begin({ ...ISSUE, from: 'there' });
+    await expect(there).rejects.toThrow('moved on');
+    expect(run()?.files).toHaveLength(1);
+  });
+
+  it('cannot go on from what could not go on before', async () => {
+    claude.gives({ does: change(7, changed('src/seed.test.ts', { added: 900 })) });
+    await begin();
+    await held('change too large');
+    await opened.runs.stop({ run: id() });
+    expect(run()?.now).toEqual({ is: 'stopped', cannot: 'trouble' });
+  });
+
+  it('goes back to what was ready', async () => {
+    claude.gives({ does: TEST }, { does: WHOLE });
+    await begin();
+    await until('ready');
+    await opened.runs.stop({ run: id() });
+    await until('stopped');
+    await mark(12);
+    await opened.runs.begin({ ...ISSUE, from: 'there' });
+    await until('ready');
+    expect(claude.heard).toHaveLength(2);
+  });
+
+  it('is brought to its end by the next start, when the program was killed in the middle', async () => {
+    await stopped();
+    await mark(12);
+    await opened.close();
+    const path = join(dataDir, 'run.json');
+    const cut = readFileSync(path, 'utf8').replace('"stopped":"kept"', '"stopped":"leaving"');
+    expect(cut).toContain('leaving');
+    writeFileSync(path, cut);
+    await open();
+    await waitFor(() => {
+      expect(opened.next.state().next).toEqual([]);
+      expect(readFileSync(path, 'utf8')).toContain('"stopped":"kept"');
+    });
+    expect(run()?.now.is).toBe('stopped');
+    expect(made.box.issues.takeAway).not.toHaveBeenCalled();
+  });
+
+  it('ends also when it cannot be written, and is then a pause', async () => {
+    claude.gives({ stays: true });
+    await begin();
+    await waitFor(() => {
+      expect(claude.heard).toHaveLength(1);
+    });
+    rmSync(join(dataDir, 'run.json'));
+    mkdirSync(join(dataDir, 'run.json'));
+    await expect(opened.runs.stop({ run: id() })).rejects.toThrow('not saved');
+    await held('paused');
+    expect(opened.next.state().next).toHaveLength(1);
+  });
+
+  it('can be thrown away, and the issue stays where the person put it', async () => {
+    await stopped();
+    await mark(12);
+    const was = id();
+    await opened.runs.throwAway({ run: was });
+    expect(run()).toBeUndefined();
+    expect(opened.next.state().next).toHaveLength(1);
+    await waitFor(() => {
+      expect(made.box.forget).toHaveBeenCalledWith(was);
+    });
+  });
+});
+
 describe('what is thrown away', () => {
   it('leaves nothing on the computer, and goes back to triage', async () => {
     claude.red[''] = ['lint'];
@@ -612,7 +887,7 @@ describe('what is thrown away', () => {
       expect(made.box.forget).toHaveBeenLastCalledWith(was);
       expect(made.box.issues.takeAway).toHaveBeenLastCalledWith(was);
       expect(JSON.parse(readFileSync(join(dataDir, 'run.json'), 'utf8'))).toEqual({
-        ...{ version: 1, run: null, gone: [] },
+        ...{ version: 1, runs: [], gone: [] },
       });
     });
     await opened.runs.throwAway({ run: was });
@@ -664,7 +939,9 @@ describe('the next start of the program', () => {
   it('leaves a file that cannot be read as it is', async () => {
     writeFileSync(join(dataDir, 'run.json'), '{"version":9}');
     await reopen();
-    expect(opened.runs.state()).toEqual({ unreadableRun: join(dataDir, 'run.json') });
+    expect(opened.runs.state()).toEqual({
+      ...{ runs: [], unreadableRun: join(dataDir, 'run.json') },
+    });
     await expect(begin()).rejects.toThrow('unreadable');
     expect(readFileSync(join(dataDir, 'run.json'), 'utf8')).toBe('{"version":9}');
   });

@@ -51,7 +51,7 @@ const EVERY_MS = 2_000;
 type Shown =
   | {
       readonly page: 'stations';
-      readonly back?: number | 'add' | 'idea' | 'run' | 'trial' | IssueRef;
+      readonly back?: number | 'add' | 'idea' | 'trial' | IssueRef | { readonly run: IssueRef };
     }
   | { readonly page: 'adding' }
   | { readonly page: 'profile'; readonly one: One }
@@ -59,7 +59,8 @@ type Shown =
   | { readonly page: 'new idea' }
   | { readonly page: 'issue'; readonly issue: Issue }
   | { readonly page: 'start'; readonly issue: NextIssue }
-  | { readonly page: 'run' }
+  /** There is one work at the most for an issue. */
+  | { readonly page: 'run'; readonly issue: IssueRef }
   | { readonly page: 'idea'; readonly id: string };
 
 const emptyDraft = (): IdeaDraft => ({ id: crypto.randomUUID(), text: '' });
@@ -108,7 +109,7 @@ export function App({ first }: { readonly first: State | undefined }) {
   const onEnvironment = (act: EnvironmentAct) => {
     void toEnvironment(act).then(refresh);
   };
-  const toStations = (back: 'idea' | 'run') => {
+  const toStations = (back: 'idea' | { readonly run: IssueRef }) => {
     setShown({ page: 'stations', back });
   };
 
@@ -193,11 +194,10 @@ export function App({ first }: { readonly first: State | undefined }) {
     );
   }
 
-  const run = state?.run;
+  const ofIssue = shown.page === 'run' || shown.page === 'start' ? shown.issue : undefined;
+  const run = ofIssue && state?.runs.find((one) => isSameIssue(one, ofIssue));
   // The one that was just started too, whatever the page learns first.
-  const isRun =
-    shown.page === 'run' || (shown.page === 'start' && run && isSameIssue(run, shown.issue));
-  if (run && isRun) {
+  if (state && run && (shown.page === 'run' || run.now.is !== 'stopped')) {
     return (
       <RunReader
         key={run.id}
@@ -208,7 +208,7 @@ export function App({ first }: { readonly first: State | undefined }) {
         onChanges={() => changesOf(run.id)}
         onAct={(act) => done(toRun(run.id, act))}
         onBack={() => {
-          toStations('run');
+          toStations({ run });
         }}
       />
     );
@@ -225,10 +225,11 @@ export function App({ first }: { readonly first: State | undefined }) {
         checks={repository?.ownChecks ?? []}
         isNext={issue !== undefined}
         whyNot={whyNotStart({ ...state, size, repository })}
+        there={run}
         environment={state.environment}
-        onBegin={async () => {
-          const problem = await done(beginRun(shown.issue));
-          if (!problem) setShown({ page: 'run' });
+        onBegin={async (from) => {
+          const problem = await done(beginRun(shown.issue, from));
+          if (!problem) setShown({ page: 'run', issue: shown.issue });
           return problem;
         }}
         onChecks={() => {
@@ -332,8 +333,8 @@ export function App({ first }: { readonly first: State | undefined }) {
         onMove: (issue, after) => done(moveIssue(issue, after)),
         onTriage: (issue) => done(issueToTriage(issue)),
       }}
-      onRun={() => {
-        setShown({ page: 'run' });
+      onRun={(issue) => {
+        setShown({ page: 'run', issue });
       }}
       onProfile={(repository) => {
         const { id, name } = repository;

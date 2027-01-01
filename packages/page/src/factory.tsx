@@ -1,4 +1,10 @@
-import { isToConfirm, type IssueRef, type RepositoryState, type State } from '@monster-oven/core';
+import {
+  isToConfirm,
+  type IssueRef,
+  type RepositoryState,
+  type RunState,
+  type State,
+} from '@monster-oven/core';
 import { Stack, Text } from '@viraui/react';
 import { useEffect, useRef, useState } from 'react';
 import { RulesHeld } from './changed-rules.tsx';
@@ -22,7 +28,8 @@ export interface FactoryProps {
   /** Undefined is all of them. */
   readonly chosen: number | undefined;
   /** The control that opened the page before this one, which gets the focus back. */
-  readonly back?: number | 'add' | 'idea' | 'run' | 'trial' | IssueRef | undefined;
+  readonly back?:
+    number | 'add' | 'idea' | 'trial' | IssueRef | { readonly run: IssueRef } | undefined;
   /** When the last trial began whose end the person has seen. */
   readonly trialSeen?: number | undefined;
   readonly onChoose: (id: number | undefined) => void;
@@ -34,7 +41,7 @@ export interface FactoryProps {
   readonly onNewIdea: () => void;
   readonly onIdea: (idea: string) => void;
   readonly issues: IssueActs;
-  readonly onRun: () => void;
+  readonly onRun: (issue: IssueRef) => void;
   /** Whether the journal can be used now. */
   readonly onJournal: (act: JournalAct) => Promise<boolean>;
 }
@@ -88,16 +95,19 @@ export function Factory(props: FactoryProps) {
   const ideas = state?.ideas.filter(
     ({ repository }) => ids.has(repository) || !names.has(repository),
   );
-  const run = state?.run;
-  const isRunHere = run && (ids.has(run.repository) || !names.has(run.repository));
-  const running = isRunHere
-    ? {
-        run,
-        name: names.get(run.repository) ?? run.name,
-        focused: back === 'run',
-        onOpen: props.onRun,
-      }
-    : undefined;
+  const runs = (state?.runs ?? []).filter(
+    ({ repository }) => ids.has(repository) || !names.has(repository),
+  );
+  const ofIssue = typeof back === 'object' ? back : undefined;
+  const running =
+    runs.length > 0
+      ? {
+          runs,
+          repositoryOf: (run: RunState) => names.get(run.repository) ?? run.name,
+          focused: ofIssue && 'run' in ofIssue ? ofIssue.run : undefined,
+          onOpen: props.onRun,
+        }
+      : undefined;
   const { trial } = state ?? {};
   const tried = trial && (trial.is !== 'over' || trial.at !== props.trialSeen) ? trial : undefined;
   const addProps = { add, addFocused: back === 'add', onAdd };
@@ -199,7 +209,7 @@ export function Factory(props: FactoryProps) {
               waiting={{
                 ...props.issues,
                 order: state,
-                focused: typeof back === 'object' ? back : undefined,
+                focused: ofIssue && !('run' in ofIssue) ? ofIssue : undefined,
               }}
             />
           </>

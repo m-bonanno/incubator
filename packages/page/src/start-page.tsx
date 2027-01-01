@@ -1,4 +1,4 @@
-import type { Closed, NextIssue, WhyNotStart } from '@monster-oven/core';
+import type { Closed, NextIssue, RunState, StartFrom, WhyNotStart } from '@monster-oven/core';
 import { Button, ButtonLink, Stack, Text, Title } from '@viraui/react';
 import { useState } from 'react';
 import type { EnvironmentAct } from './ask.ts';
@@ -7,6 +7,7 @@ import { Environment } from './environment.tsx';
 import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
 import { Step } from './step.tsx';
+import { Sure } from './sure.tsx';
 import { Acts } from './trial-page.tsx';
 import { WholePage } from './whole-page.tsx';
 import { problem as wordsOf, type Problem } from './words.ts';
@@ -43,8 +44,10 @@ export interface StartPageProps {
   readonly isNext: boolean;
   readonly whyNot: WhyNotStart | undefined;
   readonly environment: Closed;
-  /** Undefined when it started. */
-  readonly onBegin: () => Promise<Problem | undefined>;
+  /** What was done for it before it was stopped. */
+  readonly there: RunState | undefined;
+  /** Undefined when it started. `from` only when there is work already. */
+  readonly onBegin: (from?: StartFrom) => Promise<Problem | undefined>;
   readonly onChecks: () => void;
   readonly onEnvironment: (act: EnvironmentAct) => void;
   readonly onBack: () => void;
@@ -52,10 +55,28 @@ export interface StartPageProps {
 
 /** What starting an issue does, before the button that does it. */
 export function StartPage(props: StartPageProps) {
-  const { issue, name, checks, isNext, whyNot, environment, onBegin, onEnvironment } = props;
+  const { issue, name, checks, isNext, whyNot, environment, there, onBegin, onEnvironment } = props;
   const words = useWords();
   const { run: say, next } = words;
   const [problem, setProblem] = useState<Problem>();
+  const [asking, setAsking] = useState(false);
+  const begin = async (from?: StartFrom) => {
+    setProblem(undefined);
+    setProblem(await onBegin(from));
+    return undefined;
+  };
+  const cannot = there?.now.is === 'stopped' ? there.now.cannot : undefined;
+  const fromZero = (
+    <Button
+      variant="secondary"
+      onClick={() => {
+        setAsking(true);
+      }}
+    >
+      {say.fromZero}
+    </Button>
+  );
+  const canBegin = isNext && whyNot === undefined;
   const happens = [...(checks.length > 0 ? [say.before(checks.join(', '))] : [])];
   happens.push(say.test, say.change, say.end);
   return (
@@ -70,14 +91,24 @@ export function StartPage(props: StartPageProps) {
       }
       onBack={props.onBack}
     >
-      <Step title={say.happens}>
-        <Stack rowGap="m" maxWidth="72ch" render={<ol />}>
-          {happens.map((line) => (
-            <Text key={line} render={<li />}>
-              {line}
-            </Text>
-          ))}
-        </Stack>
+      <Step title={there ? say.there : say.happens}>
+        {there ? (
+          [say.thereText(there.files.length), ...(cannot ? [say.cannot[cannot]] : [])].map(
+            (line) => (
+              <Text key={line} maxWidth="72ch" render={<p />}>
+                {line}
+              </Text>
+            ),
+          )
+        ) : (
+          <Stack rowGap="m" maxWidth="72ch" render={<ol />}>
+            {happens.map((line) => (
+              <Text key={line} render={<li />}>
+                {line}
+              </Text>
+            ))}
+          </Stack>
+        )}
         <Text size="s" tone="muted" render={<p />}>
           {say.uses}
         </Text>
@@ -98,16 +129,21 @@ export function StartPage(props: StartPageProps) {
             {OF_CHECKS.has(whyNot) && <Button onClick={props.onChecks}>{say.toChecks}</Button>}
           </Stack>
         )}
-        {isNext && whyNot === undefined && (
-          <Acts
-            act={say.begin}
-            onAct={async () => {
-              setProblem(undefined);
-              setProblem(await onBegin());
-              return undefined;
-            }}
-          />
+        {canBegin && !there && <Acts act={say.begin} onAct={() => begin()} />}
+        {canBegin && there && !cannot && (
+          <Acts act={say.fromThere} onAct={() => begin('there')}>
+            {fromZero}
+          </Acts>
         )}
+        {canBegin && cannot && <Stack hAlign="start">{fromZero}</Stack>}
+        <Sure
+          title={say.fromZeroTitle}
+          text={say.fromZeroText}
+          act={say.fromZeroAct}
+          open={asking && canBegin}
+          onOpen={setAsking}
+          onAct={() => onBegin('zero')}
+        />
       </Step>
     </WholePage>
   );

@@ -11,7 +11,7 @@ import { fields, flag, id, list, oneOf, text, time, uuid, type Shape } from './s
 import { isReadChange, isTree } from './trial-box.ts';
 import { openWhole, type WholeFile } from './whole-file.ts';
 
-/** The issue that Claude does, as it is kept to be taken up again. */
+/** An issue that Claude does, as it is kept to be taken up again. */
 export interface KeptRun extends OpenIssue, IssueRef {
   /** Of its copies and of its session too. */
   readonly id: string;
@@ -44,16 +44,18 @@ export interface KeptRun extends OpenIssue, IssueRef {
   readonly tree?: string;
   readonly question?: IdeaQuestion;
   readonly trouble?: RunTrouble;
+  /** By the person, for good. `leaving`: its issue has still to go back to triage. */
+  readonly stopped?: 'leaving' | 'kept';
 }
 
 export interface KeptRuns {
   readonly version: 1;
-  readonly run: KeptRun | null;
+  readonly runs: readonly KeptRun[];
   /** Thrown away: what is theirs is still to be deleted. */
   readonly gone: readonly { readonly id: string; readonly repository: number }[];
 }
 
-export const NO_RUN: KeptRuns = { version: 1, run: null, gone: [] };
+export const NO_RUNS: KeptRuns = { version: 1, runs: [], gone: [] };
 
 const names = list(text);
 const isStep = fields(
@@ -76,6 +78,7 @@ const isRun = fields(
   },
   {
     ...{ commit: isTree, owed: text, tests: isTree, tree: isTree },
+    stopped: oneOf('leaving', 'kept'),
     question: fields({
       ...{ id: uuid, title: text, question: text, why: text },
       options: list(fields({ label: text, description: text })),
@@ -91,11 +94,11 @@ const isRun = fields(
   },
 );
 const isOurs = fields({
-  version: oneOf(NO_RUN.version),
-  run: (value) => value === null || isRun(value),
+  version: oneOf(NO_RUNS.version),
+  runs: list(isRun),
   gone: list(fields({ id: uuid, repository: id })),
 }) as Shape<KeptRuns>;
 
 /** Apart from the journal, which never holds a text. */
 export const openRunFile = (dataDir: string): Promise<WholeFile<KeptRuns>> =>
-  openWhole(join(dataDir, 'run.json'), isOurs, NO_RUN);
+  openWhole(join(dataDir, 'run.json'), isOurs, NO_RUNS);

@@ -15,11 +15,14 @@ import {
   type IssueRef,
   type Missed,
   type RunNow,
+  type RunState,
   type RunStep,
   type RunTrouble,
   type Size,
+  type StartFrom,
   type State,
   type Trial,
+  type WhyNotGoOn,
 } from '@monster-oven/core';
 import type { Acts } from './acts.ts';
 import { copyBase, Trouble } from './base-copy.ts';
@@ -41,7 +44,7 @@ import {
   undoWords,
 } from './plan.ts';
 import { Refusal, type Repositories } from './repositories.ts';
-import { NO_RUN, type KeptRun, type KeptRuns } from './run-file.ts';
+import { NO_RUNS, type KeptRun, type KeptRuns } from './run-file.ts';
 import type { Sessions, Turned } from './sessions.ts';
 import type { Held, IssueBox } from './trial-box.ts';
 import type { WholeFile } from './whole-file.ts';
@@ -54,20 +57,23 @@ interface OfRun {
   readonly run: string;
 }
 
-/** The one issue that Claude does. */
+/** The issues that Claude does: one at a time is at work. */
 export interface Runs {
-  state(): Pick<State, 'run' | 'unreadableRun'>;
-  /** Whether something of it goes on now. */
+  state(): Pick<State, 'runs' | 'unreadableRun'>;
+  /** Whether one of them goes on now. */
   isAtWork(): boolean;
   /** It answers once it has begun: how it goes is in `state`. */
-  readonly begin: (issue: IssueRef) => Promise<void>;
+  readonly begin: (issue: IssueRef & { readonly from?: StartFrom }) => Promise<void>;
   readonly answer: (
     what: OfRun & { readonly question: string; readonly text: string },
   ) => Promise<void>;
-  /** Ends its processes, and keeps what was done. */
+  /** Ends its processes and leaves the place to the others. What was done is kept. */
+  readonly pause: (what: OfRun) => Promise<void>;
+  /** The same, and its issue goes back to triage. */
   readonly stop: (what: OfRun) => Promise<void>;
-  /** Goes on from where it stopped. */
+  /** Goes on from where it was, as soon as there is a place. */
   readonly again: (what: OfRun) => Promise<void>;
+  /** The one way in which what was done is deleted, with a new beginning. */
   readonly throwAway: (what: OfRun) => Promise<void>;
   /** What changed, with its lines. */
   changes(what: OfRun): readonly ChangedFile[];
@@ -89,9 +95,17 @@ const patched = (run: KeptRun, patch: Patch): KeptRun =>
 
 /** One passage of the work, from a press of the person to the next thing that waits for them. */
 interface Drive {
+  readonly id: string;
   readonly stop: AbortController;
   /** Claude's place is another session's. */
   waits: boolean;
+}
+
+/** What is known of one only while the program is open. */
+interface Shown {
+  steps: Live<RunStep>[];
+  /** What the red checks printed, for Claude. It is never on the disk. */
+  printed: string;
 }
 
 const stepsOf = (checks: readonly string[]): Live<RunStep>[] => [
@@ -108,7 +122,7 @@ export async function createRuns(options: {
   readonly file: WholeFile<KeptRuns>;
   readonly gh: Pick<Gh, 'ask' | 'fetch'>;
   readonly repositories: Pick<Repositories, 'state' | 'idsOf'>;
-  readonly next: Pick<Next, 'state' | 'toStart' | 'toTriage'>;
+  readonly next: Pick<Next, 'marked' | 'toStart' | 'toTriage'>;
   readonly journal: Pick<Journal, 'state' | 'onUsable'>;
   readonly acts: Pick<Acts, 'decide'>;
   readonly sessions: Pick<Sessions, 'environment' | 'turn' | 'end' | 'forget' | 'sweep'>;
@@ -128,13 +142,13 @@ export async function createRuns(options: {
     againMs = AGAIN_MS,
   } = options;
 
-  let kept = NO_RUN;
+  let kept = NO_RUNS;
   let unreadable: string | undefined;
-  let steps: Live<RunStep>[] = [];
   let drive: Drive | undefined;
+  /** Those that go on once there is a place, in the order of the presses. */
+  let waiting: readonly string[] = [];
   let closed = false;
-  /** What the red checks printed, for Claude. It is never on the disk. */
-  let printed = '';
+  let shown: ReadonlyMap<string, Shown> = new Map();
   const cleaning = new Set<string>();
 
   // Functions, so that each wait is followed by a fresh look.
@@ -144,12 +158,17 @@ export async function createRuns(options: {
   async function load(): Promise<void> {
     const read = await file.read();
     unreadable = read.readable ? undefined : read.path;
-    kept = read.readable ? read.content : NO_RUN;
-    // What ran has ended with the program that ran it.
-    steps = (kept.run?.steps ?? []).map((step) => ({
-      ...step,
-      is: step.is === 'running' ? 'stopped' : step.is,
-    }));
+    kept = read.readable ? read.content : NO_RUNS;
+    shown = new Map(
+      kept.runs.map(({ id, steps }) => {
+        // What ran has ended with the program that ran it.
+        const ended = steps.map((step) => ({
+          ...step,
+          is: step.is === 'running' ? ('stopped' as const) : step.is,
+        }));
+        return [id, { steps: ended, printed: '' }];
+      }),
+    );
   }
   await load();
 
@@ -160,24 +179,34 @@ export async function createRuns(options: {
     return done;
   }
 
+  const runOf = (id: string) => kept.runs.find((run) => run.id === id);
+  const withRun = (id: string, patch: Patch): KeptRuns => ({
+    ...kept,
+    runs: kept.runs.map((run) => (run.id === id ? patched(run, patch) : run)),
+  });
+  function liveOf(id: string): Shown {
+    const one = shown.get(id);
+    if (!one) throw new Error('No such issue at work');
+    return one;
+  }
+
   /** What is not written has not happened, for the person. */
   async function save(change: KeptRuns): Promise<void> {
     try {
       await file.write(change);
     } catch (error) {
       const { code = 'no code' } = error as NodeJS.ErrnoException;
-      console.error(`An issue that Claude does was not written: ${code}`);
+      console.error(`The issues that Claude does were not written: ${code}`);
       throw new Refusal('not saved');
     }
     kept = change;
   }
 
   /** What was done is not lost when the disk refuses it. */
-  const note = (patch: Patch): Promise<void> =>
+  const note = (id: string, patch: Patch): Promise<void> =>
     inTurn(async () => {
-      if (!kept.run) return;
-      const bare = steps.map((step) => without(shownStep(step), 'printed'));
-      const change = { ...kept, run: { ...patched(kept.run, patch), steps: bare } };
+      const steps = liveOf(id).steps.map((step) => without(shownStep(step), 'printed'));
+      const change = withRun(id, { ...patch, steps });
       await save(change).catch(() => (kept = change));
     });
 
@@ -210,22 +239,32 @@ export async function createRuns(options: {
     }
   }
 
+  /** A stop is written first, so that one that is cut in the middle still comes to its end. */
+  const leave = (run: KeptRun) =>
+    untilDone(async () => {
+      await next.toTriage(run);
+      await inTurn(async () => {
+        if (runOf(run.id)) await save(withRun(run.id, { stopped: 'kept' }));
+      });
+    });
+
   // Not while another engine leads: what is there can be its own.
   journal.onUsable(() => {
     // What is at work is its own, and is not on the disk yet.
     void inTurn(() => (drive ? Promise.resolve() : load())).then(() => {
-      if (kept.run) void sessions.sweep();
+      if (kept.runs.length > 0) void sessions.sweep();
       clean();
+      for (const run of kept.runs) if (run.stopped === 'leaving') void leave(run);
       void untilDone(async () => {
         for (const id of await box.left()) {
-          if (id !== kept.run?.id && !cleaning.has(id)) await box.takeAway(id);
+          if (!runOf(id) && !cleaning.has(id)) await box.takeAway(id);
         }
       });
     });
   });
 
-  const stepOf = (what: RunStep['what'], name?: string): Live<RunStep> => {
-    const step = steps.find((one) => one.what === what && one.name === name);
+  const stepOf = (id: string, what: RunStep['what'], name?: string): Live<RunStep> => {
+    const step = liveOf(id).steps.find((one) => one.what === what && one.name === name);
     if (!step) throw new Error(`No step: ${what}`);
     return step;
   };
@@ -235,7 +274,7 @@ export async function createRuns(options: {
     const names: string[] = [];
     const parts: string[] = [];
     for (const name of run.checks) {
-      const step = stepOf(what, name);
+      const step = stepOf(run.id, what, name);
       const is = await perform(step, { signal }, () => box.check(run.id, name, signal));
       if (is === 'stopped') break;
       if (is === 'unclear') throw new Error('A check has not said how it ended');
@@ -251,11 +290,11 @@ export async function createRuns(options: {
     const { stop } = now;
     const { signal } = stop;
     const { id, repository } = run;
-    steps = stepsOf(run.checks);
+    liveOf(id).steps = stepsOf(run.checks);
     const base = repositoryOf(repository)?.profile.choices.base ?? run.base;
     await box.takeAway(id);
     let commit: string | undefined;
-    await perform(stepOf('copy'), { signal }, async () => {
+    await perform(stepOf(id, 'copy'), { signal }, async () => {
       const held = await copyBase({
         ...{ gh, box, id, repository, base, signal },
         onCommit: (one) => (commit = one),
@@ -265,7 +304,9 @@ export async function createRuns(options: {
     });
     if (isStopped(now)) return {};
     const begun = { base, commit };
-    const packages = await perform(stepOf('packages'), { signal }, () => box.packages(id, signal));
+    const packages = await perform(stepOf(id, 'packages'), { signal }, () =>
+      box.packages(id, signal),
+    );
     if (isStopped(now)) return begun;
     if (packages !== 'green') return { ...begun, trouble: { why: 'no packages' } };
     const { names } = await check('before', run, stop);
@@ -287,6 +328,7 @@ export async function createRuns(options: {
     const { id, repository, number, filled, begun, owed = '' } = run;
     const { signal } = now.stop;
     const thing = { repository, session: id };
+    const live = liveOf(id);
     let asked: Asked | undefined;
     let gaveUp: GaveUp | undefined;
     const words = run.told ? interruptedWords(owed) : owed;
@@ -300,7 +342,7 @@ export async function createRuns(options: {
     const stopped = Promise.withResolvers<Turned>();
     const turn = sessions.turn({
       ...{ ...thing, does: 'issue', model: RUN_MODEL, skill: RUN_SKILL, limitMs: TURN_MS },
-      text: printed === '' ? words : `${words}\n\n${printedWords(printed)}`,
+      text: live.printed === '' ? words : `${words}\n\n${printedWords(live.printed)}`,
       material: () => Promise.resolve(''),
       ...(filled ? {} : { files: () => Promise.resolve({ issue: id, plan }) }),
       ...(filled && !begun ? { isNew: true } : {}),
@@ -309,8 +351,8 @@ export async function createRuns(options: {
         now.waits = false;
         working.resolve(undefined);
       },
-      onFilled: () => note({ filled: true }),
-      onReady: () => note({ begun: true, told: true }),
+      onFilled: () => note(id, { filled: true }),
+      onReady: () => note(id, { begun: true, told: true }),
       onSaid: (said) => {
         if (said.is === 'asked') asked ??= said.asked;
         if (said.is === 'gave up') gaveUp ??= said.gaveUp;
@@ -329,14 +371,14 @@ export async function createRuns(options: {
       return signal.aborted ? {} : { trouble };
     }
 
-    const step = stepOf(what);
+    const step = stepOf(id, what);
     let turned: Turned = { how: 'unexpected' };
     await perform(step, { signal, adds: true }, async () => {
       turned = await turn;
       const isDone = turned.how === 'done' && !gaveUp;
       return { is: isDone ? 'green' : 'stopped', printed: '' };
     });
-    printed = '';
+    live.printed = '';
     const said = { owed: undefined, told: false };
     // What it gave is good, however its turn ended.
     if (gaveUp) return { ...said, owed: GO_ON, trouble: { why: 'gave up', gaveUp } };
@@ -360,7 +402,7 @@ export async function createRuns(options: {
 
   /** What was not good goes back to Claude once. The second time the person sees it. */
   function missed(run: KeptRun, of: Missed, names: readonly string[], said = ''): Patch {
-    printed = said;
+    liveOf(run.id).printed = said;
     const again = { owed: missedWords(of, names), told: false };
     return run.missed === 0
       ? { ...again, missed: 1 }
@@ -389,7 +431,7 @@ export async function createRuns(options: {
 
     if (what === 'change') {
       for (const name of run.checks) {
-        const step = stepOf('after', name);
+        const step = stepOf(id, 'after', name);
         step.is = 'waiting';
         delete step.ms;
         delete step.printed;
@@ -402,7 +444,7 @@ export async function createRuns(options: {
       return { files, tree, at: 'ready' };
     }
 
-    const is = await perform(stepOf('fails'), { signal }, async () => {
+    const is = await perform(stepOf(id, 'fails'), { signal }, async () => {
       let other: Held['is'] = 'red';
       for (const name of run.checks.filter(isTestCheck)) {
         const held = await box.check(id, name, signal);
@@ -444,9 +486,10 @@ export async function createRuns(options: {
 
   async function work(now: Drive): Promise<void> {
     // What a program that was killed asked for can be still there, and has the same name.
-    if (kept.run) await box.end(kept.run.id).catch(() => undefined);
+    const { id } = now;
+    await box.end(id).catch(() => undefined);
     for (;;) {
-      const { run } = kept;
+      const run = runOf(id);
       if (!run || isClosed() || !isGoing(run)) return;
       let patch: Patch;
       try {
@@ -457,30 +500,41 @@ export async function createRuns(options: {
         if (!isKnown) {
           console.error(`An issue did not go on: ${error instanceof Error ? error.name : ''}`);
         }
-        const isCopy = stepOf('copy').is !== 'green';
+        const isCopy = stepOf(id, 'copy').is !== 'green';
         const why = isCopy ? 'not copied' : 'unexpected';
         patch = { trouble: isKnown ? error.trouble : { why } };
       }
       // The program is closing: what is not known to have ended is done again.
       if (isClosed()) return;
-      if (isStopped(now) && !patch.trouble) patch = { ...patch, trouble: { why: 'stopped' } };
-      if (patch.trouble && !patch.files) patch = { ...(await seen(kept.run ?? run)), ...patch };
+      if (isStopped(now) && !patch.trouble) patch = { ...patch, trouble: { why: 'paused' } };
+      if (patch.trouble && !patch.files) patch = { ...(await seen(runOf(id) ?? run)), ...patch };
       if (isClosed()) return;
-      await note(patch);
+      await note(id, patch);
     }
   }
 
-  function goOn(): void {
-    const now: Drive = { stop: new AbortController(), waits: false };
+  /** Now, or when the one that has the place leaves it. */
+  function goOn(id: string): void {
+    if (drive) {
+      waiting = [...waiting, id];
+      return;
+    }
+    const now: Drive = { id, stop: new AbortController(), waits: false };
     drive = now;
-    void work(now).finally(() => (drive = undefined));
+    void work(now).finally(() => {
+      drive = undefined;
+      const [following, ...others] = waiting;
+      waiting = others;
+      if (following !== undefined && !isClosed()) goOn(following);
+    });
   }
+  const isActive = (id: string) => drive?.id === id || waiting.includes(id);
 
-  function refuseStart(repository: number, size: Size, run?: KeptRun | null): void {
+  function refuseStart(repository: number, size: Size, runs?: readonly RunState[]): void {
     const why = whyNotStart({
       size,
       repository: repositoryOf(repository),
-      ...(run ? { run } : {}),
+      ...(runs ? { runs } : {}),
       trial: options.trial(),
       journal: journal.state(),
       environment: sessions.environment(),
@@ -488,16 +542,39 @@ export async function createRuns(options: {
     if (why) throw new Refusal(why);
   }
 
-  function shown(id: string): KeptRun {
-    if (kept.run?.id !== id) throw new Refusal('moved on');
-    return kept.run;
+  function asked(id: string): KeptRun {
+    const run = runOf(id);
+    if (!run) throw new Refusal('moved on');
+    return run;
   }
-  const change = (run: KeptRun, patch: Patch) => save({ ...kept, run: patched(run, patch) });
+  const change = ({ id }: KeptRun, patch: Patch) => save(withRun(id, patch));
+
+  /** What its person wants back: more attempts, and its files as they have to be. */
+  const resumed = ({ trouble }: KeptRun): Patch => ({
+    ...(trouble?.why === 'protected' ? { owed: undoWords(trouble.files) } : {}),
+    ...{ trouble: undefined, missed: 0 },
+  });
+
+  function whyNotGoOn(run: KeptRun): WhyNotGoOn | undefined {
+    if (run.trouble && !canGoOn(run.trouble)) return 'trouble';
+    const marked = next.marked(run);
+    if (marked && (marked.title !== run.title || marked.body !== run.body)) return 'text';
+    const listed = repositoryOf(run.repository);
+    if (!listed) return undefined;
+    if (listed.profile.choices.base !== run.base) return 'base';
+    const isSame = JSON.stringify(listed.ownChecks) === JSON.stringify(run.checks);
+    return isSame ? undefined : 'checks';
+  }
 
   function nowOf(run: KeptRun): RunNow {
-    if (drive) {
-      if (isStopped(drive)) return { is: 'stopping' };
+    if (drive?.id === run.id) {
+      if (isStopped(drive)) return { is: run.stopped ? 'stopping' : 'pausing' };
       return { is: drive.waits ? 'waiting' : 'at work' };
+    }
+    if (waiting.includes(run.id)) return { is: 'waiting' };
+    if (run.stopped) {
+      const cannot = whyNotGoOn(run);
+      return { is: 'stopped', ...(cannot && { cannot }) };
     }
     if (run.trouble) return { is: 'held', trouble: run.trouble };
     if (run.question) return { is: 'question', question: run.question };
@@ -506,40 +583,45 @@ export async function createRuns(options: {
     return { is: 'held', trouble: { why: 'interrupted' } };
   }
 
+  const stateOf = (run: KeptRun): RunState => {
+    const { id, repository, number, title, url, name, base, commit } = run;
+    return {
+      ...{ id, repository, number, title, url, name, base },
+      ...(commit === undefined ? {} : { commit }),
+      steps: liveOf(id).steps.map(shownStep),
+      again: run.missed > 0 && run.at !== 'ready',
+      files: run.files.map((one) => without(one, 'lines')),
+      now: nowOf(run),
+    };
+  };
+  const states = () => kept.runs.map(stateOf);
+
   return {
-    state() {
-      const { run } = kept;
-      const path = unreadable === undefined ? {} : { unreadableRun: unreadable };
-      if (!run) return path;
-      const { id, repository, number, title, url, name, base, commit } = run;
-      return {
-        ...path,
-        run: {
-          ...{ id, repository, number, title, url, name, base },
-          ...(commit === undefined ? {} : { commit }),
-          steps: steps.map(shownStep),
-          again: run.missed > 0 && run.at !== 'ready',
-          files: run.files.map((one) => without(one, 'lines')),
-          now: nowOf(run),
-        },
-      };
-    },
+    state: () => ({
+      runs: states(),
+      ...(unreadable === undefined ? {} : { unreadableRun: unreadable }),
+    }),
 
     isAtWork: () => drive !== undefined,
 
-    begin: ({ repository, number }) =>
+    begin: ({ repository, number, from }) =>
       inTurn(async () => {
         const issue = { repository, number };
+        const there = kept.runs.find((one) => isSameIssue(one, issue));
         // The same press, twice.
-        if (kept.run && isSameIssue(kept.run, issue)) return;
+        if (there && !there.stopped) return;
         if (unreadable !== undefined) throw new Refusal('unreadable');
-        const known = next.state().next.find((one) => isSameIssue(one, issue));
-        refuseStart(repository, known?.size ?? 'short', kept.run);
+        refuseStart(repository, next.marked(issue)?.size ?? 'short', states());
         const one = await next.toStart(repositories.idsOf(repository), number);
         // Something can have changed while GitHub answered.
         refuseStart(repository, one.size);
         const listed = repositoryOf(repository);
         if (!listed?.ownChecks) throw new Refusal('not listed');
+        // Its stop is not at its end yet.
+        if (there?.stopped === 'leaving') throw new Refusal('moved on');
+        if (there && from === undefined) throw new Refusal('has work');
+        const isToGoOn = from === 'there';
+        if (isToGoOn && (!there || whyNotGoOn(there))) throw new Refusal('moved on');
         const { title, url, body, size } = one;
         const text = createHash('sha256')
           .update(JSON.stringify([title, body]))
@@ -547,66 +629,91 @@ export async function createRuns(options: {
         const on = { repository, what: 'issue', id: number } as const;
         const yes = { decision: randomUUID(), kind: START_ISSUE, on, size, text };
         if (!acts.decide({ entry: 'decision', ...yes })) throw new Refusal('not written');
-        const first = stepsOf(listed.ownChecks);
+        if (there && isToGoOn) {
+          await change(there, { ...resumed(there), stopped: undefined });
+          goOn(there.id);
+          return;
+        }
+        const id = randomUUID();
+        const steps = stepsOf(listed.ownChecks);
+        const first: KeptRun = {
+          ...{ id, repository, number, title, url, body },
+          ...{ name: listed.name, base: listed.profile.choices.base },
+          ...{ checks: listed.ownChecks, at: 'before', steps, files: [] },
+          ...{ filled: false, begun: false, told: false, missed: 0 },
+        };
+        // In one writing: there is never an issue with two works, or with none.
         await save({
           ...kept,
-          run: {
-            ...{ id: randomUUID(), repository, number, title, url, body },
-            ...{ name: listed.name, base: listed.profile.choices.base },
-            ...{ checks: listed.ownChecks, at: 'before', steps: first, files: [] },
-            ...{ filled: false, begun: false, told: false, missed: 0 },
-          },
+          runs: [...kept.runs.filter((other) => other !== there), first],
+          gone: [...kept.gone, ...(there ? [{ id: there.id, repository }] : [])],
         });
-        steps = first;
-        goOn();
+        shown = new Map(shown).set(id, { steps, printed: '' });
+        goOn(id);
+        clean();
       }),
 
     answer: ({ run: id, question, text }) =>
       inTurn(async () => {
-        const run = shown(id);
-        if (drive || run.trouble || run.question?.id !== question) throw new Refusal('moved on');
+        const run = asked(id);
+        const isAsked = run.question?.id === question && !run.trouble && !run.stopped;
+        if (isActive(id) || !run.question || !isAsked) throw new Refusal('moved on');
         refuseStart(run.repository, 'short');
         const owed = answerWords(run.question.question, text);
         await change(run, { question: undefined, owed, told: false });
-        goOn();
+        goOn(id);
       }),
 
-    stop({ run }) {
-      if (kept.run?.id === run) drive?.stop.abort();
-      return Promise.resolve();
+    async pause({ run: id }) {
+      if (drive?.id === id) drive.stop.abort();
+      if (!waiting.includes(id)) return;
+      waiting = waiting.filter((one) => one !== id);
+      await inTurn(() => change(asked(id), { trouble: { why: 'paused' } }));
+    },
+
+    async stop({ run: id }) {
+      const run = asked(id);
+      if (run.stopped) return;
+      try {
+        await inTurn(() => change(run, { stopped: 'leaving' }));
+      } finally {
+        // It ends also when the disk refuses it: then it is a pause.
+        waiting = waiting.filter((one) => one !== id);
+        if (drive?.id === id) drive.stop.abort();
+      }
+      await leave(run);
     },
 
     again: ({ run: id }) =>
       inTurn(async () => {
-        const run = shown(id);
-        if (drive) return;
-        const { trouble } = run;
-        if ((trouble && !canGoOn(trouble)) || (!trouble && !isGoing(run))) {
+        const run = asked(id);
+        if (isActive(id)) return;
+        const { trouble, stopped } = run;
+        if (stopped || (trouble ? !canGoOn(trouble) : !isGoing(run))) {
           throw new Refusal('moved on');
         }
         refuseStart(run.repository, 'short');
-        const undo = trouble?.why === 'protected' ? { owed: undoWords(trouble.files) } : {};
-        await change(run, { ...undo, trouble: undefined, missed: 0 });
-        goOn();
+        await change(run, resumed(run));
+        goOn(id);
       }),
 
     throwAway: ({ run: id }) =>
       inTurn(async () => {
-        if (!kept.run) return;
-        const run = shown(id);
-        if (drive) throw new Refusal('moved on');
-        // It comes back only when the person puts it in what comes next.
-        await next.toTriage(run);
+        const run = runOf(id);
+        // The same press, twice.
+        if (!run) return;
+        if (isActive(id)) throw new Refusal('moved on');
+        // It comes back only when the person puts it in what comes next. A stopped one went already.
+        if (run.stopped !== 'kept') await next.toTriage(run);
         const gone = [...kept.gone, { id, repository: run.repository }];
-        await save({ ...kept, run: null, gone });
-        steps = [];
+        await save({ ...kept, runs: kept.runs.filter((one) => one !== run), gone });
         clean();
       }),
 
-    changes: ({ run }) => shown(run).files,
+    changes: ({ run }) => asked(run).files,
 
     drop(repository) {
-      if (kept.run?.repository === repository) drive?.stop.abort();
+      if (drive && runOf(drive.id)?.repository === repository) drive.stop.abort();
     },
 
     close() {

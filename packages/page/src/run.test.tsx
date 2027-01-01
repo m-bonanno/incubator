@@ -1,4 +1,4 @@
-import type { ChangedFile, RunStep, RunTrouble, State } from '@monster-oven/core';
+import type { ChangedFile, RunNow, RunStep, RunTrouble, State } from '@monster-oven/core';
 import { describe, expect, it, vi } from 'vitest';
 import { Factory } from './factory.tsx';
 import { added, AT, issue, marked, NOTHING, open } from './fixtures/open.ts';
@@ -45,7 +45,7 @@ describe('the issue that Claude does, among the stations', () => {
 
   it('is in Work and nowhere else, with the step that is happening and its time', () => {
     const run = runIn({ is: 'at work' }, { title: 'Title 12', steps: running });
-    const { before, work } = factory({ next, run });
+    const { before, work } = factory({ next, runs: [run] });
     expect(work).toBe(
       ' In corso Title 12 shop #12 Claude scrive il test, 1 min e 5 s Apri se è rosso Controlli ',
     );
@@ -56,13 +56,13 @@ describe('the issue that Claude does, among the stations', () => {
 
   it('says nothing of a step when none is running', () => {
     const run = runIn({ is: 'at work' }, { steps: running.slice(0, 1) });
-    expect(factory({ run }).work).toContain('Guardo cosa ha cambiato Claude.');
-    expect(factory({ run: runIn({ is: 'waiting' }) }).work).toContain('Aspetta il suo turno');
-    expect(factory({ run: runIn({ is: 'ready' }) }).work).toContain('Pronta da leggere');
+    expect(factory({ runs: [run] }).work).toContain('Guardo cosa ha cambiato Claude.');
+    expect(factory({ runs: [runIn({ is: 'waiting' })] }).work).toContain('Aspetta il suo turno');
+    expect(factory({ runs: [runIn({ is: 'ready' })] }).work).toContain('Pronta da leggere');
   });
 
   it('shows the question that waits, as text', () => {
-    const { html, work } = factory({ run: runIn({ is: 'question', question }) });
+    const { html, work } = factory({ runs: [runIn({ is: 'question', question })] });
     expect(work).toContain('Una domanda per te');
     expect(html).toContain('ASKED &lt;b&gt;now&lt;/b&gt;');
   });
@@ -70,9 +70,28 @@ describe('the issue that Claude does, among the stations', () => {
   it('is not shown with another repository, but is when its own was taken off', () => {
     const site = added(2, 'acme/site');
     const run = runIn({ is: 'held', trouble: { why: 'not listed' } });
-    expect(factory({ repositories: [shop, site], run }, 2).work).toContain('Niente qui');
-    expect(factory({ repositories: [site], run }).work).toContain('acme/shop #12');
-    expect(factory({ repositories: [], run }).text).toContain('acme/shop #12');
+    expect(factory({ repositories: [shop, site], runs: [run] }, 2).work).toContain('Niente qui');
+    expect(factory({ repositories: [site], runs: [run] }).work).toContain('acme/shop #12');
+    expect(factory({ repositories: [], runs: [run] }).text).toContain('acme/shop #12');
+  });
+
+  it('has the others beside it, and the stopped ones apart, with their issue in triage', () => {
+    const one = (n: number, now: RunNow) =>
+      runIn(now, { ...issue(n, `Title ${String(n)}`), id: `made-up-${String(n)}` });
+    const runs = [
+      one(12, { is: 'held', trouble: { why: 'paused' } }),
+      one(11, { is: 'at work' }),
+      one(10, { is: 'stopped' }),
+    ];
+    const { html, before, work } = factory({ runs });
+    expect(work).toMatch(
+      /Title 12 .*messa in pausa.*Title 11 .*Fermate, con il lavoro rimasto qui.*Title 10/,
+    );
+    expect(before).toContain('Title 10');
+    expect(before).not.toMatch(/Title 1[12]/);
+    expect(html).toContain('aria-label="Apri il lavoro su «Title 10»"');
+    const alone = factory({ runs: runs.slice(2) }).work;
+    expect(alone).toMatch(/Niente qui.*Fermate/);
   });
 
   it('is said to be unreadable, and where its file is', () => {
@@ -87,6 +106,7 @@ describe('before an issue starts', () => {
       <StartPage
         issue={marked(12, { title: 'Title 12\u202e' })}
         {...{ name: 'shop', checks: ['lint', 'test'], isNext: true, whyNot: undefined }}
+        there={undefined}
         {...{ environment: 'ready', onBegin: vi.fn(), onChecks: vi.fn() }}
         {...{ onEnvironment: vi.fn(), onBack: vi.fn() }}
         {...change}
@@ -125,6 +145,35 @@ describe('before an issue starts', () => {
     expect(canBegin(html)).toBe(false);
   });
 
+  const files: ChangedFile[] = [{ path: 'src/a.ts', is: 'new', added: 1, removed: 0 }];
+
+  it('asks where to start from when there is work already', () => {
+    const { html, text } = page({ there: runIn({ is: 'stopped' }, { files }) });
+    expect(text).toMatch(
+      /C'è già un lavoro.*1 file cambiato.*Riprendi da dov'era Ricomincia da capo…/,
+    );
+    expect(canBegin(html)).toBe(false);
+  });
+
+  it.each([
+    ['text', "Il testo dell'issue adesso è un altro"],
+    ['base', 'Il ramo di base'],
+    ['checks', 'I controlli del repository adesso sono altri'],
+    ['trouble', 'non può andare avanti'],
+  ] as const)('offers only a new beginning when there is another: %s', (cannot, words) => {
+    const { text } = page({ there: runIn({ is: 'stopped', cannot }, { files }) });
+    expect(text).toContain(words);
+    expect(text).not.toContain("Riprendi da dov'era");
+    expect(text).toContain('Ricomincia da capo…');
+  });
+
+  it('offers neither while something else is missing', () => {
+    const there = runIn({ is: 'stopped' });
+    const { text } = page({ there, whyNot: 'at work' });
+    expect(text).toContain("adesso ne sta facendo un'altra");
+    expect(text).not.toMatch(/Riprendi|Ricomincia/);
+  });
+
   it('does not start one that waits no more', () => {
     const { html, text } = page({ isNext: false, whyNot: undefined });
     expect(text).toContain('non è più in «Prossime»');
@@ -144,7 +193,7 @@ describe('the page of the issue that Claude does', () => {
   const held = (trouble: RunTrouble, change?: Partial<RunPageProps>) =>
     page(runIn({ is: 'held', trouble }), change).text;
 
-  it('shows each step with its time, and can be stopped but not thrown away', () => {
+  it('shows each step with its time, and can be paused or stopped, but not thrown away', () => {
     const steps: RunStep[] = [
       { what: 'packages', is: 'green', ms: 3_000 },
       { what: 'before', name: 'lint', is: 'green', ms: 1_000 },
@@ -160,14 +209,24 @@ describe('the page of the issue that Claude does', () => {
       'Pacchetti da npm 3 s Fatto lint, senza cambiare niente 1 s Verde Claude scrive il test 1 min e 10 s Fatto ' +
         'Vedo il test fallire 4 s Fatto Claude scrive la modifica 9 s In corso lint, con la modifica Aspetta',
     );
-    expect(text).toContain('Ferma');
+    expect(text).toContain('Metti in pausa Ferma');
     expect(text).not.toContain('Butta il lavoro');
   });
 
-  it('can only be waited for while it stops', () => {
-    const { text } = page(runIn({ is: 'stopping' }));
-    expect(text).toContain('La sto fermando…');
-    expect(text).not.toMatch(/Ferma |Riprendi|Butta/);
+  it.each([
+    ['pausing', 'La sto mettendo in pausa…'],
+    ['stopping', 'La sto fermando…'],
+  ] as const)('can only be waited for while it is %s', (is, words) => {
+    const { text } = page(runIn({ is }));
+    expect(text).toContain(words);
+    expect(text).not.toMatch(/Ferma |Metti in pausa|Riprendi|Butta/);
+  });
+
+  it('can be read or thrown away when it was stopped, and says how to go on', () => {
+    const { text } = page(runIn({ is: 'stopped' }));
+    expect(text).toMatch(/L'hai fermata.*è ancora su questo computer.*in «Prossime»/);
+    expect(text).toContain('Butta il lavoro…');
+    expect(text).not.toMatch(/Ferma |Metti in pausa| Riprendi /);
   });
 
   it('asks a question with no way to go on without an answer', () => {
@@ -180,7 +239,7 @@ describe('the page of the issue that Claude does', () => {
   });
 
   it.each<[RunTrouble, string, boolean]>([
-    [{ why: 'stopped' }, "L'hai fermata tu", true],
+    [{ why: 'paused' }, "L'hai messa in pausa", true],
     [{ why: 'interrupted' }, 'si è chiuso mentre lavorava', true],
     [{ why: 'limit' }, 'riprendi più tardi', true],
     [{ why: 'limit', until: AT }, 'dalle 14:32 del 31/12', true],
@@ -196,6 +255,8 @@ describe('the page of the issue that Claude does', () => {
     const text = held(trouble);
     expect(text).toContain(words);
     expect(text.includes(' Riprendi ')).toBe(canResume);
+    expect(text).toContain(' Ferma ');
+    expect(text).not.toContain('Metti in pausa');
     expect(text).toContain('Butta il lavoro…');
   });
 

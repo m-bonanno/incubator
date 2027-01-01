@@ -90,7 +90,7 @@ const listed = {
 
 const NOTHING = {
   ...{ repositories: [], journal: 'usable', ideas: [], environment: 'not known' },
-  ...{ next: [], changedIssues: [] },
+  ...{ next: [], changedIssues: [], runs: [] },
 };
 
 type JournalOptions = Partial<Parameters<typeof createJournal>[0]>;
@@ -285,7 +285,7 @@ describe('a repository, asked rightly', () => {
       expect(await state()).toEqual({
         repositories: [{ id: 7, name: 'acme/made-up-7', profile, open }],
         ...{ journal: 'usable', ideas: [], environment: 'not known' },
-        ...{ next: [], changedIssues: [] },
+        ...{ next: [], changedIssues: [], runs: [] },
       });
     });
 

@@ -16,7 +16,7 @@ export interface FloorProps {
   /** The names to put on the cards: none when only one repository is shown. */
   readonly names: ReadonlyMap<number, string> | undefined;
   readonly waiting: Waiting;
-  /** The issue that Claude does, when it is one of these repositories'. */
+  /** The issues that Claude does, when one is of these repositories. */
   readonly running?: Running | undefined;
 }
 

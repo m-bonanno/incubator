@@ -326,8 +326,11 @@ Recommended too, with [issue 72](https://github.com/m-bonanno/monster-oven/issue
 189. **A small issue is at most 10 files and 400 lines.** Beyond that the work stops, and the change can be read.
 190. **The whole `package.json` is a file that Claude must not touch**, not only its scripts. Recommended: a new package is the owner's to choose. Links, and files that become programs, are the same.
 191. **The test that was seen to fail is put back as it was, if the change touches it.**
-192. **After a stop, a limit or a kill nothing goes on by itself.** The card stays in Work with "Resume" and "Throw away". Recommended: a stop can be resumed, and "Throw away" is what sends the issue back to "to triage", as decision 50 asks of work that is stopped for good. **It differs from decision 50 in one thing, still to be settled by the owner**: there the work done stays on the computer, and "Throw away" deletes it.
-193. **One issue at a time, and the one that is ready holds the place.** Until its PR can be opened, it is thrown away to start another.
+192. **After a pause, a limit or a kill nothing goes on by itself.** The card stays in Work with "Resume". One that is resumed, or answered, while another is at work waits for its turn, in the order of the presses.
+193. **What only waits for the owner holds no place**: a work that is paused, that asks, that could not go on, or that is ready. So another issue can start. It is decision 49 for a pause, and the flow already says it of a question. One is at work at a time.
 194. **No issue starts while the checks of a repository are being tried**, nor the other way round: the computer has other work to do.
 195. **A turn of Claude on an issue has 30 minutes.** An interview has 15.
 196. **The lines that changed are kept on this computer with the work, and deleted with it.** What a check printed is never written on the disk.
+197. **Decision 50 is kept to the letter: "Stop" sends the issue back to "to triage", and deletes nothing.** So it asks nothing before. The works that were stopped are listed under the cards of Work, where each can be read and thrown away, also when its issue is closed on GitHub: none is left where nobody can reach it.
+198. **An issue that is started again and has such a work asks where from**: "Go on from there", or "Begin again", which deletes what was done and says so first. With another text, another base branch or other checks, or when the work had ended with no way on, only the second is offered, and the page says why.
+199. **"Throw the work away" is a choice of its own, never part of a stop.** It is offered when nothing of that work goes on, and asks once more, because what it deletes cannot be brought back.

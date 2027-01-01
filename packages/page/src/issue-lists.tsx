@@ -28,7 +28,7 @@ export interface IssueActs {
 }
 
 export interface Waiting extends IssueActs {
-  readonly order: Pick<State, 'next' | 'changedIssues' | 'unreadableNext' | 'run'>;
+  readonly order: Pick<State, 'next' | 'changedIssues' | 'unreadableNext' | 'runs'>;
   /** The issue that the person comes back from: the focus goes to its menu. */
   readonly focused?: IssueRef | undefined;
 }
@@ -86,9 +86,10 @@ export function IssueLists({
 }) {
   const words = useWords();
   const { next: say, page, empty } = words;
-  const { unreadableNext, run } = order;
-  // The one that Claude does is in Work, and keeps its place until it is done or thrown away.
-  const isWaiting = (one: IssueRef) => !run || !isSameIssue(one, run);
+  const { unreadableNext } = order;
+  // Those that Claude does are in Work, and keep their place until they are stopped or thrown away.
+  const inWork = order.runs.filter(({ now }) => now.is !== 'stopped');
+  const isWaiting = (one: IssueRef) => !inWork.some((run) => isSameIssue(one, run));
   const next = order.next.filter(isWaiting);
   const changedIssues = order.changedIssues.filter(isWaiting);
   const heading = useRef<HTMLElement>(null);
@@ -124,7 +125,7 @@ export function IssueLists({
       .filter((issue) => ![...own, ...changed].some((one) => isSameIssue(one, issue)));
     // GitHub gives the newest alone, and a changed one can be older.
     const list = [...changed, ...others];
-    const taken = own.length + (run?.repository === id ? 1 : 0);
+    const taken = own.length + inWork.filter(({ repository }) => repository === id).length;
     const total = Math.max((open?.issues.total ?? 0) - taken, list.length);
     return [{ id, name: names?.get(id), open: { total, list } }];
   });

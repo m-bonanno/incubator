@@ -42,6 +42,7 @@ const REFUSED: Readonly<Record<Refused, number>> = {
   'to confirm': 409,
   'no journal': 409,
   'not ready': 409,
+  'has work': 409,
   'moved on': 409,
   private: 409,
   'not saved': 500,
@@ -86,13 +87,14 @@ const isMoved = fields({ idea: uuid, repository: id }) as Of<'move'>;
 const isKept = fields({ idea: uuid, at: uuid, text }, { chosen: text }) as Of<'keep'>;
 const isNewIdea = fields({ id: uuid, text }, { repository: id }) as Of<'keepNew'>;
 
-type OfRun<Name extends 'begin' | 'answer' | 'stop'> = Shape<Parameters<Runs[Name]>[0]>;
-const isRun = fields({ run: uuid }) as OfRun<'stop'>;
+type OfRun<Name extends 'begin' | 'answer' | 'pause'> = Shape<Parameters<Runs[Name]>[0]>;
+const isRun = fields({ run: uuid }) as OfRun<'pause'>;
 const isRunAnswer = fields({ run: uuid, question: uuid, text: isWords }) as OfRun<'answer'>;
 
 type OfNext<Name extends 'mark' | 'move' | 'toTriage'> = Shape<Parameters<Next[Name]>[0]>;
 const issue = { repository: id, number: id };
 const isIssue = fields(issue) as OfNext<'toTriage'>;
+const isStart = fields(issue, { from: oneOf('there', 'zero') }) as OfRun<'begin'>;
 /** Nothing is before the first place. */
 const isAfter = (value: unknown) => value === null || isIssue(value);
 const isMove = fields({ ...issue, after: isAfter }) as OfNext<'move'>;
@@ -243,8 +245,9 @@ export async function startEngine(options: {
     'POST /api/issue/mark': then(isMark, next.mark),
     'POST /api/issue/move': then(isMove, next.move),
     'POST /api/issue/to-triage': then(isIssue, next.toTriage),
-    'POST /api/run/begin': then(isIssue, runs.begin),
+    'POST /api/run/begin': then(isStart, runs.begin),
     'POST /api/run/answer': then(isRunAnswer, runs.answer),
+    'POST /api/run/pause': then(isRun, runs.pause),
     'POST /api/run/stop': then(isRun, runs.stop),
     'POST /api/run/again': then(isRun, runs.again),
     'POST /api/run/throw-away': then(isRun, runs.throwAway),

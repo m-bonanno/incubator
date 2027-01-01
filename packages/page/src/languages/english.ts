@@ -218,7 +218,9 @@ export const english = {
     'no test':
       'None of the confirmed checks is called “test”. Without one I could not see that the work is good.',
     full: 'Only short issues start for now. A full one waits for Preparation, which is not there yet.',
-    'at work': 'Claude does one issue at a time, and there is one in Work already.',
+    'at work':
+      'Claude does one issue at a time, and is at another now. Wait for it, or pause it in Work.',
+    'has work': 'There is work already for this issue: say whether to go on from there.',
     'text changed':
       'Its text has changed on GitHub since you read it, so nothing started. It is in “To triage” again: read it, and put it back.',
     'other checks':

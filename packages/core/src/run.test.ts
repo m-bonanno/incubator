@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canGoOn, whyNotStart, type RunTrouble } from './run.ts';
+import { canGoOn, hasPlace, whyNotStart, type RunNow, type RunTrouble } from './run.ts';
 import type { RepositoryState } from './state.ts';
 import type { Trial } from './trial.ts';
 
@@ -15,11 +15,13 @@ describe('an issue', () => {
   it('can start when it is short and all that it needs is there', () => {
     expect(whyNotStart(ready)).toBeUndefined();
     expect(whyNotStart({ ...ready, trial: { is: 'over' } as Trial })).toBeUndefined();
+    const runs = [{ now: { is: 'held', trouble: { why: 'paused' } } }] as const;
+    expect(whyNotStart({ ...ready, runs })).toBeUndefined();
   });
 
   it.each([
     ['full', { size: 'full' }],
-    ['at work', { run: {} }],
+    ['at work', { runs: [{ now: { is: 'held' } }, { now: { is: 'at work' } }] }],
     ['not listed', { repository: undefined }],
     ['to confirm', { repository: { ...repository, changes: [{}] } }],
     ['no checks', { repository: { ...repository, ownChecks: undefined } }],
@@ -34,7 +36,7 @@ describe('an issue', () => {
 });
 
 it.each<[boolean, RunTrouble]>([
-  [true, { why: 'stopped' }],
+  [true, { why: 'paused' }],
   [true, { why: 'failed twice', of: 'checks red' }],
   [true, { why: 'protected', files: ['package.json'] }],
   [true, { why: 'gave up', gaveUp: { why: 'blocked', words: 'made-up' } }],
@@ -43,4 +45,11 @@ it.each<[boolean, RunTrouble]>([
   [false, { why: 'change too large' }],
 ])('can go on: %s, after %o', (can, trouble) => {
   expect(canGoOn(trouble)).toBe(can);
+});
+
+it.each<[boolean, RunNow['is']]>([
+  ...(['at work', 'pausing', 'stopping', 'waiting'] as const).map((is) => [true, is] as const),
+  ...(['question', 'held', 'ready', 'stopped'] as const).map((is) => [false, is] as const),
+] as [boolean, RunNow['is']][])('has the place at work: %s, when it is %s', (has, is) => {
+  expect(hasPlace({ is } as RunNow)).toBe(has);
 });

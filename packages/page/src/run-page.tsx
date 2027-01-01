@@ -27,28 +27,29 @@ export interface RunPageProps extends Lines {
   readonly onBack: () => void;
 }
 
+/** Nothing of it goes on. */
+const STILL: readonly RunState['now']['is'][] = ['held', 'question', 'ready', 'stopped'];
+
 type NowProps = Pick<RunPageProps, 'run' | 'environment' | 'onEnvironment' | 'onAct'>;
 
-function AtWork({ run: { now, steps, again }, onAct }: NowProps) {
+function AtWork({ run: { now, steps, again } }: NowProps) {
   const words = useWords();
   const { run: say, trial, idea } = words;
   const step = steps.find(({ is }) => is === 'running');
   const doing = step ? trial.now(runStepName(words, step)) : say.looks;
+  const isEnding = now.is === 'pausing' || now.is === 'stopping';
   return (
     <>
-      {now.is !== 'stopping' && (
+      {!isEnding && (
         <Text maxWidth="72ch" render={<p role="status" />}>
           {now.is === 'waiting' ? say.waitsLong : doing}
         </Text>
       )}
       {again && <Text render={<p />}>{say.again}</Text>}
-      {now.is !== 'stopping' && (
-        <>
-          <Text size="s" tone="muted" render={<p />}>
-            {idea.goesOn}
-          </Text>
-          <Acts secondary act={trial.stop} onAct={() => onAct({ act: 'stop' })} />
-        </>
+      {!isEnding && (
+        <Text size="s" tone="muted" render={<p />}>
+          {idea.goesOn}
+        </Text>
       )}
     </>
   );
@@ -91,6 +92,24 @@ function Held({
   );
 }
 
+/** A pause keeps its card in Work, and a stop sends its issue back. Neither deletes. */
+function Leave({ run: { now }, onAct }: Pick<NowProps, 'run' | 'onAct'>) {
+  const { run: say } = useWords();
+  const canPause = now.is === 'at work' || now.is === 'waiting';
+  if (['pausing', 'stopping', 'stopped'].includes(now.is)) return undefined;
+  return (
+    <Stack rowGap="s">
+      <Stack direction="row" columnGap="m" rowGap="s" wrap>
+        {canPause && <Acts secondary act={say.pause} onAct={() => onAct({ act: 'pause' })} />}
+        <Acts secondary act={say.stop} onAct={() => onAct({ act: 'stop' })} />
+      </Stack>
+      <Text size="s" tone="muted" maxWidth="72ch" render={<p />}>
+        {canPause ? say.pauseOrStop : say.stopOnly}
+      </Text>
+    </Stack>
+  );
+}
+
 function Now(props: NowProps) {
   const { run, environment, onEnvironment, onAct } = props;
   const { now } = run;
@@ -125,7 +144,12 @@ function Now(props: NowProps) {
             {line}
           </Text>
         ))}
-      {now.is !== 'held' && now.is !== 'ready' && <AtWork {...props} />}
+      {now.is === 'stopped' && (
+        <Text maxWidth="72ch" render={<p />}>
+          {say.stoppedText}
+        </Text>
+      )}
+      {!STILL.includes(now.is) && <AtWork {...props} />}
     </Step>
   );
 }
@@ -133,13 +157,13 @@ function Now(props: NowProps) {
 /** Changes when it goes on to something else, and what was said of the one before goes away. */
 const placeOf = ({ now }: RunState): string => (now.is === 'question' ? now.question.id : now.is);
 
-/** The issue that Claude does: what is happening, and what the person can read, answer and stop. */
+/** An issue that Claude does: what is happening, and what the person can read, answer and stop. */
 export function RunPage(props: RunPageProps) {
   const { run, name, told, onLines, onAct, onBack } = props;
   const words = useWords();
   const { run: say, next } = words;
   const [throwing, setThrowing] = useState(false);
-  const isStill = ['held', 'question', 'ready'].includes(run.now.is);
+  const isStill = STILL.includes(run.now.is);
   return (
     <WholePage
       title={visible(run.title)}
@@ -162,7 +186,11 @@ export function RunPage(props: RunPageProps) {
           )}
           <Sure
             title={say.throwAwayTitle}
-            text={say.throwAwayText}
+            text={
+              run.now.is === 'stopped'
+                ? say.throwAwayText
+                : `${say.throwAwayText} ${say.andToTriage}`
+            }
             act={say.throwAwayAct}
             open={throwing && isStill}
             onOpen={setThrowing}
@@ -174,6 +202,7 @@ export function RunPage(props: RunPageProps) {
     >
       <Stack rowGap="xl">
         <Now key={placeOf(run)} {...props} />
+        <Leave run={run} onAct={onAct} />
         <ChangedFiles files={run.files} told={told} onLines={onLines} />
         {run.steps.length > 0 && (
           <Stack rowGap="m" render={<section aria-label={say.steps} />}>

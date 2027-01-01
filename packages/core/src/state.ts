@@ -75,9 +75,9 @@ export interface State {
   readonly trial?: Trial;
   /** The one that ran when the program ended, until another begins. */
   readonly cutTrial?: CutTrial;
-  /** The one issue that Claude does, from its start until the person throws it away. */
-  readonly run?: RunState;
-  /** The path of its file, when it cannot be read. */
+  /** The issues that Claude does, from their start until the person throws them away. */
+  readonly runs: readonly RunState[];
+  /** The path of their file, when it cannot be read. */
   readonly unreadableRun?: string;
 }
 
@@ -111,8 +111,10 @@ export type Refused =
   | 'unreadable'
   | 'not written'
 
-  /** The idea is no longer where the page showed it. */
+  /** The idea, or the work, is no longer where the page showed it. */
   | 'moved on'
+  /** What was done for the issue before is still there: the person says where it starts from. */
+  | 'has work'
   | 'private'
   | 'not saved'
   /** The issue was closed, or is not there any more. */
