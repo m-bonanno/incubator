@@ -103,7 +103,8 @@ it('goes from an idea to the issues on GitHub, and leaves nothing behind', async
   await button(page, 'Manda la risposta').click();
 
   await heading(page, '2 issue da leggere').waitFor();
-  expect(await page.locator('main').innerText()).toContain('Dopo «Elenco dei semi da offrire».');
+  await page.getByText('Dopo «Elenco dei semi da offrire».').waitFor();
+  expect(await page.getByRole('checkbox', { name: 'Da fare' }).count()).toBe(1);
   expect(await created(app)).toEqual([]);
   await button(page, 'Crea le 2 issue').dblclick();
 
