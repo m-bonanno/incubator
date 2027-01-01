@@ -218,6 +218,11 @@ describe('a pull request, before the yes', () => {
       expect(text).not.toContain('Non ho unito niente');
     });
 
+    it('is told at once, by a title that is still one', () => {
+      const { html } = page({ whyNot: 'its state', pull: own(red) });
+      expect(html).toMatch(/<div role="alert"[^>]*>.*<h2(?![^>]*role=)[^>]*>Un controllo non/);
+    });
+
     it('waits for another one that is being merged', () => {
       const { text } = page({}, { other: 'PR 61' });
       expect(text).toContain('Ne unisco una alla volta Adesso sto unendo la PR 61.');

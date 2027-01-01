@@ -312,9 +312,9 @@ function Stopped({
   const { stop: say } = useWords().merge;
   return (
     <Panel>
-      <Stack direction="row" columnGap="s" vAlign="safe center">
+      <Stack direction="row" columnGap="s" vAlign="safe center" render={<div role="alert" />}>
         <Lock size={20} aria-hidden="true" />
-        <Title size="4" render={<h2 role="alert" />}>
+        <Title size="4" render={<h2 />}>
           {title}
         </Title>
       </Stack>
