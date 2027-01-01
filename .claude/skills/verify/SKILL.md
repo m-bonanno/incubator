@@ -21,20 +21,25 @@ does not know the code, and look after each act.
 ```bash
 act() { MSYS_NO_PATHCONV=1 node packages/shell/e2e/drive/act.ts "$@"; }
 act press button 'Add a repository' && act press combobox Repository && act type seed
-act press option part:seed-swap && act look
+act press option part:seed-swap && act press button 'Confirm and add'
+act wait 'New idea' && act look
 ```
 
 - `look` gives the page as roles and names, also of what is drawn behind something else: `picture`,
-  and open the file, after each new screen.
+  and open the file, after each new screen. `picture whole` has also what is out of the window.
 - `press` takes a role and a name as `look` gives them: the whole name, or `part:some of it`.
 - A `press` that fails with "covered" or "is off" is what a person would meet: a finding, unless it
   should be so. Never go round it with `at`.
 - The app is the one of the last `npm run build`. Changed code: `end`, and `npm run drive` again.
-- The app reads GitHub when it opens, then once a minute.
+- The app reads GitHub when it opens, then once a minute. What `github <JSON>` changed stays until
+  `github back`.
+- `close`, `kill` and `open` keep the app's data and what it created on GitHub. To start from nothing:
+  `end`, and `npm run drive`.
 
 GitHub, Claude and the container are those of the tests, in `packages/shell/e2e/drive/world.ts`. What
-the change needs and is not there is added there, made up. Never the real GitHub, a real sign-in or
-the person's own data.
+the change needs and is not there is added there, made up. What the app writes on GitHub in a new way
+is answered in `packages/shell/e2e/stand-in/api.cjs`, with its reply in `make.ts` beside it. Never the
+real GitHub, a real sign-in or the person's own data.
 
 ## Try
 

@@ -61,11 +61,18 @@ let told = gitHub([], [], []);
 let pictures = 0;
 
 async function open(): Promise<void> {
-  app = await openApp({ userData, standIn, language: 'none', github: told });
+  app = await openApp({
+    ...{ userData, standIn, language: 'none', github: told },
+    // Only the test of this program names one.
+    ...(process.env.TEST_ENGINE !== undefined && { engine: process.env.TEST_ENGINE }),
+  });
   ({ github } = app);
   ({ logged } = watch(app.electron));
+  const first = await pageOf(app, size);
   // A name that is not there is said soon: others wait for their turn.
-  (await pageOf(app, size)).setDefaultTimeout(5_000);
+  first.setDefaultTimeout(5_000);
+  // The page is empty until the engine answers it. Or the page says that no engine started.
+  await first.locator('#root').filter({ hasText: /\S/ }).waitFor({ timeout: 60_000 });
 }
 function opened(): OpenedApp {
   if (!app) throw new Error('The app is closed. Open it again with: open');
@@ -96,9 +103,10 @@ const nothing = undefined;
 const acts: Readonly<Record<string, { readonly words?: string; readonly act: Act }>> = {
   look: { act: async () => (await page()).locator('body').ariaSnapshot() },
   picture: {
-    act: async () => {
+    words: '[whole]',
+    act: async (what) => {
       const path = join(PICTURES, `${String((pictures += 1))}.png`);
-      await (await page()).screenshot({ path });
+      await (await page()).screenshot({ path, fullPage: what === 'whole' });
       return path;
     },
   },
