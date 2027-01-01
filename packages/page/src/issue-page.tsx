@@ -27,6 +27,7 @@ import { useWords } from './languages/speak.tsx';
 import { Named } from './named.tsx';
 import { before, keyOf, visible } from './next-order.ts';
 import { WholePage } from './whole-page.tsx';
+import { Written } from './written.tsx';
 import { problem as wordsOf, type Problem } from './words.ts';
 
 export interface Choice {
@@ -188,10 +189,7 @@ export function IssuePage({ issue, told, next, names, onChoose, onAgain, onBack 
               {say.noText}
             </Text>
           ) : (
-            // Never HTML: anybody can have written it. What HTML would hide is to be read too.
-            <Text whiteSpace="pre-wrap" maxWidth="80ch" render={<div />}>
-              {visible(read.body)}
-            </Text>
+            <Written text={read.body} under={1} />
           )}
           <Text size="s" tone="muted" render={<p />}>
             {say.comments}

@@ -32,6 +32,8 @@ It runs on your computer, with the Claude Code and the GitHub sign-in you alread
 | [ADR 0006](./docs/adr/0006-a-session-in-its-container.md)         | How a session is kept in its container                    |
 | [ADR 0007](./docs/adr/0007-a-trial-of-the-checks.md)              | How a repository's own checks are tried here              |
 | [ADR 0008](./docs/adr/0008-an-issue-done-by-claude.md)            | How Claude does an issue, and how it is checked           |
+| [ADR 0009](./docs/adr/0009-the-text-of-an-issue.md)               | How the text of an issue is read and drawn                |
+| [ADR 0010](./docs/adr/0010-a-change-goes-to-github.md)            | How a change goes to GitHub, once and only once           |
 | [How we work](./docs/development/git-flow.md)                     | Branches, reviews, releases                               |
 
 ## Develop

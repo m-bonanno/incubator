@@ -315,6 +315,16 @@ Recommended too, with [issue 72](https://github.com/m-bonanno/monster-oven/issue
 
 179. **The checks have a page of their own, reached from the menu of the repository and from its profile.** Recommended over a part of the profile: it changes while the person looks at it.
 
+## The text of an issue, 1 January 2027
+
+**These are not choices made one by one.** They are the recommended answers, taken with [issue 78](https://github.com/m-bonanno/monster-oven/issues/78) on the same words as the first sessions above. The owner has still to see them, and can change each one. How it is made: [ADR 0009](../adr/0009-the-text-of-an-issue.md).
+
+220. **The text of an issue is shown as it is meant, and with all that GitHub hides.** It changes how decision 156 is done, not what it asks: comments and HTML are there as they are written, and nothing is left out.
+221. **What is pressed in a link is its address, written whole.** Recommended over a question before each link: there is nothing to confirm, and no words can stand for another address.
+222. **A link opens on any site, if its address is `https://`.** Before, only GitHub's opened. The others are written and do not open.
+223. **No picture is shown**, only its words and its address. Recommended, since loading it would tell its site that somebody is reading.
+224. **A text that is too much to be drawn is shown with its signs**, as it is written, after three seconds at most.
+
 ## The second part of the first whole run, 1 January 2027
 
 **These are not choices made one by one.** They are the recommended answers of [issue 79](https://github.com/m-bonanno/monster-oven/issues/79), and the owner has still to see them. They can change each one.

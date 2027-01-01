@@ -484,6 +484,13 @@ export const english = {
   next: nextEnglish,
   run: runEnglish,
   trial: trialEnglish,
+  /** In the text of an issue. */
+  written: {
+    done: 'Done',
+    toDo: 'To do',
+    picture: 'Picture, not loaded',
+    mark: 'Here is the mark by which Monster Oven finds the issues that it creates.',
+  },
 
   /** The page shown in place of the others when there is no engine. */
   stopped: {
