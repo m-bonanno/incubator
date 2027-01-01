@@ -6,6 +6,7 @@ import { afterEach, expect, it } from 'vitest';
 import { mineOf, repository, type MadeUp } from '../../engine/src/fixtures/made-up-github.ts';
 import { filesWith } from './files.ts';
 import { cleanUp, NARROW, newFolder, openApp, pageOf, type OpenedApp } from './open-app.ts';
+import { pressWhereDrawn } from './press.ts';
 import { leftAfter } from './processes.ts';
 import { prepareClaude, type Scenario } from './stand-in/make.ts';
 
@@ -59,7 +60,7 @@ async function open(
   const page = await pageOf(app);
   await button(page, 'Aggiungi un repository').click();
   await page.getByRole('combobox', { name: 'Repository' }).fill('made-up-shop');
-  await page.getByRole('option', { name: 'made-up-shop' }).click();
+  await pressWhereDrawn(page, 'option', /made-up-shop/);
   await button(page, 'Conferma e aggiungi').click();
   await button(page, 'Nuova idea').waitFor();
   return { app, page, claude, userData };

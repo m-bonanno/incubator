@@ -4,6 +4,7 @@ import { mkdtemp, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { _electron, type ElectronApplication, type Page } from 'playwright-core';
+import { keepFailure, watch } from './failures.ts';
 import { endThem, processTree } from './processes.ts';
 import { prepareStandIn, type Scenario, type StandIn } from './stand-in/make.ts';
 
@@ -19,8 +20,11 @@ type Tree = Awaited<ReturnType<typeof processTree>>;
 
 const cleanUps: (() => Promise<void>)[] = [];
 
-/** Ends what a test left, by process id. */
+/** Ends what a test left, by process id, once what shows its failure is kept. */
 export async function cleanUp(): Promise<void> {
+  await keepFailure().catch((error: unknown) => {
+    console.error(error);
+  });
   for (const clean of cleanUps.splice(0).reverse()) await clean();
 }
 
@@ -133,6 +137,7 @@ export async function openApp(
     colorScheme: null,
   });
   const log = collect(electron.process());
+  if (options.github !== 'real') watch(electron);
   // Not electron.process().pid, which on Windows is that of a shell.
   const pid = await electron.evaluate(() => process.pid);
   const known: Tree = [];

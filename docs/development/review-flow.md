@@ -18,7 +18,8 @@ The skills that only a person can start are asked of the owner by their command,
 
 ## Before the pull request
 
-- `npm run gates`: format, lint, types, tests with coverage, then the tests of the real app, which open windows by themselves. It stops at the first that fails.
+- `npm run gates`: format, lint, types, tests with coverage, then the tests of the real app, which open windows by themselves. It stops at the first that fails. For each test of the app that fails, `test-failures/` holds a picture of the window and what its page logged, until the next run. In CI they are downloaded from the run, under "Artifacts".
+- A test of the app presses with `pressWhereDrawn` (`packages/shell/e2e/press.ts`) where a menu or a panel opens. `journey.e2e.test.ts` goes the whole way of a person: a new step of the product adds its own there.
 - `npm run test:github`, when a change touches how GitHub is read: the same app with the real `gh` and your sign-in, reads only. It is not in the gates, since it rests on a sign-in and on settings that change on GitHub. Report its run in the PR.
 - `npm run test:container`, when a change touches the container of a session: the real one of Windows, with nobody signed in and no use of a Claude plan. It is not in the gates, since GitHub's computers do not have it. Report its run in the PR.
 - `/code-review` on the branch. A bug, a security hole, a broken rule or a claim that is not true is fixed before the PR is opened.

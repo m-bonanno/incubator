@@ -10,6 +10,7 @@ import {
   type MadeUp,
 } from '../../engine/src/fixtures/made-up-github.ts';
 import { cleanUp, NARROW, openApp, pageOf, type OpenedApp } from './open-app.ts';
+import { pressWhereDrawn } from './press.ts';
 import { leftAfter } from './processes.ts';
 import type { Scenario } from './stand-in/make.ts';
 
@@ -42,14 +43,14 @@ const checks = (page: Page) =>
     .getByRole('listitem', { name: 'Controlli', exact: true });
 
 async function pick(page: Page, field: string, option: string): Promise<void> {
-  await page.getByRole('combobox', { name: field }).click();
-  await page.getByRole('option', { name: option }).click();
+  await pressWhereDrawn(page, 'combobox', field);
+  await pressWhereDrawn(page, 'option', new RegExp(option));
 }
 
 async function add(page: Page, name: string): Promise<void> {
   await button(page, 'Aggiungi un repository').click();
   await page.getByRole('combobox', { name: 'Repository' }).fill(name);
-  await page.getByRole('option', { name }).click();
+  await pressWhereDrawn(page, 'option', new RegExp(name));
   await button(page, 'Conferma e aggiungi').click();
   await expect.poll(() => title(page)).toBe(name);
 }

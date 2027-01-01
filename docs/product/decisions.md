@@ -282,3 +282,12 @@ After seeing another software factory that already goes from a request to the me
 160. **While the journal cannot be used, what comes next cannot be changed.** It is a yes, like those that the journal will hold.
 161. **Each of the two lists of the station shows two cards, and the rest in a panel.** Three, as before, pushed the stations below out of the window.
 162. **A repository that is taken off takes its issues out of "next", and the question before it says how many.** Added again, it starts with none there. Recommended: a yes to an old text should not come back by itself.
+
+## The tests from end to end, 1 January 2027
+
+**The owner asked for these tests, and left the tool to the team.** What follows are the recommended answers of [issue 80](https://github.com/m-bonanno/monster-oven/issues/80), not the owner's words. The owner has still to see them, and can change each one.
+
+215. **The tool stays Playwright.** Recommended over Cypress, which drives pages in a browser: this is an Electron program, and Playwright drives it in the gates already.
+216. **The whole way is tried twice, not four times**: in Italian in a wide window, and in English in a narrow one. Recommended, since each language and each width is there once, and CI has ten minutes.
+217. **Of a test that fails, a picture of the window and what its page logged are kept, and the log of the app itself is not.** Recommended, since anybody can download them: that log is about the computer it runs on. Paths are taken out of both, and a test with the real GitHub keeps nothing.
+218. **They stay on GitHub for 14 days.** Recommended over the 90 that GitHub proposes: a failure is looked at soon or never.

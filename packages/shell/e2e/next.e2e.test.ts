@@ -12,6 +12,7 @@ import {
 } from '../../engine/src/fixtures/made-up-github.ts';
 import { filesWith } from './files.ts';
 import { cleanUp, NARROW, openApp, pageOf, WIDE, type OpenedApp } from './open-app.ts';
+import { pressWhereDrawn } from './press.ts';
 import { leftAfter } from './processes.ts';
 import type { Scenario } from './stand-in/make.ts';
 
@@ -62,7 +63,7 @@ async function withShop(issues: Issues, size = WIDE): Promise<{ app: OpenedApp; 
   const page = await pageOf(app);
   await button(page, 'Aggiungi un repository').click();
   await page.getByRole('combobox', { name: 'Repository' }).fill('shop');
-  await page.getByRole('option', { name: 'made-up-shop' }).click();
+  await pressWhereDrawn(page, 'option', /made-up-shop/);
   await page.getByRole('heading', { name: 'Da controllare' }).waitFor();
   await button(page, 'Conferma e aggiungi').click();
   await page.getByRole('link', { name: issues[0]?.title ?? '' }).waitFor();
@@ -97,8 +98,8 @@ const press = async (page: Page, ...keys: string[]) => {
 
 /** With the mouse: the first test is the one that proves the keyboard. */
 async function put(page: Page, title: string, short = false): Promise<void> {
-  await button(page, `Cosa fare di «${title}»`).click();
-  await page.getByRole('menuitem', { name: 'Leggi e metti in «Prossime»…' }).click();
+  await pressWhereDrawn(page, 'button', `Cosa fare di «${title}»`);
+  await pressWhereDrawn(page, 'menuitem', 'Leggi e metti in «Prossime»…');
   await page.getByRole('heading', { name: 'La tua scelta' }).waitFor();
   if (short) await page.getByRole('radio', { name: 'Breve' }).click();
   await button(page, 'Metti in «Prossime»').click();
@@ -247,22 +248,6 @@ it('shows what somebody else wrote as text, always full, in a narrow window', as
   await page.getByRole('combobox', { name: 'Posto' }).waitFor();
   expect(await fits()).toBe(true);
 });
-
-/** As a person does: at the place where it is drawn, and only if it is what is seen there. */
-async function pressWhereDrawn(page: Page, role: 'button' | 'menuitem', name: string) {
-  const one = page.getByRole(role, { name, exact: true }).last();
-  await one.waitFor();
-  await one.scrollIntoViewIfNeeded();
-  const box = await one.boundingBox();
-  if (!box) throw new Error(`"${name}" is not drawn`);
-  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-  const onTop = await one.evaluate(
-    (element, at) => element.contains(document.elementFromPoint(at.x, at.y)),
-    { x, y },
-  );
-  expect(onTop, `"${name}" is covered by something else`).toBe(true);
-  await page.mouse.click(x, y);
-}
 
 it.each([
   ['wide', WIDE],
