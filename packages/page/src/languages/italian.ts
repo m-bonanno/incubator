@@ -389,7 +389,7 @@ export const italian: Words = {
     },
     next: 'Cosa succede dopo',
     nextText:
-      "Vedi le sue issue e le sue PR, e puoi trasformare un'idea in issue. Claude può farne una breve su questo computer. Per ora su GitHub non ne va niente, e da qui non si unisce niente.",
+      "Vedi le sue issue e le sue PR, e puoi trasformare un'idea in issue. Claude può farne una breve su questo computer: va su GitHub solo se lo dici tu. Da qui non si unisce niente.",
     leave: 'Se esci adesso',
     leaveAdded: 'Resta il profilo che hai confermato.',
     leaveNew: 'Non si aggiunge niente. Su GitHub non cambia nulla.',
