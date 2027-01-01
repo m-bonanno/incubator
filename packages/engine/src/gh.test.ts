@@ -286,6 +286,19 @@ describe('a file of GitHub', () => {
     expect(await large).toBe('too large');
   });
 
+  it('ends when it is not wanted any more, also before it began', async () => {
+    const stop = new AbortController();
+    const gh = make();
+    const asked = gh.fetch(read, stop.signal);
+    const failure = expect(asked).rejects.toBeInstanceOf(GhFailure);
+    stop.abort();
+    await failure;
+    expect(child.kill.mock.calls).toEqual([['SIGKILL']]);
+    child = new PretendChild();
+    await expect(gh.fetch(read, stop.signal)).rejects.toBeInstanceOf(GhFailure);
+    expect(child.kill).toHaveBeenCalledOnce();
+  });
+
   it.each([
     [1, http(404, '404: Not Found'), 'not found'],
     [1, http(403, {}), 'unexpected'],

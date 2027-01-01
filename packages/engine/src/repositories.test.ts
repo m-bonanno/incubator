@@ -304,6 +304,33 @@ describe('a confirm', () => {
   });
 });
 
+describe('the checks that run here', () => {
+  const own = ['lint', 'test'];
+  const told = (one: Awaited<ReturnType<typeof open>>) =>
+    one.state().repositories.map(({ ownChecks }) => ownChecks);
+
+  it('are kept in their order, also after a new start and a new confirm', async () => {
+    const repositories = await withShop();
+    expect(told(repositories)).toEqual([undefined]);
+    await repositories.confirmChecks(7, own);
+    expect(told(repositories)).toEqual([own]);
+
+    const again = await open();
+    expect(told(again)).toEqual([own]);
+    await again.mine();
+    const { seen } = await again.look(7);
+    await again.confirm({ id: 7, seen, choices: choices({ way: 'merge' }) });
+    expect(told(await open())).toEqual([own]);
+  });
+
+  it('are refused for a repository that is not there', async () => {
+    const repositories = await withShop();
+    await expect(repositories.confirmChecks(8, own)).rejects.toMatchObject({ kind: 'not listed' });
+    await repositories.remove(7);
+    await expect(repositories.confirmChecks(7, own)).rejects.toMatchObject({ kind: 'not listed' });
+  });
+});
+
 describe('taking a repository off', () => {
   it('forgets it, in the file too, and leaves the others', async () => {
     const repositories = await withShop();

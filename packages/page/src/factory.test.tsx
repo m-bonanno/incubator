@@ -29,6 +29,7 @@ function factory(
       onChoose={vi.fn()}
       onAdd={vi.fn()}
       onProfile={vi.fn()}
+      onChecks={vi.fn()}
       onRemove={vi.fn()}
       onJournal={vi.fn()}
       onNewIdea={vi.fn()}

@@ -13,6 +13,7 @@ export type Remove = (id: number) => Promise<Problem | undefined>;
 
 interface Acts {
   readonly onProfile: (repository: RepositoryState) => void;
+  readonly onChecks: (id: number) => void;
   readonly onRemove: Remove;
   /** The person comes back from its profile: the focus goes to its menu. */
   readonly focused: boolean;
@@ -22,9 +23,10 @@ function Actions({
   repository,
   focused,
   onProfile,
+  onChecks,
   onRemove,
 }: Acts & { readonly repository: RepositoryState }) {
-  const { page } = useWords();
+  const { page, trial } = useWords();
   const [takingOff, setTakingOff] = useState(false);
   const { id, name } = repository;
   return (
@@ -47,6 +49,13 @@ function Actions({
             }}
           >
             {page.profile}
+          </Menu.Item>
+          <Menu.Item
+            onClick={() => {
+              onChecks(id);
+            }}
+          >
+            {trial.open}
           </Menu.Item>
           <Menu.Item
             onClick={() => {

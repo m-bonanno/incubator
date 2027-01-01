@@ -9,6 +9,8 @@ export interface Kept {
   readonly nodeId: string;
   readonly name: string;
   readonly profile: Profile;
+  /** The repository's own checks that the person confirmed, in their order. */
+  readonly ownChecks?: readonly string[];
   /** What GitHub said last, as `settled` gives it. Not there until it was read once. */
   readonly now?: Facts;
 }
@@ -31,7 +33,10 @@ interface Content {
 const isOurs = fields({
   version: (value) => value === VERSION,
   repositories: list(
-    fields({ id, nodeId: text, name: text, profile: isProfile }, { now: isFacts }),
+    fields(
+      { id, nodeId: text, name: text, profile: isProfile },
+      { now: isFacts, ownChecks: list(text) },
+    ),
   ),
 }) as Shape<Content>;
 

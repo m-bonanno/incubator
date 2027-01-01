@@ -263,6 +263,21 @@ describe('the release', () => {
   });
 });
 
+describe('the checks that the repository has written', () => {
+  const own = (...names: string[]) => page(looked(), {}, { own: { names, onOpen: vi.fn() } });
+
+  it('are offered to be seen, or told when they were confirmed', () => {
+    expect(own().text).toMatch(/I suoi controlli Scegli tu I comandi .* Vedili e provali/);
+    expect(own('lint', 'test').text).toContain(
+      'I suoi controlli Scelto da te Qui girano: lint, test Vedili e provali',
+    );
+  });
+
+  it('are not there before the repository is added', () => {
+    expect(page(looked()).asked).not.toContain('I suoi controlli');
+  });
+});
+
 describe('the other checks', () => {
   it('offers the names that GitHub does not require, none ticked', () => {
     const { text, boxes, ticked } = page(looked());

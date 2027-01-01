@@ -4,6 +4,7 @@ import type {
   IssueRef,
   IssueToRead,
   Looked,
+  OwnChecks,
   Refused,
   Size,
 } from '@monster-oven/core';
@@ -40,6 +41,16 @@ export const confirm = (what: {
 }) => ask<undefined>('/api/confirm', what);
 
 export const remove = (id: number) => ask<undefined>('/api/remove', { id });
+
+/** What the repository has written to check itself. */
+export const lookAtChecks = (id: number) => ask<OwnChecks>('/api/checks/look', { id });
+
+export const confirmChecks = (id: number, names: readonly string[]) =>
+  ask<undefined>('/api/checks/confirm', { id, names });
+
+export const tryChecks = (id: number) => ask<undefined>('/api/checks/try', { id });
+
+export const stopChecks = () => ask<undefined>('/api/checks/stop', {});
 
 export type EnvironmentAct = 'look' | 'prepare' | 'sign-in';
 export const toEnvironment = (act: EnvironmentAct) => ask<undefined>(`/api/environment/${act}`, {});

@@ -1,0 +1,366 @@
+import type { Choices, Closed } from '@monster-oven/core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GhFailure } from './gh.ts';
+import { id } from './fixtures/entries.ts';
+import { HIDDEN, repository, SHA } from './fixtures/made-up-github.ts';
+import { pretendBox } from './fixtures/pretend-box.ts';
+import { pretendGh } from './fixtures/pretend-gh.ts';
+import type { Journal } from './journal.ts';
+import type { Repositories } from './repositories.ts';
+import type { Held } from './trial-box.ts';
+import { createTrials, type Trials } from './trials.ts';
+
+const SCRIPTS = { lint: 'made-up-lint', test: 'made-up-test', start: 'made-up-start' };
+const SHOP = repository({
+  ...{ id: 7, name: 'acme/made-up-shop' },
+  branches: { main: { scripts: SCRIPTS } },
+});
+const BRANCH = 'repositories/7/branches/main';
+const archive = Buffer.from('made-up files');
+const GREEN = { is: 'green', printed: 'not to be told' } as const;
+
+let gh: ReturnType<typeof pretendGh>;
+let box: ReturnType<typeof pretendBox>['box'];
+let journal: { state: () => ReturnType<Journal['state']>; onUsable: Journal['onUsable'] };
+let usable: () => void;
+let environment: Closed;
+let own: readonly string[] | undefined;
+let change: object;
+let confirmChecks: ReturnType<typeof vi.fn<Repositories['confirmChecks']>>;
+let trials: Trials;
+
+const trial = () => trials.state().trial;
+const steps = () => trial()?.steps.map(({ name, what, is }) => [name ?? what, is]);
+const over = () =>
+  vi.waitFor(() => {
+    expect(trial()?.is).toBe('over');
+  });
+/** What a step gives once the test says so, or once it is stopped. */
+function heldOpen() {
+  const end = Promise.withResolvers<Held>();
+  box.trials.check.mockImplementationOnce((_, __, signal) => {
+    signal.addEventListener('abort', () => {
+      end.resolve({ is: 'stopped', printed: 'half' });
+    });
+    return end.promise;
+  });
+  return end;
+}
+const running = () =>
+  vi.waitFor(() => {
+    expect(steps()?.[2]).toEqual(['lint', 'running']);
+  });
+
+beforeEach(() => {
+  gh = pretendGh(SHOP);
+  gh.fetch.mockResolvedValue(archive);
+  ({ box } = pretendBox());
+  environment = 'ready';
+  own = ['lint', 'test'];
+  change = {};
+  let state: ReturnType<Journal['state']> = 'usable';
+  journal = {
+    state: () => state,
+    onUsable: (listener) => {
+      usable = () => {
+        state = 'usable';
+        listener();
+      };
+    },
+  };
+  confirmChecks = vi.fn<Repositories['confirmChecks']>((_, names) => {
+    own = names;
+    return Promise.resolve();
+  });
+  const choices = { base: 'main' } as Choices;
+  trials = createTrials({
+    gh,
+    journal,
+    box: box.trials,
+    againMs: 20,
+    sessions: { environment: () => environment },
+    repositories: {
+      confirmChecks,
+      idsOf: (one) => ({ id: one, nodeId: `R_${String(one)}` }),
+      state: () =>
+        ({
+          repositories: [
+            { id: 7, name: 'acme/made-up-shop', profile: { choices }, ownChecks: own, ...change },
+          ],
+        }) as never,
+    },
+  });
+});
+afterEach(() => {
+  trials.close();
+  vi.restoreAllMocks();
+});
+
+describe('the checks of a repository', () => {
+  it('are proposed as they are written there, and run only once they are confirmed', async () => {
+    own = undefined;
+    await expect(trials.begin({ id: 7 })).rejects.toMatchObject({ kind: 'no checks' });
+    expect(await trials.look(7)).toEqual({
+      is: 'there',
+      scripts: Object.entries(SCRIPTS).map(([name, runs]) => ({ name, runs })),
+      supposed: ['lint', 'test'],
+    });
+    await trials.confirm({ id: 7, names: ['test', 'lint'] });
+    // In the order of the repository.
+    expect(confirmChecks.mock.calls).toEqual([[7, ['lint', 'test']]]);
+    await trials.begin({ id: 7 });
+    await over();
+  });
+
+  it.each([[['lint', 'not shown']], [[]], [['--help']]])(
+    'are refused when they are not those that were shown: %j',
+    async (names) => {
+      const refused = { kind: 'other checks' };
+      await expect(trials.confirm({ id: 7, names: ['lint'] })).rejects.toMatchObject(refused);
+      await trials.look(7);
+      await expect(trials.confirm({ id: 7, names })).rejects.toMatchObject(refused);
+      expect(confirmChecks).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe('a trial', () => {
+  it('goes step by step, on one commit, and is all taken away', async () => {
+    await trials.begin({ id: 7 });
+    expect(trial()?.is).toBe('running');
+    await over();
+    expect(trial()).toEqual({
+      ...{ repository: 7, base: 'main', commit: SHA, is: 'over' },
+      steps: [
+        { what: 'copy', is: 'green', ms: expect.any(Number) as number },
+        { what: 'packages', is: 'green', ms: expect.any(Number) as number },
+        { what: 'check', name: 'lint', is: 'green', ms: expect.any(Number) as number },
+        { what: 'check', name: 'test', is: 'green', ms: expect.any(Number) as number },
+      ],
+    });
+    expect(gh.fetch.mock.calls[0]?.[0].args.at(-1)).toContain(SHA);
+    const [[one, files] = []] = box.trials.copy.mock.calls;
+    expect(files).toBe(archive);
+    expect(box.trials.check.mock.calls.map(([of, name]) => [of, name])).toEqual([
+      [one, 'lint'],
+      [one, 'test'],
+    ]);
+    await vi.waitFor(() => {
+      expect(box.trials.takeAway.mock.calls).toEqual([[one]]);
+    });
+  });
+
+  it('tells what runs now, for how long, and what waits', async () => {
+    const end = heldOpen();
+    await trials.begin({ id: 7 });
+    await running();
+    expect(steps()?.[3]).toEqual(['test', 'waiting']);
+    const before = trial()?.steps[2]?.ms ?? 0;
+    await vi.waitFor(() => {
+      expect(trial()?.steps[2]?.ms).toBeGreaterThan(before);
+    });
+    expect(trial()?.steps[3]).not.toHaveProperty('ms');
+    end.resolve(GREEN);
+    await over();
+  });
+
+  it('runs every check when one is red, and tells what it printed and nothing of it in the log', async () => {
+    const logs = (['log', 'info', 'warn', 'error'] as const).map((kind) =>
+      vi.spyOn(console, kind).mockImplementation(() => undefined),
+    );
+    box.trials.check.mockResolvedValueOnce({ is: 'red', printed: 'made-up mistake' });
+    await trials.begin({ id: 7 });
+    await over();
+    expect(trial()?.steps.slice(2)).toMatchObject([
+      { name: 'lint', is: 'red', printed: 'made-up mistake' },
+      { name: 'test', is: 'green' },
+    ]);
+    for (const log of logs) expect(log).not.toHaveBeenCalled();
+  });
+
+  it('runs no check without its packages', async () => {
+    box.trials.packages.mockResolvedValueOnce({ is: 'red', printed: 'made-up' });
+    await trials.begin({ id: 7 });
+    await over();
+    expect(steps()?.map(([, is]) => is)).toEqual(['green', 'red', 'not run', 'not run']);
+    expect(box.trials.check).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'no branch',
+      () => {
+        gh.says({ ...SHOP, [BRANCH]: HIDDEN });
+      },
+    ],
+    ['too large', () => gh.fetch.mockResolvedValue('too large')],
+    ['no lockfile', () => box.trials.copy.mockResolvedValue('no lockfile')],
+    ['other packages', () => box.trials.copy.mockResolvedValue('other packages')],
+    ['not copied', () => box.trials.copy.mockResolvedValue('not copied')],
+    ['not copied', () => box.trials.copy.mockRejectedValue(new Error('made-up'))],
+  ])('says why it has no files: %s', async (why, make) => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    make();
+    await trials.begin({ id: 7 });
+    await over();
+    expect(trial()?.trouble).toEqual({ why });
+    expect(box.trials.packages).not.toHaveBeenCalled();
+  });
+
+  it('says why GitHub does not give its files', async () => {
+    gh.fetch.mockRejectedValue(new GhFailure('no network'));
+    await trials.begin({ id: 7 });
+    await over();
+    expect(trial()?.trouble).toEqual({ why: 'github', failure: { kind: 'no network' } });
+  });
+
+  it('asks for no files of an answer that has no commit', async () => {
+    gh.says({ ...SHOP, [BRANCH]: { body: { commit: { sha: '../made-up' } } } });
+    await trials.begin({ id: 7 });
+    await over();
+    expect(trial()?.trouble).toMatchObject({ why: 'github', failure: { kind: 'unexpected' } });
+    expect(gh.fetch).not.toHaveBeenCalled();
+  });
+
+  it('is not green for a step that failed by itself', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    box.trials.check.mockRejectedValueOnce(new Error('made-up and private'));
+    await trials.begin({ id: 7 });
+    await over();
+    expect(steps()?.slice(2)).toEqual([
+      ['lint', 'unclear'],
+      ['test', 'green'],
+    ]);
+    expect(JSON.stringify(log.mock.calls)).not.toContain('private');
+  });
+});
+
+describe('a trial that cannot begin', () => {
+  it.each<[string, () => void]>([
+    ['no checks', () => (own = [])],
+    ['no environment', () => (environment = 'not prepared')],
+    ['to confirm', () => (change = { changes: [{}] })],
+    ['no journal', () => (journal.state = () => 'led elsewhere')],
+  ])('is refused: %s', async (kind, make) => {
+    make();
+    await expect(trials.begin({ id: 7 })).rejects.toMatchObject({ kind });
+    expect(trial()).toBeUndefined();
+  });
+
+  it('is refused for a repository that is not there, and while another runs', async () => {
+    await expect(trials.begin({ id: 8 })).rejects.toMatchObject({ kind: 'not listed' });
+    const end = heldOpen();
+    await trials.begin({ id: 7 });
+    await expect(trials.begin({ id: 7 })).rejects.toMatchObject({ kind: 'already trying' });
+    await running();
+    end.resolve(GREEN);
+    await over();
+    await trials.begin({ id: 7 });
+    await over();
+  });
+
+  it('needs no sign-in to Claude', async () => {
+    environment = 'signed out';
+    await trials.begin({ id: 7 });
+    await over();
+  });
+});
+
+describe('the stop', () => {
+  it('ends what runs, runs nothing more, and is over only once nothing is left', async () => {
+    const gone = Promise.withResolvers<undefined>();
+    box.trials.takeAway.mockReturnValueOnce(gone.promise);
+    heldOpen();
+    await trials.begin({ id: 7 });
+    await running();
+    await trials.stop();
+    expect(trial()?.is).toBe('stopping');
+    await vi.waitFor(() => {
+      expect(steps()?.slice(2)).toEqual([
+        ['lint', 'stopped'],
+        ['test', 'not run'],
+      ]);
+    });
+    expect(trial()?.is).toBe('stopping');
+    gone.resolve(undefined);
+    await over();
+    expect(box.trials.check).toHaveBeenCalledOnce();
+  });
+
+  it('ends a copy half way, and blames nothing for it', async () => {
+    gh.fetch.mockImplementationOnce(
+      (_, signal) =>
+        new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => {
+            reject(new GhFailure('unexpected'));
+          });
+        }),
+    );
+    await trials.begin({ id: 7 });
+    await vi.waitFor(() => {
+      expect(gh.fetch).toHaveBeenCalled();
+    });
+    await trials.stop();
+    await over();
+    expect(steps()?.[0]).toEqual(['copy', 'stopped']);
+    expect(trial()).not.toHaveProperty('trouble');
+  });
+
+  it('is nothing when nothing runs', async () => {
+    await trials.stop();
+    expect(trial()).toBeUndefined();
+    await trials.begin({ id: 7 });
+    await over();
+    await trials.stop();
+    expect(trial()?.is).toBe('over');
+  });
+});
+
+describe('what is left', () => {
+  it('by a program that was killed is taken away once the journal is usable', async () => {
+    box.trials.left.mockResolvedValue([id(1), id(2)]);
+    expect(box.trials.takeAway).not.toHaveBeenCalled();
+    usable();
+    await vi.waitFor(() => {
+      expect(box.trials.takeAway.mock.calls).toEqual([[id(1)], [id(2)]]);
+    });
+  });
+
+  it('is taken away before a new trial, which is not', async () => {
+    box.trials.left.mockImplementation(() =>
+      Promise.resolve([id(1), ...box.trials.copy.mock.calls.map(([one]) => one)]),
+    );
+    const end = heldOpen();
+    await trials.begin({ id: 7 });
+    await running();
+    expect(box.trials.takeAway.mock.calls).toEqual([[id(1)]]);
+    usable();
+    await vi.waitFor(() => {
+      expect(box.trials.takeAway.mock.calls).toEqual([[id(1)], [id(1)]]);
+    });
+    end.resolve(GREEN);
+    await over();
+  });
+
+  it('is tried again until it is gone', async () => {
+    box.trials.takeAway.mockRejectedValueOnce(new Error('made-up'));
+    await trials.begin({ id: 7 });
+    await over();
+    await vi.waitFor(() => {
+      expect(box.trials.takeAway).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('of a repository that is taken off is stopped and forgotten', async () => {
+    heldOpen();
+    await trials.begin({ id: 7 });
+    await running();
+    trials.drop(8);
+    expect(trial()).toBeDefined();
+    trials.drop(7);
+    expect(trial()).toBeUndefined();
+    await vi.waitFor(() => {
+      expect(box.trials.takeAway).toHaveBeenCalledOnce();
+    });
+  });
+});

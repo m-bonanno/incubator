@@ -4,15 +4,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AddRepository, ProfilePage, type One } from './add-repository.tsx';
 import {
   beginIdea,
+  confirmChecks,
   issueToTriage,
+  lookAtChecks,
   markIssue,
   moveIssue,
   readIssue,
   remove,
   retryJournal,
   setJournalAside,
+  stopChecks,
   toEnvironment,
   toIdea,
+  tryChecks,
   type Answer,
   type EnvironmentAct,
 } from './ask.ts';
@@ -23,6 +27,7 @@ import { IssueReader } from './issue-page.tsx';
 import { draftFor, NewIdea, type IdeaDraft } from './new-idea.tsx';
 import { readState } from './read-state.ts';
 import { namesOf } from './shown-repositories.ts';
+import { TrialReader } from './trial-page.tsx';
 import type { Problem } from './words.ts';
 
 const EVERY_MS = 2_000;
@@ -31,6 +36,7 @@ type Shown =
   | { readonly page: 'stations'; readonly back?: number | 'add' | 'idea' | IssueRef }
   | { readonly page: 'adding' }
   | { readonly page: 'profile'; readonly one: One }
+  | { readonly page: 'checks'; readonly id: number; readonly from: Shown }
   | { readonly page: 'new idea' }
   | { readonly page: 'issue'; readonly issue: Issue }
   | { readonly page: 'idea'; readonly id: string };
@@ -152,6 +158,27 @@ export function App({ first }: { readonly first: State | undefined }) {
     );
   }
 
+  const tried = shown.page === 'checks' && state?.repositories.find(({ id }) => id === shown.id);
+  if (tried && state) {
+    const { id } = tried;
+    return (
+      <TrialReader
+        repository={tried}
+        name={namesOf(state.repositories).get(id) ?? tried.name}
+        trial={state.trial}
+        environment={state.environment}
+        onLook={() => lookAtChecks(id)}
+        onConfirm={(names) => done(confirmChecks(id, names))}
+        onTry={() => done(tryChecks(id))}
+        onStop={() => done(stopChecks())}
+        onEnvironment={onEnvironment}
+        onBack={() => {
+          setShown(shown.from);
+        }}
+      />
+    );
+  }
+
   if (shown.page === 'adding') {
     return (
       <AddRepository
@@ -167,10 +194,17 @@ export function App({ first }: { readonly first: State | undefined }) {
   }
   if (shown.page === 'profile') {
     const { one } = shown;
+    const own = state?.repositories.find(({ id }) => id === one.id)?.ownChecks;
     return (
       <ProfilePage
         one={one}
         added
+        own={{
+          names: own ?? [],
+          onOpen() {
+            setShown({ page: 'checks', id: one.id, from: shown });
+          },
+        }}
         onBack={() => {
           setShown({ page: 'stations', back: one.id });
         }}
@@ -210,6 +244,9 @@ export function App({ first }: { readonly first: State | undefined }) {
       onProfile={(repository) => {
         const { id, name } = repository;
         setShown({ page: 'profile', one: { id, name, toConfirm: isToConfirm(repository) } });
+      }}
+      onChecks={(id) => {
+        setShown({ page: 'checks', id, from: { page: 'stations', back: id } });
       }}
       onRemove={(id) => done(remove(id))}
       onJournal={async (act) => {

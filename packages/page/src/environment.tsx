@@ -2,6 +2,7 @@ import type { Closed } from '@monster-oven/core';
 import { Button, Spinner, Stack, Text, Title } from '@viraui/react';
 import { useEffect } from 'react';
 import type { EnvironmentAct } from './ask.ts';
+import type { Words } from './languages/english.ts';
 import { useWords } from './languages/speak.tsx';
 
 const ACTS: Readonly<Partial<Record<Closed, EnvironmentAct>>> = {
@@ -13,16 +14,19 @@ const ACTS: Readonly<Partial<Record<Closed, EnvironmentAct>>> = {
 };
 const AT_WORK: ReadonlySet<Closed> = new Set(['not known', 'preparing', 'signing in']);
 
-/** What is missing before Claude can be asked, one thing at a time, and the button that does it. */
+/** What is missing before a container can run, one thing at a time, and the button that does it. */
 export function Environment({
   environment,
+  words: given,
   onAct,
 }: {
   readonly environment: Closed;
+  /** Those of an idea, when there are no others. */
+  readonly words?: Words['idea']['environment'];
   readonly onAct: (act: EnvironmentAct) => void;
 }) {
   const { idea } = useWords();
-  const words = idea.environment;
+  const words = given ?? idea.environment;
   // What was missing can be there now: the person can have done it elsewhere.
   useEffect(() => {
     if (environment !== 'ready' && !['preparing', 'signing in'].includes(environment)) {

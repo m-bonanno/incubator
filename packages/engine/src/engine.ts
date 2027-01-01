@@ -12,7 +12,8 @@ import { openNextFile } from './next-file.ts';
 import { readPage } from './page-files.ts';
 import { openProfilesFile } from './profiles-file.ts';
 import { createRepositories, Refusal, type Confirmed } from './repositories.ts';
-import { fields, flag, id, isChoices, oneOf, text, uuid, type Shape } from './shapes.ts';
+import { fields, flag, id, isChoices, list, oneOf, text, uuid, type Shape } from './shapes.ts';
+import { createTrials } from './trials.ts';
 import type { Work } from './work.ts';
 
 export interface Engine {
@@ -45,6 +46,10 @@ const REFUSED: Readonly<Record<Refused, number>> = {
   'other order': 409,
   'too many': 409,
   'unreadable next': 409,
+  'no environment': 409,
+  'already trying': 409,
+  'no checks': 409,
+  'other checks': 409,
 };
 const DONE: Reply = { status: 204 };
 /** The state says why. */
@@ -59,6 +64,7 @@ const isLook = fields({ id }, { base: text }) as Shape<{ id: number; base?: stri
 const isConfirmed = fields({ id, seen: text, choices: isChoices }) as Shape<Confirmed>;
 const isOne = fields({ id }) as Shape<{ id: number }>;
 const isNothing = fields({}) as Shape<object>;
+const isNames = fields({ id, names: list(text) }) as Shape<{ id: number; names: string[] }>;
 type Of<Name extends 'begin' | 'answer' | 'enough' | 'change' | 'create' | 'again'> = Shape<
   Parameters<Ideas[Name]>[0]
 >;
@@ -111,7 +117,7 @@ export async function startEngine(options: {
   readonly own: readonly string[];
 }): Promise<Engine> {
   const { gh, own } = options;
-  const { journal, acts, sessions, drafts } = options.work;
+  const { journal, acts, sessions, drafts, trialBox } = options.work;
   const page = await readPage(options.pageDir);
   const next = await createNext({ gh, file: await openNextFile(options.dataDir), journal });
   const repositories = await createRepositories({
@@ -124,6 +130,7 @@ export async function startEngine(options: {
     folder: openIdeasFolder(options.dataDir),
     ...{ gh, repositories, journal, acts, sessions, drafts, own },
   });
+  const trials = createTrials({ gh, repositories, journal, sessions, box: trialBox });
   const secret = randomBytes(32).toString('base64url');
   const stopped = Promise.withResolvers<undefined>();
 
@@ -137,6 +144,7 @@ export async function startEngine(options: {
   function stop(): void {
     repositories.stop();
     ideas.stop();
+    trials.close();
     sessions.stop();
     acts.stop();
     gh.close();
@@ -169,6 +177,7 @@ export async function startEngine(options: {
         ...repositories.state(),
         ...ideas.state(),
         ...next.state(),
+        ...trials.state(),
         journal: journal.state(),
         environment: sessions.environment(),
       };
@@ -188,8 +197,16 @@ export async function startEngine(options: {
     }),
     'POST /api/remove': checked(isOne, async (what) => {
       await repositories.remove(what.id);
+      trials.drop(what.id);
       return DONE;
     }),
+    'POST /api/checks/look': checked(isOne, async (what) => ({
+      status: 200,
+      body: await trials.look(what.id),
+    })),
+    'POST /api/checks/confirm': then(isNames, trials.confirm),
+    'POST /api/checks/try': then(isOne, trials.begin),
+    'POST /api/checks/stop': then(isNothing, trials.stop),
     'POST /api/issue/read': checked(isIssue, async ({ repository, number }) => ({
       status: 200,
       body: await next.read(repositories.idsOf(repository), number),

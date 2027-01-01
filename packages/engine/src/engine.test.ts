@@ -170,6 +170,9 @@ describe.each([
   ['issues created', 'POST', '/api/idea/create'],
   ['an issue read', 'POST', '/api/issue/read'],
   ['an issue marked', 'POST', '/api/issue/mark'],
+  ['a look at the checks', 'POST', '/api/checks/look'],
+  ['checks confirmed', 'POST', '/api/checks/confirm'],
+  ['checks tried', 'POST', '/api/checks/try'],
 ])('%s, asked wrongly', (_, method, path) => {
   it.each<[string, (engine: Engine) => Record<string, string>]>([
     [
@@ -582,6 +585,44 @@ describe('what comes next, asked rightly', () => {
     expect([answer[0], answer[1].refused]).toEqual([status, refused]);
     for (const wrong of [{ more: 1 }, { after: 7 }, { number: '12' }, { size: 'large' }])
       expect(await send(engine, `issue/${name}`, { ...body, ...wrong })).toBe(400);
+  });
+});
+
+describe("a repository's own checks, asked rightly", () => {
+  async function withShop() {
+    const shop = repository({ id: 7, branches: { main: { scripts: { lint: 'made-up' } } } });
+    gh.ask.mockImplementation(pretendGh({ mine: mineReply({ id: 7 }), ...shop }).ask);
+    const engine = await start();
+    await ask(engine, 'GET', '/api/mine', withSecret(engine));
+    const [, { seen }] = (await send(engine, 'look', { id: 7 })) as [number, Looked];
+    const choices = { base: 'main', way: 'squash', checks: [], release: { how: 'never' } };
+    await send(engine, 'confirm', { id: 7, seen, choices });
+    return engine;
+  }
+
+  it('are looked at and confirmed, and are not tried where no container can run', async () => {
+    const engine = await withShop();
+    expect(await send(engine, 'checks/look', { id: 7 })).toEqual([
+      200,
+      { is: 'there', scripts: [{ name: 'lint', runs: 'made-up' }], supposed: ['lint'] },
+    ]);
+    expect(await send(engine, 'checks/confirm', { id: 7, names: ['lint'] })).toBe(204);
+    const { body } = await ask(engine, 'GET', '/api/state', withSecret(engine));
+    expect(JSON.parse(body)).toMatchObject({ repositories: [{ id: 7, ownChecks: ['lint'] }] });
+    const refused = { refused: 'no environment' };
+    expect(await send(engine, 'checks/try', { id: 7 })).toEqual([409, refused]);
+    expect(await send(engine, 'checks/stop', {})).toBe(204);
+  });
+
+  it.each([
+    ['look', { id: 8 }, 404, 'not listed'],
+    ['confirm', { id: 7, names: ['lint'] }, 409, 'other checks'],
+    ['try', { id: 7 }, 409, 'no checks'],
+  ])('are refused to "%s" %o, or what has another shape', async (name, body, status, refused) => {
+    const engine = await withShop();
+    expect(await send(engine, `checks/${name}`, body)).toEqual([status, { refused }]);
+    for (const wrong of [{ more: 1 }, { id: '7' }])
+      expect(await send(engine, `checks/${name}`, { ...body, ...wrong })).toBe(400);
   });
 });
 

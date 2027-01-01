@@ -22,6 +22,7 @@ import { IssuePage } from '../issue-page.tsx';
 import { NewIdea } from '../new-idea.tsx';
 import { ProfileForm } from '../profile-form.tsx';
 import { Stopped } from '../stopped.tsx';
+import { TrialPage, type TrialPageProps } from '../trial-page.tsx';
 import { english, type Words } from './english.ts';
 import { italian } from './italian.ts';
 import { WORDS } from './speak.tsx';
@@ -55,6 +56,22 @@ describe('the languages', () => {
     const others = new Map(leavesOf(italian));
     const same = leavesOf(english).filter(([path, words]) => others.get(path) === words);
     expect(same.map(([, words]) => words)).toEqual(['Repository', 'No']);
+  });
+});
+
+describe('the time that a step took', () => {
+  it('is in words, and never more precise than it is', () => {
+    const said = [0, 999, 12_999, 65_000, 120_000].map((ms) => [
+      english.trial.took(ms),
+      italian.trial.took(ms),
+    ]);
+    expect(said).toEqual([
+      ['less than 1 s', 'meno di 1 s'],
+      ['less than 1 s', 'meno di 1 s'],
+      ['12 s', '12 s'],
+      ['1 min 5 s', '1 min e 5 s'],
+      ['2 min 0 s', '2 min e 0 s'],
+    ]);
   });
 });
 
@@ -131,6 +148,7 @@ const factory = (told: Partial<State> | undefined, wide: boolean) => (
     onChoose={NOTHING}
     onAdd={NOTHING}
     onProfile={NOTHING}
+    onChecks={NOTHING}
     onRemove={NOTHING}
     onJournal={NOTHING}
     onNewIdea={NOTHING}
@@ -273,6 +291,47 @@ describe('every word of a page is of its language', () => {
       page({ value: { ...read, mine: false, author: 'AUTHOR' } }),
     ];
     expect(new Set(pages.flatMap(strangers))).toEqual(new Set(['TITLE', 'TEXT', 'NAME']));
+  });
+
+  it('where the checks of a repository are chosen and tried', () => {
+    const repository = { id: 1, ownChecks: ['NAME'] };
+    const page = (change: Partial<TrialPageProps>) => (
+      <TrialPage
+        repository={repository}
+        name="NAME"
+        trial={undefined}
+        environment="not prepared"
+        told={undefined}
+        onLook={NOTHING}
+        onConfirm={NOTHING}
+        onTry={NOTHING}
+        onStop={NOTHING}
+        onChange={NOTHING}
+        onEnvironment={NOTHING}
+        onBack={NOTHING}
+        {...change}
+      />
+    );
+    const scripts = [{ name: 'NAME', runs: 'TEXT' }];
+    const all = ['waiting', 'running', 'green', 'red', 'too long', 'unclear', 'not run'] as const;
+    const steps = [
+      { what: 'copy', is: 'green', ms: 1 },
+      { what: 'packages', is: 'red', ms: 70_000, printed: 'TEXT' },
+      ...all.map((is) => ({ what: 'check', name: is.toUpperCase(), is }) as const),
+    ] as const;
+    const trial = { repository: 1, base: 'BRANCH', commit: 'ABCDEFGH', steps };
+    const pages = [
+      page({}),
+      page({ view: 'choice' }),
+      page({ view: 'choice', told: { value: { is: 'there', scripts, supposed: [] } } }),
+      page({ view: 'choice', told: { value: { is: 'there', scripts: [], supposed: [] } } }),
+      page({ view: 'choice', told: { value: { is: 'not node' } } }),
+      page({ view: 'choice', told: { problem: { kind: 'no network' } } }),
+      ...(['running', 'stopping', 'over'] as const).map((is) => page({ trial: { ...trial, is } })),
+      page({ trial: { ...trial, is: 'over', trouble: { why: 'too large' } } }),
+    ];
+    const words = pages.flatMap(strangers).filter((word) => word !== word.toUpperCase());
+    expect(words).toEqual([]);
   });
 
   it('when the engine is not there', () => {

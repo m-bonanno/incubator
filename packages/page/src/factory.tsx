@@ -24,6 +24,7 @@ export interface FactoryProps {
   readonly onChoose: (id: number | undefined) => void;
   readonly onAdd: () => void;
   readonly onProfile: (repository: RepositoryState) => void;
+  readonly onChecks: (id: number) => void;
   readonly onRemove: Remove;
   readonly onNewIdea: () => void;
   readonly onIdea: (idea: string) => void;
@@ -61,7 +62,7 @@ function Notices({
 
 /** What is not known is not claimed: then nothing is said to be empty, or not to be there. */
 export function Factory(props: FactoryProps) {
-  const { state, wide, back, onChoose, onAdd, onProfile, onRemove, onJournal } = props;
+  const { state, wide, back, onChoose, onAdd, onProfile, onChecks, onRemove, onJournal } = props;
   const { page, idea } = useWords();
   const add = useRef<HTMLButtonElement>(null);
   const [gone, setGone] = useState(0);
@@ -133,6 +134,7 @@ export function Factory(props: FactoryProps) {
               ideaFocused={back === 'idea'}
               onIdea={props.onNewIdea}
               onProfile={onProfile}
+              onChecks={onChecks}
               onRemove={async (id) => {
                 const problem = await onRemove(id);
                 if (!problem) setGone((times) => times + 1);
