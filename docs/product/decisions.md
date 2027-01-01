@@ -348,7 +348,7 @@ After the first reading of its PR:
 216. **The whole way is tried twice, not four times**: in Italian in a wide window, and in English in a narrow one. Recommended, since each language and each width is there once, and each takes about twenty seconds.
 217. **Of a test that fails, a picture of the window and what its page logged are kept, and the log of the app itself is not.** Recommended, since anybody can download them: that log is about the computer it runs on. Paths are taken out of both, and a test with the real GitHub keeps nothing.
 218. **They stay on GitHub for 14 days.** Recommended over the 90 that GitHub proposes: a failure is looked at soon or never.
-219. **The gates may take fifteen minutes, no longer ten.** Recommended, since Windows was already over eight: a slow computer of GitHub would have stopped a good change.
+219. **The gates may take twenty-five minutes, no longer ten.** Recommended, and not yet seen by the owner. It was fifteen at first, since Windows was already over eight. Then Windows took 14 minutes and 58 seconds on [PR 84](https://github.com/m-bonanno/monster-oven/pull/84), eleven of them for the tests of the real app: a slow computer of GitHub would have stopped a good change.
 
 ## The stations say only what is true, 1 January 2027
 
