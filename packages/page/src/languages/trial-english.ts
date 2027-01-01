@@ -25,6 +25,7 @@ export const trialEnglish = {
 
   choose: 'Which ones run?',
   chooseText: 'I ticked those that look like checks by their name. You confirm once.',
+  chooseAgain: 'Those that you confirmed are ticked.',
   chooseLabel: 'Commands of its package.json',
   chooseNone: 'Tick at least one.',
   confirm: 'Confirm',
@@ -39,7 +40,7 @@ export const trialEnglish = {
     'not readable': 'Its package.json cannot be read.',
   } satisfies Each<Exclude<OwnChecks['is'], 'there'>>,
 
-  ready: 'Ready to try',
+  ready: 'To be tried',
   readyText: (names: string) => `These will run, one after the other: ${names}.`,
   try: 'Try the checks',
   again: 'Try again',

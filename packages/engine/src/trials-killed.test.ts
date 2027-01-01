@@ -2,11 +2,9 @@ import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { killChildren, startChild } from './fixtures/child.ts';
 
-// Each step is a process, on a computer that can be busy.
-vi.setConfig({ testTimeout: 60_000 });
 const { prepare } = createRequire(import.meta.url)('./fixtures/pretend-wslc.cjs') as {
   prepare: (folder: string, cwd: string) => void;
 };

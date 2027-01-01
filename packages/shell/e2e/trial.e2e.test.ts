@@ -111,7 +111,7 @@ it('confirms the checks of a repository once, and shows which one is red and why
   await again.getByRole('menuitem', { name: 'Vedi il profilo' }).click();
   await again.getByText('Qui girano: lint, test').waitFor();
   await button(again, 'Vedili e provali').click();
-  await heading(again, 'Pronti da provare');
+  await heading(again, 'Da provare');
   await button(again, 'Indietro').click();
   await heading(again, 'Il profilo di acme/made-up-shop');
 });
@@ -195,9 +195,9 @@ it('is whole by keyboard in a narrow window, with long words', async () => {
   expect(await other.isChecked()).toBe(true);
   expect(await fits()).toBe(true);
   await button(page, 'Conferma').press('Enter');
-  await heading(page, 'Pronti da provare');
+  await heading(page, 'Da provare');
   // The button that was pressed is gone: the keyboard goes on from the new title.
-  expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Pronti da provare');
+  expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('Da provare');
   expect(await fits()).toBe(true);
   await begin(page);
   await heading(page, "C'è del rosso");

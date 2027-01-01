@@ -20,7 +20,7 @@ Node, git, Claude Code, the Agent SDK and agent-toolkit, each from its author an
 - The first program of the container closes the network with `nftables`, then gives up its rights for good (`no_new_privs`, no capability, another user). If it cannot close it, nothing starts.
 - **One door.** A small proxy, run by a user of its own, is the only one that goes out, and opens connections by name to four hosts, on port 443: `api.anthropic.com`, `platform.claude.com`, `claude.ai` and `claude.com`. Everyone else reaches only the door. There is no DNS either, which could carry data out.
 - **This closes the address of the engine too**, `host.wslc.internal` included. So neither the person's `settings.yaml` nor the WSLC SDK is needed. The SDK has no binding for Node.
-- npm and GitHub are not in the list. An interview does not need them. What a session at work needs is settled with [issue 16](https://github.com/m-bonanno/monster-oven/issues/16).
+- npm and GitHub are not in the list of a session. The packages of a repository's own checks have a door of their own, open only to npm ([ADR 0007](./0007-a-trial-of-the-checks.md)). An interview does not need them. What a session at work needs is settled with [issue 16](https://github.com/m-bonanno/monster-oven/issues/16).
 
 ### What is kept, and where
 

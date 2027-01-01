@@ -56,6 +56,7 @@ describe('which checks run', () => {
     const repository = { id: 1, ownChecks: ['start', 'gone'] };
     const { html, text } = page({ ...choosing, repository, view: 'choice' });
     expect(ticked(html)).toEqual([false, false, true]);
+    expect(text).toContain('Sono segnati quelli che hai confermato.');
     expect(text).not.toContain('gone');
   });
 
@@ -102,7 +103,7 @@ describe('before a trial', () => {
   });
 
   it('does not show the trial of another repository', () => {
-    expect(page({ trial: trial({ repository: 2 }) }).text).toContain('Pronti da provare');
+    expect(page({ trial: trial({ repository: 2 }) }).text).toContain('Da provare Girano questi');
   });
 });
 
@@ -164,7 +165,7 @@ describe('a trial', () => {
   });
 
   it('leaves its place to the choice when the person asks for it, but not while it runs', () => {
-    expect(page({ trial: trial(), view: 'ready' }).text).toContain('Pronti da provare');
+    expect(page({ trial: trial(), view: 'ready' }).text).toContain('Da provare Girano questi');
     expect(page({ trial: trial({ is: 'running' }), view: 'ready' }).text).toContain('girano');
   });
 });

@@ -109,7 +109,7 @@ function Choice({
   return (
     <Step title={say.choose}>
       <Text maxWidth="72ch" render={<p />}>
-        {say.chooseText}
+        {confirmed ? say.chooseAgain : say.chooseText}
       </Text>
       <Field.Root>
         <Fieldset

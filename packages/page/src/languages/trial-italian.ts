@@ -22,6 +22,7 @@ export const trialItalian: TrialWords = {
 
   choose: 'Quali faccio girare?',
   chooseText: 'Ho segnato quelli che dal nome sembrano controlli. Confermi una volta sola.',
+  chooseAgain: 'Sono segnati quelli che hai confermato.',
   chooseLabel: 'Comandi del suo package.json',
   chooseNone: 'Segnane almeno uno.',
   confirm: 'Conferma',
@@ -36,7 +37,7 @@ export const trialItalian: TrialWords = {
     'not readable': 'Il suo package.json non si può leggere.',
   },
 
-  ready: 'Pronti da provare',
+  ready: 'Da provare',
   readyText: (names) => `Girano questi, uno dopo l'altro: ${names}.`,
   try: 'Prova i controlli',
   again: 'Prova di nuovo',

@@ -9,7 +9,7 @@ import { createTrialBox, TRIAL_LIMITS, type TrialBox } from './trial-box.ts';
 import { createWslc, type Wslc } from './wslc.ts';
 
 // Each step is a process, on a computer that can be busy.
-vi.setConfig({ testTimeout: 30_000 });
+vi.setConfig({ testTimeout: 60_000 });
 const { prepare } = createRequire(import.meta.url)('./fixtures/pretend-wslc.cjs') as {
   prepare: (folder: string, cwd: string) => void;
 };
