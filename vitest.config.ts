@@ -1,5 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
+/** A second is its own limit: the real app on a slow computer takes longer to write on the disk. */
+const patient = { poll: { timeout: 10_000 } };
+
 export default defineConfig({
   test: {
     projects: [
@@ -16,6 +19,7 @@ export default defineConfig({
           name: 'app',
           include: ['packages/shell/e2e/**/*.e2e.test.ts'],
           globalSetup: 'packages/shell/e2e/global-setup.ts',
+          expect: patient,
           fileParallelism: false,
           testTimeout: 60_000,
           hookTimeout: 60_000,
@@ -27,6 +31,7 @@ export default defineConfig({
           name: 'github',
           include: ['packages/shell/e2e/**/*.real.test.ts'],
           globalSetup: 'packages/shell/e2e/global-setup.ts',
+          expect: patient,
           fileParallelism: false,
           testTimeout: 60_000,
           hookTimeout: 60_000,
