@@ -49,7 +49,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await opened.close();
   vi.restoreAllMocks();
-  rmSync(dataDir, { recursive: true, force: true });
+  rmSync(dataDir, { recursive: true, force: true, maxRetries: 5 });
 });
 
 const run = () => opened.runs.state().runs[0];
@@ -191,6 +191,25 @@ describe('the review', () => {
   });
 });
 
+describe('a change that the review made too large', () => {
+  const LARGE = change(9, changed('src/seed.test.ts', { added: 401 }));
+
+  it('goes back to it once, since what was there before was good', async () => {
+    claude.reviews({ does: LARGE, says: [REVIEWED] }, { does: FIXED, says: [REVIEWED] });
+    putRight();
+    await begin();
+    await until('ready');
+    expect(heardBy('review')[1]).toContain('too large');
+  });
+
+  it('stops the work the second time', async () => {
+    claude.reviews({ does: LARGE, says: [REVIEWED] }, { does: LARGE, says: [REVIEWED] });
+    await begin();
+    await held('change too large');
+    expect(heardBy('review')).toHaveLength(2);
+  });
+});
+
 describe('something serious that the review has left', () => {
   it('stops the work, and no check runs', async () => {
     claude.reviews({ does: FIXED, says: [SERIOUS] });
@@ -221,6 +240,8 @@ describe('something serious that the review has left', () => {
     await until('ready');
     expect(sessionsOf('review')).toHaveLength(1);
     expect(heardBy('review')[1]).toContain('The person has read what you left');
+    // A new session knows nothing of it.
+    expect(heardBy('review')[1]).toContain('src/seed.ts:3: Made-up fault');
     expect(run()?.review?.findings).toEqual([found()]);
   });
 
@@ -412,10 +433,15 @@ describe('what the two sessions leave', () => {
 it('reviews one that was ready before there was a review, once the person wants it', async () => {
   await begin();
   await until('ready');
-  await opened.close();
   const path = join(dataDir, 'run.json');
+  // What the two sessions had is being deleted, and that is written too.
+  await waitFor(() => {
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toMatchObject({ gone: [] });
+  });
+  await opened.close();
   const file = JSON.parse(readFileSync(path, 'utf8')) as { runs: Record<string, unknown>[] };
   const [one = {}] = file.runs;
+  delete one.names;
   delete one.pull;
   delete one.review;
   const isOfBefore = ({ what }: { what: string }) =>
@@ -427,8 +453,11 @@ it('reviews one that was ready before there was a review, once the person wants 
   expect(step('review')).toBe('waiting');
   expect(heardBy('review')).toEqual([]);
   claude.copy.is = WHOLE;
+  // The person has confirmed the rule of the titles since.
+  opened.has({ profile: { choices: { base: 'main', names: 'conventional' } } });
   await again();
   await until('ready');
   expect(heardBy('review')).toHaveLength(1);
+  expect(heardBy('text')[0]).toContain('conventional commit');
   expect(run()?.pull).toBeDefined();
 });

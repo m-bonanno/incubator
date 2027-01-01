@@ -58,7 +58,7 @@ const WORDS = {
       '- The tests of this change were run without it, and were seen to fail. With it they pass.',
     checks: (names: string) => `- On the final version these checks passed: ${names}.`,
     review: (fixed: number, left: number) =>
-      `- It was read again by who had not written it. Put right: ${String(fixed)}. Left: ${String(left)}.`,
+      `- Who had not written it reviewed it, and says: put right ${String(fixed)}, left ${String(left)}.`,
     not: '## Not verified',
     left: (where: string, what: string) => `- Left as it is, ${where}: ${what}`,
     only: '- Only the checks above were run, and nobody tried the change by hand.',
@@ -69,7 +69,7 @@ const WORDS = {
       '- I test di questa modifica sono stati fatti girare senza di lei, e si sono visti fallire. Con lei passano.',
     checks: (names: string) => `- Sulla versione finale questi controlli sono passati: ${names}.`,
     review: (fixed: number, left: number) =>
-      `- L'ha riletta chi non l'aveva scritta. Cose corrette: ${String(fixed)}. Cose lasciate: ${String(left)}.`,
+      `- L'ha riletta chi non l'aveva scritta, e dice: cose corrette ${String(fixed)}, lasciate ${String(left)}.`,
     not: '## Cosa non è stato verificato',
     left: (where: string, what: string) => `- Lasciato com'è, ${where}: ${what}`,
     only: '- Sono girati solo i controlli qui sopra, e nessuno ha provato la modifica a mano.',
@@ -82,6 +82,19 @@ const SIGNED = /^(?:.*Generated with \[?Claude Code.*|Co-Authored-By:.*)$/gim;
 /** GitHub closes what stands after one of these words, and what an issue says is not trusted. */
 const CLOSES =
   /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?=(?:[\w.-]+\/[\w.-]+)?#\d|https?:\/\/\S+\/issues\/\d)/gi;
+
+const closing = (text: string) => text.replaceAll(CLOSES, '');
+
+/** One that is open, a comment or a block of code, would hide on GitHub all that comes after it. */
+function whole(body: string): string {
+  const text = body.replaceAll(/<!--[^]*?(?:-->|$)/g, '').trim();
+  let open = '';
+  for (const [, fence = '', rest = ''] of text.matchAll(/^ {0,3}(`{3,}|~{3,})(.*)$/gm)) {
+    if (open === '') open = fence;
+    else if (fence.startsWith(open) && rest.trim() === '') open = '';
+  }
+  return open === '' ? text : `${text}\n${open}`;
+}
 
 /** What Claude wrote, and under it what the program saw: nothing of what Claude says it tried. */
 export function pullOf(
@@ -96,10 +109,10 @@ export function pullOf(
     ...[say.review(findings.length - left.length, left.length), '', say.not, '', say.only],
     ...left.map(({ where, what }) => say.left(line(where), line(what))),
     ...(notTried === '' ? [] : [`- ${line(notTried)}`]),
-    ...['', `Closes #${String(number)}`],
   ];
   return {
-    title: line(title),
-    body: `${body.replaceAll(SIGNED, '').replaceAll(CLOSES, '').trim()}\n\n${seen.join('\n')}\n`,
+    // With its type in front, `fix: #9` closes that one.
+    title: line(title).replaceAll(/#(?=\d)/g, ''),
+    body: `${whole(closing(body.replaceAll(SIGNED, '')))}\n\n${closing(seen.join('\n'))}\n\nCloses #${String(number)}\n`,
   };
 }

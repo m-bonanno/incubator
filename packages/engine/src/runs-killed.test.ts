@@ -69,10 +69,9 @@ function world(says: object = {}) {
 type World = ReturnType<typeof world>;
 /** The commands of the skills. What else Claude is told only goes on with them. */
 const given = (one: World) => one.heard().flatMap(({ text }) => COMMAND.exec(text)?.[1] ?? []);
-/** A copy that Claude has worked in was filled once, before. */
-function isNeverWrittenOver(one: World, where: string): void {
-  for (const { of } of one.heard()) expect(one.filled(of), where).toBe(1);
-}
+/** How many times each copy that Claude has worked in was filled: from then on never again. */
+const fillsOf = (one: World) =>
+  Object.fromEntries(one.heard().map(({ of }) => [of, one.filled(of)]));
 
 /** What is asked of the containers, and the writing: each is a place to be killed before. */
 const STEPS = 51;
@@ -95,17 +94,19 @@ describe.concurrent('an issue', () => {
       const engine = one.start(String(step));
       const where = await engine.said((line) => line.startsWith('stopped '));
       await engine.kill();
+      const fills = fillsOf(one);
 
       const next = one.start();
       await next.said((line) => line === READY);
       // Each task is given once. After that Claude is told only that it was interrupted.
       const all = given(one);
       expect(all, where).toEqual([...new Set(all)]);
-      isNeverWrittenOver(one, where);
+      expect(fillsOf(one), where).toMatchObject(fills);
       await waitFor(() => {
         expect(one.there('containers'), where).toEqual([]);
+        // That of the program and that of the two tasks: the other two are of no use any more.
+        expect(one.there('volumes'), where).toHaveLength(2);
       });
-      expect(one.there('volumes'), where).toHaveLength(2);
       expect(one.decided(), where).toBeLessThanOrEqual(step === 1 ? 2 : 1);
       await next.kill();
     },
@@ -140,6 +141,7 @@ describe.concurrent.each([
       const where = await engine.said((line) => line.startsWith('stopped '));
       await engine.kill();
       const before = one.heard().length;
+      const fills = fillsOf(one);
 
       const next = one.start();
       await next.said(isReady);
@@ -149,7 +151,7 @@ describe.concurrent.each([
         expect(all.length, where).toBeLessThanOrEqual(8);
       } else {
         expect(all, where).toEqual(COMMANDS);
-        isNeverWrittenOver(one, where);
+        expect(fillsOf(one), where).toMatchObject(fills);
         if (then === 'there') expect(one.heard(), where).toHaveLength(before);
       }
       // One work for the issue, with its two copies, and nothing that runs.

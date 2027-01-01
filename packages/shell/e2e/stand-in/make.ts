@@ -3,7 +3,15 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import type { Remote } from '../../../engine/src/fixtures/made-up-remote.cjs';
 import type { Told } from '../../../engine/src/outgoing.ts';
-import type { Asked, Ended, GaveUp, Proposed, ReadChange } from '@monster-oven/core';
+import type {
+  Asked,
+  Ended,
+  GaveUp,
+  Proposed,
+  ReadChange,
+  Review,
+  Written,
+} from '@monster-oven/core';
 
 const WINDOWS = process.platform === 'win32';
 
@@ -57,6 +65,11 @@ export interface Closed {
   readonly red?: Readonly<Record<string, readonly string[]>>;
   /** The objects of git of a change that goes out. */
   readonly outgoing?: Told;
+  /** What each turn of the review, and of the text, gives. */
+  readonly others?: {
+    readonly review?: readonly ('nothing ever' | (Review & { readonly change?: ReadChange }))[];
+    readonly text?: readonly ('nothing ever' | Written)[];
+  };
 }
 
 /** What a turn of the made-up Claude ends with. */
@@ -76,7 +89,9 @@ export async function prepareClaude(
   gives: readonly Gives[],
   says: Closed = {},
 ): Promise<{
+  /** All that was said to Claude, but to the sessions of the review and of the text. */
   readonly heard: () => Promise<string[]>;
+  readonly heardByOthers: () => Promise<{ readonly does: string; readonly text: string }[]>;
   /** Can be called while the app runs. */
   readonly says: (next: Closed) => Promise<void>;
 }> {
@@ -85,18 +100,30 @@ export async function prepareClaude(
   };
   prepare(folder, userData);
   const session = join(import.meta.dirname, 'interview.cjs');
+  /** What a session that is given a change finds in its copy. */
+  const trees = Object.fromEntries(
+    gives.flatMap((one) =>
+      typeof one === 'object' && 'change' in one ? [[one.change.tree, one.change]] : [],
+    ),
+  );
   const write = (next: Closed) =>
-    writeFile(join(folder, 'says.json'), JSON.stringify({ ...next, session }));
+    writeFile(join(folder, 'says.json'), JSON.stringify({ trees, ...next, session }));
+  const linesOf = async (name: string) =>
+    (await readFile(join(folder, name), 'utf8'))
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as unknown);
   await write(says);
   await writeFile(join(folder, 'gives.json'), JSON.stringify(gives));
   await writeFile(join(folder, 'heard.jsonl'), '');
+  await writeFile(join(folder, 'others.jsonl'), '');
   return {
     says: write,
-    heard: async () =>
-      (await readFile(join(folder, 'heard.jsonl'), 'utf8'))
-        .split('\n')
-        .filter(Boolean)
-        .map((line) => JSON.parse(line) as string),
+    heard: () => linesOf('heard.jsonl') as Promise<string[]>,
+    heardByOthers: () =>
+      linesOf('others.jsonl') as ReturnType<
+        Awaited<ReturnType<typeof prepareClaude>>['heardByOthers']
+      >,
   };
 }
 

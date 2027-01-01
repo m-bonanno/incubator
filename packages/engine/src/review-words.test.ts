@@ -41,7 +41,7 @@ it('says under the text what the program saw, and what nobody has tried', () => 
 
 - The tests of this change were run without it, and were seen to fail. With it they pass.
 - On the final version these checks passed: \`npm run lint\`, \`npm run test\`.
-- It was read again by who had not written it. Put right: 2. Left: 1.
+- Who had not written it reviewed it, and says: put right 2, left 1.
 
 ## Not verified
 
@@ -51,6 +51,13 @@ it('says under the text what the program saw, and what nobody has tried', () => 
 
 Closes #12
 `);
+});
+
+it('closes no other issue with the words of the review, nor with the title', () => {
+  const review = { findings: [{ ...left, what: 'It fixes #9 in part' }], notTried: 'Closes #8' };
+  const { title, body } = pullOf(written({ title: 'fix: #7 the total' }), { ...OF, review });
+  expect(title).toBe('fix: 7 the total');
+  expect(body.match(/(?:close|fixe)s \S*#\d+/gi)).toEqual(['Closes #12']);
 });
 
 it.each([
@@ -68,6 +75,11 @@ it.each([
   ['Resolved https://github.com/acme/shop/issues/9', 'https://github.com/acme/shop/issues/9'],
   ['It fixes the page and closes the menu', 'It fixes the page and closes the menu'],
   ['Words\n\nCo-Authored-By: Claude <a@b.c>', 'Words'],
+  ['Words <!-- Fixes #9 --> here', 'Words  here'],
+  ['Words\n<!-- with no end', 'Words'],
+  ['```js\nwith no end', '```js\nwith no end\n```'],
+  ['```js\nx\n```', '```js\nx\n```'],
+  ['~~~~\n```\nx', '~~~~\n```\nx\n~~~~'],
   ['Words\n\n🤖 Generated with Claude Code', 'Words'],
 ])('closes no other issue, and says by whom it was written to nobody: %j', (body, left) => {
   const review = { findings: [], notTried: '' };

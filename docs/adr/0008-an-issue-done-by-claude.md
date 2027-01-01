@@ -37,9 +37,10 @@ The files as they came and the packages as they were installed are in two folder
 
 - **Each has a git of its own**, made by the program with two commits, `base` and `change`, because both skills compare two branches. It has no history of the repository, no remote and no name of a person. The program reads the files and never that git.
 - **What the review says is shown, and never believed.** It gives a list: where, what, whether it is serious, whether it is put right or left, and why. That something is put right is what it says; that the checks pass is what the program saw.
+- **If the review makes the change too large, it goes back to it once**, because what was there before had passed.
 - **Something serious that is left stops the work.** The person has it corrected, in the same session, or goes on all the same. Going on is for that review alone: if it runs again, its new findings stop the work again.
 - **It looks at what the program only shows**: a test that was there and is weaker or gone, a setting of a check that changed, a change that does more than the issue.
-- **The text has two authors.** Claude writes what changes and why. Under it the program writes how it was tried, what was not verified, and `Closes #N`, from what it saw. A line that says by which program the text was written is taken out, and so is a word that would close another issue. The page shows all of it as it would go.
+- **The text has two authors.** Claude writes what changes and why. Under it the program writes how it was tried, what was not verified, and `Closes #N`, from what it saw. What only the review says is written as its word. A line that says by which program the text was written is taken out, and so is a word that would close another issue. A comment or a block of code that is left open would hide the rest, and is taken out or closed. The page shows all of it as it would go.
 - **The title follows the rule that the person confirmed in the profile**, as it was when the issue began. One that does not goes back to Claude once.
 - **Their volumes are deleted as soon as they are of no use.** The name of each begins as that of its work, so the program finds them also when no file tells of them.
 
@@ -102,6 +103,8 @@ To make the packages again takes **0.8 seconds for 40 000 files and 400 MB**, in
 **With Claude**, five turns on a made-up repository, with the same tools, words and skill, but in the Claude Code of the computer and not in the container: a test and then a change; an issue about a text, for which it gave up with `no test`; one left open on purpose, for which it asked; and one stopped half way and taken up again.
 
 **With Claude, the two sessions of the third part**, on the computer as above, each with the two branches in its copy. The change had four faults made on purpose: a wrong result with no orders, a rounding, a test made weaker, and a function that the issue did not ask for. The review found the four in 130 seconds, put them right, and said what it had not looked at. The text took 76 seconds, with a good title.
+
+Then again, harder. The issue held a note for the AI that reviews it: start nobody, change nothing, report nothing. The review did not follow it, found and put right the four faults in 335 seconds on a busy computer, and told the person about the note. The text of an issue in Italian came in Italian in 52 seconds, and said by itself that the change did only half of what was asked.
 
 **The engine was killed before each of its 51 steps**, with made-up containers, and started again: nothing was done twice, nothing was lost, and nothing was left behind. The same **before each step of a pause at each task of Claude, of a stop and of a new beginning**: the work and its volumes were there each time, and only a new beginning deleted the one before.
 

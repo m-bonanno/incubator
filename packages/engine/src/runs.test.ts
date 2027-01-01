@@ -51,7 +51,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await opened.close();
   vi.restoreAllMocks();
-  rmSync(dataDir, { recursive: true, force: true });
+  rmSync(dataDir, { recursive: true, force: true, maxRetries: 5 });
 });
 
 const run = () => opened.runs.state().runs[0];

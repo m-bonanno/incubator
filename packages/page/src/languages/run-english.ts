@@ -174,7 +174,7 @@ export const runEnglish = {
   accept: 'Go on all the same',
   pullText: 'The text of the pull request',
   pullTextOf:
-    'Claude has written the first part. The last, on how it was tried, is mine: it says only what I saw.',
+    'Claude has written the first part. The last, on how it was tried, is mine: what I saw, and what the review says it did.',
 
   files: filesOf,
   filesOld:

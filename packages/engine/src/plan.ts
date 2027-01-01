@@ -1,4 +1,4 @@
-import type { Missed } from '@monster-oven/core';
+import { SMALL, type Finding, type Missed } from '@monster-oven/core';
 
 /** One skill for every step of an issue: the program sends its command, and Claude chooses none. */
 export const RUN_SKILL = 'execute-plan-tasks';
@@ -107,7 +107,10 @@ export function missedWords(missed: Missed, names: readonly string[]): string {
 const AGAIN =
   'Then call `give_review` again with every finding, those of before too, as they are now.';
 /** To the session of the review, when the person does not accept what it left. */
-export const CORRECT = `The person has read what you left that is serious, and wants it put right. Do it with the smallest safe change. ${AGAIN}`;
+export const correctWords = (left: readonly Finding[]): string =>
+  `The person has read what you left that is serious, and wants it put right:\n\n${left.map(({ where, what }) => `- ${where}: ${what}`).join('\n')}\n\nDo it with the smallest safe change. ${AGAIN}`;
+/** What was there before it was good, and is not lost for what it added. */
+export const TOO_LARGE = `With your corrections the change is too large for the program: it stays within ${String(SMALL.files)} files and ${String(SMALL.lines)} lines. Take out the least important of what you added. ${AGAIN}`;
 /** As `undoWords`, to one that has no tool to give up with. */
 export const undoneReview = (files: readonly string[]): string =>
   `These files must stay as they were: ${files.join(', ')}. Put them back. What cannot be right without them is a finding that is left. ${AGAIN}`;

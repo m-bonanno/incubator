@@ -58,8 +58,12 @@ function writtenOf(folder, scenario, args, input) {
   if (!scenario.remote) return undefined;
   const file = join(folder, 'remote.json');
   const state = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : scenario.remote.remote;
+  const before = JSON.stringify(state);
   const reply = answerOf(state, args, input);
-  writeFileSync(file, JSON.stringify(state));
+  // One that only reads at the same time does not write back what was there before.
+  if (!existsSync(file) || JSON.stringify(state) !== before) {
+    writeFileSync(file, JSON.stringify(state));
+  }
   return reply;
 }
 
