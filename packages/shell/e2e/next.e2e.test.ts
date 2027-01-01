@@ -353,10 +353,10 @@ it('shows the text of an issue as it is meant, and opens what it shows', async (
   expect(asked.filter((url) => !url.startsWith('http://127.0.0.1:'))).toEqual([]);
 });
 
-// They keep a reader of Markdown busy for more than a minute, or are more than a page can draw.
+// The second keeps a reader of Markdown busy for 15 seconds or more, the others are many pieces.
 const HOSTILE = [
   'a\n- '.repeat(16_000),
-  '](_\u00e9_a'.repeat(10_000),
+  '](_\u00e9_a'.repeat(10_900),
   '>'.repeat(65_000),
   '# a\n'.repeat(16_000),
   '- [ ] a\n'.repeat(8_000),
@@ -373,7 +373,8 @@ it('goes on with the texts that are made to stop it', async () => {
     const longestStop = await text.evaluate(async (region: HTMLElement) => {
       let most = 0;
       let last = performance.now();
-      for (const end = last + 20_000; last < end && !/^[a>\]|#-]/.test(region.innerText);) {
+      // More than the page waits for a reader, and less than the slowest text takes.
+      for (const end = last + 8_000; last < end && !/^[a>\]|#-]/.test(region.innerText);) {
         await new Promise((resolve) => setTimeout(resolve, 10));
         const now = performance.now();
         most = Math.max(most, now - last);
