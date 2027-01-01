@@ -10,10 +10,11 @@ import {
   type TrialStep,
   type TrialTrouble,
 } from '@monster-oven/core';
+import { copyBase, Trouble } from './base-copy.ts';
 import * as calls from './calls.ts';
-import { GhFailure, type Gh } from './gh.ts';
+import type { Gh } from './gh.ts';
+import { perform, shownStep, type Live } from './live-step.ts';
 import { nodeOf } from './graphql.ts';
-import { failureOf } from './issues.ts';
 import type { Journal } from './journal.ts';
 import { Refusal, type Repositories } from './repositories.ts';
 import type { Sessions } from './sessions.ts';
@@ -41,10 +42,7 @@ interface Manifest {
   readonly file: { readonly text?: string | null; readonly isTruncated?: boolean } | null;
 }
 
-type Step = { -readonly [Key in keyof TrialStep]: TrialStep[Key] } & {
-  /** Since when it runs. */
-  from?: number;
-};
+type Step = Live<TrialStep>;
 interface Running {
   readonly id: string;
   readonly repository: number;
@@ -60,24 +58,17 @@ interface Running {
 const CAN_RUN: ReadonlySet<Closed> = new Set(['ready', 'signed out', 'signing in']);
 const AGAIN_MS = 5_000;
 
-class Trouble extends Error {
-  readonly trouble: TrialTrouble;
-
-  constructor(trouble: TrialTrouble) {
-    super(trouble.why);
-    this.trouble = trouble;
-  }
-}
-
 export function createTrials(options: {
   readonly gh: Pick<Gh, 'ask' | 'fetch'>;
   readonly repositories: Pick<Repositories, 'state' | 'idsOf' | 'confirmChecks'>;
   readonly journal: Pick<Journal, 'state' | 'onUsable'>;
   readonly sessions: Pick<Sessions, 'environment'>;
   readonly box: TrialBox;
+  /** An issue is being done: its checks and these would share the computer. */
+  readonly isAtWork?: () => boolean;
   readonly againMs?: number;
 }): Trials {
-  const { gh, repositories, journal, sessions, box, againMs = AGAIN_MS } = options;
+  const { gh, repositories, journal, sessions, box, isAtWork, againMs = AGAIN_MS } = options;
   let now: Running | undefined;
   let closed = false;
   /** What the page was shown of each repository. */
@@ -123,63 +114,42 @@ export function createTrials(options: {
   // Not while another engine leads: what is there can be its own.
   journal.onUsable(() => void sweep());
 
-  /** One step, from the moment in which it begins to its end. */
-  async function perform(running: Running, step: Step, work: () => Promise<Held>) {
-    const { signal } = running.stop;
-    const from = performance.now();
-    Object.assign(step, { is: 'running', from });
-    let held: Held;
-    try {
-      held = await work();
-    } catch (error) {
-      held = { is: error instanceof Trouble ? 'red' : 'unclear', printed: '' };
-      if (!(error instanceof Trouble)) console.error(`A step of a trial failed: ${step.what}`);
-      if (!signal.aborted && step.what === 'copy') {
-        running.trouble = error instanceof Trouble ? error.trouble : { why: 'not copied' };
+  /** A step that could not be done is not one that went wrong. */
+  function work(running: Running, step: Step): () => Promise<Held> {
+    const { id, stop } = running;
+    const { signal } = stop;
+    const works: Readonly<Record<Step['what'], () => Promise<Held>>> = {
+      copy: () => copy(running),
+      packages: () => box.packages(id, signal),
+      check: () => box.check(id, step.name ?? '', signal),
+    };
+    return async () => {
+      try {
+        return await works[step.what]();
+      } catch (error) {
+        const isKnown = error instanceof Trouble;
+        if (!isKnown) console.error(`A step of a trial failed: ${step.what}`);
+        if (!signal.aborted && step.what === 'copy') {
+          running.trouble = isKnown ? error.trouble : { why: 'not copied' };
+        }
+        return { is: isKnown ? 'red' : 'unclear', printed: '' };
       }
-    }
-    step.is = signal.aborted ? 'stopped' : held.is;
-    step.ms = Math.round(performance.now() - from);
-    if (step.is !== 'green' && held.printed !== '') step.printed = held.printed;
-    return step.is;
+    };
   }
 
-  /** The files of one commit: the base can move while they come. */
-  async function copy(running: Running): Promise<Held> {
-    const { id, repository, base } = running;
-    const { signal } = running.stop;
-    let archive: Buffer | 'too large';
-    try {
-      const { status, body } = await gh.ask(calls.branch(repository, base));
-      if (status === 404) throw new Trouble({ why: 'no branch' });
-      const { sha } = (body as { commit?: { sha?: unknown } }).commit ?? {};
-      if (typeof sha !== 'string' || !/^[0-9a-f]{40,64}$/.test(sha)) {
-        throw new GhFailure('unexpected');
-      }
-      running.commit = sha;
-      archive = await gh.fetch(calls.files(repository, sha), signal);
-    } catch (error) {
-      if (!(error instanceof GhFailure)) throw error;
-      throw new Trouble({ why: 'github', failure: failureOf(error) });
-    }
-    if (archive === 'too large') throw new Trouble({ why: 'too large' });
-    const copied = await box.copy(id, archive, signal);
-    if (copied === 'copied') return { is: 'green', printed: '' };
-    if (copied === 'stopped') return { is: 'stopped', printed: '' };
-    throw new Trouble({ why: copied });
-  }
+  const copy = (running: Running): Promise<Held> =>
+    copyBase({
+      ...{ gh, box, id: running.id, repository: running.repository, base: running.base },
+      signal: running.stop.signal,
+      onCommit: (commit) => (running.commit = commit),
+    });
 
   async function run(running: Running): Promise<void> {
     const { id, steps, stop } = running;
     const { signal } = stop;
-    const works: Readonly<Record<Step['what'], (step: Step) => Promise<Held>>> = {
-      copy: () => copy(running),
-      packages: () => box.packages(id, signal),
-      check: ({ name = '' }) => box.check(id, name, signal),
-    };
     void sweep();
     for (const step of steps) {
-      const is = await perform(running, step, () => works[step.what](step));
+      const is = await perform(step, { signal }, work(running, step));
       // A red check says nothing of those after it. Without the packages none can run.
       if (is === 'stopped' || (step.what !== 'check' && is !== 'green')) break;
     }
@@ -197,11 +167,7 @@ export function createTrials(options: {
         trial: {
           ...{ repository, base, is },
           ...(commit === undefined ? {} : { commit }),
-          steps: steps.map(({ from, ...step }) =>
-            step.is === 'running' && from !== undefined
-              ? { ...step, ms: Math.round(performance.now() - from) }
-              : step,
-          ),
+          steps: steps.map(shownStep),
           ...(trouble ? { trouble } : {}),
         },
       };
@@ -235,6 +201,7 @@ export function createTrials(options: {
       // Async, so that a refusal is an answer like the others.
       return Promise.resolve().then(() => {
         if (now && now.is !== 'over') throw new Refusal('already trying');
+        if (isAtWork?.()) throw new Refusal('at work');
         const one = repositoryOf(id);
         if (isToConfirm(one)) throw new Refusal('to confirm');
         if (!one.ownChecks?.length) throw new Refusal('no checks');

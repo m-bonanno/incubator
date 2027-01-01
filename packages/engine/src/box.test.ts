@@ -73,7 +73,7 @@ describe('a container', () => {
     const said: FromLead[] = [];
     const led = box.start(what, (one) => said.push(one));
     const made = { model: 'made-up', skill: 'made-up', material: '' };
-    led.tell({ do: 'begin', session: id(1), resume: false, ...made });
+    led.tell({ do: 'begin', does: 'interview', session: id(1), resume: false, ...made });
     await waitFor(() => {
       expect(said).toEqual([{ is: 'ready' }]);
     });

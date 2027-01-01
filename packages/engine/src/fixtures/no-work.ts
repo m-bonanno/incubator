@@ -10,5 +10,5 @@ export function noWork(journal: Journal, dataDir: string): Omit<Work, 'journal'>
   const box = createBox({ env: {}, cwd: dataDir, program: 'made-up-and-not-there' });
   const acts = createActs({ journal, kinds: [] });
   const sessions = createSessions({ box, kinds: sessionKinds(box), acts });
-  return { acts, sessions, drafts: createDrafts(), trialBox: box.trials };
+  return { acts, sessions, drafts: createDrafts(), trialBox: box.trials, issueBox: box.issues };
 }

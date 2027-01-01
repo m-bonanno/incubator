@@ -13,6 +13,7 @@ import { readPage } from './page-files.ts';
 import { openProfilesFile } from './profiles-file.ts';
 import { createRepositories, Refusal, type Confirmed } from './repositories.ts';
 import { fields, flag, id, isChoices, list, oneOf, text, uuid, type Shape } from './shapes.ts';
+import { createRuns, type Runs } from './runs.ts';
 import { createTrials } from './trials.ts';
 import type { Work } from './work.ts';
 
@@ -42,6 +43,10 @@ const REFUSED: Readonly<Record<Refused, number>> = {
   private: 409,
   'not saved': 500,
   'not open': 409,
+  full: 409,
+  'at work': 409,
+  'no test': 409,
+  'text changed': 409,
   'read again': 409,
   'other order': 409,
   'too many': 409,
@@ -74,6 +79,10 @@ const isEnough = fields({ idea: uuid, question: uuid }) as Of<'enough'>;
 const isChange = fields({ idea: uuid, proposal: uuid, text: isWords }) as Of<'change'>;
 const isCreate = fields({ idea: uuid, proposal: uuid, notPrivate: flag }) as Of<'create'>;
 const isIdea = fields({ idea: uuid }) as Of<'again'>;
+
+type OfRun<Name extends 'begin' | 'answer' | 'stop'> = Shape<Parameters<Runs[Name]>[0]>;
+const isRun = fields({ run: uuid }) as OfRun<'stop'>;
+const isRunAnswer = fields({ run: uuid, question: uuid, text: isWords }) as OfRun<'answer'>;
 
 type OfNext<Name extends 'mark' | 'move' | 'toTriage'> = Shape<Parameters<Next[Name]>[0]>;
 const issue = { repository: id, number: id };
@@ -117,7 +126,7 @@ export async function startEngine(options: {
   readonly own: readonly string[];
 }): Promise<Engine> {
   const { gh, own } = options;
-  const { journal, acts, sessions, drafts, trialBox } = options.work;
+  const { journal, acts, sessions, drafts, trialBox, issueBox } = options.work;
   const page = await readPage(options.pageDir);
   const next = await createNext({ gh, file: await openNextFile(options.dataDir), journal });
   const repositories = await createRepositories({
@@ -130,7 +139,15 @@ export async function startEngine(options: {
     folder: openIdeasFolder(options.dataDir),
     ...{ gh, repositories, journal, acts, sessions, drafts, own },
   });
-  const trials = createTrials({ gh, repositories, journal, sessions, box: trialBox });
+  const trials = createTrials({
+    ...{ gh, repositories, journal, sessions, box: trialBox },
+    isAtWork: () => runs.isAtWork(),
+  });
+  const runs = await createRuns({
+    ...{ dataDir: options.dataDir, gh, repositories, next, journal, acts, sessions },
+    box: issueBox,
+    trial: () => trials.state().trial,
+  });
   const secret = randomBytes(32).toString('base64url');
   const stopped = Promise.withResolvers<undefined>();
 
@@ -145,6 +162,7 @@ export async function startEngine(options: {
     repositories.stop();
     ideas.stop();
     trials.close();
+    runs.close();
     sessions.stop();
     acts.stop();
     gh.close();
@@ -178,6 +196,7 @@ export async function startEngine(options: {
         ...ideas.state(),
         ...next.state(),
         ...trials.state(),
+        ...runs.state(),
         journal: journal.state(),
         environment: sessions.environment(),
       };
@@ -198,6 +217,7 @@ export async function startEngine(options: {
     'POST /api/remove': checked(isOne, async (what) => {
       await repositories.remove(what.id);
       trials.drop(what.id);
+      runs.drop(what.id);
       return DONE;
     }),
     'POST /api/checks/look': checked(isOne, async (what) => ({
@@ -214,6 +234,14 @@ export async function startEngine(options: {
     'POST /api/issue/mark': then(isMark, next.mark),
     'POST /api/issue/move': then(isMove, next.move),
     'POST /api/issue/to-triage': then(isIssue, next.toTriage),
+    'POST /api/run/begin': then(isIssue, runs.begin),
+    'POST /api/run/answer': then(isRunAnswer, runs.answer),
+    'POST /api/run/stop': then(isRun, runs.stop),
+    'POST /api/run/again': then(isRun, runs.again),
+    'POST /api/run/throw-away': then(isRun, runs.throwAway),
+    'POST /api/run/changes': checked(isRun, (what) =>
+      Promise.resolve({ status: 200, body: runs.changes(what) }),
+    ),
     'POST /api/environment/look': toEnvironment(sessions.look),
     'POST /api/environment/prepare': toEnvironment(sessions.prepare),
     'POST /api/environment/sign-in': toEnvironment(sessions.signIn),

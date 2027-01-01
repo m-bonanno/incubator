@@ -1,0 +1,206 @@
+import { execFileSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { ChangedFile, ReadChange } from '@monster-oven/core';
+
+/** More than what a small change has: of what goes beyond there is no need to see each line. */
+const MOST_SHOWN = 200_000;
+const PACKAGES = 'node_modules';
+/** Without files: git reads from it how to treat each one, and not from the repository. */
+const EMPTY = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+
+const split = (out: string) => out.split('\0').filter((part) => part !== '');
+const joined = (names: readonly string[]) => names.map((name) => `${name}\0`).join('');
+
+/**
+ * The files as GitHub gave them, kept with git in a folder that only the program reaches, and what
+ * was changed from there. Nothing that is read here is believed: no setting of the repository, no
+ * hook, no git of its own.
+ */
+export function createCopies({
+  base,
+  checked,
+}: {
+  /** Where the files as they came are kept. */
+  readonly base: string;
+  /** The copy in which the checks run. Claude never reaches it. */
+  readonly checked: string;
+}) {
+  const temp = mkdtempSync(join(tmpdir(), 'monster-oven-copies-'));
+
+  function git(
+    args: readonly string[],
+    { tree = checked, index = join(temp, 'index'), input = '', alsoOne = false } = {},
+  ): string {
+    try {
+      return execFileSync('git', args, {
+        cwd: tree,
+        input,
+        maxBuffer: 512 * 1024 * 1024,
+        stdio: ['pipe', 'pipe', 'ignore'],
+        env: {
+          PATH: process.env.PATH ?? '',
+          ...(process.env.SystemRoot === undefined ? {} : { SystemRoot: process.env.SystemRoot }),
+          ...{ GIT_DIR: base, GIT_WORK_TREE: tree, GIT_INDEX_FILE: index, GIT_ATTR_SOURCE: EMPTY },
+          ...{ GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: join(temp, 'none'), HOME: temp },
+        },
+      }).toString();
+    } catch (error) {
+      const { status, stdout } = error as { status?: number; stdout?: Buffer };
+      if (alsoOne && status === 1) return String(stdout ?? '');
+    }
+    // What git says can hold a name of the repository.
+    throw new Error(`git ${args[0] ?? ''} failed`);
+  }
+
+  /** The files of a copy, but its packages and any git of its own. */
+  function namesIn(folder: string, under = ''): string[] {
+    return readdirSync(join(folder, under), { withFileTypes: true }).flatMap((one) => {
+      const name = under === '' ? one.name : `${under}/${one.name}`;
+      if (one.name === '.git' || one.name === PACKAGES) return [];
+      if (one.isDirectory()) return namesIn(folder, name);
+      return one.isFile() || one.isSymbolicLink() ? [name] : [];
+    });
+  }
+
+  /** By the rules of the files as they came: who changes the rules hides nothing. */
+  function ignored(names: readonly string[]): ReadonlySet<string> {
+    const rules = join(temp, 'rules');
+    mkdirSync(rules, { recursive: true });
+    const files = split(git(['ls-tree', '-r', '-z', '--name-only', 'base'])).filter((name) =>
+      /(?:^|\/)\.gitignore$/.test(name),
+    );
+    git(['checkout-index', '-z', '--stdin', '-f', `--prefix=${rules}/`], { input: joined(files) });
+    // With `./` no name can be read as one of git's own patterns.
+    const input = joined(names.map((name) => `./${name}`));
+    const args = ['check-ignore', '--no-index', '-z', '--stdin'];
+    if (names.length === 0) return new Set();
+    return new Set(
+      split(git(args, { tree: rules, input, alsoOne: true })).map((name) => name.slice(2)),
+    );
+  }
+
+  function filesOf(from: string, to: string): ChangedFile[] {
+    const both = ['-r', '-z', '--no-renames', from, to];
+    const counts = new Map(
+      split(git(['diff-tree', '--numstat', ...both])).map((line) => {
+        const [added = '', removed = '', ...name] = line.split('\t');
+        return [name.join('\t'), { added, removed }] as const;
+      }),
+    );
+    const raw = split(git(['diff-tree', '--raw', ...both]));
+    let shown = 0;
+    return raw.flatMap((line, at): ChangedFile[] => {
+      if (at % 2 === 1) return [];
+      const path = raw[at + 1] ?? '';
+      const [before = '', after = '', , , status = ''] = line.slice(1).split(' ');
+      const { added = '-', removed = '-' } = counts.get(path) ?? {};
+      const isOdd = ![before, after].every((mode) => ['000000', '100644'].includes(mode));
+      const file = {
+        path,
+        is: status === 'A' ? 'new' : status === 'D' ? 'deleted' : 'changed',
+        // One that was a program already, and still is, is as the others.
+        ...(isOdd && (before !== after || after === '120000') ? { odd: true as const } : {}),
+      } as const;
+      if (added === '-') return [file];
+      const counted = { ...file, added: Number(added), removed: Number(removed) };
+      if (shown > MOST_SHOWN) return [counted];
+      const options = ['-p', '-r', '--no-renames', '--no-color', '--no-ext-diff', '--no-textconv'];
+      const patch = git(['--literal-pathspecs', 'diff-tree', ...options, from, to, '--', path]);
+      const begins = patch.indexOf('\n@@');
+      const lines = begins === -1 ? '' : patch.slice(begins + 1).replace(/\n$/, '');
+      shown += lines.length;
+      return [shown > MOST_SHOWN ? counted : { ...counted, lines }];
+    });
+  }
+
+  function put(tree: string): void {
+    // With no file that it knows git takes away them all, but the packages.
+    git(['read-tree', '--empty']);
+    git(['clean', '-ffdxq', '-e', PACKAGES]);
+    git(['read-tree', tree]);
+    git(['checkout-index', '-a', '-f']);
+  }
+
+  return {
+    /** Keeps the files as they came. Before the packages, and before any code of theirs runs. */
+    keep(): void {
+      rmSync(base, { recursive: true, force: true });
+      mkdirSync(base, { mode: 0o700 });
+      git(['init', '-q', '--template=']);
+      git(['add', '-A', '-f']);
+      git(['update-ref', 'refs/tags/base', git(['write-tree']).trim()]);
+    },
+
+    /** Makes the copy of the checks as `tree` is, with the packages that are there. */
+    put,
+
+    /** Gives the files as they came, with the packages, to a copy of Claude's own. */
+    hand(mine: string): void {
+      put('base');
+      rmSync(mine, { recursive: true, force: true });
+      cpSync(checked, mine, { recursive: true, verbatimSymlinks: true, preserveTimestamps: true });
+    },
+
+    /** What changed in Claude's copy. The files of `locked` are as they were there. */
+    read(mine: string, locked?: string): ReadChange {
+      git(['read-tree', 'base']);
+      const known = split(git(['ls-files', '-z']));
+      const isKnown = new Set(known);
+      const news = namesIn(mine).filter((name) => !isKnown.has(name));
+      const hidden = ignored(news);
+      const add = ['update-index', '-z', '--add', '--remove', '--stdin'];
+      const input = joined([...known, ...news.filter((name) => !hidden.has(name))]);
+      git(add, { tree: mine, input });
+      if (locked !== undefined) {
+        const names = new Set(
+          split(git(['diff-tree', '-r', '-z', '--no-renames', '--name-only', 'base', locked])),
+        );
+        const entries = split(git(['ls-tree', '-r', '-z', locked])).filter((line) =>
+          names.has(line.slice(line.indexOf('\t') + 1)),
+        );
+        git(['update-index', '-z', '--index-info'], { input: joined(entries) });
+      }
+      const tree = git(['write-tree']).trim();
+      return { tree, files: filesOf('base', tree) };
+    },
+
+    end(): void {
+      rmSync(temp, { recursive: true, force: true });
+    },
+  };
+}
+
+/* v8 ignore start -- in the container: `container/issue.real.ts` proves it. */
+if (import.meta.main) {
+  const [, , what = '', one] = process.argv;
+  const copies = createCopies({ base: '/work/base', checked: '/work/repository' });
+  const own = (...names: string[]) => execFileSync('chown', ['-Rh', 'node:node', ...names]);
+  const mine = '/mine/repository';
+  if (what === 'keep') copies.keep();
+  if (what === 'put') {
+    copies.put(one ?? '');
+    own('/work/repository');
+  }
+  if (what === 'read') process.stdout.write(JSON.stringify(copies.read(mine, one)));
+  if (what === 'hand') {
+    for (const name of ['said', 'plan']) rmSync(`/mine/${name}`, { recursive: true, force: true });
+    if (!existsSync('/mine')) throw new Error('No copy to fill');
+    copies.hand(mine);
+    mkdirSync('/mine/plan');
+    writeFileSync(`/mine/plan/${one ?? ''}`, readFileSync(0));
+    own(mine, '/mine/plan', '/work/repository');
+  }
+  copies.end();
+}
+/* v8 ignore stop */

@@ -114,7 +114,7 @@ describe('a session', () => {
     const said: FromLead[] = [];
     const led = box.start({ repository: 7, session, act: id(9) }, (one) => said.push(one));
     const made = { model: 'haiku', skill: 'grill-me', material: '' };
-    led.tell({ do: 'begin', session, resume: false, ...made, ...more });
+    led.tell({ do: 'begin', does: 'interview', session, resume: false, ...made, ...more });
     await vi.waitFor(
       () => {
         expect(said).not.toEqual([]);

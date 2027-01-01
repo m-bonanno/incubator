@@ -1,23 +1,33 @@
 import type { Closed, Ended, FromLead, Id, Thing } from '@monster-oven/core';
 import type { ActKind, Acts } from './acts.ts';
-import type { Box, Boxed, Led } from './box.ts';
+import type { Box, Boxed, Files, Led } from './box.ts';
 
 export interface Turn {
   /** GitHub's number of the repository that the session reads. */
   readonly repository: number;
   readonly session: string;
+  /** An interview, when it is not said. */
+  readonly does?: 'issue';
   readonly model: string;
   readonly skill: string;
   /** What is said to Claude. */
   readonly text: string;
   /** The files of the repository, for a session that begins. One that goes on has them already. */
-  readonly files?: () => Promise<Buffer>;
+  readonly files?: () => Promise<Files>;
+  /** They are there: from now on what the session does to them is not to be lost. */
+  readonly onFilled?: () => Promise<void>;
+  /** When its files are there but nothing was said to it yet. */
+  readonly isNew?: boolean;
   /** Read anew each time that its container starts. */
   readonly material: () => Promise<string>;
   /** Asked when its place is free and when its files are there: it can have waited for long. */
   readonly isMeant?: () => boolean;
   /** From now on it is at work. */
   readonly onWork?: () => void;
+  /** Claude is ready: once this is done the text is said. */
+  readonly onReady?: () => Promise<void>;
+  /** Of the turn. */
+  readonly limitMs?: number;
   readonly onSaid?: (said: FromLead) => void;
 }
 
@@ -87,7 +97,8 @@ export function sessionKinds(box: Box, limits = LIMITS): SessionKinds {
       name: 'start session',
       on,
       async do(input, act) {
-        const { repository, session, model, skill, material, files } = input;
+        const { repository, session, model, skill, material, files, isNew } = input;
+        const does = input.does ?? 'interview';
         // What a run before this one left. Two containers of one session cannot be there together:
         // they would have the same name.
         await box.end(session);
@@ -108,8 +119,8 @@ export function sessionKinds(box: Box, limits = LIMITS): SessionKinds {
           live.hear({ is: 'ended', how: 'unexpected' });
         });
         const late = setTimeout(first.resolve, limits.readyMs, false);
-        const resume = files === undefined;
-        live.led.tell({ do: 'begin', session, resume, model, skill, material });
+        const resume = files === undefined && isNew !== true;
+        live.led.tell({ do: 'begin', session, does, resume, model, skill, material });
         const isReady = await first.promise;
         clearTimeout(late);
         if (!isReady) {
@@ -233,6 +244,7 @@ export function createSessions(options: {
     if (files) {
       await box.end(session);
       if (!(await box.fill(session, await files()))) return { how: 'not filled' };
+      await turn.onFilled?.();
       if (turn.isMeant?.() === false) return { how: 'stopped' };
     }
     let found: Live | undefined;
@@ -257,11 +269,14 @@ export function createSessions(options: {
     const one = await startOrGoOn(turn);
     if (isStopped()) return { how: 'stopped' };
     if ('how' in one) return one;
+    await turn.onReady?.();
+    // It was stopped while it started: nobody would say how it ended.
+    if (one.isOver || turn.isMeant?.() === false) return { how: 'stopped' };
 
     const over = Promise.withResolvers<Turned>();
     const late = setTimeout(() => {
       over.resolve({ how: 'too long' });
-    }, limits.turnMs);
+    }, turn.limitMs ?? limits.turnMs);
     one.hear = (said) => {
       turn.onSaid?.(said);
       if (said.is !== 'ended') return;

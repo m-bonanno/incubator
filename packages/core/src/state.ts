@@ -5,6 +5,7 @@ import type { IdeaState } from './idea.ts';
 import type { JournalState } from './journal.ts';
 import type { IssueRef, NextIssue, OpenIssue } from './next.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
+import type { RunState, WhyNotStart } from './run.ts';
 import type { Closed } from './session.ts';
 import type { Trial } from './trial.ts';
 
@@ -71,6 +72,10 @@ export interface State {
   readonly environment: Closed;
   /** The last one that was begun since the program started. */
   readonly trial?: Trial;
+  /** The one issue that Claude does, from its start until the person throws it away. */
+  readonly run?: RunState;
+  /** The path of its file, when it cannot be read. */
+  readonly unreadableRun?: string;
 }
 
 /** What GitHub says of a repository now, to be confirmed as it was seen. */
@@ -96,14 +101,13 @@ export interface Looked {
 
 /** Why the engine did not do what it was asked. */
 export type Refused =
-  | 'not listed'
+  | WhyNotStart
+  /** The text of the issue is no longer the one that was read: it went back to triage. */
+  | 'text changed'
   | 'look again'
   | 'unreadable'
   | 'not written'
-  /** The rules of its repository are to confirm again. */
-  | 'to confirm'
-  | 'no journal'
-  | 'not ready'
+
   /** The idea is no longer where the page showed it. */
   | 'moved on'
   | 'private'
@@ -118,9 +122,6 @@ export type Refused =
   | 'unreadable next'
   /** No container can be started on this computer now. */
   | 'no environment'
-  /** The checks of a repository are being tried already. */
-  | 'already trying'
-  /** The person has not said which checks run. */
-  | 'no checks'
+
   /** The scripts of the repository are not those that the page showed. */
   | 'other checks';

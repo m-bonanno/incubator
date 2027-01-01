@@ -1,0 +1,138 @@
+import { isTestCheck, type ChangedFile } from './change.ts';
+import { isToConfirm } from './changes.ts';
+import type { Failure } from './failure.ts';
+import type { IdeaQuestion } from './idea.ts';
+import type { JournalState } from './journal.ts';
+import type { IssueRef, OpenIssue, Size } from './next.ts';
+import type { Closed, Ended, GaveUp } from './session.ts';
+import type { RepositoryState } from './state.ts';
+import type { Trial, TrialStep, TrialTrouble } from './trial.ts';
+
+/** One step of an issue that Claude does, as it really is. */
+export interface RunStep {
+  readonly what:
+    | 'copy'
+    | 'packages'
+    /** A check of the repository, before anything is changed. */
+    | 'before'
+    /** Claude writes the test. */
+    | 'test'
+    /** The program sees it fail: here green means that it did. */
+    | 'fails'
+    /** Claude writes the change. */
+    | 'change'
+    /** A check of the repository, with the change. */
+    | 'after';
+  /** Of the check. */
+  readonly name?: string;
+  readonly is: TrialStep['is'];
+  /** How long it took, or has taken until now. */
+  readonly ms?: number;
+  /** The end of what it printed, when it did not go well. */
+  readonly printed?: string;
+}
+
+/** Why what Claude did was not good, as the program saw it. */
+export type Missed =
+  | 'nothing changed'
+  /** The first task changed something else than tests. */
+  | 'not only tests'
+  | 'test passes'
+  | 'checks red';
+
+/** Why an issue does not go on by itself. What was done is kept. */
+export type RunTrouble =
+  | {
+      readonly why:
+        | Exclude<Ended, 'done' | 'stopped' | 'limit'>
+        | Exclude<TrialTrouble['why'], 'github'>
+        | 'no skill'
+        | 'not ready'
+        | 'not written'
+        | 'not filled'
+        | 'no packages'
+        /** By the person. */
+        | 'stopped'
+        /** The program was closed, or killed. */
+        | 'interrupted'
+        | 'to confirm'
+        | 'not listed';
+    }
+  /** `until`: when it ends, in milliseconds. */
+  | { readonly why: 'limit'; readonly until?: number }
+  | { readonly why: 'github'; readonly failure: Failure }
+  /** These checks were not green before anything was changed. */
+  | { readonly why: 'not green before'; readonly names: readonly string[] }
+  | { readonly why: 'gave up'; readonly gaveUp: GaveUp }
+  | { readonly why: 'protected'; readonly files: readonly string[] }
+  | { readonly why: 'change too large' }
+  | { readonly why: 'failed twice'; readonly of: Missed };
+
+/** Whether to take it up again can help. */
+export const canGoOn = (trouble: RunTrouble): boolean =>
+  trouble.why !== 'change too large' &&
+  !(trouble.why === 'gave up' && trouble.gaveUp.why !== 'blocked');
+
+export type RunNow =
+  /** The steps say at what. */
+  | { readonly is: 'at work' | 'stopping' | 'ready' }
+  /** Another session has the one place of Claude. */
+  | { readonly is: 'waiting' }
+  | { readonly is: 'question'; readonly question: IdeaQuestion }
+  | { readonly is: 'held'; readonly trouble: RunTrouble };
+
+/** The one issue that Claude does. */
+export interface RunState extends OpenIssue, IssueRef {
+  readonly id: string;
+  /** Of its repository. */
+  readonly name: string;
+  readonly base: string;
+  /** From which it began. */
+  readonly commit?: string;
+  readonly steps: readonly RunStep[];
+  /** Claude does the same task again, after the program saw that it was not good. */
+  readonly again: boolean;
+  /** As they were when the program looked last. Their lines are asked for apart. */
+  readonly files: readonly Omit<ChangedFile, 'lines'>[];
+  readonly now: RunNow;
+}
+
+export type WhyNotStart =
+  | 'full'
+  /** Claude does one issue at a time, and there is one already. */
+  | 'at work'
+  | 'not listed'
+  /** The rules of its repository are to confirm again. */
+  | 'to confirm'
+  /** The person has not said which checks run. */
+  | 'no checks'
+  /** None of them runs the tests. */
+  | 'no test'
+  /** The checks of a repository are being tried. */
+  | 'already trying'
+  | 'no journal'
+  | 'not ready';
+
+/** The first reason, if any, for which an issue cannot start now. */
+export function whyNotStart({
+  size,
+  repository,
+  ...now
+}: {
+  readonly size: Size;
+  readonly repository: RepositoryState | undefined;
+  readonly run?: unknown;
+  readonly trial?: Trial | undefined;
+  readonly journal: JournalState;
+  readonly environment: Closed;
+}): WhyNotStart | undefined {
+  if (size !== 'short') return 'full';
+  if (now.run !== undefined) return 'at work';
+  if (!repository) return 'not listed';
+  if (isToConfirm(repository)) return 'to confirm';
+  if (!repository.ownChecks?.length) return 'no checks';
+  if (!repository.ownChecks.some(isTestCheck)) return 'no test';
+  if (now.trial && now.trial.is !== 'over') return 'already trying';
+  if (now.journal !== 'usable') return 'no journal';
+  return now.environment === 'ready' ? undefined : 'not ready';
+}

@@ -199,7 +199,14 @@ describe('a turn of a session', () => {
     expect(made.runs).toHaveLength(1);
     expect(made.runs[0]?.told).toEqual([
       {
-        ...{ do: 'begin', session: id(1), resume: false, model: 'made-up', skill: 'grill-me' },
+        ...{
+          do: 'begin',
+          does: 'interview',
+          session: id(1),
+          resume: false,
+          model: 'made-up',
+          skill: 'grill-me',
+        },
         material: 'made-up issues',
       },
       { do: 'say', text: 'made-up words' },

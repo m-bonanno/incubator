@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FromLead, ToLead } from '@monster-oven/core';
 import { fromLead } from './from-lead.ts';
-import { createTrialBox, type TrialBox } from './trial-box.ts';
+import { createTrialBox, type IssueBox, type TrialBox } from './trial-box.ts';
 import { BoxFailure, createWslc } from './wslc.ts';
 
 /** A session as its container says it. */
@@ -22,6 +22,13 @@ export interface Led {
   readonly ended: Promise<void>;
 }
 
+/** From where the files of a session come. */
+export type Files =
+  /** As GitHub gives them: the session can only read them. */
+  | Buffer
+  /** From the copy of an issue, with its packages: they are the session's own, with the plan. */
+  | { readonly issue: string; readonly plan: { readonly name: string; readonly text: string } };
+
 /** The closed environment: of the sessions, and of the trials of a repository's own checks. */
 export interface Box {
   /** Whether this computer has containers. */
@@ -33,7 +40,7 @@ export interface Box {
   /** Opens a window with Claude Code's own sign-in, and waits for its end. */
   signIn(): Promise<void>;
   /** Puts the files of a repository where the session reads them, in place of those there. */
-  fill(session: string, archive: Buffer): Promise<boolean>;
+  fill(session: string, files: Files): Promise<boolean>;
   start(what: Boxed, hear: (said: FromLead) => void): Led;
   /** Also of those that have ended and were not taken away. */
   list(): Promise<readonly Boxed[]>;
@@ -42,6 +49,8 @@ export interface Box {
   /** What the session has kept is deleted for good. */
   forget(session: string): Promise<void>;
   readonly trials: TrialBox;
+  /** Apart from the trials, which take away all that is theirs. */
+  readonly issues: IssueBox;
   close(): void;
 }
 
@@ -144,7 +153,16 @@ export function createBox(options: {
         });
       }),
 
-    async fill(session, archive) {
+    async fill(session, files) {
+      if (!Buffer.isBuffer(files)) {
+        const { issue, plan } = files;
+        const args = [
+          ...['run', '--pull', 'never', '--rm', '-i', '--network', 'none'],
+          ...['-v', `${prefix}-issue-${issue}:/work`, '-v', `${nameOf(session)}:/mine`],
+          ...['--entrypoint', 'node', image, '/opt/monster-oven/copies.ts', 'hand', plan.name],
+        ];
+        return (await wslc.run(args, Buffer.from(plan.text), 5 * MINUTE)).code === 0;
+      }
       // Of a start that failed nothing is left, so the session can have the same id again.
       // Root's own, so the session can only read them. Without links, which could point outside.
       const script = [
@@ -158,7 +176,7 @@ export function createBox(options: {
           ...['run', '--pull', 'never', '--rm', '-i', '--network', 'none'],
           ...['-v', `${nameOf(session)}:/work`, '--entrypoint', '/bin/sh', image, '-c', script],
         ],
-        archive,
+        files,
         5 * MINUTE,
       );
       return code === 0;
@@ -172,7 +190,7 @@ export function createBox(options: {
         '.act': act,
       };
       const child = wslc.start([
-        ...[...closedRun, '-i', '--name', nameOf(session), '--memory', '2G', '--cpus', '2'],
+        ...[...closedRun, '-i', '--name', nameOf(session), '--memory', '4G', '--cpus', '2'],
         ...Object.entries(labels).flatMap(([name, value]) => [
           '-l',
           `monster-oven${name}=${value}`,
@@ -208,6 +226,7 @@ export function createBox(options: {
     },
 
     trials: createTrialBox({ wslc, image, prefix }),
+    issues: createTrialBox({ wslc, image, prefix, kind: 'issue' }),
     close: wslc.close,
   };
 }

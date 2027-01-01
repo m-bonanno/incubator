@@ -11,7 +11,7 @@ import {
 import { MOST_NEXT } from './calls.ts';
 import type { Gh } from './gh.ts';
 import type { Journal } from './journal.ts';
-import { NO_ORDER, type KeptOrder } from './next-file.ts';
+import { NO_ORDER, type KeptNext, type KeptOrder } from './next-file.ts';
 import { readIssue, type ReadIssue } from './read-issue.ts';
 import type { Ids } from './read-profile.ts';
 import { Refusal } from './repositories.ts';
@@ -44,6 +44,8 @@ export interface Next extends Watch {
   }) => Promise<void>;
   readonly move: (what: IssueRef & { readonly after: IssueRef | null }) => Promise<void>;
   readonly toTriage: (what: IssueRef) => Promise<void>;
+  /** One that is there, once GitHub has said that its text is still the one that was read. */
+  readonly toStart: (repository: Ids, number: number) => Promise<KeptNext>;
 }
 
 /** What the person was given to read. */
@@ -133,6 +135,29 @@ export async function createNext(options: {
     });
   }
 
+  async function read(ids: Ids, number: number): Promise<IssueToRead> {
+    turns += 1;
+    const turn = turns;
+    const issue = await readIssue(gh, ids, number);
+    if (!issue) {
+      const known = [...kept.next, ...kept.changed].find((one) =>
+        isSameIssue(one, { repository: ids.id, number }),
+      );
+      if (known) await follow(turn, [{ nodeId: known.nodeId, is: 'gone' }]);
+      throw new Refusal('not open');
+    }
+    await follow(turn, [{ ...issue, is: 'open' }]);
+    const key = randomUUID();
+    seen.set(key, { repository: ids.id, issue, turn });
+    const [oldest] = seen.keys();
+    if (seen.size > MOST_SEEN && oldest !== undefined) seen.delete(oldest);
+    const { title, body, url, mine, author } = issue;
+    return {
+      ...{ repository: ids.id, number, title, body, url, mine, seen: key },
+      ...(author === undefined ? {} : { author }),
+    };
+  }
+
   return {
     state: () => ({
       next: kept.next.map(({ repository, number, title, url, size }) => ({
@@ -164,28 +189,7 @@ export async function createNext(options: {
       }));
     },
 
-    async read(ids, number) {
-      turns += 1;
-      const turn = turns;
-      const issue = await readIssue(gh, ids, number);
-      if (!issue) {
-        const known = [...kept.next, ...kept.changed].find((one) =>
-          isSameIssue(one, { repository: ids.id, number }),
-        );
-        if (known) await follow(turn, [{ nodeId: known.nodeId, is: 'gone' }]);
-        throw new Refusal('not open');
-      }
-      await follow(turn, [{ ...issue, is: 'open' }]);
-      const key = randomUUID();
-      seen.set(key, { repository: ids.id, issue, turn });
-      const [oldest] = seen.keys();
-      if (seen.size > MOST_SEEN && oldest !== undefined) seen.delete(oldest);
-      const { title, body, url, mine, author } = issue;
-      return {
-        ...{ repository: ids.id, number, title, body, url, mine, seen: key },
-        ...(author === undefined ? {} : { author }),
-      };
-    },
+    read,
 
     mark: ({ seen: key, size, after }) =>
       choose(({ next, changed, ...rest }) => {
@@ -215,6 +219,13 @@ export async function createNext(options: {
         if (!next) throw new Refusal('other order');
         return { ...now, next };
       }),
+
+    async toStart(ids, number) {
+      await read(ids, number);
+      const one = kept.next.find((other) => isSameIssue(other, { repository: ids.id, number }));
+      if (!one) throw new Refusal('text changed');
+      return one;
+    },
 
     toTriage: (what) =>
       choose((now) => ({ ...now, next: now.next.filter((one) => !isSameIssue(one, what)) })),
