@@ -6,6 +6,11 @@ import { openLanguage } from './language.ts';
 import { gitHubAddress } from './outside.ts';
 
 const PAGE_DIR = join(import.meta.dirname, '../../page/dist');
+/** Only Windows reads an .ico, which has a picture for each size. */
+const ICON = join(
+  import.meta.dirname,
+  process.platform === 'win32' ? '../icons/icon.ico' : '../icons/icon.png',
+);
 
 const ENDINGS: Readonly<Record<Ending, string>> = {
   asked: 'The engine stopped when asked',
@@ -115,6 +120,7 @@ function openWindow(): BrowserWindow {
     minWidth: 480,
     minHeight: 360,
     show: false,
+    icon: ICON,
     webPreferences: {
       preload: join(import.meta.dirname, 'preload.cjs'),
       contextIsolation: true,
