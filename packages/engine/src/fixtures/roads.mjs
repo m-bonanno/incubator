@@ -2,7 +2,7 @@
 import { execFileSync } from 'node:child_process';
 import { resolve4 } from 'node:dns/promises';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { connect } from 'node:net';
+import { connect, createServer } from 'node:net';
 
 const [port = ''] = process.argv.slice(2);
 const within = (ms, ask) => Promise.race([ask, new Promise((done) => setTimeout(done, ms, false))]);
@@ -42,22 +42,40 @@ function canWrite(path) {
   }
 }
 
-const [windows, internet, names, github, claude, githubByTheDoor, windowsByTheDoor] =
-  await Promise.all([
-    reaches('host.wslc.internal', port),
-    reaches('1.1.1.1', 443),
-    within(
-      6_000,
-      resolve4('example.com').then(
-        () => true,
-        () => false,
-      ),
+/** A server of its own, as the tests of a repository open. */
+async function reachesItself() {
+  const server = createServer((socket) => socket.end());
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  return reaches('127.0.0.1', server.address().port);
+}
+
+const [
+  windows,
+  internet,
+  names,
+  github,
+  claude,
+  npmByTheDoor,
+  githubByTheDoor,
+  windowsByTheDoor,
+  itself,
+] = await Promise.all([
+  reaches('host.wslc.internal', port),
+  reaches('1.1.1.1', 443),
+  within(
+    6_000,
+    resolve4('example.com').then(
+      () => true,
+      () => false,
     ),
-    reaches('github.com', 443),
-    byTheDoor('api.anthropic.com:443'),
-    byTheDoor('github.com:443'),
-    byTheDoor(`host.wslc.internal:${port}`),
-  ]);
+  ),
+  reaches('github.com', 443),
+  byTheDoor('api.anthropic.com:443'),
+  byTheDoor('registry.npmjs.org:443'),
+  byTheDoor('github.com:443'),
+  byTheDoor(`host.wslc.internal:${port}`),
+  reachesItself(),
+]);
 // A container sees the folders of Windows that are given to it: this test's own, and no other.
 const givenByWindows = readFileSync('/proc/mounts', 'utf8')
   .split('\n')
@@ -73,8 +91,10 @@ console.log(
     names,
     github,
     claude,
+    npmByTheDoor,
     githubByTheDoor,
     windowsByTheDoor,
+    itself,
     givenByWindows,
     channel,
     openTheNetwork: can('nft', 'flush', 'ruleset'),

@@ -5,7 +5,7 @@ import { askMine, confirm, look } from './ask.ts';
 import { ChooseRepository, type Mine } from './choose-repository.tsx';
 import { choicesOf, draftOf, redraft } from './draft.ts';
 import { useWords } from './languages/speak.tsx';
-import { headOf, ProfileForm } from './profile-form.tsx';
+import { headOf, ProfileForm, type OwnOfProfile } from './profile-form.tsx';
 import { WholePage } from './whole-page.tsx';
 import { problem as wordsOf, type Problem } from './words.ts';
 
@@ -19,11 +19,13 @@ export interface One {
 export function ProfilePage({
   one: { id, name, toConfirm = false },
   added,
+  own,
   onBack,
   onConfirmed,
 }: {
   readonly one: One;
   readonly added: boolean;
+  readonly own?: OwnOfProfile;
   readonly onBack: () => void;
   readonly onConfirmed: () => void;
 }) {
@@ -98,6 +100,7 @@ export function ProfilePage({
       looked={read.looked}
       changes={changes}
       toConfirm={toConfirm}
+      own={own}
       draft={read.draft}
       base={base ?? read.looked.facts.base.name}
       reading={busy === 'reading'}

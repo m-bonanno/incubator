@@ -2,6 +2,7 @@ import type { Words } from './english.ts';
 import { formatsOf, upperFirst } from './formats.ts';
 import { ideaItalian } from './idea-italian.ts';
 import { nextItalian } from './next-italian.ts';
+import { trialItalian } from './trial-italian.ts';
 
 const { number, time, day } = formatsOf('it-IT', { day: '2-digit', month: '2-digit' });
 const howMany = (many: number, one: string, more: string) =>
@@ -187,6 +188,12 @@ export const italian: Words = {
     'other order': "L'ordine intanto è cambiato: guarda com'è adesso, poi riprova.",
     'too many': 'Di questo repository ce ne sono già cento: prima togline qualcuna.',
     'unreadable next': "L'ordine salvato non si può leggere: finché è così non si può cambiare.",
+    'no environment': "L'ambiente chiuso non è pronto: prima preparalo, da questa pagina.",
+    'already trying':
+      'Stanno già girando i controlli di un repository: aspetta che finiscano, o fermali.',
+    'no checks': 'Nessuno ha ancora confermato quali controlli girano qui.',
+    'other checks':
+      'I controlli del repository vanno riletti. Torna indietro e riapri questa pagina.',
     broken: 'Il motore non ha risposto come doveva. Riprova.',
   },
   problemLimit: (until) =>
@@ -383,6 +390,7 @@ export const italian: Words = {
 
   idea: ideaItalian,
   next: nextItalian,
+  trial: trialItalian,
   written: {
     done: 'Fatto',
     toDo: 'Da fare',

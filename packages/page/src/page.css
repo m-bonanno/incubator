@@ -14,6 +14,11 @@
   isolation: isolate;
 }
 
+/* What a check printed scrolls in here: the steps after it stay near. */
+.printed {
+  max-block-size: 20rem;
+}
+
 /* Where ViraUI puts its own. */
 .panel-close {
   position: absolute;
