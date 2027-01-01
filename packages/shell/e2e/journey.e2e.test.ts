@@ -1,4 +1,3 @@
-import { join } from 'node:path';
 import type { Asked, Proposed } from '@monster-oven/core';
 import type { Page } from 'playwright-core';
 import { afterEach, expect, it } from 'vitest';
@@ -12,7 +11,7 @@ import {
 } from '../../engine/src/fixtures/made-up-github.ts';
 import { english } from '../../page/src/languages/english.ts';
 import { italian } from '../../page/src/languages/italian.ts';
-import { filesWith } from './files.ts';
+import { savedNewIdea } from './files.ts';
 import { cleanUp, NARROW, newFolder, openApp, pageOf, WIDE, type OpenedApp } from './open-app.ts';
 import { pressWhereDrawn } from './press.ts';
 import { leftAfter } from './processes.ts';
@@ -183,7 +182,7 @@ it.each([
     await pressWhereDrawn(page, 'button', idea.new);
     await page.getByRole('textbox', { name: idea.yours }).click();
     await page.keyboard.type(HALF);
-    await expect.poll(() => filesWith(join(userData, 'ideas'), HALF)).not.toEqual([]);
+    await expect.poll(() => savedNewIdea(userData)).toContain(HALF);
     await close(app);
 
     ({ page } = await open(now));
