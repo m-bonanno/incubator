@@ -1,11 +1,11 @@
-import type { ChangedFile, FromLead, ReadChange, RunNow, State } from '@monster-oven/core';
+import type { ChangedFile, Finding, FromLead, ReadChange, RunNow, State } from '@monster-oven/core';
 import { createNext } from '../next.ts';
 import { openNextFile } from '../next-file.ts';
 import { openRunFile } from '../run-file.ts';
 import { createRuns } from '../runs.ts';
 import { createWork } from '../work.ts';
 import { issueReply, repository, type MadeUpIssue } from './made-up-github.ts';
-import type { pretendBox } from './pretend-box.ts';
+import type { pretendBox, PretendRun } from './pretend-box.ts';
 import type { pretendGh } from './pretend-gh.ts';
 
 export const SHOP = repository({ id: 7, name: 'acme/made-up-shop' });
@@ -15,7 +15,7 @@ export const onGitHub = (one: MadeUpIssue = {}) => ({ ...SHOP, ...issueReply(7, 
 const listed = (more: object = {}) =>
   ({
     ...{ id: 7, name: 'acme/made-up-shop', facts: {}, ownChecks: ['lint', 'test'] },
-    profile: { choices: { base: 'main' } },
+    profile: { choices: { base: 'main', names: 'free' } },
     ...more,
   }) as unknown as State['repositories'][number];
 
@@ -69,25 +69,48 @@ export const change = (n: number, ...files: readonly ChangedFile[]): ReadChange 
 export const TEST = change(1, changed('src/seed.test.ts'));
 export const WHOLE = change(2, changed('src/seed.test.ts'), changed('src/seed.ts'));
 
-interface Turn {
+export interface Turn {
   /** What its copy has from now on. */
   readonly does?: ReadChange;
   readonly says?: readonly FromLead[];
   /** Nothing ends it. */
   readonly stays?: boolean;
 }
+export const REVIEWED: FromLead = { is: 'reviewed', review: { findings: [], notTried: '' } };
+export const WROTE: FromLead = {
+  is: 'wrote',
+  written: { title: 'fix: made-up title', body: 'Made-up words', language: 'en' },
+};
+/** What a review says of one thing. */
+export const found = (more: Partial<Finding> = {}): Finding => ({
+  ...{ where: 'src/seed.ts:3', what: 'Made-up fault', serious: false, is: 'fixed' },
+  ...{ why: 'Made-up reason', ...more },
+});
+export const reviewed = (...findings: readonly Finding[]): FromLead => ({
+  is: 'reviewed',
+  review: { findings, notTried: '' },
+});
 const ENDED: FromLead = { is: 'ended', how: 'done' };
 
 /** A made-up Claude, its copy, and checks that are red with a test and no change. */
 export function pretendWork(made: ReturnType<typeof pretendBox>) {
   const turns: Turn[] = [];
   const heard: string[] = [];
+  /** Those of the review and of the text. With none given, nothing is found and a text is written. */
+  const others = {
+    review: { turns: [] as Turn[], heard: [] as string[], says: REVIEWED },
+    text: { turns: [] as Turn[], heard: [] as string[], says: WROTE },
+  };
+  /** The tree with the tests alone. */
+  const only = { is: TEST.tree };
+  const doing = new WeakMap<PretendRun, string>();
   const copy = { is: change(0) };
   let put = '';
   /** The checks that are red for each content. */
   const red: Record<string, readonly string[]> = { [TEST.tree]: ['test'] };
   const { issues } = made.box;
   issues.read.mockImplementation(() => Promise.resolve(copy.is));
+  issues.only.mockImplementation(() => Promise.resolve(only.is));
   issues.put.mockImplementation((_, tree) => {
     put = tree;
     return Promise.resolve();
@@ -98,18 +121,25 @@ export function pretendWork(made: ReturnType<typeof pretendBox>) {
   });
   made.settings.answer = (told, run) => {
     if (told.do === 'begin') {
+      doing.set(run, told.does);
       run.says({ is: 'ready' });
       return;
     }
-    heard.push(told.text);
-    const turn = turns.shift() ?? { stays: true };
+    const does = doing.get(run);
+    const other = does === 'review' || does === 'text' ? others[does] : undefined;
+    (other?.heard ?? heard).push(told.text);
+    const turn = other
+      ? (other.turns.shift() ?? { says: [other.says] })
+      : (turns.shift() ?? { stays: true });
     if (turn.does) copy.is = turn.does;
     for (const said of turn.says ?? []) run.says(said);
     if (turn.stays !== true) run.says(ENDED);
   };
   return {
-    ...{ heard, red, copy },
+    ...{ heard, red, copy, only, others },
     gives: (...more: readonly Turn[]) => turns.push(...more),
+    reviews: (...more: readonly Turn[]) => others.review.turns.push(...more),
+    writes: (...more: readonly Turn[]) => others.text.turns.push(...more),
   };
 }
 

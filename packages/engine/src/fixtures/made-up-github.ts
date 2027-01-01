@@ -436,6 +436,7 @@ export interface MadeUp {
 const nameOf = ({ id, name }: MadeUp) => name ?? `acme/made-up-${String(id)}`;
 export const nodeIdOf = (id: number) => `R_${String(id)}`;
 const seenOn = (nodes: readonly object[]) => ({
+  title: 'fix: made-up words',
   commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes } } } }] },
 });
 const lastPage = { hasNextPage: false, endCursor: null };

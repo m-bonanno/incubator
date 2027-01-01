@@ -6,6 +6,7 @@ import {
   releaseOf,
   requiredOf,
   settled,
+  supposeNames,
   supposeRelease,
   waitsFor,
   whyNot,
@@ -17,7 +18,7 @@ import {
   type Offered,
   type Open,
   type OpenPull,
-  type PullText,
+  type PullToRead,
   type Profile,
   type Refused,
   type RepositoryState,
@@ -51,7 +52,7 @@ export interface Confirmed {
 
 /** One pull request and the rules of its repository, as GitHub has them now. */
 export interface PullNow {
-  readonly pull: OpenPull & PullText & Pick<OnePull, 'commit' | 'headline'>;
+  readonly pull: OpenPull & PullToRead & Pick<OnePull, 'commit' | 'headline'>;
   readonly press: ToPress;
   readonly profile: Profile;
   readonly facts: Facts;
@@ -234,11 +235,11 @@ export async function createRepositories(options: {
   const added = (id: number) => kept.find((one) => one.id === id);
 
   async function read(ids: { readonly id: number; readonly nodeId: string }, base: string) {
-    const [{ name, facts, mayGoRound }, { names, apps }] = await Promise.all([
+    const [{ name, facts, mayGoRound }, { titles, names, apps }] = await Promise.all([
       readProfile(gh, ids, base),
       readSeen(gh, ids, base),
     ]);
-    return { name, facts, mayGoRound, names, apps };
+    return { name, facts, mayGoRound, titles, names, apps };
   }
 
   function stateOf(one: Kept): RepositoryState {
@@ -349,7 +350,7 @@ export async function createRepositories(options: {
       const turn = turns;
       const [first, branches] = await Promise.all([read(ids, asked), readBranches(gh, ids)]);
       const to = first.facts.base.is === 'renamed' ? first.facts.base.to : undefined;
-      const { name, facts, mayGoRound, names, apps } =
+      const { name, facts, mayGoRound, titles, names, apps } =
         to === undefined ? first : await read(ids, to);
       // It is a read of the rules like any other, and what the person sees agrees with the mark.
       if (before && asked === confirmed) {
@@ -376,7 +377,11 @@ export async function createRepositories(options: {
         name,
         facts,
         ...(to === undefined ? {} : { renamed: { from: asked, to } }),
-        supposed: { base: to ?? facts.defaultBranch, ...(release ? { release } : {}) },
+        supposed: {
+          base: to ?? facts.defaultBranch,
+          ...(release ? { release } : {}),
+          names: supposeNames(titles),
+        },
         offered,
         apps,
         branches,

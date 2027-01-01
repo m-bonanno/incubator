@@ -16,6 +16,9 @@ import { problem as wordsOf, type Problem } from './words.ts';
 /** With these the way on is the page of the checks. */
 const OF_CHECKS: ReadonlySet<WhyNotStart> = new Set(['no checks', 'no test', 'already trying']);
 
+/** And with these it is the profile. */
+const OF_PROFILE: ReadonlySet<WhyNotStart> = new Set(['no names', 'to confirm']);
+
 /** What Claude can reach, and what is left after. */
 export function Limits() {
   const { run } = useWords();
@@ -52,6 +55,7 @@ export interface StartPageProps {
   /** Undefined when it started. `from` only when there is work already. */
   readonly onBegin: (from?: StartFrom) => Promise<Problem | undefined>;
   readonly onChecks: () => void;
+  readonly onProfile: () => void;
   readonly onEnvironment: (act: EnvironmentAct) => void;
   readonly onBack: () => void;
 }
@@ -82,7 +86,7 @@ export function StartPage(props: StartPageProps) {
   const closed = closedByWords(words, props.closedBy);
   const canBegin = isNext && whyNot === undefined;
   const happens = [...(checks.length > 0 ? [say.before(checks.join(', '))] : [])];
-  happens.push(say.test, say.change, say.end);
+  happens.push(say.test, say.change, say.review, say.end);
   return (
     <WholePage
       title={visible(issue.title)}
@@ -137,6 +141,7 @@ export function StartPage(props: StartPageProps) {
               {wordsOf(words, { kind: whyNot })}
             </Text>
             {OF_CHECKS.has(whyNot) && <Button onClick={props.onChecks}>{say.toChecks}</Button>}
+            {OF_PROFILE.has(whyNot) && <Button onClick={props.onProfile}>{say.toProfile}</Button>}
           </Stack>
         )}
         {canBegin && !there && <Acts act={say.begin} onAct={() => begin()} />}

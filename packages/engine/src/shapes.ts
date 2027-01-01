@@ -87,7 +87,7 @@ export const isChoices = fields(
       fields({ how: oneOf('by hand', 'never') }),
     ),
   },
-  { way },
+  { way, names: oneOf('conventional', 'free') },
 ) as Shape<Choices>;
 
 export const isFacts = fields(FACTS) as Shape<Facts>;

@@ -164,7 +164,14 @@ const acts: Readonly<Record<string, { readonly words?: string; readonly act: Act
     words: '<text that will be on the page> | <seconds>',
     act: async (what = '') => {
       if (Number(what) > 0) await wait(Math.min(Number(what), 90) * 1_000);
-      else await (await page()).getByText(what).first().waitFor({ timeout: 90_000 });
+      else {
+        const shown = (await page()).getByText(what).first();
+        // GitHub goes on meanwhile: a release that began comes to its end.
+        const going = setInterval(() => void tellGitHub().catch(() => undefined), 2_000);
+        await shown.waitFor({ timeout: 90_000 }).finally(() => {
+          clearInterval(going);
+        });
+      }
       return nothing;
     },
   },

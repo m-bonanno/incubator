@@ -216,14 +216,16 @@ export function OneStep({
   name,
   isCheck,
   step: { is, ms, printed },
+  how,
 }: {
   readonly name: string;
   readonly isCheck: boolean;
+  /** In place of the word that its state has. */
+  readonly how?: string;
   readonly step: Pick<TrialStep, 'is' | 'ms' | 'printed'>;
 }) {
   const words = useWords();
   const { trial: say } = words;
-  const how = stepIs(words, isCheck, is);
   const isBad = is === 'red' || is === 'too long' || is === 'unclear';
   return (
     <Surface border="all" color={2} radius="m" hPadding="m" vPadding="m" render={<li />}>
@@ -244,7 +246,7 @@ export function OneStep({
               </Text>
             )}
             {/* Nothing that moves: a small animation here took a third of a processor. */}
-            <Chip variant={CHIPS[is]}>{how}</Chip>
+            <Chip variant={CHIPS[is]}>{how ?? stepIs(words, isCheck, is)}</Chip>
           </Stack>
         </Stack>
         {is === 'red' && isCheck && (

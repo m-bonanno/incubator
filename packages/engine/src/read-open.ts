@@ -4,7 +4,7 @@ import type {
   OpenIssue,
   OpenPull,
   PullChecks,
-  PullText,
+  PullToRead,
   ToMerge,
   ToPress,
 } from '@monster-oven/core';
@@ -260,7 +260,7 @@ export async function readOpen(
 }
 
 /** A pull request that is asked for alone: it can be closed, or merged. */
-export interface OnePull extends ReadPull, PullText {
+export interface OnePull extends ReadPull, PullToRead {
   readonly is: ToPress['is'];
   readonly commit: string;
   /** The first line of the commit that a squash makes. */

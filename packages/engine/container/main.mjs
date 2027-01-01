@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { createInterview, withMaterial } from './interview.ts';
 import { createLead } from './lead.ts';
 import { LIMITS } from './limits.ts';
+import { PULL_TEXT } from './pull-text.ts';
+import { REVIEW, REVIEWER } from './review.ts';
 import { SMALL_ISSUE } from './small-issue.ts';
 
 // The engine is at the other end. When it ends, however it ends, so does all that is in here:
@@ -83,6 +85,45 @@ const giveUp = tool(
   async (what) => interview.giveUp(what),
 );
 
+const giveReview = tool(
+  'give_review',
+  'Gives all that the review found. Then end the turn.',
+  {
+    findings: z
+      .array(
+        z.object({
+          where: text(LIMITS.where).describe(
+            'The file in the repository, and its line: src/a.ts:12',
+          ),
+          what: text(LIMITS.why).describe('What goes wrong, and when'),
+          serious: z.boolean().describe('The change should not be merged with it'),
+          is: z.enum(['fixed', 'left']).describe('`fixed` only when the files have the fix now'),
+          why: text(LIMITS.why).describe('What you did about it, or why you left it'),
+        }),
+      )
+      .max(LIMITS.findings),
+    notTried: z
+      .string()
+      .trim()
+      .max(LIMITS.why)
+      .default('')
+      .describe(
+        'What you or the reviewer could not look at or try. Empty when nothing was left out',
+      ),
+  },
+  async (what) => interview.review(what),
+);
+const giveText = tool(
+  'give_text',
+  'Gives the title and the description of the pull request. Then end the turn.',
+  {
+    title: text(LIMITS.pullTitle).describe('One line, with no # before it'),
+    body: text(LIMITS.body).describe('GitHub Markdown, without the title'),
+    language: z.enum(['it', 'en', 'other']).describe('The language in which you wrote them'),
+  },
+  async (what) => interview.write(what),
+);
+
 /** What each kind of session can do. What is not here is refused without asking. */
 const KINDS = {
   interview: {
@@ -95,12 +136,24 @@ const KINDS = {
     page: [ask('The subject of the question, in two to six words'), giveUp],
     own: ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Bash'],
   },
+  review: {
+    append: () => REVIEW,
+    page: [giveReview],
+    own: ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Bash', 'Agent'],
+    agents: { reviewer: REVIEWER },
+  },
+  text: {
+    append: () => PULL_TEXT,
+    page: [giveText],
+    // Its skill calls others, for the words.
+    own: ['Read', 'Glob', 'Grep', 'Write', 'Bash', 'Skill'],
+  },
 };
 
 const lead = createLead({
   tell,
   start: ({ session, does, resume, model, material }, prompt) => {
-    const { append, page, own } = KINDS[does];
+    const { append, page, own, agents } = KINDS[does];
     return query({
       prompt,
       options: {
@@ -114,6 +167,9 @@ const lead = createLead({
         mcpServers: { page: createSdkMcpServer({ name: 'page', version: '1.0.0', tools: page }) },
         strictMcpConfig: true,
         tools: own,
+        ...(agents && { agents }),
+        // A turn ends only once all that it has started has ended.
+        env: { ...process.env, CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' },
         allowedTools: [...own, ...page.map(({ name }) => `mcp__page__${name}`)],
         permissionMode: 'dontAsk',
         maxTurns: 100,

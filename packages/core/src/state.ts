@@ -4,6 +4,7 @@ import type { Failure } from './failure.ts';
 import type { IdeaState, NewIdea } from './idea.ts';
 import type { JournalState } from './journal.ts';
 import type { MergeState } from './merging.ts';
+import type { Names } from './names.ts';
 import type { IssueRef, NextIssue, OpenIssue } from './next.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
 import type { ReleaseState, Version } from './release.ts';
@@ -119,7 +120,11 @@ export interface Looked {
   readonly facts: Facts;
   /** The base that was asked for has a new name, and the facts are those of the new one. */
   readonly renamed?: { readonly from: string; readonly to: string };
-  readonly supposed: { readonly base: string; readonly release?: Release };
+  readonly supposed: {
+    readonly base: string;
+    readonly release?: Release;
+    readonly names: Names;
+  };
   /** The names of the checks that the person can add. */
   readonly offered: readonly string[];
   /** The names of the Apps that were seen, by their number. */

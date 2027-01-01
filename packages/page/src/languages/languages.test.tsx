@@ -468,7 +468,8 @@ describe('every word of a page is of its language', () => {
         issue={waiting(5, { title: 'TITLE', size: 'short' })}
         {...{ name: 'NAME', checks: ['NAME'], isNext: true, whyNot: undefined }}
         {...{ there: undefined, closedBy: [] }}
-        {...{ onBegin: NOTHING, onChecks: NOTHING, onEnvironment: NOTHING, onBack: NOTHING }}
+        {...{ onBegin: NOTHING, onChecks: NOTHING, onProfile: NOTHING }}
+        {...{ onEnvironment: NOTHING, onBack: NOTHING }}
         environment="signed out"
         {...change}
       />
@@ -482,19 +483,33 @@ describe('every word of a page is of its language', () => {
     );
     const is = 'running' as const;
     const steps = [
-      ...(['copy', 'packages', 'test', 'fails', 'change'] as const).map((what) => ({ what, is })),
-      ...(['before', 'after'] as const).map((what) => ({ what, name: 'NAME', is })),
+      ...(
+        [
+          ...(['copy', 'packages', 'test', 'fails', 'change'] as const),
+          ...(['review', 'fails again', 'text'] as const),
+        ] as const
+      ).map((what) => ({ what, is })),
+      ...(['before', 'after', 'last'] as const).map((what) => ({ what, name: 'NAME', is })),
     ] as const;
     const files = [
       { path: 'FILE', is: 'changed', added: 1, removed: 1 },
       { path: 'FILE2', is: 'new', odd: true },
     ] as const;
     const held = { is: 'held' } as const;
+    const finding = { where: 'FILE', what: 'TEXT', why: 'TEXT', serious: true } as const;
+    const review = {
+      findings: [
+        { ...finding, is: 'left' },
+        { ...finding, is: 'fixed' },
+      ],
+      notTried: 'TEXT',
+    } as const;
     const gaveUp = { why: 'blocked', words: 'TEXT' } as const;
     const pages = [
       start({}),
       start({ isNext: false }),
       start({ whyNot: 'no checks' }),
+      start({ whyNot: 'no names' }),
       start({ whyNot: 'not ready' }),
       start({ there: runIn({ is: 'stopped' }) }),
       ...(['text', 'base', 'checks', 'trouble'] as const).map((cannot) =>
@@ -506,7 +521,9 @@ describe('every word of a page is of its language', () => {
       run({ is: 'pausing' }),
       run({ is: 'stopping' }),
       run({ is: 'stopped' }, { files }),
-      run({ is: 'ready' }, { files }),
+      run({ is: 'ready' }, { files, review, pull: { title: 'TITLE', body: 'TEXT' } }),
+      run({ is: 'ready' }, { review: { findings: [], notTried: '' } }),
+      run({ ...held, trouble: { why: 'serious' } }, { review }),
       run({ ...held, trouble: { why: 'signed out' } }),
       run({ ...held, trouble: { why: 'gave up', gaveUp } }),
       run({ ...held, trouble: { why: 'protected', files: ['FILE'] } }),

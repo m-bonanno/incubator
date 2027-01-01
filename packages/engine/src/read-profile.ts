@@ -183,9 +183,12 @@ export async function readBranches(gh: Gh, { nodeId }: Ids): Promise<string[]> {
   return nodes.map(({ name }) => name);
 }
 
-/** What the person can add to the checks that count, and the names of the Apps by their number. */
+/** What is seen on the latest pull requests: what the person can add to the checks that count too. */
 export interface Seen {
+  /** The newest first. */
+  readonly titles: readonly string[];
   readonly names: readonly string[];
+  /** The names of the Apps, by their number. */
   readonly apps: Readonly<Record<number, string>>;
 }
 
@@ -203,6 +206,7 @@ type SeenCheck =
 interface SeenNode {
   readonly pullRequests: {
     readonly nodes: readonly {
+      readonly title: string;
       readonly commits: {
         readonly nodes: readonly {
           readonly commit: {
@@ -232,5 +236,9 @@ export async function readSeen(gh: Gh, { nodeId }: Ids, base: string): Promise<S
       if (!workflowRun || COUNTED_EVENTS.has(workflowRun.event)) names.add(check.name);
     }
   }
-  return { names: [...names].sort((one, other) => one.localeCompare(other)), apps };
+  return {
+    titles: node.pullRequests.nodes.map(({ title }) => title),
+    names: [...names].sort((one, other) => one.localeCompare(other)),
+    apps,
+  };
 }

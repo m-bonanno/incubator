@@ -212,6 +212,8 @@ export const italian: Words = {
     'no environment': "L'ambiente chiuso non è pronto: prima preparalo, da questa pagina.",
     'already trying':
       'Stanno già girando i controlli di un repository: aspetta che finiscano, o fermali.',
+    'no names':
+      'Nel profilo di questo repository manca come si chiamano i rami e le PR. Lo scegli una volta sola.',
     'no checks':
       'Nessuno ha ancora confermato quali controlli di questo repository girano qui. Senza, non potrei vedere se il lavoro va bene.',
     'no test':
@@ -296,6 +298,13 @@ export const italian: Words = {
       tool: (file) => `C'è il file di uno strumento di rilascio: ${file}.`,
       released: 'Ci sono già dei tag o delle versioni.',
       none: 'Nessun segno di un rilascio.',
+    },
+    names: 'Come si chiamano rami e PR',
+    namesAre: { conventional: 'Con il tipo davanti', free: 'Senza una regola' },
+    namesLike: {
+      conventional:
+        'Una PR è «fix: correggi il totale», e il suo ramo «fix/12-correggi-il-totale».',
+      free: 'Una PR è «Correggi il totale», e il suo ramo «12-correggi-il-totale».',
     },
     otherChecks: 'Altri controlli',
     checksThatCount: 'Controlli che contano',

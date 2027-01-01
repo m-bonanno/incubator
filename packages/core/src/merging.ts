@@ -48,7 +48,7 @@ export function whyNotMerge(now: ToPress, { commit, round }: Press): WhyNotMerge
 }
 
 /** What there is to read of a pull request, beside what its card says. */
-export interface PullText {
+export interface PullToRead {
   /** As its author wrote it. */
   readonly body: string;
   /** How many files it changes. */
@@ -62,7 +62,7 @@ export interface PullText {
 /** What the person sees before they say yes, asked of GitHub at that moment. */
 export interface PullLook {
   readonly pull: OpenPull & { readonly commit: string };
-  readonly toRead: PullText;
+  readonly toRead: PullToRead;
   /** The names of the checks that count: those of GitHub, and those of the profile. */
   readonly required: readonly string[];
   readonly way?: Way;

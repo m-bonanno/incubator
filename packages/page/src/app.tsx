@@ -5,6 +5,7 @@ import {
   type IssueRef,
   type NextIssue,
   type NewIdea as IdeaDraft,
+  type RepositoryState,
   type State,
 } from '@monster-oven/core';
 import { useBreakpoints } from '@viraui/react';
@@ -58,7 +59,7 @@ type Back = NonNullable<FactoryProps['back']>;
 type Shown =
   | { readonly page: 'stations'; readonly back?: Back }
   | { readonly page: 'adding' }
-  | { readonly page: 'profile'; readonly one: One }
+  | { readonly page: 'profile'; readonly one: One; readonly from?: Shown }
   | { readonly page: 'checks'; readonly id: number; readonly from: Shown }
   | { readonly page: 'new idea' }
   | { readonly page: 'issue'; readonly issue: Issue }
@@ -68,6 +69,9 @@ type Shown =
   | { readonly page: 'pull'; readonly pull: IssueRef }
   | { readonly page: 'idea'; readonly id: string };
 
+const oneOf = (one: RepositoryState): One => ({
+  ...{ id: one.id, name: one.name, toConfirm: isToConfirm(one) },
+});
 const emptyDraft = (): IdeaDraft => ({ id: crypto.randomUUID(), text: '' });
 
 export function App({ first }: { readonly first: State | undefined }) {
@@ -283,6 +287,9 @@ export function App({ first }: { readonly first: State | undefined }) {
         onChecks={() => {
           setShown({ page: 'checks', id, from: shown });
         }}
+        onProfile={() => {
+          if (repository) setShown({ page: 'profile', one: oneOf(repository), from: shown });
+        }}
         onEnvironment={onEnvironment}
         onBack={() => {
           setShown({ page: 'stations', back: shown.issue });
@@ -329,7 +336,10 @@ export function App({ first }: { readonly first: State | undefined }) {
     );
   }
   if (shown.page === 'profile') {
-    const { one } = shown;
+    const { one, from } = shown;
+    const toFrom = () => {
+      setShown(from ?? { page: 'stations', back: one.id });
+    };
     const own = state?.repositories.find(({ id }) => id === one.id)?.ownChecks;
     return (
       <ProfilePage
@@ -341,10 +351,10 @@ export function App({ first }: { readonly first: State | undefined }) {
             setShown({ page: 'checks', id: one.id, from: shown });
           },
         }}
-        onBack={() => {
-          setShown({ page: 'stations', back: one.id });
+        onBack={toFrom}
+        onConfirmed={() => {
+          void (from ? refresh().then(toFrom) : leave(one.id));
         }}
-        onConfirmed={() => void leave(one.id)}
       />
     );
   }
@@ -387,8 +397,7 @@ export function App({ first }: { readonly first: State | undefined }) {
         setShown({ page: 'pull', pull });
       }}
       onProfile={(repository) => {
-        const { id, name } = repository;
-        setShown({ page: 'profile', one: { id, name, toConfirm: isToConfirm(repository) } });
+        setShown({ page: 'profile', one: oneOf(repository) });
       }}
       onChecks={(id) => {
         setShown({ page: 'checks', id, from: { page: 'stations', back: id } });
