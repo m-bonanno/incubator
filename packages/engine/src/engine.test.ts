@@ -12,6 +12,7 @@ import { at, begin, id, kinds } from './fixtures/entries.ts';
 import { issueReply, mineOf as mineReply, repository } from './fixtures/made-up-github.ts';
 import { noWork } from './fixtures/no-work.ts';
 import { pretendGh } from './fixtures/pretend-gh.ts';
+import { waitFor } from './fixtures/wait-for.ts';
 import { seal } from './journal-file.ts';
 import { createJournal } from './journal.ts';
 import { takeLead } from './lead.ts';
@@ -277,7 +278,7 @@ describe('a repository, asked rightly', () => {
     const profile = { facts, choices: CHOICES };
     const none = { total: 0, list: [] };
     const open = { readAt: expect.any(Number) as number, issues: none, pulls: none };
-    await vi.waitFor(async () => {
+    await waitFor(async () => {
       expect(await state()).toEqual({
         repositories: [{ id: 7, name: 'acme/made-up-7', profile, open }],
         ...{ journal: 'usable', ideas: [], environment: 'not known' },
@@ -347,11 +348,11 @@ describe('a repository, asked rightly', () => {
     });
     half.on('error', () => undefined);
     half.write('{');
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(half.socket?.bytesWritten).toBeGreaterThan(0);
     });
     half.destroy();
-    await vi.waitFor(() => {
+    await waitFor(() => {
       expect(log).toHaveBeenCalled();
     });
     expect(await state()).toEqual(NOTHING);
@@ -632,7 +633,7 @@ describe('an idea and its closed environment', () => {
   it('is looked at when it is asked for', async () => {
     const engine = await start();
     expect(await send(engine, 'environment/look', {})).toBe(204);
-    await vi.waitFor(async () => {
+    await waitFor(async () => {
       const { body } = await ask(engine, 'GET', '/api/state', withSecret(engine));
       expect(JSON.parse(body)).toMatchObject({ environment: 'no containers' });
     });

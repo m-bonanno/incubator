@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { once } from 'node:events';
+import { on, once } from 'node:events';
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -52,12 +52,13 @@ describe('the file of what comes next', () => {
 
   it('is whole when the process is killed, at any moment', { timeout: 60_000 }, async () => {
     const orders = [large('a'), large('b')].map((order) => JSON.stringify(order));
-    const killedAfter = async (milliseconds: number) => {
+    const killedAfter = async (letter: string, milliseconds: number) => {
       const own = await mkdtemp(join(folder, 'killed-'));
       const writer = join(import.meta.dirname, 'fixtures', 'next-writer.ts');
       const child = spawn(process.execPath, [writer, own]);
       const ended = once(child, 'exit');
-      await once(child.stdout, 'data');
+      // Once this one is written, and the other begins: also where the disk is slow.
+      for await (const [said] of on(child.stdout, 'data')) if (String(said).includes(letter)) break;
       await wait(milliseconds);
       child.kill('SIGKILL');
       await ended;
@@ -67,7 +68,11 @@ describe('the file of what comes next', () => {
     const seen: (number | string)[] = [];
     for (let batch = 0; batch < 5; batch += 1) {
       const moments = [0, 1, 2, 3].map((one) => batch * 17 + one * 5);
-      seen.push(...(await Promise.all(moments.map(killedAfter))));
+      seen.push(
+        ...(await Promise.all(
+          moments.map((moment, at) => killedAfter(at % 2 === 0 ? 'a' : 'b', moment)),
+        )),
+      );
     }
     expect(seen).toHaveLength(20);
     // Both orders: the kills did come at different moments of the writing.
