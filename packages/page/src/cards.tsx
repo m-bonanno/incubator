@@ -7,7 +7,7 @@ import { keyOf } from './next-order.ts';
 import { pullWords } from './open-words.ts';
 
 /** The window opens it in the person's own browser. */
-function Card({
+export function Card({
   of: { title, url },
   line,
   whole,
@@ -105,6 +105,7 @@ export function IssueCard({
   readonly place?: string;
   readonly above?: ReactNode;
   readonly below?: string | undefined;
+  readonly act?: ReactNode;
   readonly menu: ReactNode;
 }) {
   const { of, repository } = card;

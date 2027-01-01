@@ -29,7 +29,7 @@ export const ideaItalian: IdeaWords = {
   line: {
     first: 'Claude legge il repository',
     thinks: 'Claude ci pensa',
-    waits: "In attesa: Claude è su un'altra idea",
+    waits: 'In attesa: Claude è su un altro lavoro',
     held: 'Si è fermata',
     question: 'Una domanda ti aspetta',
     toRead: (many) =>
@@ -56,7 +56,7 @@ export const ideaItalian: IdeaWords = {
   firstLong:
     'Claude legge i file e le issue del repository. Per la prima domanda può volerci qualche minuto.',
   thinksLong: 'Claude pensa a cosa viene dopo.',
-  waitsLong: "Claude è su un'altra idea: questa va avanti da sola quando quella ha finito.",
+  waitsLong: 'Claude è su un altro lavoro: questa idea va avanti da sola quando quello è finito.',
   goesOn: 'Puoi uscire da questa pagina: va avanti da sola finché Monster Oven è aperto.',
 
   question: (at) => `Domanda ${String(at)}`,

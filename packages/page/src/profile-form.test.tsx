@@ -109,7 +109,7 @@ describe('the profile to confirm', () => {
 
   it('says what happens next, and what if one leaves now', () => {
     expect(page(looked()).text).toContain(
-      "Cosa succede dopo Vedi le sue issue e le sue PR, e puoi trasformare un'idea in issue. Per ora da qui non parte nessun lavoro e non si unisce niente. Se esci adesso Non si aggiunge niente. Su GitHub non cambia nulla.",
+      "Cosa succede dopo Vedi le sue issue e le sue PR, e puoi trasformare un'idea in issue. Claude può farne una breve su questo computer. Per ora su GitHub non ne va niente, e da qui non si unisce niente. Se esci adesso Non si aggiunge niente. Su GitHub non cambia nulla.",
     );
   });
 

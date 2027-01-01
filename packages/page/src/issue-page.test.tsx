@@ -49,9 +49,11 @@ describe('the page where an issue is read', () => {
     const { html, text } = read();
     expect(html.match(/role="radio"/g)).toHaveLength(2);
     expect(html).toMatch(/aria-checked="true"[^>]*>.*Completa/);
-    expect(text).toContain('Breve Per una correzione piccola: salta la Preparazione.');
+    expect(text).toContain(
+      'Breve Per una correzione piccola: salta la Preparazione, e la fai partire con il suo bottone.',
+    );
     expect(text).toContain('Metti in «Prossime»');
-    expect(text).toContain("Non parte niente: la Preparazione non c'è ancora.");
+    expect(text).toContain("Le complete aspettano: la Preparazione non c'è ancora.");
   });
 
   it.each([

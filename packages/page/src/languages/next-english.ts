@@ -7,7 +7,7 @@ export const nextEnglish = {
   title: 'Next',
   triage: 'To triage',
   nothingStarts:
-    'For now this only keeps your order. Nothing starts: Preparation is not there yet.',
+    'The short ones start with their button, one at a time. The full ones wait: Preparation is not there yet.',
   /** When one repository is shown, and issues of others are in the order too. */
   shared: (all: string) =>
     `There is one order for all the repositories. To see and change all of it, choose “${all}”.`,
@@ -36,7 +36,7 @@ export const nextEnglish = {
   size: { full: 'Full', short: 'Short' } satisfies Each<Size>,
   sizeText: {
     full: 'Claude first writes what to do and how, and you approve it. Then the work.',
-    short: 'For a small fix: it skips Preparation.',
+    short: 'For a small fix: it skips Preparation, and you start it with its button.',
   } satisfies Each<Size>,
   changed: 'Text changed',
   changedText: 'It was in “Next”, then its text changed on GitHub. Read it again.',

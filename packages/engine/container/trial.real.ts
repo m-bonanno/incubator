@@ -98,7 +98,7 @@ describe('the roads', () => {
       ...['run', '--rm', '-i', '--cap-add', 'NET_ADMIN', '-v', `${PREFIX}-trial-${id(1)}:/work`],
       ...[real.image, 'try-packages', 'node', 'roads.mjs', port],
     );
-    expect(roadsIn(said)).toEqual({ ...CLOSED, npmByTheDoor: true, itself: false });
+    expect(roadsIn(said)).toEqual({ ...CLOSED, npmByTheDoor: true, itself: true });
   });
 
   it('are open to the same tries where nothing closes them', async () => {

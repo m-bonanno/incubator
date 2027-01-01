@@ -1,6 +1,6 @@
 # The flow
 
-**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)), and changed by them on 31 December (decisions 24 to 34, 49 to 52, 74 to 96, and 99 to 114). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Of all this, what is built is the profile of a repository, the open issues in their station, and every open PR, with its state: in "Your OK" when it waits only for the person, in Checks otherwise, with what it waits for. The repository's own checks can be tried here too, from its profile. Preparation, Work, and Merged and released are not built yet, and the page says so. A PR is merged on GitHub for now, by a link on its card.
+**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)), and changed by them on 31 December (decisions 24 to 34, 49 to 52, 74 to 96, and 99 to 114). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Of all this, what is built is the profile of a repository, the open issues in their station, and every open PR, with its state: in "Your OK" when it waits only for the person, in Checks otherwise, with what it waits for. The repository's own checks can be tried here too, from its profile. A short issue is done in Work, with a button, up to a change whose checks are green on this computer: nothing of it goes to GitHub yet. Preparation, and Merged and released, are not built yet, and the page says so. A PR is merged on GitHub for now, by a link on its card.
 
 One flow for one repository or for several. Each repository has its own line of stations. The places where sessions work are shared.
 
@@ -61,7 +61,7 @@ The steps of Preparation and Work are the skills of [agent-toolkit](../../.claud
 
 ## What a person can move
 
-**Today** the first three moves of this table are there. An issue is read in the app, its size and its place are chosen, and nothing starts yet: the page says so. "Next" is one list, with one order for all the repositories.
+**Today** the first three moves of this table are there. An issue is read in the app, and its size and its place are chosen. A short one has a button that starts it, and nothing starts by itself. "Next" is one list, with one order for all the repositories.
 
 Each move is in the card's menu, for the mouse, the keyboard and the phone. Dragging, for the mouse, comes after it, with [issue 57](https://github.com/m-bonanno/monster-oven/issues/57): while a card is held, the stations that accept it say what the drop does; the others say why not. The cards move by themselves too, as the work goes on.
 
@@ -79,7 +79,7 @@ Each move is in the card's menu, for the mouse, the keyboard and the phone. Drag
 A move never approves by itself: it opens what there is to read. Nothing else can be moved, because the program would have to lie about work that was not done. For the rest there are buttons: answer, pause, resume, stop, try again, close as not to be done.
 
 - **Pause** frees the place, so another piece of work can take it. After "resume", the session goes on as soon as there is a place.
-- **Stop** sends the issue back to "to triage". What was done stays on the computer, and the work starts again only if the owner puts the issue in "next".
+- **Stop** sends the issue back to "to triage". What was done stays on the computer, and the work starts again only if the owner puts the issue in "next" and starts it: they choose whether to go on from there or to begin again. Only a new beginning, or "Throw the work away", deletes it, and both say so first.
 
 Always in view, before the drawing: **what waits for the owner**, oldest first, each with its one button.
 
@@ -102,7 +102,7 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 ## Several repositories
 
 - A sidebar with each repository, its version, and how many things wait. "All" shows them together. Today, in place of what waits, it counts the PRs that are red or in conflict, and has no version.
-- The places at work are shared: two to begin with ([open](./roadmap.md#open-for-the-owner)). Heavy test suites run one at a time on the computer.
+- Today one issue at a time is done, for all the repositories. One that is paused, that asks, or that is ready leaves the place to another. The places at work will be shared: two to begin with ([open](./roadmap.md#open-for-the-owner)). Heavy test suites run one at a time on the computer.
 - Each repository has a **profile**, read from GitHub when it is added and confirmed by the owner. No two repositories are taken to be the same. It holds:
   - what the owner confirms or changes: the base branch, the way of merging, what makes a release, and the checks that count beside those that GitHub requires;
   - what GitHub alone tells: the required checks, the approvals, whether a PR has to be up to date with the base, what the owner's account can do, and the rules that are there and that Monster Oven does not handle.
@@ -125,6 +125,8 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 | A check that never started                        | "Blocked", not red. Until [issue 17](https://github.com/m-bonanno/monster-oven/issues/17) builds it, the PR waits and the check is named                                                                    |
 | A release is cancelled by a newer one             | Nothing: that is normal                                                                                                                                                                                     |
 | Something breaks after a merge                    | One issue, to be triaged, however often it repeats                                                                                                                                                          |
+
+Today an issue that changes once the work has begun stops it, and the owner reads the new text in "to triage": the work is then begun again.
 
 **Two sources of truth.** GitHub says what happened. A journal on the computer, written before each act, says what was meant: the size, the yeses and their commit, that a question is open and of which session, the attempts. It never holds a text: the question and its answer stay in the session, and the text of an issue that waits in "next" is in a file of its own, with its size and its place. They enter the journal with the first act that follows them. How it is made: [ADR 0005](../adr/0005-the-journal.md).
 
