@@ -474,6 +474,40 @@ describe('a stop', () => {
     expect(steps()).toContain(when === 'before' ? step : 'fails stopped');
   });
 
+  it('leaves no check of before out when it goes on', async () => {
+    const real = made.box.issues.check.getMockImplementation();
+    stays('lint');
+    await begin();
+    await waitFor(() => {
+      expect(made.box.issues.check).toHaveBeenCalled();
+    });
+    await opened.runs.stop({ run: id() });
+    await held('stopped');
+    expect(claude.heard).toEqual([]);
+    made.box.issues.check.mockImplementation(real as never);
+    claude.gives({ does: TEST }, { does: WHOLE });
+    await again();
+    await until('ready');
+    expect(steps()?.filter((step) => !step.endsWith(' green'))).toEqual([]);
+  });
+
+  it('is a stop also among the packages', async () => {
+    made.box.issues.packages.mockImplementationOnce(
+      (_, signal) =>
+        new Promise<Held>((resolve) => {
+          signal.addEventListener('abort', () => {
+            resolve({ is: 'stopped', printed: '' });
+          });
+        }),
+    );
+    await begin();
+    await waitFor(() => {
+      expect(made.box.issues.packages).toHaveBeenCalled();
+    });
+    await opened.runs.stop({ run: id() });
+    await held('stopped');
+  });
+
   it('is at once while another session has the place', async () => {
     const place = Promise.withResolvers<string>();
     const other = opened.sessions.turn({

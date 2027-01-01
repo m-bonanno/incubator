@@ -100,7 +100,9 @@ export function IssueLists({
     // The card was moved or is gone, and the focus with it. Never taken from where the person is.
     if (backKey === undefined || document.activeElement !== document.body) return;
     // In the panel too, when the same card is in both: that one is on top.
-    const menus = document.querySelectorAll<HTMLElement>(`[data-issue="${backKey}"] button`);
+    const menus = document.querySelectorAll<HTMLElement>(
+      `[data-issue="${backKey}"] button[aria-haspopup]`,
+    );
     ([...menus].at(-1) ?? heading.current)?.focus();
   }, [backKey, said]);
 

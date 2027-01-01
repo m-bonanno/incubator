@@ -60,63 +60,66 @@ export function ChangedFiles({ files, ...lines }: Lines & { readonly files: RunS
       </Title>
       <Stack rowGap="s" hPadding={[0, 0]} render={<ul />}>
         {files.map(({ path, is, odd, added, removed }) => (
-          <Surface
+          <Stack
             key={path}
-            border="all"
-            color={2}
-            radius="m"
-            hPadding="m"
-            vPadding="m"
-            render={<li />}
+            rowGap="m"
+            render={
+              <Surface
+                border="all"
+                color={2}
+                radius="m"
+                hPadding="m"
+                vPadding="m"
+                render={<li />}
+              />
+            }
           >
-            <Stack rowGap="m">
-              <Stack
-                direction="row"
-                columnGap="m"
-                rowGap="s"
-                hAlign="space-between"
-                vAlign="safe center"
-                wrap
-              >
-                <Text family="mono" size="s">
-                  {visible(path)}
-                </Text>
-                <Stack direction="row" columnGap="s" vAlign="safe center">
-                  {added !== undefined && removed !== undefined && (
-                    <Text size="s" tone="muted" whiteSpace="nowrap">
-                      +{added} −{removed}
-                    </Text>
-                  )}
-                  <Chip variant={CHIPS[is]}>{say.fileIs[is]}</Chip>
-                </Stack>
+            <Stack
+              direction="row"
+              columnGap="m"
+              rowGap="s"
+              hAlign="space-between"
+              vAlign="safe center"
+              wrap
+            >
+              <Text family="mono" size="s">
+                {visible(path)}
+              </Text>
+              <Stack direction="row" columnGap="s" vAlign="safe center">
+                {added !== undefined && removed !== undefined && (
+                  <Text size="s" tone="muted" whiteSpace="nowrap">
+                    +{added} −{removed}
+                  </Text>
+                )}
+                <Chip variant={CHIPS[is]}>{say.fileIs[is]}</Chip>
               </Stack>
-              {odd && (
-                <Text size="s" render={<p />}>
-                  {say.odd}
-                </Text>
-              )}
-              {added === undefined ? (
-                <Text size="s" tone="muted" render={<p />}>
-                  {say.notText}
-                </Text>
-              ) : (
-                <Disclosure
-                  onOpenChange={(open) => {
-                    if (open) lines.onLines();
-                  }}
-                >
-                  <Disclosure.Trigger radius="m" aria-label={say.linesOf(visible(path))}>
-                    {say.lines}
-                  </Disclosure.Trigger>
-                  <Disclosure.Panel>
-                    <Stack hPadding="m" vPadding="m">
-                      <LinesOf path={path} {...lines} />
-                    </Stack>
-                  </Disclosure.Panel>
-                </Disclosure>
-              )}
             </Stack>
-          </Surface>
+            {odd && (
+              <Text size="s" render={<p />}>
+                {say.odd}
+              </Text>
+            )}
+            {added === undefined ? (
+              <Text size="s" tone="muted" render={<p />}>
+                {say.notText}
+              </Text>
+            ) : (
+              <Disclosure
+                onOpenChange={(open) => {
+                  if (open) lines.onLines();
+                }}
+              >
+                <Disclosure.Trigger radius="m" aria-label={say.linesOf(visible(path))}>
+                  {say.lines}
+                </Disclosure.Trigger>
+                <Disclosure.Panel>
+                  <Stack hPadding="m" vPadding="m">
+                    <LinesOf path={path} {...lines} />
+                  </Stack>
+                </Disclosure.Panel>
+              </Disclosure>
+            )}
+          </Stack>
         ))}
       </Stack>
     </Stack>

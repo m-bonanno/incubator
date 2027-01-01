@@ -247,7 +247,8 @@ export async function createRuns(options: {
   }
 
   /** The copy and the checks as they are, before Claude does anything. */
-  async function before(run: KeptRun, { stop }: Drive): Promise<Patch> {
+  async function before(run: KeptRun, now: Drive): Promise<Patch> {
+    const { stop } = now;
     const { signal } = stop;
     const { id, repository } = run;
     steps = stepsOf(run.checks);
@@ -262,11 +263,14 @@ export async function createRuns(options: {
       if (held.is === 'green') await box.keep(id);
       return held;
     });
-    if (signal.aborted) return {};
+    if (isStopped(now)) return {};
     const begun = { base, commit };
     const packages = await perform(stepOf('packages'), { signal }, () => box.packages(id, signal));
+    if (isStopped(now)) return begun;
     if (packages !== 'green') return { ...begun, trouble: { why: 'no packages' } };
     const { names } = await check('before', run, stop);
+    // Those that did not run have said nothing: all of them run again.
+    if (isStopped(now)) return begun;
     if (names.length > 0) return { ...begun, trouble: { why: 'not green before', names } };
     return { ...begun, at: 'test', owed: commandOf(run.number, 'test'), told: false };
   }

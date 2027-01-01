@@ -133,7 +133,7 @@ it('does a short issue, from its button to the lines that changed', async () => 
   expect(await open(page).evaluate((one) => one === document.activeElement)).toBe(true);
   expect(await inList(page, 'Da valutare')).toEqual([WALL]);
   await close(app);
-  expect(await filesWith(userData, 'made-up before')).toEqual([join(userData, 'run.json')]);
+  expect(await filesWith(userData, 'made-up before')).toEqual(['run.json']);
   expect(app.log()).not.toContain('made-up before');
 
   const again = await pageOf(await openApp({ github: shop(), userData }));
