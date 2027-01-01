@@ -1,8 +1,9 @@
 // A session in the container of the stand-in: at each turn it gives the next thing of `gives.json`,
 // also when another container takes the session up again. With an issue at work what it leaves is in
-// the volume, and a turn can end with that alone. The review and the text of an issue have answers of
-// their own: with none said, nothing is found and a text is written.
-const { appendFileSync, readFileSync, writeFileSync } = require('node:fs');
+// the volume, and a turn can end with that alone. With `says.forEach` each session has them all. The
+// review and the text of an issue have answers of their own: with none said, nothing is found and a
+// text is written.
+const { appendFileSync, existsSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { createInterface } = require('node:readline');
 
@@ -41,8 +42,10 @@ module.exports = ({ folder, args }) => {
       answer(text);
       return;
     }
-    const turn = linesOf(heard).length;
-    appendFileSync(heard, `${JSON.stringify(text)}\n`);
+    const { forEach } = JSON.parse(readFileSync(join(folder, 'says.json'), 'utf8'));
+    const counted = forEach ? join(folder, `${mounted}.jsonl`) : heard;
+    const turn = existsSync(counted) ? linesOf(counted).length : 0;
+    for (const file of new Set([heard, counted])) appendFileSync(file, `${JSON.stringify(text)}\n`);
     const given = JSON.parse(readFileSync(join(folder, 'gives.json'), 'utf8'))[turn];
     if (given === undefined || given === 'nothing ever') return;
     if (given.change) {
