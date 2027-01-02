@@ -51,7 +51,9 @@ module.exports = ({ folder, args }) => {
     if (given === undefined || given === 'nothing ever') return;
     if (given.change) {
       writeFileSync(join(folder, 'volumes', mounted), JSON.stringify(given));
-    } else if (given.issues) tell({ is: 'proposed', proposed: given });
+    }
+    if (given.answer) tell({ is: 'answered', answer: given.answer });
+    else if (given.issues) tell({ is: 'proposed', proposed: given });
     else if (given.gaveUp) tell({ is: 'gave up', gaveUp: given.gaveUp });
     else if (given.question) tell({ is: 'asked', asked: given });
     tell({ is: 'ended', how: given.how ?? 'done' });

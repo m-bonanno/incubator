@@ -74,6 +74,8 @@ export interface RunSending {
   readonly nowOf: (run: KeptRun) => RunNow | undefined;
   /** What is on GitHub of one that was stopped. `reading`: nothing more leaves, and no one left. */
   readonly leftOf: (run: KeptRun) => 'asked' | 'reading' | Made | undefined;
+  /** The person has pressed, and what goes out is being looked at. */
+  readonly isWeighed: (run: string) => boolean;
   readonly outOf: (run: KeptRun) => Pick<RunState, 'out'>;
   /** Takes up what was going out when the program ended. */
   readonly resume: () => void;
@@ -357,6 +359,8 @@ export function createRunSending(options: {
     if (!ready || run.stopped || (run.trouble && !canGoOn(run.trouble))) {
       throw new Refusal('moved on');
     }
+    // They would send the work without what they have just written.
+    if (run.unsent !== undefined) throw new Refusal('moved on');
     const why = runs.missing(run)?.why;
     if (why) throw new Refusal(why === 'not listed' || why === 'to confirm' ? why : 'moved on');
     if (!namesOfRun(run)) throw new Refusal('no names');
@@ -470,6 +474,8 @@ export function createRunSending(options: {
       const branch = branchNameOf(run, ready);
       return { out: { branch, found, ...(account !== undefined && { account }) } };
     },
+
+    isWeighed: (run) => weighing.has(run),
 
     halt(run) {
       halted.add(run);

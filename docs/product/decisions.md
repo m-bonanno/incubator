@@ -540,6 +540,20 @@ The first real update of a pull request in conflict ([issue 143](https://github.
 336. **While something is in "Your turn", the page does not say to start with an issue.** That Claude is not at work is still said.
 337. **A closed environment that is there for another version is a state of its own**, and the page says why it asks to make it again. The old one is not deleted: another Monster Oven on the same computer can be using it.
 
+The fourth part is a change asked for on a finished work ([issue 142](https://github.com/m-bonanno/monster-oven/issues/142)). The designer chose, under the same sentence:
+
+338. **A finished work can be asked to be otherwise before it goes to GitHub**, in one field under the question whether to send it. Claude changes it, the checks and the second reading are done again, and the owner reads it again. Nothing goes to GitHub without a new yes.
+339. **While something is written there and not asked for, the work cannot be sent**: it would go without it. The page says so, with a button that deletes the text.
+340. **What was asked, what Claude answers and what has changed since come first**, and then all the work again. The page never says that it is done as it was asked: nobody has verified that.
+341. **When Claude changes nothing it says why**, and the request can be opened as a new idea.
+
+These are recommended answers, which the owner has still to see:
+
+342. **Who does it is a new session of Claude, and not the one that made the change**: that one has files without what the second reading put right, so it would work on something that the owner has not read.
+343. **One can go back to how it was also when the request went well**, until the work is sent, and not only when it did not work out.
+344. **It is one step back, to before the last request.** What that request made is lost, and the page says so before the press. The words come back in the field. Where nothing was changed for the last request, the step is to before the last one that changed something, and the words of both come back.
+345. **The requests have no limit of number.** The page shows the last one, and the others with how the work was done.
+
 After two real works went to GitHub ([issue 145](https://github.com/m-bonanno/monster-oven/issues/145)), these are recommended answers, which the owner has still to see. Numbers 338 to 345 are those of [issue 142](https://github.com/m-bonanno/monster-oven/issues/142):
 
 346. **The page of a work that went out stays until the person leaves it**, as it was when the pull request was opened, with its number and its lines. Recommended over going to the page of the pull request by itself: nobody is taken away from what they are reading. "Back" leads to the card of the pull request.

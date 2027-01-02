@@ -53,15 +53,17 @@ export function LinesOf({ path, told, onLines }: Lines & { readonly path: string
 export function ChangedFiles({
   files,
   isSoFar = false,
+  title: named,
   ...lines
 }: Lines & {
   readonly files: RunState['files'];
   /** It can still change them. */
   readonly isSoFar?: boolean;
+  readonly title?: string;
 }) {
   const { run: say } = useWords();
   if (files.length === 0) return null;
-  const title = isSoFar ? say.filesSoFar : say.files(files.length);
+  const title = named ?? (isSoFar ? say.filesSoFar : say.files(files.length));
   return (
     <Stack rowGap="m" render={<section aria-label={title} />}>
       <Title size="5" render={<h2 />}>

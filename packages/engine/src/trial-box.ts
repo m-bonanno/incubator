@@ -1,5 +1,5 @@
 import type { Brought, Given } from '../container/copies.ts';
-import type { ReadChange, TrialStep } from '@monster-oven/core';
+import type { ChangedFile, ReadChange, TrialStep } from '@monster-oven/core';
 import { isTold, type Told } from './outgoing.ts';
 import { createPrinted } from './printed.ts';
 import { fields, flag, list, oneOf, text, type Shape } from './shapes.ts';
@@ -55,6 +55,8 @@ export interface IssueBox extends TrialBox {
   only(issue: string, tree: string, names: readonly string[]): Promise<string>;
   /** What is different in Claude's copy. The files that `locked` has changed are as they were there. */
   read(issue: string, session: string, locked?: string): Promise<ReadChange>;
+  /** What is different from one change to another, both of them on the same files. */
+  between(issue: string, from: string, to: string): Promise<readonly ChangedFile[]>;
   /** Makes the files of the checks as a change has them, and the packages as they were installed. */
   put(issue: string, tree: string): Promise<void>;
   /** What is in `tree`, which was checked, and not in the files as they came. It is to be proven. */
@@ -244,6 +246,11 @@ export function createTrialBox(options: {
       );
       if (!isReadChange(said)) throw new BoxFailure('unexpected');
       return said;
+    },
+    async between(issue, from, to) {
+      const said: unknown = JSON.parse(await copies(issue, [], 'between', from, to));
+      if (!isReadChange(said)) throw new BoxFailure('unexpected');
+      return said.files;
     },
     async put(issue, tree) {
       await copies(issue, [], 'put', tree);

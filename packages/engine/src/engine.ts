@@ -18,6 +18,7 @@ import {
   flag,
   id,
   isChoices,
+  isCount,
   isSha,
   list,
   oneOf,
@@ -103,10 +104,13 @@ const isMoved = fields({ idea: uuid, repository: id }) as Of<'move'>;
 const isKept = fields({ idea: uuid, at: uuid, text }, { chosen: text }) as Of<'keep'>;
 const isNewIdea = fields({ id: uuid, text }, { repository: id }) as Of<'keepNew'>;
 
-type OfRun<Name extends 'begin' | 'answer' | 'pause' | 'send' | 'solve'> = Shape<
-  Parameters<Runs[Name]>[0]
->;
+type OfRun<
+  Name extends 'begin' | 'answer' | 'ask' | 'keep' | 'changes' | 'pause' | 'send' | 'solve',
+> = Shape<Parameters<Runs[Name]>[0]>;
 const isRun = fields({ run: uuid }) as OfRun<'pause'>;
+const isAskedFor = fields({ run: uuid, text: isWords }) as OfRun<'ask'>;
+const isWritten = fields({ run: uuid, at: isCount, text }) as OfRun<'keep'>;
+const isLines = fields({ run: uuid }, { since: flag }) as OfRun<'changes'>;
 const isSend = fields({ run: uuid, notPrivate: flag, account: text }) as OfRun<'send'>;
 const isRunAnswer = fields({ run: uuid, question: uuid, text: isWords }) as OfRun<'answer'>;
 
@@ -282,13 +286,16 @@ export async function startEngine(options: {
     'POST /api/issue/to-triage': then(isIssue, next.toTriage),
     'POST /api/run/begin': then(isStart, runs.begin),
     'POST /api/run/answer': then(isRunAnswer, runs.answer),
+    'POST /api/run/ask': then(isAskedFor, runs.ask),
+    'POST /api/run/back': then(isRun, runs.back),
+    'POST /api/run/keep': then(isWritten, runs.keep),
     'POST /api/run/pause': then(isRun, runs.pause),
     'POST /api/run/stop': then(isRun, runs.stop),
     'POST /api/run/again': then(isRun, runs.again),
     'POST /api/run/send': then(isSend, runs.send),
     'POST /api/run/accept': then(isRun, runs.accept),
     'POST /api/run/throw-away': then(isRun, runs.throwAway),
-    'POST /api/run/changes': checked(isRun, (what) =>
+    'POST /api/run/changes': checked(isLines, (what) =>
       Promise.resolve({ status: 200, body: runs.changes(what) }),
     ),
     'POST /api/pull/solve': then(isSolve, runs.solve),

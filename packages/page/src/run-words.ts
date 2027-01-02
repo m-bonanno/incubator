@@ -2,6 +2,7 @@ import type { Failure, RunState, RunStep, RunTrouble } from '@monster-oven/core'
 import { nameOf, pullName } from './cards.tsx';
 import type { Words } from './languages/english.ts';
 import { visible } from './next-order.ts';
+import { requestOf } from './run-asked.tsx';
 import { problem } from './words.ts';
 
 /** Why GitHub cannot say whether it has what was sent. */
@@ -41,7 +42,11 @@ const between = ({ run }: Words, steps: readonly RunStep[]): string =>
 export function runHeading(words: Words, its: RunState): string {
   const { run } = words;
   const { now, steps } = its;
-  if (now.is === 'ready') return run.readyTitle;
+  if (now.is === 'ready') {
+    const is = requestOf(its)?.is;
+    if (is === 'changed') return run.asked.changedTitle;
+    return is === 'unchanged' ? run.asked.unchangedTitle : run.readyTitle;
+  }
   if (now.is === 'at work' || now.is === 'sending') {
     const step = steps.find(({ is }) => is === 'running');
     if (step) return runStepName(words, step);
@@ -62,8 +67,13 @@ export function runState(words: Words, run: Run): string {
 }
 
 /** Why it does not go on, and what the person can do. */
-export function runTrouble(words: Words, trouble: RunTrouble, ofPull?: RunState['ofPull']): string {
+export function runTrouble(
+  words: Words,
+  trouble: RunTrouble,
+  its: Pick<RunState, 'ofPull' | 'asked' | 'wentBack'> & Partial<Pick<RunState, 'steps'>> = {},
+): string {
   const { run } = words;
+  const { ofPull } = its;
   if (ofPull) {
     if (trouble.why === 'already there') return run.ofPull.alreadyThere;
     if (trouble.why === 'change too large') return run.ofPull.tooLarge;
@@ -86,6 +96,11 @@ export function runTrouble(words: Words, trouble: RunTrouble, ofPull?: RunState[
     case 'other now':
       return run.otherNow[trouble.than];
     case 'failed twice':
+      if (requestOf(its)?.is === 'going') {
+        // What was asked for is done once it is read again: then something else did not work out.
+        const isDone = its.steps?.some(({ what, is }) => what === 'review' && is !== 'waiting');
+        return isDone ? run.failedTwice[trouble.of] : run.asked.held;
+      }
       return `${run.failedTwice[trouble.of]} ${run.failedNext}`;
     case 'other account':
       return run.otherAccount(visible(trouble.account));
@@ -107,9 +122,10 @@ export function runTrouble(words: Words, trouble: RunTrouble, ofPull?: RunState[
 }
 
 /** What is really happening, or why nothing is. Only what the engine has told. */
-export function runLine(words: Words, { now, steps, ofPull }: RunState): string | undefined {
+export function runLine(words: Words, its: RunState): string | undefined {
   const { run, trial } = words;
-  if (now.is === 'held') return runTrouble(words, now.trouble, ofPull);
+  const { now, steps } = its;
+  if (now.is === 'held') return runTrouble(words, now.trouble, its);
   if (now.is === 'question') return visible(now.question.question);
   if (now.is === 'sending' && now.waits) return sendingWaits(words, now.waits);
   if (now.is !== 'at work' && now.is !== 'sending') return undefined;

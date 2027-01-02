@@ -118,6 +118,14 @@ function answer(folder) {
 const keptOf = ({ outgoing }, args) =>
   args.at(-1) === 'files' ? (outgoing?.base ?? 'a'.repeat(40)) : '';
 
+/** The files of the second of two changes that the first does not have. */
+function betweenOf({ trees = {} }, args) {
+  const [from, to] = args.slice(-2);
+  const had = new Set(trees[from]?.files.map(({ path }) => path));
+  const files = (trees[to]?.files ?? []).filter(({ path }) => !had.has(path));
+  return JSON.stringify({ tree: to, files });
+}
+
 /**
  * One container of a trial, taken away as it ends. `says.trial` has, by the name of a step, its
  * `code`, what it `prints`, `waits` for one that has no end, or `silent` for one that ends with
@@ -140,7 +148,11 @@ function trial({ args, says, containers, volumes }) {
     ? JSON.stringify(says.outgoing ?? { base: '', objects: {} })
     : step === 'read' && isOurs
       ? changeIn(mine)
-      : (said.prints ?? (step === 'only' ? TESTS : step === 'keep' ? keptOf(says, args) : ''));
+      : (said.prints ??
+        { only: () => TESTS, keep: () => keptOf(says, args), between: () => betweenOf(says, args) }[
+          step
+        ]?.() ??
+        '');
   writeFileSync(join(containers, name), valuesOf(args, '-l').join(','));
   writeFileSync(volume, step === 'put' && ours !== -1 ? args.at(-1) : content);
   const end = (exit, word) => {
@@ -151,7 +163,7 @@ function trial({ args, says, containers, volumes }) {
   };
   if (step === 'hand' && ours !== -1) {
     const { tree } = JSON.parse(readFileSync(0, 'utf8'));
-    writeFileSync(mine, tree ? JSON.stringify({ change: says.trees?.[tree] }) : 'handed');
+    writeFileSync(mine, JSON.stringify({ change: says.trees?.[tree] }));
   }
   if (step === 'copy') {
     readFileSync(0);

@@ -1,3 +1,4 @@
+import type { KeptRequest } from './run-file.ts';
 import { SMALL, type Finding, type Missed } from '@monster-oven/core';
 
 /** One skill for every step of an issue: the program sends its command, and Claude chooses none. */
@@ -5,8 +6,13 @@ export const RUN_SKILL = 'execute-plan-tasks';
 /** Sonnet for the code (decision 32). */
 export const RUN_MODEL = 'sonnet';
 
-export type Task = 'test' | 'change' | 'solve';
-const TASKS: Readonly<Record<Task, string>> = { test: '1.1', change: '1.2', solve: '1.3' };
+export type Task = 'test' | 'change' | 'solve' | 'asked';
+const TASKS: Readonly<Record<Task, string>> = {
+  test: '1.1',
+  change: '1.2',
+  solve: '1.3',
+  asked: '1.4',
+};
 
 export const planName = (number: number): string => `${String(number)}.PLAN.md`;
 export const commandOf = (number: number, task: Task): string =>
@@ -21,6 +27,49 @@ export const quoted = (text: string) =>
 
 export const named = (checks: readonly string[]): string =>
   checks.map((name) => `\`npm run ${name}\``).join(', ');
+
+type Request = Pick<KeptRequest, 'text' | 'answer' | 'files'>;
+
+/** What the person has asked for since they read the work. That for which nothing was done is not wanted. */
+export function askedWords(asked: readonly Request[] = []): string {
+  const wanted = asked.filter(({ files }) => files?.length !== 0);
+  if (wanted.length === 0) return '';
+  return `
+The person has read the work since then, and has asked for this too. It is wanted as the rest is, and where two do not go together the last one holds:
+
+${wanted.map(({ text }, at) => `${String(at + 1)}.\n\n${quoted(text)}`).join('\n\n')}
+`;
+}
+
+/** The step and the task of who changes what the person wants otherwise: the last one. */
+function asking(asked: readonly Request[], checks: readonly string[]) {
+  const before = asked.slice(0, -1).map(
+    ({ text, answer, files }) =>
+      `They had asked for this before${files?.length === 0 ? ', and nothing was changed for it' : ''}:
+
+${quoted(text)}
+
+The answer was:
+
+${quoted(answer?.words ?? '')}
+
+`,
+  );
+  return {
+    step: `
+3. Steps 1 and 2 are done. The person has read the work, which is in the branch \`change\` and in the files here. What a review had found in it is beside this plan.
+
+${before.join('')}Now they want this changed:
+
+${quoted(asked.at(-1)?.text ?? '')}
+
+   Do that, and leave the rest of the work as they have read it. Change a test only when what they ask changes what it says.
+`,
+    task: `- [ ] **1.4 Change what the person asks** — step 3
+  - *Done when* ${named(checks)} pass, and \`give_answer\` has said to the person what you did
+`,
+  };
+}
 
 interface Unmarked {
   readonly path: string;
@@ -66,6 +115,8 @@ export function planOf({
   conflicts,
   apart = [],
   isPull = false,
+  asked,
+  isAsked = false,
 }: {
   readonly title: string;
   readonly body: string;
@@ -78,8 +129,13 @@ export function planOf({
   readonly apart?: readonly Unmarked[];
   /** The title and the text are those of a pull request. */
   readonly isPull?: boolean;
+  /** What the person has asked for since they read it. */
+  readonly asked?: readonly Request[] | undefined;
+  /** It is to be done now, and not there already. */
+  readonly isAsked?: boolean;
 }): string {
-  const more = conflicts && solving(conflicts, apart, checks);
+  const isNow = isAsked && asked !== undefined;
+  const more = isNow ? asking(asked, checks) : conflicts && solving(conflicts, apart, checks);
   const box = more ? '[x]' : '[ ]';
   return `# One small issue
 
@@ -88,7 +144,7 @@ export function planOf({
 What is wanted is ${isPull ? 'what this pull request does, as it was told' : 'this issue, as it was written'}:
 
 ${quoted(`${title}\n\n${body}`)}
-
+${isNow ? '' : askedWords(asked)}
 ## Conventions
 
 - The test comes first and has to fail before the change: fail-first.
@@ -165,6 +221,20 @@ export function missedSolving(missed: Missed, names: readonly string[]): string 
       return 'The person has to know what you kept of each side, and was not told. Say it with `give_solution`.';
     case 'checks red':
       return `The program ran the checks on its own copy, with the change on the repository as it is now, and these are not green: ${names.join(', ')}. Without the change they are. Find out why, and put it right.`;
+    default:
+      return missedWords(missed, names);
+  }
+}
+
+/** The same for who changes what the person asks. */
+export function missedAsked(missed: Missed, names: readonly string[]): string {
+  switch (missed) {
+    case 'nothing changed':
+      return 'The program looked at the files, and nothing of the work is left. Put back what the person did not ask to change: the branch `change` has it.';
+    case 'nothing given':
+      return 'The person has to know what you did for what they ask, or why you did nothing, and was not told. Say it with `give_answer`.';
+    case 'checks red':
+      return `The program ran the checks on its own copy, with what you changed, and these are not green: ${names.join(', ')}. Before it they were. Find out why, and put it right. Then say with \`give_answer\` what you did, all of it.`;
     default:
       return missedWords(missed, names);
   }

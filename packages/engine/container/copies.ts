@@ -244,6 +244,9 @@ export function createCopies({
       }
     },
 
+    /** What is different from one change to another. */
+    between: filesOf,
+
     /** Makes the copy of the checks as `tree` is, with the packages as they were installed. */
     put,
 
@@ -336,6 +339,9 @@ if (import.meta.main) {
   }
   if (what === 'read') process.stdout.write(JSON.stringify(copies.read(mine, one)));
   if (what === 'bring') process.stdout.write(JSON.stringify(copies.bring(one ?? '', two)));
+  if (what === 'between') {
+    process.stdout.write(JSON.stringify({ tree: two, files: copies.between(one ?? '', two) }));
+  }
   if (what === 'outgoing') process.stdout.write(JSON.stringify(copies.outgoing(one ?? '')));
   if (what === 'only') {
     const names = JSON.parse(readFileSync(0, 'utf8')) as string[];

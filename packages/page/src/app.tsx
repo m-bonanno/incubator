@@ -24,6 +24,7 @@ import {
   lookAtPull,
   keepNewIdea,
   keepUnsent,
+  keepWritten,
   markIssue,
   mergePull,
   moveIssue,
@@ -319,7 +320,28 @@ export function App({ first }: { readonly first: State | undefined }) {
           const kept = lines.current;
           return 'problem' in answer && kept?.id === run.id ? kept.answer : answer;
         }}
-        onAct={(act) => done(toRun(run.id, act))}
+        onSince={() => changesOf(run.id, true)}
+        written={keeper.writtenOf(run)}
+        onWritten={(text) => {
+          keeper.keep(run.id, { at: run.asked?.length ?? 0, text }, (last) =>
+            keepWritten(run.id, last),
+          );
+        }}
+        isBusy={state.runs.some(
+          ({ id, now: { is } }) => id !== run.id && (is === 'at work' || is === 'waiting'),
+        )}
+        onIdea={(text) => {
+          toNewIdea(run.repository, text);
+        }}
+        onAct={(act) => {
+          const isHeard = toRun(run.id, act).then((answer) => {
+            // The engine has put it where it goes, and other words can be in its place.
+            const isOver = act.act === 'ask' || act.act === 'back';
+            if (isOver && !('problem' in answer)) keeper.forget(run.id);
+            return answer;
+          });
+          return done(isHeard);
+        }}
         onBack={() => {
           const { now, repository } = run;
           const isListed = now.is === 'opened' && sent !== undefined;

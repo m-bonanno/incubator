@@ -109,9 +109,14 @@ export const beginRun = ({ repository, number }: IssueRef, from?: StartFrom) =>
 export type RunAct =
   | { readonly act: 'answer'; readonly question: string; readonly text: string }
   | { readonly act: 'send'; readonly notPrivate: boolean; readonly account: string }
-  | { readonly act: 'pause' | 'stop' | 'again' | 'accept' | 'throw-away' };
+  | { readonly act: 'ask'; readonly text: string }
+  | { readonly act: 'back' | 'pause' | 'stop' | 'again' | 'accept' | 'throw-away' };
 export const toRun = (run: string, { act, ...what }: RunAct) =>
   ask<undefined>(`/api/run/${act}`, { run, ...what });
+
+/** What the person is writing of a change. `at`: how many they had asked for before it. */
+export const keepWritten = (run: string, what: { readonly at: number; readonly text: string }) =>
+  ask<undefined>('/api/run/keep', { run, ...what });
 
 /** A pull request as GitHub has it now, to be read before the yes. */
 export const lookAtPull = ({ repository, number }: IssueRef) =>
@@ -125,8 +130,9 @@ export const mergePull = ({ repository, number }: IssueRef, press: Press) =>
 export const solvePull = ({ repository, number }: IssueRef, account: string) =>
   ask<undefined>('/api/pull/solve', { repository, number, account });
 
-/** What it changed, with the lines. */
-export const changesOf = (run: string) => ask<readonly ChangedFile[]>('/api/run/changes', { run });
+/** What it changed, with the lines. `since`: only for the last request. */
+export const changesOf = (run: string, since = false) =>
+  ask<readonly ChangedFile[]>('/api/run/changes', { run, since });
 
 export const setJournalAside = () => ask<undefined>('/api/journal/set-aside', {});
 

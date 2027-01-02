@@ -80,9 +80,12 @@ export function Send({
   out: { branch, found, account },
   again = false,
   ofPull,
+  waits = false,
   onAct,
 }: {
   readonly out: NonNullable<RunState['out']>;
+  /** The person has written a change, and not asked for it: it would go without. */
+  readonly waits?: boolean;
   /** It did not go the last time. */
   readonly again?: boolean;
   readonly ofPull?: RunState['ofPull'];
@@ -109,9 +112,15 @@ export function Send({
       <Stack rowGap="m">
         <Acts
           secondary={isPrivate}
+          disabled={waits}
           act={isPrivate ? say.notPrivate : again ? idea.resume : say.send}
           onAct={() => send(account)}
         />
+        {waits && (
+          <Text maxWidth="72ch" render={<p role="status" />}>
+            {run.asked.sendWaits}
+          </Text>
+        )}
         <Text size="s" tone="muted" maxWidth="72ch" render={<p />}>
           {say.sendFrom(visible(branch), visible(account))}
         </Text>

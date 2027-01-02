@@ -14,7 +14,7 @@ export const textOf =
   (value) =>
     text(value) && value.trim().length >= least && value.length <= most;
 export const flag: Any = (value) => typeof value === 'boolean';
-const count: Any = (value) => Number.isSafeInteger(value) && Number(value) >= 0;
+export const isCount: Any = (value) => Number.isSafeInteger(value) && Number(value) >= 0;
 export const id = (value: unknown): value is number =>
   Number.isSafeInteger(value) && Number(value) > 0;
 export const oneOf =
@@ -61,7 +61,7 @@ const FACTS: Readonly<Record<keyof Facts, Any>> = {
   protection: oneOf('none', 'some', 'partly hidden', 'not offered', 'unknown'),
   ways: partly(way),
   checks: partly(fields({ name: text }, { app: id })),
-  approvals: fields({ count, whole: flag }),
+  approvals: fields({ count: isCount, whole: flag }),
   upToDate: told(flag),
   unhandled: partly(
     fields(
@@ -74,8 +74,8 @@ const FACTS: Readonly<Record<keyof Facts, Any>> = {
     list(fields({ path: text, name: text, off: flag, sign: flag, afterMerge: flag })),
   ),
   releaseFiles: list(text),
-  tags: count,
-  releases: count,
+  tags: isCount,
+  releases: isCount,
 };
 
 export const isChoices = fields(

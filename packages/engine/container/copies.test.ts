@@ -224,6 +224,43 @@ it('gives what goes out as it was checked, so that each file can be proven', () 
   expect(proven(copies.outgoing('base'), copies.outgoing('base').base)).toEqual([]);
 });
 
+it('has the work of before a request, file by file, after another was made on it', () => {
+  write(mine, { 'src/a.ts': 'one\n2\nthree\n', 'src/a.test.ts': 'made up\n' });
+  const { tree: before, files } = copies.read(mine);
+  copies.put(before);
+  const went = copies.outgoing(before);
+
+  copies.hand(mine, before);
+  expect(copies.read(mine).tree).toBe(before);
+  write(mine, { 'src/a.ts': 'one\n2\n3\n', 'src/other.ts': 'x\n' });
+  rmSync(join(mine, 'src/a.test.ts'));
+  const { tree: after } = copies.read(mine);
+  copies.put(after);
+  copies.hand(mine, after);
+  expect(copies.between(before, after)).toEqual([
+    {
+      path: 'src/a.test.ts',
+      is: 'deleted',
+      added: 0,
+      removed: 1,
+      lines: '@@ -1 +0,0 @@\n-made up',
+    },
+    {
+      ...{ path: 'src/a.ts', is: 'changed', added: 1, removed: 1 },
+      lines: '@@ -1,3 +1,3 @@\n one\n 2\n-three\n+3',
+    },
+    { path: 'src/other.ts', is: 'new', added: 1, removed: 0, lines: '@@ -0,0 +1 @@\n+x' },
+  ]);
+
+  copies.put(before);
+  expect(existsSync(join(checked, 'src/other.ts'))).toBe(false);
+  expect(read(checked, 'src/a.test.ts')).toBe('made up\n');
+  expect(read(checked, 'src/a.ts')).toBe('one\n2\nthree\n');
+  expect(copies.outgoing(before)).toEqual(went);
+  copies.hand(mine, before);
+  expect(copies.read(mine)).toEqual({ tree: before, files });
+});
+
 describe('a base that has moved', () => {
   /** What GitHub has now, in place of the copy in which the checks ran. */
   function moves(files: Readonly<Record<string, string>>): void {

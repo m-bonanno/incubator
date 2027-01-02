@@ -79,6 +79,16 @@ it('gives an issue up once, and not after a question', () => {
   expect(interview.giveUp(gaveUp)).not.toHaveProperty('isError');
 });
 
+it('tells what it answers to a request, and wants what was not tried for the pull request too', () => {
+  const said: FromLead[] = [];
+  const interview = createInterview((one) => said.push(one));
+  const answer = { words: 'Made up', notTried: 'Not seen', notTriedInPull: '' };
+  expect(interview.answer(answer)).toHaveProperty('isError', true);
+  const whole = { ...answer, notTriedInPull: 'Not seen there' };
+  expect(interview.answer(whole)).not.toHaveProperty('isError');
+  expect(said).toEqual([{ is: 'answered', answer: whole }]);
+});
+
 it('tells what it kept of a conflict as many times as Claude says it, and the turn goes on', () => {
   const said: FromLead[] = [];
   const interview = createInterview((one) => said.push(one));

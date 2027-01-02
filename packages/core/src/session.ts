@@ -49,6 +49,16 @@ export interface GaveUp {
   readonly words: string;
 }
 
+/** What Claude answers to somebody who wants something of the finished work changed. */
+export interface Answered {
+  /** What it did for it, or why nothing. */
+  readonly words: string;
+  /** What it says that it did not try. Empty when it says nothing of that. */
+  readonly notTried: string;
+  /** The same for the pull request, in the language of the repository. */
+  readonly notTriedInPull: string;
+}
+
 /** What Claude writes of a change for its pull request. The program adds what it saw itself. */
 export interface Written extends PullText {
   /** The program adds its words in the same one, when it has it. */
@@ -88,6 +98,7 @@ export type FromLead =
   | { readonly is: 'gave up'; readonly gaveUp: GaveUp }
   | { readonly is: 'reviewed'; readonly review: Review }
   | { readonly is: 'wrote'; readonly written: Written }
+  | { readonly is: 'answered'; readonly answer: Answered }
   /** What it kept of the two sides of a conflict, for the person. */
   | { readonly is: 'solved'; readonly words: string }
   /** `until`, for a limit: when it ends, in milliseconds. */
