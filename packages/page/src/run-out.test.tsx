@@ -22,23 +22,53 @@ const held = (trouble: RunTrouble) => page({ is: 'held', trouble }, out()).text;
 describe('a change that is ready to go', () => {
   it('goes only with a press, which says what will be public', () => {
     const { text } = page({ is: 'ready' }, out());
-    expect(text).toContain(' Apri la pull request ');
-    expect(text).toContain(
-      `Con l'account di GitHub «${account}», su GitHub vanno il ramo ${BRANCH}, un commit con questi file e la pull request`,
+    expect(text).toMatch(
+      /La mandi su GitHub\? Apre una pull request, cioè una proposta.* ti chiedo un altro sì\. Mandala su GitHub /,
     );
+    expect(text).toContain(`il tuo account GitHub «${account}», nel ramo ${BRANCH}.`);
     // It is not Claude who sends it.
     expect(text).not.toContain('Accedi a Claude');
   });
 
+  it('is asked about after all that there is to read, and the way down to it is at the top', () => {
+    const review = {
+      findings: [
+        { where: 'a:1', what: 'LEFT', why: 'WHY', serious: false, is: 'left' },
+        { where: 'b:1', what: 'FIXED', why: 'WHY', serious: false, is: 'fixed' },
+      ],
+      notTried: 'NOT TRIED',
+    } as const;
+    const files = [{ path: 'src/a.ts', is: 'new', added: 1, removed: 0 }] as const;
+    const steps = [{ what: 'change', is: 'green', ms: 70_000 }] as const;
+    const { text, html } = page(
+      { is: 'ready' },
+      { ...out(), review, files, steps, spent: 70_000, solved: [{ files: ['a'], words: 'BOTH' }] },
+    );
+    expect(text).toMatch(
+      /Tocca a te Finita Leggila, poi decidi .*Vai all'invio Che cosa cambia .*PULL TITLE .*BOTH .*LEFT .*Vedi la cosa corretta .*NOT TRIED .*1 file cambiato .*Come è stata fatta Tutti i passi a posto, in 1 min e 10 s di lavoro, senza contare le attese La mandi su GitHub\? Da sapere prima: 1 cosa trovata e lasciata com'è, qualcosa non è stato provato\. .*Mandala su GitHub .*Non la vuoi\? Mettila da parte /,
+    );
+    expect(text.match(/Mandala su GitHub/g)).toHaveLength(1);
+    expect(html).toContain('href="#send"');
+    expect(html).toContain('id="send"');
+  });
+
+  it('says nothing to know first when there is nothing, and no time that is not known', () => {
+    const review = { findings: [], notTried: '' };
+    const steps = [{ what: 'change', is: 'green', ms: 70_000 }] as const;
+    const { text } = page({ is: 'ready' }, { ...out(), review, steps });
+    expect(text).not.toContain('Da sapere prima');
+    expect(text).toContain('Tutti i passi a posto La mandi');
+  });
+
   it('has no such button while it has no text', () => {
     const { text } = page({ is: 'ready' });
-    expect(text).not.toContain('Apri la pull request');
+    expect(text).not.toMatch(/Mandala su GitHub|Vai all'invio/);
   });
 
   it('has no such button while it is not known with which account it goes', () => {
     const { text } = page({ is: 'ready' }, { pull: PULL, out: { branch: BRANCH, found: [] } });
     expect(text).toContain('Non so ancora con quale account di GitHub partirebbe');
-    expect(text).not.toContain(' Apri la pull request ');
+    expect(text).not.toContain(' Mandala su GitHub ');
   });
 
   it('asks first about what is private, and says where it is', () => {
@@ -55,8 +85,8 @@ describe('a change that is ready to go', () => {
     );
     expect(text).toContain('Un indirizzo email: a<b>@c.it src/a⟨U+202E⟩.ts');
     expect(html).not.toContain('<b>@c.it');
-    expect(text).toContain(' Non è privato: apri la pull request ');
-    expect(text).not.toMatch(/ Apri la pull request /);
+    expect(text).toContain(' Non è privato: mandala su GitHub ');
+    expect(text).not.toMatch(/ Mandala su GitHub /);
   });
 });
 
@@ -69,9 +99,12 @@ describe('a change that goes out', () => {
     ] as const;
     const { text } = page({ is: 'sending' }, { ...out(), steps });
     expect(text).toContain('La sto mandando su GitHub…');
-    expect(text).toMatch(/Creo il ramo su GitHub Fatto Ci metto la modifica.* In corso Apro/);
+    expect(text).toContain('Guardo ancora una volta che sia tutto');
+    expect(text).toMatch(
+      /La sto mandando su GitHub… Ci metto la modifica, in un commit .* Su GitHub In corso .*Creo il ramo su GitHub Fatto Ci metto la modifica.* In corso Apro/,
+    );
     expect(text).toContain(' Ferma ');
-    expect(text).not.toMatch(/Butta il lavoro|Metti in pausa|Apri la pull request/);
+    expect(text).not.toMatch(/Butta il lavoro|Metti in pausa|Mandala su GitHub/);
   });
 
   it('says that GitHub cannot be asked, and that nothing is made twice', () => {

@@ -14,11 +14,9 @@ export function runStepName({ run, trial }: Words, { what, name = '' }: RunStep)
     case 'packages':
       return trial[what];
     case 'before':
-      return run.checkBefore(name);
     case 'after':
-      return run.checkAfter(name);
     case 'last':
-      return run.checkLast(name);
+      return run.check(visible(name));
     default:
       return run.step[what];
   }
@@ -33,6 +31,23 @@ export const runName = (repository: string, { number, ofPull }: RunState): strin
 export function runTitle({ run }: Words, { now, ofPull }: Run): string {
   if (now.is === 'held' && now.trouble.why === 'paused') return run.paused;
   return ofPull && now.is === 'opened' ? run.ofPull.opened : run.is[now.is];
+}
+
+/** What is moving is the title. Of one that has stopped, what does not pass. */
+export function runHeading(words: Words, its: RunState): string {
+  const { run } = words;
+  const { now, steps } = its;
+  if (now.is === 'ready') return run.readyTitle;
+  if (now.is === 'at work' || now.is === 'sending') {
+    const step = steps.find(({ is }) => is === 'running');
+    if (step) return runStepName(words, step);
+    return now.is === 'sending' ? run.is.sending : run.looks;
+  }
+  if (now.is === 'held' && now.trouble.why === 'failed twice' && now.trouble.of === 'checks red') {
+    const red = steps.flatMap(({ name, is }) => (name !== undefined && is === 'red' ? [name] : []));
+    if (red.length > 0) return run.notPassed(red.length, visible(red.join(', ')));
+  }
+  return runTitle(words, its);
 }
 
 /** The same on its card, where it is one of many. */

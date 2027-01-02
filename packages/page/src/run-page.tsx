@@ -5,15 +5,18 @@ import type { Answer, EnvironmentAct, RunAct } from './ask.ts';
 import { ChangedFiles, type Lines } from './changed-files.tsx';
 import { Environment } from './environment.tsx';
 import { Question } from './idea-question.tsx';
+import { lookOfRun } from './glance.ts';
 import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
-import { Found, PullWords, SolvedWords } from './review-found.tsx';
-import { IsOpened, Send, Sending } from './run-out.tsx';
-import { runName, runStepName, runTitle, runTrouble } from './run-words.ts';
+import { Found, Part, PullWords, SolvedWords } from './review-found.tsx';
+import { IsOpened, Send, SEND, Sending, ToSend } from './run-out.tsx';
+import { HowDone, Parts } from './run-steps.tsx';
+import { runHeading, runName, runState, runTrouble } from './run-words.ts';
+import { Chips, HowChip, YoursChip } from './signs.tsx';
 import { Limits } from './start-page.tsx';
 import { Step } from './step.tsx';
 import { Sure } from './sure.tsx';
-import { Acts, OneStep } from './trial-page.tsx';
+import { Acts } from './trial-page.tsx';
 import { WholePage } from './whole-page.tsx';
 import { problem as wordsOf, type Problem } from './words.ts';
 
@@ -30,30 +33,43 @@ export interface RunPageProps extends Lines {
 
 /** Nothing of it goes on. */
 const STILL: readonly RunState['now']['is'][] = ['held', 'question', 'ready', 'stopped'];
-
-const WORKS: readonly RunState['now']['is'][] = ['at work', 'waiting', 'pausing', 'stopping'];
-/** Those that run a check of the repository. */
-const CHECKS: readonly RunState['steps'][number]['what'][] = ['before', 'after', 'last'];
+/** All of it is there, to be read. */
+const DONE: readonly RunState['now']['is'][] = ['ready', 'opened'];
 
 type NowProps = Pick<RunPageProps, 'run' | 'environment' | 'onEnvironment' | 'onAct'>;
 
-function AtWork({ run: { now, steps, again } }: NowProps) {
-  const words = useWords();
-  const { run: say, trial, idea } = words;
-  const step = steps.find(({ is }) => is === 'running');
-  const doing = step ? trial.now(runStepName(words, step)) : say.looks;
-  const isEnding = now.is === 'pausing' || now.is === 'stopping';
+/** Since when the step of now runs, and for how long the whole has worked. */
+function Since({ run: { steps, spent } }: Pick<NowProps, 'run'>) {
+  const { run: say, trial } = useWords();
+  const ms = steps.find(({ is }) => is === 'running')?.ms;
+  if (ms === undefined) return null;
+  const time = trial.took(ms);
+  return (
+    <Text maxWidth="72ch" render={<p />}>
+      {spent === undefined ? say.since(time) : say.sinceInAll(time, trial.took(spent))}
+    </Text>
+  );
+}
+
+function AtWork({ run }: Pick<NowProps, 'run'>) {
+  const { run: say } = useWords();
+  const { now, again } = run;
   return (
     <>
-      {!isEnding && (
-        <Text maxWidth="72ch" render={<p role="status" />}>
-          {now.is === 'waiting' ? say.waitsLong : doing}
+      {now.is === 'at work' && <Since run={run} />}
+      {now.is === 'waiting' && (
+        <Text maxWidth="72ch" render={<p />}>
+          {say.waitsLong}
         </Text>
       )}
-      {again && <Text render={<p />}>{say.again}</Text>}
-      {!isEnding && (
-        <Text size="s" tone="muted" render={<p />}>
-          {idea.goesOn}
+      {again && (
+        <Text maxWidth="72ch" render={<p />}>
+          {say.again}
+        </Text>
+      )}
+      {(now.is === 'at work' || now.is === 'waiting') && (
+        <Text maxWidth="72ch" render={<p />}>
+          {say.goesOn}
         </Text>
       )}
     </>
@@ -79,6 +95,11 @@ function Held({
       <Text maxWidth="72ch" render={<p role="alert" />}>
         {runTrouble(words, trouble, ofPull)}
       </Text>
+      {trouble.why === 'failed twice' && !ofPull && (
+        <Text maxWidth="72ch" render={<p />}>
+          {say.projectSafe}
+        </Text>
+      )}
       {claude !== '' && (
         <Stack rowGap="s">
           <Text size="s" tone="muted" render={<p />}>
@@ -115,16 +136,26 @@ function Held({
 function Leave({ run: { now, ofPull }, onAct }: Pick<NowProps, 'run' | 'onAct'>) {
   const { run: say } = useWords();
   const canPause = now.is === 'at work' || now.is === 'waiting';
+  const isStill = STILL.includes(now.is);
   if (['pausing', 'stopping', 'stopped', 'opened'].includes(now.is)) return undefined;
   if (ofPull && !canPause) return undefined;
+  const canGoOnFromHere = now.is !== 'held' || canGoOn(now.trouble);
+  const aside = canGoOnFromHere ? say.asideFromHere : say.asideText;
+  const ofIssue = canPause ? say.pauseOrStop : isStill ? aside : say.stopOnly;
   return (
     <Stack rowGap="s">
       <Stack direction="row" columnGap="m" rowGap="s" wrap>
         {canPause && <Acts secondary act={say.pause} onAct={() => onAct({ act: 'pause' })} />}
-        {!ofPull && <Acts secondary act={say.stop} onAct={() => onAct({ act: 'stop' })} />}
+        {!ofPull && (
+          <Acts
+            secondary
+            act={isStill ? say.aside : say.stop}
+            onAct={() => onAct({ act: 'stop' })}
+          />
+        )}
       </Stack>
       <Text size="s" tone="muted" maxWidth="72ch" render={<p />}>
-        {ofPull ? say.ofPull.pauseOnly : canPause ? say.pauseOrStop : say.stopOnly}
+        {ofPull ? say.ofPull.pauseOnly : ofIssue}
       </Text>
     </Stack>
   );
@@ -158,8 +189,22 @@ function Now(props: NowProps) {
       </Stack>
     );
   }
+  const { how, turn } = lookOfRun(run);
+  const title = runHeading(words, run);
+  const state = runState(words, run);
   return (
-    <Step title={runTitle(words, run)}>
+    <Step
+      title={title}
+      isLive={!STILL.includes(now.is)}
+      chips={
+        (turn ?? state !== title) && (
+          <Chips>
+            {turn && <YoursChip>{words.glance.yours}</YoursChip>}
+            {state !== title && <HowChip how={how}>{state}</HowChip>}
+          </Chips>
+        )
+      }
+    >
       {now.is === 'held' && <Held {...props} trouble={now.trouble} />}
       {now.is === 'ready' && (
         <Text maxWidth="72ch" render={<p />}>
@@ -171,7 +216,13 @@ function Now(props: NowProps) {
           {isDone('solve') ? say.solvedText : say.movedText}
         </Text>
       )}
-      {now.is === 'ready' && run.out && <Send {...{ out: run.out, ofPull, onAct }} />}
+      {now.is === 'ready' && run.out && (
+        <Stack direction="row">
+          <ButtonLink size="s" variant="secondary" href={`#${SEND}`}>
+            {say.toSending}
+          </ButtonLink>
+        </Stack>
+      )}
       {now.is === 'sending' && <Sending now={now} />}
       {now.is === 'opened' && <IsOpened now={now} ofPull={ofPull} />}
       {now.is === 'stopped' && (
@@ -184,8 +235,47 @@ function Now(props: NowProps) {
           {say.stoppedOnGitHub[now.onGitHub]}
         </Text>
       )}
-      {WORKS.includes(now.is) && <AtWork {...props} />}
+      <AtWork run={run} />
     </Step>
+  );
+}
+
+/** For who does not want what was done. */
+function NotWanted({ run, onAct }: Pick<NowProps, 'run' | 'onAct'>) {
+  const { run: say } = useWords();
+  const [throwing, setThrowing] = useState(false);
+  const thrown =
+    run.now.is === 'stopped'
+      ? say.throwAwayText
+      : `${say.throwAwayText} ${run.ofPull ? say.ofPull.thrown : say.andToTriage}`;
+  return (
+    <Stack rowGap="m" render={<section aria-label={say.notWanted} />}>
+      <Title size="6" render={<h2 />}>
+        {say.notWanted}
+      </Title>
+      {run.now.is === 'ready' && <Leave run={run} onAct={onAct} />}
+      <Stack rowGap="s" hAlign="start">
+        <Button
+          variant="secondary"
+          onClick={() => {
+            setThrowing(true);
+          }}
+        >
+          {say.throwAway}
+        </Button>
+        <Text size="s" tone="muted" maxWidth="72ch" render={<p />}>
+          {thrown}
+        </Text>
+      </Stack>
+      <Sure
+        title={say.throwAwayTitle}
+        text={thrown}
+        act={say.throwAwayAct}
+        open={throwing}
+        onOpen={setThrowing}
+        onAct={() => onAct({ act: 'throw-away' })}
+      />
+    </Stack>
   );
 }
 
@@ -195,75 +285,73 @@ const placeOf = ({ now }: RunState): string => (now.is === 'question' ? now.ques
 /** An issue that Claude does: what is happening, and what the person can read, answer and stop. */
 export function RunPage(props: RunPageProps) {
   const { run, name, told, onLines, onAct, onBack } = props;
-  const words = useWords();
-  const { run: say, next } = words;
-  const [throwing, setThrowing] = useState(false);
-  const isStill = STILL.includes(run.now.is);
+  const { now, ofPull } = run;
+  const { run: say, next } = useWords();
+  const isStill = STILL.includes(now.is);
+  const isDone = DONE.includes(now.is);
+  const isSerious = now.is === 'held' && now.trouble.why === 'serious';
+  const found = run.review && <Found review={run.review} />;
+  const words = run.pull && !ofPull && <PullWords pull={run.pull} />;
+  const solved = run.solved && <SolvedWords solved={run.solved} />;
+  const files = (
+    <>
+      {isStill && run.isOld && (
+        <Text maxWidth="72ch" render={<p />}>
+          {say.filesOld}
+        </Text>
+      )}
+      <ChangedFiles
+        files={run.files}
+        isSoFar={!isDone && now.is !== 'sending'}
+        told={told}
+        onLines={onLines}
+      />
+    </>
+  );
   return (
     <WholePage
       title={visible(run.title)}
-      sentence={say.sentence(runName(name, run))}
-      beside={<Limits />}
-      actions={
-        <Stack direction="row" columnGap="s" rowGap="s" wrap>
-          <ButtonLink variant="secondary" href={run.url} target="_blank" rel="noreferrer">
-            {next.onGitHub}
-          </ButtonLink>
-          {isStill && (
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setThrowing(true);
-              }}
-            >
-              {say.throwAway}
-            </Button>
-          )}
-          <Sure
-            title={say.throwAwayTitle}
-            text={
-              run.now.is === 'stopped'
-                ? say.throwAwayText
-                : `${say.throwAwayText} ${run.ofPull ? say.ofPull.thrown : say.andToTriage}`
-            }
-            act={say.throwAwayAct}
-            open={throwing && isStill}
-            onOpen={setThrowing}
-            onAct={() => onAct({ act: 'throw-away' })}
-          />
+      sentence={runName(name, run)}
+      beside={
+        <Stack rowGap="l">
+          {isStill && <NotWanted run={run} onAct={onAct} />}
+          {!isDone && <Limits />}
         </Stack>
+      }
+      actions={
+        <ButtonLink variant="secondary" href={run.url} target="_blank" rel="noreferrer">
+          {next.onGitHub}
+        </ButtonLink>
       }
       onBack={onBack}
     >
       <Stack rowGap="xl">
         <Now key={placeOf(run)} {...props} />
-        <Leave run={run} onAct={onAct} />
-        {isStill && run.isOld && (
-          <Text maxWidth="72ch" render={<p />}>
-            {say.filesOld}
-          </Text>
-        )}
-        {run.solved && <SolvedWords solved={run.solved} />}
-        {run.review && <Found review={run.review} />}
-        {run.pull && !run.ofPull && <PullWords pull={run.pull} />}
-        <ChangedFiles files={run.files} told={told} onLines={onLines} />
-        {run.steps.length > 0 && (
-          <Stack rowGap="m" render={<section aria-label={say.steps} />}>
-            <Title size="5" render={<h2 />}>
-              {say.steps}
-            </Title>
-            <Stack rowGap="s" render={<ol />}>
-              {run.steps.map((step) => (
-                <OneStep
-                  key={`${step.what} ${step.name ?? ''}`}
-                  name={runStepName(words, step)}
-                  isCheck={CHECKS.includes(step.what)}
-                  {...(step.is === 'not run' ? { how: say.notNeeded } : {})}
-                  step={step}
-                />
-              ))}
-            </Stack>
-          </Stack>
+        {now.is !== 'ready' && <Leave run={run} onAct={onAct} />}
+        {isDone ? (
+          <>
+            {words}
+            {solved}
+            {found}
+            {files}
+            {run.steps.length > 0 && (
+              <Part title={say.howDone}>
+                <HowDone run={run} />
+              </Part>
+            )}
+            {now.is === 'ready' && run.out && (
+              <ToSend {...{ out: run.out, ofPull, onAct, review: run.review }} />
+            )}
+          </>
+        ) : (
+          <>
+            {isSerious && found}
+            <Parts run={run} />
+            {files}
+            {solved}
+            {!isSerious && found}
+            {words}
+          </>
         )}
       </Stack>
     </WholePage>

@@ -19,6 +19,7 @@ export const runItalian: RunWords = {
     change: 'La modifica',
     review: 'La seconda lettura',
     text: 'La descrizione',
+    sending: 'Su GitHub',
   },
   partsText: {
     before:
@@ -28,6 +29,14 @@ export const runItalian: RunWords = {
     review:
       "Un altro Claude, che non l'ha scritta, la rilegge e la corregge. Poi ripeto i controlli.",
     text: 'Claude scrive che cosa cambia. Poi leggi tutto tu: su GitHub va solo con il tuo sì.',
+    sending: 'Creo il ramo, ci metto la modifica e apro la pull request.',
+  },
+  partIs: {
+    waiting: 'Aspetta',
+    running: 'In corso',
+    done: 'A posto',
+    failed: 'Non va',
+    stopped: 'Fermo',
   },
   uses: 'Usa il tuo piano Claude. Puoi metterla in pausa o fermarla quando vuoi.',
   begin: 'Sì, inizia',
@@ -65,7 +74,6 @@ export const runItalian: RunWords = {
 
   open: 'Apri',
   openOf: (title) => `Apri il lavoro su «${title}»`,
-  sentence: (name) => `${name}. Puoi uscire e tornare quando vuoi.`,
   unreadable:
     "Il lavoro in corso non si può leggere, quindi non parte nessuna issue. Ho lasciato tutto dov'è: sistema il file, poi chiudi e riapri Monster Oven. Se invece lo togli, quando riapri si cancella anche quello che Claude ha fatto, e non si può recuperare.",
 
@@ -82,14 +90,24 @@ export const runItalian: RunWords = {
     stopped: "L'hai fermata",
   },
   paused: 'In pausa',
-  looks: 'Guardo cosa ha cambiato Claude.',
-  again: "Il primo tentativo non andava bene. Claude è al secondo, che è anche l'ultimo.",
+  looks: 'Guardo cosa ha cambiato Claude',
+  since: (time) => `Da ${time}. Quanto manca non si sa.`,
+  sinceInAll: (time, all) =>
+    `Da ${time}. In tutto ha lavorato ${all}, senza contare le attese. Quanto manca non si sa.`,
+  goesOn:
+    'Puoi uscire e tornare: va avanti finché Monster Oven è aperto sul computer. Quando aspetta te, la trovi in «Tocca a te».',
+  again: "Il primo tentativo non andava bene. Questo è il secondo, e l'ultimo.",
   waitsLong: "Claude sta facendo altro. Questa issue va avanti da sola quando c'è posto.",
   pause: 'Metti in pausa',
   stop: 'Ferma',
   pauseOrStop:
-    "La pausa lascia il posto a un'altra issue, e questa resta nel Lavoro. Se la fermi, torna in «Da valutare». In tutti e due i casi quello che è fatto resta.",
-  stopOnly: "Se la fermi, l'issue torna in «Da valutare», e quello che è fatto resta.",
+    "In pausa resta nel Lavoro, e intanto può partire un'altra issue. Se la fermi torna in «Da valutare». Quello che è fatto resta su questo computer.",
+  stopOnly: 'Se la fermi torna in «Da valutare». Quello che è fatto resta su questo computer.',
+  aside: 'Mettila da parte',
+  asideText: 'Torna in «Da valutare», e il lavoro resta su questo computer.',
+  asideFromHere:
+    'Torna in «Da valutare», e il lavoro resta su questo computer: se la inizi di nuovo, puoi riprendere da qui.',
+  notWanted: 'Non la vuoi?',
   stoppedText:
     "L'issue non è più nel Lavoro, e niente va avanti da solo. Quello che era fatto è ancora su questo computer. Per andare avanti, metti l'issue in «Prossime» e iniziala: scegli tu se riprendere da dov'era o ricominciare da capo.",
   stoppedOnGitHub: {
@@ -100,16 +118,27 @@ export const runItalian: RunWords = {
       'Il suo ramo è già su GitHub, con la modifica e senza pull request. Lì non cancello niente.',
   },
   stoppedList: 'Fermate, con il lavoro rimasto qui',
+  readyTitle: 'Leggila, poi decidi',
   readyText:
-    "Ho visto il test fallire senza la modifica. Un altro Claude l'ha riletta, e dopo ho visto passare il test e tutti i controlli. Ora leggi cosa è cambiato, cosa è stato trovato e il testo.",
+    'Claude ha finito, e ho visto passare tutti i controlli. In fondo decidi se mandarla su GitHub.',
+  toSending: "Vai all'invio",
   movedText:
-    "Intanto altri hanno cambiato il repository: la modifica ora è su com'è adesso, e lì i controlli sono passati. Può avere righe diverse da quelle che avevi letto, quindi aspetta che tu prema.",
+    "Intanto altri hanno cambiato il repository: la modifica ora è su com'è adesso, e lì i controlli sono passati. Può avere righe diverse da quelle che avevi letto, quindi aspetta il tuo sì.",
   solvedText:
     'Altri avevano cambiato le stesse parti del repository, e Claude ha messo insieme le due cose. Quindi la modifica può non essere più quella che avevi letto.',
 
-  send: 'Apri la pull request',
-  sendText: (branch, account) =>
-    `Con l'account di GitHub «${account}», su GitHub vanno il ramo ${branch}, un commit con questi file e la pull request: li legge chiunque veda il repository. Niente si unisce senza di te. Quando la pull request è nell'elenco, le copie su questo computer si cancellano. Se intanto altri hanno cambiato il repository, prima ci metto sopra la modifica e faccio girare di nuovo tutti i controlli.`,
+  sendTitle: 'La mandi su GitHub?',
+  toKnow: (list) => `Da sapere prima: ${list}.`,
+  leftAsIs: (many) =>
+    many === 1
+      ? "1 cosa trovata e lasciata com'è"
+      : `${number(many)} cose trovate e lasciate come sono`,
+  somethingNotTried: 'qualcosa non è stato provato',
+  sendText:
+    'Apre una pull request, cioè una proposta: la legge chi vede il repository. Nel progetto non entra ancora: per unirla ti chiedo un altro sì.',
+  send: 'Mandala su GitHub',
+  sendFrom: (branch, account) =>
+    `Parte con il tuo account GitHub «${account}», nel ramo ${branch}. Se intanto altri hanno cambiato il repository, prima ci metto sopra la modifica e ripeto tutti i controlli.`,
   noAccount:
     'Non so ancora con quale account di GitHub partirebbe. Lo leggo entro un minuto, e poi qui trovi il pulsante.',
   privateText:
@@ -120,7 +149,7 @@ export const runItalian: RunWords = {
     branch: 'Nel nome del ramo',
     file: 'In un file',
   },
-  notPrivate: 'Non è privato: apri la pull request',
+  notPrivate: 'Non è privato: mandala su GitHub',
   sendingText:
     'Guardo ancora una volta che sia tutto come quando ho provato i controlli, poi la mando.',
   sendingWaits:
@@ -162,24 +191,31 @@ export const runItalian: RunWords = {
     pull: 'Apro la pull request',
     update: 'Aggiorno la pull request, con un commit in più',
   },
-  checkBefore: (name) => `${name}, senza cambiare niente`,
-  checkAfter: (name) => `${name}, con la modifica`,
-  checkLast: (name) => `${name}, alla fine`,
-  notNeeded: 'Non serviva',
+  check: (name) => `Controllo «${name}»`,
+  noPrint: "Non ha stampato niente, oppure non c'è più perché Monster Oven si è chiuso.",
+  notPassed: (many, names) =>
+    many === 1 ? `Il controllo «${names}» non passa` : `Questi controlli non passano: ${names}`,
+  howDone: 'Come è stata fatta',
+  allWell: 'Tutti i passi a posto',
+  allWellIn: (all) => `Tutti i passi a posto, in ${all} di lavoro, senza contare le attese`,
 
-  found: 'Cosa ha trovato la rilettura',
-  foundNothing: 'Non ha trovato niente da correggere.',
+  found: 'Che cosa ha trovato la seconda lettura',
+  foundNothing: 'Niente da correggere.',
   foundBy: 'Sono parole di Claude, che ha riletto la modifica senza averla scritta.',
-  findingIs: { fixed: 'Corretta', left: 'Lasciata' },
+  findingIs: { fixed: 'Corretta', left: "Lasciata com'è" },
+  because: (why) => `Perché: ${why}`,
+  seeFixed: (many) =>
+    many === 1 ? 'Vedi la cosa corretta' : `Vedi le ${number(many)} cose corrette`,
   serious: 'Grave',
-  notTried: 'Cosa non ha potuto guardare',
+  notTried: 'Che cosa non è stato provato',
   correct: 'Falla correggere',
   accept: 'Vai avanti lo stesso',
-  pullText: 'Il testo della pull request',
+  pullText: 'Che cosa cambia',
   pullTextOf:
-    "La prima parte l'ha scritta Claude. L'ultima, su come è stata provata, è mia: quello che ho visto, e quello che la rilettura dice di avere fatto.",
+    "Su GitHub si legge così. La prima parte l'ha scritta Claude. L'ultima, su come è stata provata, è mia: quello che ho visto, e quello che la seconda lettura dice di avere fatto.",
 
   files: filesOf,
+  filesSoFar: 'Che cosa ha cambiato finora',
   filesOld:
     "Claude ha lavorato dopo l'ultima volta che ho letto i suoi file: quello che ha cambiato da allora non è qui.",
   fileIs: { new: 'Nuovo', changed: 'Cambiato', deleted: 'Cancellato' },
@@ -215,7 +251,7 @@ export const runItalian: RunWords = {
     'no skill':
       "Nell'ambiente chiuso manca la skill che guida questo passo (execute-plan-tasks, self-review o handover), quindi a Claude non ho chiesto niente.",
     serious:
-      'La rilettura ha trovato una cosa grave che non ha potuto correggere. La trovi qui sotto. Puoi farla correggere, andare avanti lo stesso, o fermarti.',
+      "La seconda lettura ha trovato una cosa grave che non ha potuto correggere. La trovi qui sotto. Puoi farla correggere, andare avanti lo stesso, o mettere l'issue da parte.",
     'not ready': 'Claude non è pronto su questo computer.',
     'not written':
       'Il diario non si è potuto scrivere, quindi non sono andato avanti. Riprendi per riprovare.',
@@ -259,6 +295,13 @@ export const runItalian: RunWords = {
     uses: 'Usa il tuo piano Claude. Puoi metterla in pausa in ogni momento.',
     cannotSolve:
       'Per ora posso dare a Claude solo le PR che ho aperto da qui, verso il ramo di base del repository.',
+    parts: { before: 'Il punto di partenza', change: 'Le due modifiche insieme' },
+    partsText: {
+      before:
+        "Provo il progetto com'è adesso, senza questa pull request. Se un controllo non passa, si ferma lì.",
+      change: 'Claude mette insieme le due cose. Poi tutti i controlli devono passare.',
+      sending: 'Metto un commit in più nel suo ramo.',
+    },
     atWork: 'Il suo conflitto è nel «Lavoro»: lì vedi come va.',
     justUpdated: "L'ho appena aggiornata. I suoi controlli li leggo tra circa un minuto.",
     opened: 'La sua pull request è aggiornata',
@@ -266,11 +309,15 @@ export const runItalian: RunWords = {
       'Ora GitHub fa girare i suoi controlli. Tra circa un minuto la trovi nei «Controlli», e quando sono verdi in «Il tuo OK». Prima che la unisci, la sua pagina dice che cosa ha tenuto Claude.',
     readyText:
       "La modifica è sul repository com'è adesso, e lì ho visto passare tutti i controlli. Su GitHub non è ancora andato niente.",
+    sendTitle: 'Aggiorni la pull request?',
+    sendText:
+      'Nel suo ramo va un commit in più, dopo quelli che ci sono: lo legge chi vede il repository. Per unirla ti chiedo un altro sì.',
     send: 'Aggiorna la pull request',
     notPrivate: 'Non è privato: aggiorna la pull request',
-    sendText: (branch, account) =>
-      `Con l'account di GitHub «${account}», nel ramo ${branch} va un commit in più, dopo quelli che ci sono: lo legge chiunque veda il repository. Niente si unisce senza di te.`,
-    pauseOnly: "La pausa lascia il posto a un'altra issue, e quello che è fatto resta.",
+    sendFrom: (branch, account) =>
+      `Parte con il tuo account GitHub «${account}», nel ramo ${branch}.`,
+    pauseOnly:
+      "In pausa resta nel Lavoro, e intanto può partire un'issue. Quello che è fatto resta su questo computer.",
     thrown: "La pull request resta aperta su GitHub, com'è.",
     alreadyThere:
       "Intanto nel repository è arrivato tutto quello che faceva questa modifica, quindi non c'è niente da aggiornare. Butta questo lavoro, e chiudi la pull request su GitHub se non ti serve.",
@@ -304,14 +351,14 @@ export const runItalian: RunWords = {
   notTextFiles: (files) =>
     `Quello che è cambiato in questi file non si può mostrare, perché non sono testo: ${files}. Quindi questa modifica non la può leggere nessuno. Riprendi per farli rimettere com'erano, oppure buttala.`,
   otherNow: {
-    text: "Il testo dell'issue è cambiato su GitHub da quando è iniziata, quindi quello che è fatto può essere sbagliato. Fermala: l'issue torna in «Da valutare», e lì leggi il testo nuovo.",
-    base: 'Il ramo di base del repository è un altro da quando è iniziata, quindi quello che è fatto può essere sbagliato. Fermala, e iniziala di nuovo da quello nuovo.',
+    text: "Il testo dell'issue è cambiato su GitHub da quando è iniziata, quindi quello che è fatto può essere sbagliato. Mettila da parte: l'issue torna in «Da valutare», e lì leggi il testo nuovo.",
+    base: 'Il ramo di base del repository è un altro da quando è iniziata, quindi quello che è fatto può essere sbagliato. Mettila da parte, e iniziala di nuovo da quello nuovo.',
     checks:
-      'I controlli del repository sono altri da quando è iniziata, quindi quello che ho visto non basta più. Fermala, e iniziala di nuovo con quelli nuovi.',
+      'I controlli del repository sono altri da quando è iniziata, quindi quello che ho visto non basta più. Mettila da parte, e iniziala di nuovo con quelli nuovi.',
     history:
-      'La storia del ramo di base è stata riscritta su GitHub da quando è iniziata. Il mio ramo riporterebbe quello che ne è stato tolto, quindi non è andato altro. Fermala, poi ricominciala da capo.',
+      'La storia del ramo di base è stata riscritta su GitHub da quando è iniziata. Il mio ramo riporterebbe quello che ne è stato tolto, quindi non è andato altro. Mettila da parte, poi ricominciala da capo.',
     'base gone':
-      'Su GitHub non trovo più il ramo di base, o il commit da cui è iniziata, quindi non è andato altro. Se il ramo adesso ha un altro nome, sceglilo nel profilo del repository. Poi ferma questa issue, e iniziala di nuovo.',
+      'Su GitHub non trovo più il ramo di base, o il commit da cui è iniziata, quindi non è andato altro. Se il ramo adesso ha un altro nome, sceglilo nel profilo del repository. Poi metti da parte questa issue, e iniziala di nuovo.',
   },
   failedTwice: {
     'nothing changed': 'Claude ha detto due volte di avere finito, e non aveva cambiato niente.',
@@ -320,7 +367,7 @@ export const runItalian: RunWords = {
     'test passes':
       'Due volte il test scritto da Claude era già verde senza la modifica, quindi non prova niente.',
     'checks red':
-      'Due volte, con la modifica, un controllo non era verde. Qui sotto vedi quale, e cosa ha stampato.',
+      'Claude ci ha provato due volte, e con la modifica non passano tutti i controlli. Qui sotto vedi il secondo tentativo.',
     'nothing given':
       'Claude ha detto due volte di avere finito, e non ha dato quello che gli avevo chiesto.',
     'still in conflict': "Due volte Claude ha lasciato una parte del conflitto com'era.",
@@ -330,6 +377,8 @@ export const runItalian: RunWords = {
       'Due volte Claude ha scritto un titolo che non segue la regola di questo repository.',
   },
   failedNext: 'Riprendi per altri due tentativi, oppure buttala.',
+  projectSafe:
+    'Il tuo progetto non è cambiato: il problema è solo nella copia su cui lavora Claude.',
   gaveUp: {
     'no test':
       'Claude dice che questa issue non può avere un test. Senza, non posso vedere che è fatta: buttala, e falla a mano.',

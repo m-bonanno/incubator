@@ -20,7 +20,7 @@ const ICONS: Readonly<Partial<Record<How, ReactNode>>> = {
 };
 
 /** Thin enough for the words on them: the 30 of each, or in the light theme yellow is like red. */
-const TINTS = {
+export const TINTS = {
   broken: 'color-mix(in oklab, var(--color-red-30) 16%, var(--base-1))',
   going: 'color-mix(in oklab, var(--color-yellow-30) 16%, var(--base-1))',
   well: 'color-mix(in oklab, var(--color-green-30) 14%, var(--base-1))',
