@@ -4,6 +4,7 @@ import { createNext } from '../next.ts';
 import { openNextFile } from '../next-file.ts';
 import { openRunFile } from '../run-file.ts';
 import { createRuns } from '../runs.ts';
+import { allWritten } from '../whole-file.ts';
 import { createWork } from '../work.ts';
 import { issueReply, repository, type MadeUpIssue } from './made-up-github.ts';
 import type { pretendBox, PretendRun } from './pretend-box.ts';
@@ -75,6 +76,8 @@ export async function openRuns(options: {
       sessions.stop();
       acts.stop();
       await journal.stop();
+      // The next one has the same files: a write that is still on its way would go over its own.
+      await allWritten();
     },
   };
 }
