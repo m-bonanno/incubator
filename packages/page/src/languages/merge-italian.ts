@@ -293,7 +293,7 @@ export const mergeItalian: MergeWords = {
     noNeedText:
       'Il rilascio lo fa GitHub, non questo computer: va avanti anche se chiudi Monster Oven. Quando è uscita, o se va male, lo leggi in cima alla prima pagina.',
     lastTook: (minutes) =>
-      `L'ultima volta ci ha messo ${minutes === 1 ? '1 minuto' : `${number(minutes)} minuti`}.`,
+      `L'ultima volta ci ha messo ${minutes === 0 ? 'meno di un minuto' : minutes === 1 ? 'circa un minuto' : `circa ${number(minutes)} minuti`}.`,
     updates: 'Questa pagina si aggiorna da sola.',
     youCan: 'Che cosa puoi fare',
     runAgain:

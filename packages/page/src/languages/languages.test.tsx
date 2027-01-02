@@ -108,6 +108,20 @@ describe('English', () => {
     expect(form.seeChecks(3)).toBe('See the 3 checks');
   });
 
+  it('says how long the last release took only about right', () => {
+    const took = ({ merge }: Words) => [0, 1, 4].map(merge.release.lastTook);
+    expect(took(italian)).toEqual([
+      "L'ultima volta ci ha messo meno di un minuto.",
+      "L'ultima volta ci ha messo circa un minuto.",
+      "L'ultima volta ci ha messo circa 4 minuti.",
+    ]);
+    expect(took(english)).toEqual([
+      'The last time it took less than a minute.',
+      'The last time it took about a minute.',
+      'The last time it took about 4 minutes.',
+    ]);
+  });
+
   it('writes the time in 24 hours, and the month in letters', () => {
     expect(page.readToday(AT)).toBe('Read at 14:32');
     expect(page.readOn(YESTERDAY)).toBe('Read on 30 Dec at 09:05');
