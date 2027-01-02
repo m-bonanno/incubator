@@ -28,6 +28,13 @@ export function partOf(answer: Answer): { readonly data: unknown; readonly whole
   return { data, whole: errors.length === 0 && !partial };
 }
 
+/** Without the errors on `field`: what GitHub did not give there is missing, and the rest holds. */
+export function withoutFaultsOn(field: string, answer: Answer): Answer {
+  const { errors = [], ...body } = (answer.body ?? {}) as { errors?: readonly Fault[] };
+  const others = errors.filter(({ path }) => !path?.includes(field));
+  return { ...answer, body: others.length === 0 ? body : { ...body, errors: others } };
+}
+
 /** The repository that was asked for by its `node_id`. */
 export function nodeOf(answer: Answer): object {
   const { data, errors } = (answer.body ?? {}) as {

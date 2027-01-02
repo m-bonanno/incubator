@@ -47,13 +47,15 @@ export interface StartPageProps {
   /** Whether it still waits: its text can have changed. */
   readonly isNext: boolean;
   readonly whyNot: WhyNotStart | undefined;
-  /** The open PRs that close it already. It can be started all the same. */
+  /** The open PRs that close it already. One that still waits is wanted all the same. */
   readonly closedBy: readonly number[];
   readonly environment: Closed;
   /** What was done for it before it was stopped. */
   readonly there: RunState | undefined;
   /** Undefined when it started. `from` only when there is work already. */
   readonly onBegin: (from?: StartFrom) => Promise<Problem | undefined>;
+  /** Where it can be put back. */
+  readonly onRead: () => void;
   readonly onChecks: () => void;
   readonly onProfile: () => void;
   readonly onEnvironment: (act: EnvironmentAct) => void;
@@ -84,6 +86,7 @@ export function StartPage(props: StartPageProps) {
     </Button>
   );
   const closed = closedByWords(words, props.closedBy);
+  const hasPull = problem?.kind === 'has pull' || closed !== undefined;
   const canBegin = isNext && whyNot === undefined && onGitHub !== 'asked';
   const happens = [...(checks.length > 0 ? [say.before(checks.join(', '))] : [])];
   happens.push(say.test, say.change, say.review, say.end);
@@ -133,6 +136,11 @@ export function StartPage(props: StartPageProps) {
           </Text>
         )}
         {!isNext && !problem && <Text render={<p role="status" />}>{say.gone}</Text>}
+        {!isNext && hasPull && (
+          <Stack hAlign="start">
+            <Button onClick={props.onRead}>{say.readAgain}</Button>
+          </Stack>
+        )}
         {isNext && whyNot === 'not ready' && (
           <Environment environment={environment} words={say.environment} onAct={onEnvironment} />
         )}

@@ -18,11 +18,16 @@ let replies: Replies;
 let gh: ReturnType<typeof pretendGh>;
 let journal: JournalState;
 let next: Next;
+/** Those that Claude is at work on. */
+let inWork: readonly number[];
 const path = () => join(folder, 'next.json');
 
 async function open(change: Partial<WholeFile<never>> = {}): Promise<Next> {
   const file = { ...(await openNextFile(folder)), ...change };
-  const opened = await createNext({ gh, file, journal: { state: () => journal } });
+  const opened = await createNext({
+    ...{ gh, file, journal: { state: () => journal } },
+    isInWork: ({ number }) => inWork.includes(number),
+  });
   await opened.only([7, 8]);
   return opened;
 }
@@ -57,6 +62,7 @@ beforeEach(async () => {
   replies = {};
   gh = pretendGh();
   journal = 'usable';
+  inWork = [];
   next = await open();
 });
 afterEach(async () => {
@@ -109,6 +115,83 @@ describe('an issue that is read', () => {
     });
     await expect(next.read(SHOP, 12)).rejects.toMatchObject({ kind: 'unexpected' });
     expect(order()).toEqual([12]);
+  });
+});
+
+describe('an issue that an open pull request closes', () => {
+  const withPulls = (number: number, ...closedBy: number[]): ToldIssue => ({
+    ...(as(number) as ToldIssue & { is: 'open' }),
+    closedBy,
+  });
+
+  it('leaves what comes next, and does not come back by itself when that one is closed', async () => {
+    await mark(1);
+    await mark(2);
+    await told(withPulls(1, 15), as(2));
+    expect([order(), changed()]).toEqual([[2], []]);
+    await told(as(1), as(2));
+    expect([order(), changed(), order(await open())]).toEqual([[2], [], [2]]);
+  });
+
+  it('is told with those that are open now, of its own repository', async () => {
+    const closedBy = [
+      { number: 15 },
+      { number: 14, state: 'MERGED' },
+      { number: 13, state: 'CLOSED' },
+      { number: 12, of: 8 },
+    ] as const;
+    onGitHub(1, { closedBy });
+    expect(await next.read(SHOP, 1)).toMatchObject({ closedBy: [15] });
+    onGitHub(1, { closedBy: closedBy.slice(1) });
+    expect(await next.read(SHOP, 1)).not.toHaveProperty('closedBy');
+  });
+
+  it('is told also when GitHub does not give one of them', async () => {
+    onGitHub(1, { closedBy: [{ number: 15 }] });
+    const [[name, { body }]] = Object.entries(replies) as [[string, { body: object }]];
+    const path = ['node', 'issue', 'closedByPullRequestsReferences', 'nodes', 1];
+    gh.says({ [name]: { body: { ...body, errors: [{ type: 'FORBIDDEN', path }] } } });
+    expect(await next.read(SHOP, 1)).toMatchObject({ number: 1, closedBy: [15] });
+  });
+
+  it('is put there only when the person says that they know of it', async () => {
+    onGitHub(1, { closedBy: [{ number: 15 }] });
+    const { seen } = await next.read(SHOP, 1);
+    const choice = { seen, size: 'short', after: null } as const;
+    await expect(next.mark(choice)).rejects.toMatchObject({ kind: 'has pull' });
+    expect(order()).toEqual([]);
+    await next.mark({ ...choice, allTheSame: true });
+    // From then on that one takes it away no more, and a place can be changed with no more asking.
+    await told(withPulls(1, 15));
+    await next.mark({ ...choice, seen: (await next.read(SHOP, 1)).seen });
+    expect([order(), order(await open())]).toEqual([[1], [1]]);
+    expect((await next.toStart(SHOP, 1)).number).toBe(1);
+    await told(withPulls(1, 15, 16));
+    expect(order()).toEqual([]);
+  });
+
+  it('does not start when it was opened since the last reading', async () => {
+    await mark(1);
+    onGitHub(1, { closedBy: [{ number: 15 }] });
+    await expect(next.toStart(SHOP, 1)).rejects.toMatchObject({ kind: 'has pull' });
+    expect(order()).toEqual([]);
+  });
+
+  it('stays while Claude is at work on it: its text has still to be followed', async () => {
+    await mark(1);
+    inWork = [1];
+    await told(withPulls(1, 15));
+    expect(order()).toEqual([1]);
+    await told({ ...withPulls(1, 15), body: 'Another text' } as ToldIssue);
+    expect([order(), changed()]).toEqual([[], [1]]);
+  });
+
+  it('keeps the mark of a text that changed', async () => {
+    await mark(1);
+    await told({ ...withPulls(1, 15), body: 'Another text' } as ToldIssue);
+    expect([order(), changed()]).toEqual([[], [1]]);
+    await told(withPulls(1, 15));
+    expect(changed()).toEqual([1]);
   });
 });
 

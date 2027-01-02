@@ -110,7 +110,7 @@ describe('before an issue starts', () => {
         {...{ name: 'shop', checks: ['lint', 'test'], isNext: true, whyNot: undefined }}
         {...{ there: undefined, closedBy: [] }}
         {...{ environment: 'ready', onBegin: vi.fn(), onChecks: vi.fn(), onProfile: vi.fn() }}
-        {...{ onEnvironment: vi.fn(), onBack: vi.fn() }}
+        {...{ onEnvironment: vi.fn(), onRead: vi.fn(), onBack: vi.fn() }}
         {...change}
       />,
     );
@@ -192,7 +192,15 @@ describe('before an issue starts', () => {
     expect(text).not.toMatch(/Riprendi|Ricomincia/);
   });
 
-  it('tells of a PR that closes it already, and can start all the same', () => {
+  it('leads to where it is asked, when a PR has taken it out of what comes next', () => {
+    const { html, text } = page({ isNext: false, closedBy: [62] });
+    expect(text).toContain("C'è già una PR aperta che la chiude: PR 62.");
+    expect(text).toMatch(/non è più in «Prossime»\. Rileggila /);
+    expect(canBegin(html)).toBe(false);
+    expect(page({ isNext: false }).text).not.toContain('Rileggila');
+  });
+
+  it('tells of a PR that closes it already, which the person knew of, and can start', () => {
     const { html, text } = page({ closedBy: [62, 61] });
     expect(text).toContain('Ci sono già delle PR aperte che la chiudono: PR 62, PR 61.');
     expect(canBegin(html)).toBe(true);

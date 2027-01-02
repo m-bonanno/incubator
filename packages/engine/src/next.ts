@@ -20,7 +20,14 @@ import type { WholeFile } from './whole-file.ts';
 /** How an issue is on GitHub now. `gone`: closed, deleted or moved to another repository. */
 export type ToldIssue =
   | { readonly nodeId: string; readonly is: 'gone' }
-  | { readonly nodeId: string; readonly is: 'open'; readonly title: string; readonly body: string };
+  | {
+      readonly nodeId: string;
+      readonly is: 'open';
+      readonly title: string;
+      readonly body: string;
+      /** The open pull requests that close it. */
+      readonly closedBy?: readonly number[];
+    };
 
 /** What the reads of GitHub do for the issues that wait. */
 export interface Watch {
@@ -41,6 +48,8 @@ export interface Next extends Watch {
     readonly seen: string;
     readonly size: Size;
     readonly after: IssueRef | null;
+    /** They know that an open pull request closes it. */
+    readonly allTheSame?: boolean;
   }) => Promise<void>;
   readonly move: (what: IssueRef & { readonly after: IssueRef | null }) => Promise<void>;
   readonly toTriage: (what: IssueRef) => Promise<void>;
@@ -59,6 +68,10 @@ interface Seen {
   readonly turn: number;
 }
 
+/** Those that the person did not know of when they chose it. */
+const othersThan = ({ despite = [] }: Pick<KeptNext, 'despite'>, pulls: readonly number[] = []) =>
+  pulls.filter((one) => !despite.includes(one));
+
 /** More than a person can have open. */
 const MOST_SEEN = 50;
 
@@ -66,8 +79,10 @@ export async function createNext(options: {
   readonly gh: Gh;
   readonly file: WholeFile<KeptOrder>;
   readonly journal: Pick<Journal, 'state'>;
+  /** Claude is at work on it: its text is followed here, also when it has a pull request. */
+  readonly isInWork: (issue: IssueRef) => boolean;
 }): Promise<Next> {
-  const { gh, file, journal } = options;
+  const { gh, file, journal, isInWork } = options;
   const first = await file.read();
   const unreadable = first.readable ? undefined : first.path;
   let kept = first.readable ? first.content : NO_ORDER;
@@ -125,6 +140,10 @@ export async function createNext(options: {
         const isSame = told?.is !== 'open' || (told.title === one.title && told.body === one.body);
         return isSame ? undefined : told;
       };
+      const hasPull = (one: KeptNext) => {
+        const told = of(one.nodeId);
+        return told?.is === 'open' && !isInWork(one) && othersThan(one, told.closedBy).length > 0;
+      };
       const titled = (one: KeptOrder['changed'][number]) => {
         const told = of(one.nodeId);
         return told?.is === 'open' ? { ...one, title: told.title } : one;
@@ -137,7 +156,7 @@ export async function createNext(options: {
       });
       return {
         ...rest,
-        next: open.filter((one) => !otherOf(one)),
+        next: open.filter((one) => !otherOf(one) && !hasPull(one)),
         changed: [...changed.filter(isThere).map(titled), ...others],
       };
     });
@@ -159,10 +178,11 @@ export async function createNext(options: {
     seen.set(key, { repository: ids.id, issue, turn });
     const [oldest] = seen.keys();
     if (seen.size > MOST_SEEN && oldest !== undefined) seen.delete(oldest);
-    const { title, body, url, mine, author } = issue;
+    const { title, body, url, mine, author, closedBy } = issue;
     return {
       ...{ repository: ids.id, number, title, body, url, mine, seen: key },
       ...(author === undefined ? {} : { author }),
+      ...(closedBy && { closedBy }),
     };
   }
 
@@ -202,16 +222,21 @@ export async function createNext(options: {
 
     read,
 
-    mark: ({ seen: key, size, after }) =>
+    mark: ({ seen: key, size, after, allTheSame = false }) =>
       choose(({ next, changed, ...rest }) => {
         const told = seen.get(key);
         if (!told) throw new Refusal('read again');
         const { repository, issue, turn } = told;
         if (!listed.has(repository)) throw new Refusal('not listed');
-        const { nodeId, number, title, url, body, mine } = issue;
+        const { nodeId, number, title, url, body, mine, closedBy } = issue;
+        const before = next.find((other) => isSameIssue(other, { repository, number }));
+        if (!allTheSame && othersThan(before ?? {}, closedBy).length > 0) {
+          throw new Refusal('has pull');
+        }
         const one = {
           ...{ repository, number, nodeId, title, url, body, mine },
           size: sizeOf(size, mine),
+          ...(closedBy && { despite: closedBy }),
         };
         const others = [...next, ...changed].filter(
           (other) => other.repository === repository && !isSameIssue(other, one),
@@ -232,9 +257,9 @@ export async function createNext(options: {
       }),
 
     async toStart(ids, number) {
-      await read(ids, number);
+      const { closedBy } = await read(ids, number);
       const one = marked({ repository: ids.id, number });
-      if (!one) throw new Refusal('text changed');
+      if (!one) throw new Refusal(closedBy ? 'has pull' : 'text changed');
       return one;
     },
 

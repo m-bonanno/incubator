@@ -36,7 +36,12 @@ export async function openRuns(options: {
   };
   const work = createWork({ dataDir, gh, box: made.box, quietMs: 30, log: () => undefined });
   const { journal, acts, sessions } = work;
-  const next = await createNext({ gh, file: await openNextFile(dataDir), journal });
+  const next = await createNext({
+    gh,
+    file: await openNextFile(dataDir),
+    journal,
+    isInWork: () => false,
+  });
   await next.only([7]);
   const file = await openRunFile(dataDir);
   /** The disk takes nothing more while it is true. */

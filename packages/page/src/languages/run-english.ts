@@ -52,6 +52,7 @@ export const runEnglish = {
   toChecks: 'See its checks',
   toProfile: 'Open its profile',
   gone: 'This issue is no longer in “Next”.',
+  readAgain: 'Read it again',
 
   /** For one that was stopped, and is in “Next” again. */
   there: 'There is work already',

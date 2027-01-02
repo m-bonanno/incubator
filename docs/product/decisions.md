@@ -328,7 +328,7 @@ Recommended too, with [issue 72](https://github.com/m-bonanno/monster-oven/issue
 191. **The test that was seen to fail is put back as it was, if the change touches it.**
 192. **After a pause, a limit or a kill nothing goes on by itself.** The card stays in Work with "Resume". One that is resumed, or answered, while another is at work waits for its turn, in the order of the presses.
 193. **What only waits for the owner holds no place**: a work that is paused, that asks, that could not go on, or that is ready. So another issue can start. It is decision 49 for a pause, and the flow already says it of a question. One is at work at a time.
-194. **No issue starts while the checks of a repository are being tried**, nor the other way round: the computer has other work to do. An issue that an open PR closes already can start, and the page names that PR first: whether it is still to do is for the person to say.
+194. **No issue starts while the checks of a repository are being tried**, nor the other way round: the computer has other work to do. An issue that an open PR closes already can start, and the page names that PR first: whether it is still to do is for the person to say. Since decision 300 that is asked before, when the issue is put in "next".
 195. **A turn of Claude on an issue has 30 minutes.** An interview has 15.
 196. **The lines that changed are kept on this computer with the work, and deleted with it.** What a check printed is never written on the disk.
 197. **Decision 50 is kept to the letter: "Stop" sends the issue back to "to triage", and deletes nothing.** So it asks nothing before. The works that were stopped are listed under the cards of Work, where each can be read and thrown away, also when its issue is closed on GitHub: none is left where nobody can reach it.
@@ -441,3 +441,12 @@ Recommended answers of [issue 88](https://github.com/m-bonanno/monster-oven/issu
 Recommended answers for [issue 107](https://github.com/m-bonanno/monster-oven/issues/107), which the owner has still to see.
 
 290. **"Short" is chosen already, until Preparation is there ([issue 15](https://github.com/m-bonanno/monster-oven/issues/15)).** It changes decision 157 only until then. Recommended, since a full one cannot start today: a new person had an issue in "Next" with no button to begin it. "Full" says beside itself that it waits. One that the person chose full stays full, also when its text changes on GitHub and it is read again, and one by somebody else is always full.
+
+## An issue that has its pull request, 2 January 2027
+
+Recommended answers for [issue 130](https://github.com/m-bonanno/monster-oven/issues/130), which the owner has still to see.
+
+300. **While an open pull request closes an issue, the issue is neither in "to triage" nor in "next".** Its card is the one of the pull request, which says which issues it closes. Recommended: in both places the same work could be done twice. The number of open issues at the top stays the one that GitHub counts.
+301. **When that pull request is closed without a merge, the issue is to triage again**, also if it was in "next": it does not go back there by itself.
+302. **Who wants it all the same says so once, when they put it in "next"**: the page names what is open, and the button says "all the same". Another pull request, opened after, takes it out again.
+303. **An issue that Claude is at work on stays where it is** when somebody else opens a pull request for it. Recommended over stopping it: the person decides.

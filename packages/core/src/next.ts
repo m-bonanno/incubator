@@ -27,6 +27,8 @@ export interface IssueToRead extends OpenIssue, IssueRef {
   readonly mine: boolean;
   /** Not there when the account was deleted. */
   readonly author?: string;
+  /** The open pull requests that close it already. Not there when none does. */
+  readonly closedBy?: readonly number[];
 }
 
 export const isSameIssue = (one: IssueRef, other: IssueRef): boolean =>

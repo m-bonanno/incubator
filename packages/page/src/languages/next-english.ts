@@ -61,6 +61,9 @@ export const nextEnglish = {
   keeps:
     'The text you read here is kept on this computer. If it changes on GitHub, the issue goes back to “To triage”.',
   put: 'Put in “Next”',
+  /** After the open PRs that close it. */
+  twice: 'If you put it in “Next”, it can be done a second time.',
+  putAllTheSame: 'Put in “Next” all the same',
   save: 'Save',
 };
 

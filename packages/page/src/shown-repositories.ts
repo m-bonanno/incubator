@@ -44,6 +44,20 @@ export function inTurn<T>(lists: readonly (readonly T[])[]): readonly T[] {
 export const pullsOf = ({ open, merged = [] }: RepositoryState): readonly OpenPull[] =>
   (open?.pulls.list ?? []).filter(({ number }) => !merged.some((one) => one.number === number));
 
+/** GitHub closes an issue about a second after the merge: a read can come between the two. */
+const JUST_MERGED_MS = 120_000;
+
+/** The issues whose card is that of their pull request: one that is open, or was just merged. */
+export function withPull({ open, merged = [] }: RepositoryState): ReadonlySet<number> {
+  if (!open) return new Set();
+  const { issues, pulls, readAt } = open;
+  const just = merged
+    .filter(({ at }) => Math.abs(readAt - at) < JUST_MERGED_MS)
+    .flatMap(({ closes = [] }) => closes)
+    .filter((closed) => issues.list.some(({ number }) => number === closed));
+  return new Set([...pulls.list.flatMap(({ closes = [] }) => closes), ...just]);
+}
+
 export interface Counts {
   /** Not there when nothing was read. */
   readonly issues?: number;

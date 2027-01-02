@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { added, AT, issue, open, pull } from './fixtures/open.ts';
+import { added, AT, issue, merged, open, pull } from './fixtures/open.ts';
 import {
   byAttention,
   countsOf,
@@ -7,6 +7,7 @@ import {
   namesOf,
   needsLook,
   shownOf,
+  withPull,
 } from './shown-repositories.ts';
 
 const shop = added(1, 'acme/shop');
@@ -32,6 +33,34 @@ describe('the name of a repository', () => {
       [2, 'acme/site'],
       [3, 'other/site'],
     ]);
+  });
+});
+
+describe('the issues that have a pull request already', () => {
+  const MINUTE = 60_000;
+  const closes = (number: number, ...issues: number[]) =>
+    pull(number, { closes: issues, waits: 'its state' });
+  const of = (change: Parameters<typeof added>[2]) => [...withPull(added(1, 'acme/shop', change))];
+
+  it('are those that an open one closes, each once', () => {
+    expect(of({})).toEqual([]);
+    expect(of({ open: open([], [pull(60)]) })).toEqual([]);
+    expect(of({ open: open([issue(25, 'a')], [closes(62, 24, 25), closes(61, 24)]) })).toEqual([
+      24, 25,
+    ]);
+  });
+
+  it('are also those of one just merged: GitHub closes them a moment after', () => {
+    const just = (ago: number) =>
+      of({
+        open: open([issue(24, 'a')]),
+        merged: [merged(62, { is: 'never' }, { at: AT - ago, closes: [24, 23] })],
+      });
+    expect(just(1_000)).toEqual([24]);
+    // The clock of the computer can be behind.
+    expect(just(-1_000)).toEqual([24]);
+    // Still open after that, it was opened again.
+    expect(just(3 * MINUTE)).toEqual([]);
   });
 });
 

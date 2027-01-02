@@ -101,6 +101,7 @@ export const italian: Words = {
     draft: 'Bozza',
     by: (author) => `di ${author}`,
     noAuthor: 'account cancellato',
+    closes: (issues) => `chiude ${issues}`,
     rules:
       'Secondo le regole che hai confermato e quelle che GitHub ha adesso, rilette circa ogni cinque minuti.',
     onGitHub: 'Apri su GitHub',
@@ -209,6 +210,8 @@ export const italian: Words = {
     private: "C'è un dato privato: prima decidi cosa farne.",
     'not saved': 'Non si è potuto scrivere sul disco, e niente è cambiato. Riprova.',
     'not open': 'Su GitHub questa issue non è più aperta: è stata chiusa, cancellata o spostata.',
+    'has pull':
+      'Intanto è stata aperta una PR che la chiude, quindi non ho fatto niente. Rileggila: lì vedi quale, e puoi metterla lo stesso in «Prossime».',
     'read again': "Questo testo va riletto prima di scegliere. Torna indietro e riapri l'issue.",
     'other order': "L'ordine intanto è cambiato: guarda com'è adesso, poi riprova.",
     'too many': 'Di questo repository ce ne sono già cento: prima togline qualcuna.',
