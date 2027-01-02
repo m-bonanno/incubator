@@ -296,6 +296,67 @@ describe.concurrent.each([
   );
 });
 
+describe.concurrent('a hint after two tries that were not good', () => {
+  const TWICE = ['1'.repeat(40), '2'.repeat(40), FIXED_TESTS];
+  const RED = { red: Object.fromEntries(TWICE.map((tree) => [tree, ['test']])) };
+  const WITH_IT = 36;
+  const hints = (one: ReturnType<typeof world>) =>
+    one.heard().filter(({ text }) => text.includes('> Made-up hint'));
+
+  it('has as many steps as are killed here', async () => {
+    const one = world(RED);
+    const engine = one.start('', 'hint');
+    await engine.said((line) => line === 'words: Made up: it is red');
+    expect(await engine.said((line) => line.startsWith('steps: '))).toBe(
+      `steps: ${String(WITH_IT)}`,
+    );
+    expect(engine.lines.some(isReady)).toBe(true);
+    expect(hints(one)).toHaveLength(1);
+    await engine.kill();
+  });
+
+  it('is asked for all the same when it is killed while Claude says what does not go', async () => {
+    const one = world({ ...RED, stays: 'why' });
+    const engine = one.start('', 'hint');
+    await waitFor(() => {
+      expect(one.heard().at(-1)?.text).toContain('give_reason');
+    });
+    await engine.kill();
+    const next = one.start('', 'hint');
+    await next.said((line) => line === 'words: none');
+    await next.said(isReady);
+    expect(hints(one)).toHaveLength(1);
+    await waitFor(() => {
+      expect(one.there('containers')).toEqual([]);
+    });
+    await next.kill();
+  });
+
+  it.each(Array.from({ length: 6 }, (_, at) => at + 1))(
+    'is killed at step %i, and Claude is given it, a second time only as what it was told last',
+    async (step) => {
+      const one = world(RED);
+      const engine = one.start(String(step), 'hint');
+      const where = await engine.said((line) => line.startsWith('stopped '));
+      await engine.kill();
+      // Written or given: from the second step on it is there.
+      const { hint, owed = '' } = one.run() ?? {};
+      if (step > 1) expect(hint ?? owed, where).toContain('Made-up hint');
+      const next = one.start('', 'hint');
+      await next.said(isReady);
+      const all = hints(one);
+      const again = all.filter(({ text }) => text.startsWith('You were interrupted'));
+      expect(all.length, where).toBeGreaterThan(0);
+      expect(all.length - again.length, where).toBeLessThanOrEqual(1);
+      await waitFor(() => {
+        expect(one.there('containers'), where).toEqual([]);
+        expect(one.there('volumes'), where).toHaveLength(2);
+      });
+      await next.kill();
+    },
+  );
+});
+
 const TO_UPDATE = 43;
 /** Git's name for no files at all: those of the branch are the same as GitHub says, none. */
 const NOTHING = { outgoing: { base: '4b825dc642cb6eb9a060e54bf8d69288fbee4904', objects: {} } };

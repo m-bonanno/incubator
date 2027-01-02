@@ -439,6 +439,9 @@ describe('the page of the issue that Claude does', () => {
     const solved = 'Claude ha messo insieme le due cose';
     const steps = [{ what: 'solve', is: 'green' }] as const;
     expect(page(runIn({ is: 'ready' }, { steps })).text).toContain(solved);
+    const read = 'Quindi la modifica può non essere più quella che avevi letto.';
+    expect(page(runIn({ is: 'ready' }, { steps })).text).not.toContain('avevi letto');
+    expect(page(runIn({ is: 'ready' }, { steps, wasRead: true })).text).toContain(read);
     const none = [{ what: 'solve', is: 'not run' }] as const;
     expect(page(runIn({ is: 'ready' }, { steps: none })).text).not.toContain(solved);
   });

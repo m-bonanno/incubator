@@ -37,6 +37,17 @@ export const Said = ({ children }: { readonly children: string }) => (
   </Text>
 );
 
+/** Several things of Claude's, each told from the next. */
+export const SaidList = ({ list }: { readonly list: readonly string[] }) => (
+  <Stack rowGap="s" render={<ul />}>
+    {list.map((one, at) => (
+      <Text key={String(at)} whiteSpace="pre-wrap" maxWidth="72ch" render={<li />}>
+        {visible(one)}
+      </Text>
+    ))}
+  </Stack>
+);
+
 function Findings({ findings }: { readonly findings: readonly Finding[] }) {
   const { run: say } = useWords();
   return (
@@ -129,9 +140,7 @@ export function SolvedWords({ solved }: { readonly solved: readonly Solved[] }) 
               <Text size="s" maxWidth="72ch" render={<p />}>
                 {say.solvedBefore}
               </Text>
-              {fixed.map((one, at) => (
-                <Said key={String(at)}>{one}</Said>
-              ))}
+              <SaidList list={fixed} />
             </>
           )}
         </Stack>

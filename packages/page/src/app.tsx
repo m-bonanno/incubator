@@ -1,5 +1,6 @@
 import {
   hasPlace,
+  type ChangedFile,
   isSameIssue,
   isToConfirm,
   whyNotStart,
@@ -7,6 +8,7 @@ import {
   type NextIssue,
   type NewIdea as IdeaDraft,
   type RepositoryState,
+  type RunState,
   type State,
 } from '@monster-oven/core';
 import { useBreakpoints } from '@viraui/react';
@@ -52,6 +54,7 @@ import { waitingIn } from './next-order.ts';
 import { newsKey } from './releases.ts';
 import { pullsThatClose } from './open-words.ts';
 import { RunReader } from './run-page.tsx';
+import { sentOf } from './sent-run.ts';
 import { namesOf } from './shown-repositories.ts';
 import { StartPage } from './start-page.tsx';
 import { solvingOf } from './stop-words.ts';
@@ -100,6 +103,26 @@ export function App({ first }: { readonly first: State | undefined }) {
   const wide = useBreakpoints('wide');
   const asked = useRef(0);
   const taken = useRef(0);
+  const ofIssue = shown.page === 'run' || shown.page === 'start' ? shown.issue : undefined;
+  const ofState = ofIssue && state?.runs.find((one) => isSameIssue(one, ofIssue));
+  // As its page showed it last: what went out leaves the state while the person reads that.
+  const [last, setLast] = useState<RunState>();
+  if (ofState && ofState !== last) setLast(ofState);
+  const before = last && ofIssue && isSameIssue(last, ofIssue) ? last : undefined;
+  const isLeft = shown.page === 'run' && !ofState;
+  const sent = isLeft && before && state ? sentOf(before, state.repositories) : undefined;
+  const run = ofState ?? sent;
+  // Its lines go away with it: they are read while they are still there.
+  const lines = useRef<{ readonly id: string; readonly answer: Answer<readonly ChangedFile[]> }>(
+    undefined,
+  );
+  const goingOut = run && ['sending', 'opened'].includes(run.now.is) ? run.id : undefined;
+  useEffect(() => {
+    if (goingOut === undefined) return;
+    void changesOf(goingOut).then((answer) => {
+      if (!('problem' in answer)) lines.current = { id: goingOut, answer };
+    });
+  }, [goingOut]);
 
   const refresh = useCallback(async () => {
     asked.current += 1;
@@ -284,8 +307,6 @@ export function App({ first }: { readonly first: State | undefined }) {
     );
   }
 
-  const ofIssue = shown.page === 'run' || shown.page === 'start' ? shown.issue : undefined;
-  const run = ofIssue && state?.runs.find((one) => isSameIssue(one, ofIssue));
   // The one that was just started too, whatever the page learns first.
   if (state && run && (shown.page === 'run' || run.now.is !== 'stopped')) {
     return (
@@ -295,7 +316,11 @@ export function App({ first }: { readonly first: State | undefined }) {
         name={namesOf(state.repositories).get(run.repository) ?? run.name}
         environment={state.environment}
         onEnvironment={onEnvironment}
-        onChanges={() => changesOf(run.id)}
+        onChanges={async () => {
+          const answer = await changesOf(run.id);
+          const kept = lines.current;
+          return 'problem' in answer && kept?.id === run.id ? kept.answer : answer;
+        }}
         onSince={() => changesOf(run.id, true)}
         written={keeper.writtenOf(run)}
         onWritten={(text) => {
@@ -324,7 +349,9 @@ export function App({ first }: { readonly first: State | undefined }) {
           return done(isHeard);
         }}
         onBack={() => {
-          toStations({ run });
+          const { now, repository } = run;
+          const isListed = now.is === 'opened' && sent !== undefined;
+          toStations(isListed ? { pull: { repository, number: now.number } } : { run });
         }}
       />
     );
@@ -434,6 +461,9 @@ export function App({ first }: { readonly first: State | undefined }) {
       />
     );
   }
+  // Where the page of a work or of an idea goes when it is not there any more.
+  const ofGone =
+    shown.page === 'run' ? (before?.ofPull ? { pull: shown.issue } : shown.issue) : 'idea';
   return (
     <Factory
       state={state}
@@ -444,8 +474,7 @@ export function App({ first }: { readonly first: State | undefined }) {
         // Or the focus would go back to its menu each time it is chosen.
         setShown({ page: 'stations' });
       }}
-      // Also where the page of an idea goes when the idea is not there any more.
-      back={shown.page === 'stations' ? shown.back : 'idea'}
+      back={shown.page === 'stations' ? shown.back : ofGone}
       put={shown.page === 'stations' ? shown.put : undefined}
       onNewIdea={() => {
         toNewIdea();

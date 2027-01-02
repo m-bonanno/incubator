@@ -15,6 +15,7 @@ import { added, AT, NOTHING, open, pull } from './fixtures/open.ts';
 import { NOT_ASKED, runIn } from './fixtures/run.ts';
 import { shown, turnsOf } from './fixtures/shown.tsx';
 import { PullPage } from './pull-page.tsx';
+import { SolvedWords } from './review-found.tsx';
 import { RunPage } from './run-page.tsx';
 import { solvingOf, type Solving } from './stop-words.ts';
 
@@ -153,6 +154,8 @@ describe('its page', () => {
     expect(page('cannot', { updated: { at: AT, solved, left: [] } }, {})).toContain(
       `KEPT ${SINCE} FIRST FAULT SECOND <b>FAULT</b>`,
     );
+    const { html } = shown(<SolvedWords solved={solved} />);
+    expect(html.match(/<li/g)).toHaveLength(2);
     // With nothing put right there is nothing to add.
     const plain = { at: AT, solved: [{ files: ['a.ts'], words: 'KEPT' }], left: [] };
     expect(page('cannot', { updated: plain }, {})).not.toContain(SINCE);

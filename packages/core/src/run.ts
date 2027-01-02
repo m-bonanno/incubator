@@ -228,6 +228,8 @@ export interface RunState extends OpenIssue, IssueRef {
   readonly unsent?: string;
   /** The same of a hint for Claude, which has stopped. */
   readonly hint?: string;
+  /** It was ready before, and the person had sent it: now it can be another. */
+  readonly wasRead?: true;
   /** Claude was at work after that look: what it changed since is not known. */
   readonly isOld?: true;
   /**

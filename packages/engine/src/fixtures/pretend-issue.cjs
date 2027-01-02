@@ -10,6 +10,8 @@ const files = [file('src/seed.test.ts'), file('src/seed.ts')];
 const TEST = { tree: '1'.repeat(40), files: files.slice(0, 1) };
 const FIXED = { tree: '3'.repeat(40), files };
 const WHOLE = { tree: '2'.repeat(40), files };
+/** What it does with a hint of the person, where the change was red before. */
+const HINTED = { tree: '7'.repeat(40), files };
 /** With what the person has asked for, which who reads it again leaves as it is. */
 const ASKED = { tree: '6'.repeat(40), files: [...files, file('src/asked.ts')] };
 
@@ -37,13 +39,20 @@ module.exports = ({ folder, args }) => {
       tell({ is: 'ended', how: 'no session' });
       return;
     }
+    if (does === 'why') {
+      if (says.stays === does) return;
+      tell({ is: 'told why', words: 'Made up: it is red' });
+      tell({ is: 'ended', how: 'done' });
+      return;
+    }
     const given = kept().change;
     const isAsked = text.includes(' 1.4');
     const ofAsked = isAsked && !says.no ? ASKED : given;
     const isItsOwn = isAsked || given?.tree === ASKED.tree;
+    const ofHint = text.includes('this hint') && HINTED;
     const change = isItsOwn
       ? ofAsked
-      : { issue: text.includes(' 1.1') ? TEST : WHOLE, review: FIXED, text: FIXED }[does];
+      : ofHint || { issue: text.includes(' 1.1') ? TEST : WHOLE, review: FIXED, text: FIXED }[does];
     writeFileSync(volume, JSON.stringify({ said: true, change }));
     if (says.stays === does && !/ 1\.1$/.test(text) && text.startsWith('/')) return;
     if (isAsked) {
@@ -61,4 +70,9 @@ module.exports = ({ folder, args }) => {
     tell({ is: 'ended', how: 'done' });
   });
 };
-module.exports.trees = { [WHOLE.tree]: WHOLE, [FIXED.tree]: FIXED, [ASKED.tree]: ASKED };
+module.exports.trees = {
+  [WHOLE.tree]: WHOLE,
+  [FIXED.tree]: FIXED,
+  [ASKED.tree]: ASKED,
+  [HINTED.tree]: HINTED,
+};

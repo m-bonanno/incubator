@@ -195,7 +195,7 @@ export function IsOpened({
   return (
     <>
       <Text maxWidth="72ch" render={<p role="status" />}>
-        {say.openedText}
+        {say.openedText(now.number)}
       </Text>
       <Link now={now} />
     </>

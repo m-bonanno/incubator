@@ -18,6 +18,7 @@ import { pretendAsk } from './pretend-ask.ts';
 // With `solve` it is a pull request in conflict, from the press of the person, each time that it starts.
 // With `asks` the person wants something of it changed, and with `back` they want that away again:
 // with `back-moved` once the base has moved, and the change is on the new one.
+// With `hint` the change is red twice, and the person gives Claude a hint.
 // With `moves` they begin when the base is seen to have moved, and with `press` the person sends it.
 const [dataDir = '', step = '', then = '', heard = ''] = process.argv.slice(2);
 
@@ -199,6 +200,20 @@ if (then.startsWith('/')) {
     }
     counts = true;
     await runs.back({ run });
+  }
+} else if (then === 'hint') {
+  if (!only()) {
+    await mark();
+    await runs.begin(ISSUE);
+  }
+  while (!['held', 'ready'].includes(only()?.now.is ?? '')) await pause();
+  await untilClean();
+  counts = true;
+  const { id = '', now, hint } = only() ?? {};
+  if (now?.is === 'held' && now.trouble.why === 'failed twice') {
+    say(`words: ${now.trouble.words ?? 'none'}`);
+    if (hint === undefined) await runs.hint({ run: id, text: 'Made-up hint' });
+    await runs.again({ run: id, hint: 'Made-up hint' });
   }
 } else if (then === 'solve') {
   const isNew = journal.memory().decisions().length === 0;

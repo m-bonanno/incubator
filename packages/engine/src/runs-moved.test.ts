@@ -176,6 +176,8 @@ describe('a base that moved while Claude was at work', () => {
       ...['green', 'green', 'green'],
     ]);
     expect(run()?.files.map(({ path }) => path)).toEqual(['src/seed.test.ts', 'src/seed.ts']);
+    // It was never ready before.
+    expect(run()?.wasRead).toBeUndefined();
     expect(made.box.issues.only.mock.calls[0]?.[1]).toBe(SOLVED.tree);
   });
 });
@@ -370,6 +372,11 @@ describe('the press that sends', () => {
     expect(claude.others.text.heard).toHaveLength(2);
     expect(made.box.issues.outgoing).not.toHaveBeenCalled();
     expect(run()?.out?.branch).toBeTruthy();
+    // And again after the program was closed.
+    expect(run()?.wasRead).toBe(true);
+    await opened.close();
+    opened = await openRuns({ dataDir, made, gh, has: { open: READ } });
+    expect(run()?.wasRead).toBe(true);
   });
 
   it('keeps with each conflict what the review after it put right', async () => {

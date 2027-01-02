@@ -398,6 +398,9 @@ describe('the way back to how it was', () => {
 
   it('puts the work on the repository as it is now, when that has changed meanwhile', async () => {
     await asks();
+    // Its base stays the same until the next press.
+    expect(run()?.wasRead).toBeUndefined();
+    expect([step('base'), step('solve')]).toEqual(['not run', 'not run']);
     gh.says({
       ...{ ...onGitHub(), ...baseReplies(7, 'main', FIRST, SECOND) },
       'repositories/7/branches/main': { body: { commit: { sha: SECOND } } },
@@ -409,6 +412,7 @@ describe('the way back to how it was', () => {
     await send();
     await until('ready');
     expect(run()?.back).toBe('on the new base');
+    expect(run()?.wasRead).toBe(true);
 
     made.box.issues.bring.mockResolvedValueOnce({ ...change(9, ...WHOLE.files), conflicts: [] });
     await back();
