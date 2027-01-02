@@ -230,7 +230,15 @@ export function OneStep({
   const { trial: say } = words;
   const isBad = is === 'red' || is === 'too long' || is === 'unclear';
   return (
-    <Surface border="all" color={2} radius="m" hPadding="m" vPadding="m" render={<li />}>
+    <Surface
+      border="all"
+      color={2}
+      radius="m"
+      hPadding="m"
+      vPadding="m"
+      // The number of its place would be outside the box, and the order is seen.
+      render={<Stack render={<li />} />}
+    >
       <Stack rowGap="m">
         <Stack
           direction="row"
@@ -307,7 +315,7 @@ function Run({
           {where}
         </Text>
       )}
-      <Stack rowGap="s" render={<ol />}>
+      <Stack rowGap="s" hPadding={[0, 0]} render={<ol />}>
         {steps.map((step) => (
           <OneStep
             key={`${step.what} ${step.name ?? ''}`}

@@ -36,7 +36,9 @@ function shopWith(issues: Issues, pull?: MadeUpPull & { readonly number: number 
     name: 'acme/made-up-shop',
     ways: ['squash'],
     open: {
-      issues: issues.filter((one) => one.open ?? true).map(({ title }) => title),
+      issues: issues
+        .filter((one) => one.open ?? true)
+        .map(({ title, mine = true }) => ({ title, mine })),
       pulls: pull ? [pull] : [],
     },
   };
@@ -110,11 +112,13 @@ async function openMenu(page: Page, its: 'menuitem' | 'option' = 'menuitem'): Pr
   await expect.poll(() => page.evaluate(() => document.activeElement?.role)).toBe(its);
 }
 
+const toRead = (title: string) =>
+  `Leggi, poi ${title === ASKED.title ? 'scegli' : 'inizia'}: ${title}`;
+
 /** With the mouse: the first test is the one that proves the keyboard. */
-async function put(page: Page, title: string, size?: 'Breve' | 'Completa'): Promise<void> {
-  await pressWhereDrawn(page, 'button', `Cosa fare di «${title}»`);
-  await pressWhereDrawn(page, 'menuitem', 'Leggi e metti in «Prossime»…');
-  await page.getByRole('heading', { name: 'La tua scelta' }).waitFor();
+async function put(page: Page, title: string, size?: 'Breve' | 'Con un piano'): Promise<void> {
+  await pressWhereDrawn(page, 'button', toRead(title));
+  await page.getByRole('heading', { name: 'Che cosa ne fai?' }).waitFor();
   if (size) await page.getByRole('radio', { name: size }).click();
   await button(page, 'Metti in «Prossime»').click();
   await button(page, 'Indietro').waitFor({ state: 'detached' });
@@ -127,12 +131,11 @@ it('chooses what comes next, its size and its order, by keyboard alone', async (
     triage: ['Fix the door', 'Paint the wall', 'Add a window'],
   });
 
-  await tabTo(page, 'Cosa fare di «Fix the door»');
-  await openMenu(page);
+  await tabTo(page, 'Leggi, poi inizia: Fix the door');
   await press(page, 'Enter');
   await page.getByRole('heading', { level: 1, name: 'Fix the door' }).waitFor();
   await page.getByText('Made-up words of the door.').waitFor();
-  const size = page.getByRole('radiogroup', { name: 'Misura' });
+  const size = page.getByRole('radiogroup', { name: 'Come la fa Claude' });
   const isChosen = (name: string) => size.getByRole('radio', { name }).isChecked();
   expect(await isChosen('Breve')).toBe(true);
   for (let presses = 0; presses < 10; presses += 1) {
@@ -140,30 +143,30 @@ it('chooses what comes next, its size and its order, by keyboard alone', async (
     await press(page, 'Tab');
   }
   await press(page, 'ArrowUp');
-  await expect.poll(() => isChosen('Completa')).toBe(true);
+  await expect.poll(() => isChosen('Con un piano')).toBe(true);
   await press(page, 'ArrowDown');
   await expect.poll(() => isChosen('Breve')).toBe(true);
   await tabTo(page, 'Metti in «Prossime»');
   await press(page, 'Enter');
-  await expect.poll(() => focused(page)).toBe('Cosa fare di «Fix the door», posto 1');
-  expect(await nextText(page)).toMatch(/^Breve\s+Fix the door\s+Posto 1, #100\s+Inizia…$/);
+  await expect.poll(() => focused(page)).toBe('Cosa fare di «Fix the door»');
+  await page.getByText('«Fix the door» è in «Prossime».').waitFor();
+  expect(await nextText(page)).toMatch(/^Breve\s+Fix the door\s+#100\s+Inizia…$/);
 
   // At a place of their choice: before the other.
-  await tabTo(page, 'Cosa fare di «Paint the wall»');
-  await openMenu(page);
+  await tabTo(page, 'Leggi, poi inizia: Paint the wall');
   await press(page, 'Enter');
-  const place = page.getByRole('combobox', { name: 'Posto' });
-  await expect.poll(() => place.innerText()).toBe('2. Dopo made-up-shop #100 «Fix the door»');
+  const place = page.getByRole('combobox', { name: 'Posto in «Prossime»' });
+  await expect.poll(() => place.innerText()).toBe('Dopo «Fix the door»');
   for (let presses = 0; presses < 10; presses += 1) {
     if (await page.evaluate(() => document.activeElement?.role === 'combobox')) break;
     await press(page, 'Tab');
   }
   await openMenu(page, 'option');
   await press(page, 'ArrowUp', 'Enter');
-  await expect.poll(() => place.innerText()).toBe('1. Prima di tutte le altre');
+  await expect.poll(() => place.innerText()).toBe('Prima di tutte');
   await tabTo(page, 'Metti in «Prossime»');
   await press(page, 'Enter');
-  await expect.poll(() => focused(page)).toBe('Cosa fare di «Paint the wall», posto 1');
+  await expect.poll(() => focused(page)).toBe('Cosa fare di «Paint the wall»');
   expect((await lists(page)).next).toEqual(['Paint the wall', 'Fix the door']);
 
   // Down by one. What cannot be done, up from the first place, is there and is off.
@@ -171,14 +174,14 @@ it('chooses what comes next, its size and its order, by keyboard alone', async (
   const up = page.getByRole('menuitem', { name: 'Sposta su' });
   expect(await up.getAttribute('aria-disabled')).toBe('true');
   await press(page, 'ArrowDown', 'ArrowDown', 'Enter');
-  await page.getByText('«Paint the wall» ora è al posto 2.').waitFor();
+  await page.getByText('«Paint the wall» ora è dopo «Fix the door».').waitFor();
   expect((await lists(page)).next).toEqual(['Fix the door', 'Paint the wall']);
-  await expect.poll(() => focused(page)).toBe('Cosa fare di «Paint the wall», posto 2');
+  await expect.poll(() => focused(page)).toBe('Cosa fare di «Paint the wall»');
 
   await openMenu(page);
   await press(page, 'End', 'Enter');
   await page.getByText('«Paint the wall» è di nuovo in «Da valutare».').waitFor();
-  await expect.poll(() => focused(page)).toBe('Cosa fare di «Paint the wall»');
+  await expect.poll(() => focused(page)).toBe('Leggi, poi inizia: Paint the wall');
   expect(await lists(page)).toEqual({
     next: ['Fix the door'],
     triage: ['Paint the wall', 'Add a window'],
@@ -186,7 +189,7 @@ it('chooses what comes next, its size and its order, by keyboard alone', async (
 
   // Nothing looks like a start: the other stations are as they were, and GitHub was only read.
   const main = await page.locator('main').innerText();
-  expect(main).toContain("Le complete aspettano: la Preparazione non c'è ancora.");
+  expect(main).toContain('Claude ne fa una alla volta, e nessuna parte da sola.');
   expect(await page.getByRole('switch').count()).toBe(0);
   const asked = (await app.github.calls()).filter(({ args }) => args[0] === 'graphql');
   expect(asked.length).toBeGreaterThan(0);
@@ -197,7 +200,7 @@ it('chooses what comes next, its size and its order, by keyboard alone', async (
 it('is there when the app is opened again, and follows what changes on GitHub', async () => {
   const first = await withShop([DOOR, ASKED, WALL]);
   await put(first.page, WALL.title, 'Breve');
-  await put(first.page, DOOR.title, 'Completa');
+  await put(first.page, DOOR.title, 'Con un piano');
   await put(first.page, ASKED.title);
   const order = [WALL.title, DOOR.title, ASKED.title];
   expect((await lists(first.page)).next).toEqual(order);
@@ -215,7 +218,7 @@ it('is there when the app is opened again, and follows what changes on GitHub', 
   let page = await pageOf(second);
   await page.getByRole('link', { name: WALL.title }).waitFor();
   expect((await lists(page)).next).toEqual(order);
-  expect(await nextText(page)).toMatch(/^Breve\s+Paint.*Completa\s+Fix.*Completa\s+Add/s);
+  expect(await nextText(page)).toMatch(/^Breve\s+Paint.*Con un piano\s+Fix.*Con un piano\s+Add/s);
   await close(second);
 
   // One is written again and one is closed.
@@ -241,7 +244,7 @@ it('does not offer an issue while a pull request closes it, and asks before doin
   // It is opened while the person has the other one in front of them.
   await first.app.github.says(shopWith(issues, pull));
   await read(page, WALL.title);
-  await page.getByText("C'è già una PR aperta che la chiude: PR 300. Se la metti").waitFor();
+  await page.getByText("C'è già una PR aperta che la chiude: PR 300. Se vai avanti").waitFor();
   await button(page, 'Metti lo stesso in «Prossime»').click();
   await button(page, 'Indietro').waitFor({ state: 'detached' });
   await close(first.app);
@@ -267,7 +270,7 @@ it('does not offer an issue while a pull request closes it, and asks before doin
   await close(closed);
 });
 
-it('shows what somebody else wrote as text, always full, in a narrow window', async () => {
+it('shows what somebody else wrote as text, always with a plan, in a narrow window', async () => {
   const long = { title: 'x'.repeat(120), body: `${'y'.repeat(300)}\n${ASKED.body}` };
   const { page } = await withShop(
     [
@@ -279,9 +282,8 @@ it('shows what somebody else wrote as text, always full, in a narrow window', as
   const fits = () =>
     page.evaluate(() => document.documentElement.scrollWidth <= document.body.clientWidth);
   expect(await fits()).toBe(true);
-  await button(page, `Cosa fare di «${long.title}»`).press('Enter');
-  await page.getByRole('menuitem').press('Enter');
-  await page.getByText("Sempre completa, perché non l'hai scritta tu.").waitFor();
+  await button(page, `Leggi, poi scegli: ${long.title}`).press('Enter');
+  await page.getByText("Sempre con un piano, perché non l'hai scritta tu.").waitFor();
   expect(await fits()).toBe(true);
   expect(await page.getByRole('radio').count()).toBe(0);
   const text = page.getByRole('region', { name: "Il testo dell'issue" });
@@ -289,12 +291,11 @@ it('shows what somebody else wrote as text, always full, in a narrow window', as
   expect(await text.locator('img').count()).toBe(0);
   expect(await page.title()).toBe('Monster Oven');
   await button(page, 'Metti in «Prossime»').press('Enter');
-  await expect.poll(() => nextText(page)).toMatch(/^Completa/);
+  await expect.poll(() => nextText(page)).toMatch(/^Con un piano/);
   expect(await fits()).toBe(true);
 
-  await button(page, `Cosa fare di «${'w'.repeat(120)}»`).press('Enter');
-  await page.getByRole('menuitem').press('Enter');
-  await page.getByRole('combobox', { name: 'Posto' }).waitFor();
+  await button(page, `Leggi, poi inizia: ${'w'.repeat(120)}`).press('Enter');
+  await page.getByRole('combobox', { name: 'Posto in «Prossime»' }).waitFor();
   expect(await fits()).toBe(true);
 });
 
@@ -315,8 +316,7 @@ it.each([
       .last()
       .click();
     await panel.waitFor();
-    await pressWhereDrawn(page, 'button', `Cosa fare di «${title}»`);
-    await pressWhereDrawn(page, 'menuitem', 'Leggi e metti in «Prossime»…');
+    await pressWhereDrawn(page, 'button', `Leggi, poi inizia: ${title}`);
     await page.getByRole('heading', { level: 1, name: title }).waitFor();
     await button(page, 'Metti in «Prossime»').click();
     await button(page, 'Indietro').waitFor({ state: 'detached' });
@@ -324,12 +324,12 @@ it.each([
 
   await button(page, 'Mostra le altre 2').first().click();
   await panel.waitFor();
-  await pressWhereDrawn(page, 'button', 'Cosa fare di «Five», posto 4');
+  await pressWhereDrawn(page, 'button', 'Cosa fare di «Five»');
   await pressWhereDrawn(page, 'menuitem', 'Sposta su');
   await expect
     .poll(() => panel.getByRole('link').allInnerTexts())
     .toEqual(['Eight', 'Three', 'Five', 'Four']);
-  await pressWhereDrawn(page, 'button', 'Cosa fare di «Five», posto 3');
+  await pressWhereDrawn(page, 'button', 'Cosa fare di «Five»');
   await pressWhereDrawn(page, 'menuitem', 'Riporta in «Da valutare»');
   await expect.poll(async () => (await lists(page)).next).toEqual(['Eight', 'Three', 'Four']);
 
@@ -356,9 +356,8 @@ const RICH = {
 };
 
 async function read(page: Page, title: string): Promise<void> {
-  await button(page, `Cosa fare di «${title}»`).click();
-  await page.getByRole('menuitem', { name: 'Leggi e metti in «Prossime»…' }).click();
-  await page.getByRole('heading', { name: 'La tua scelta' }).waitFor();
+  await button(page, `Leggi, poi inizia: ${title}`).click();
+  await page.getByRole('heading', { name: 'Che cosa ne fai?' }).waitFor();
 }
 
 it('shows the text of an issue as it is meant, and opens what it shows', async () => {

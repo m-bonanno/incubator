@@ -134,6 +134,7 @@ describe('how many are open, in words', () => {
     expect(italian.cards.newest(100, 1118, 'shop')).toBe(
       'Di shop, qui ci sono le 100 più nuove su 1.118',
     );
+    expect(italian.cards.newest(1, 1118)).toBe("Qui c'è la più nuova su 1.118");
     expect(italian.cards.newest(0, 3)).toBe('Aperte ma non lette: 3');
     expect(italian.cards.newest(0, 3, 'shop')).toBe('Di shop, aperte ma non lette: 3');
   });

@@ -51,11 +51,12 @@ const buttonsOf = (html: string) =>
   ]);
 
 describe('a new idea', () => {
-  const fresh = (draft: Partial<IdeaDraft>, environment: Closed = 'ready') =>
+  const fresh = (draft: Partial<IdeaDraft>, environment: Closed = 'ready', asks = false) =>
     shown(
       <NewIdea
         repositories={[added(1, 'acme/orto'), added(2, 'acme/shop', { changes: [{} as never] })]}
         names={new Map([[1, 'orto']])}
+        asks={asks}
         environment={environment}
         draft={{ id: 'made-up', text: '', ...draft }}
         onDraft={vi.fn()}
@@ -65,7 +66,7 @@ describe('a new idea', () => {
       />,
     );
   const canBegin = (...given: Parameters<typeof fresh>) =>
-    buttonsOf(fresh(...given).html).find(([words]) => words === 'Comincia le domande')?.[1];
+    buttonsOf(fresh(...given).html).find(([words]) => words === 'Parlane con Claude')?.[1];
 
   it('begins when it has words, a repository and a Claude that is ready', () => {
     expect(canBegin({ repository: 1, text: 'Vorrei una lista' })).toBe(true);
@@ -79,7 +80,7 @@ describe('a new idea', () => {
     const missing = (...given: Parameters<typeof fresh>) => {
       const { html } = fresh(...given);
       const [, id = '?'] =
-        /aria-describedby="([^"]*)"[^>]*>(?:(?!<button).)*Comincia/s.exec(html) ?? [];
+        /aria-describedby="([^"]*)"[^>]*>(?:(?!<button).)*Parlane/s.exec(html) ?? [];
       return textOf(new RegExp(`<p[^>]* id="${id}"[^>]*>(.*?)</p>`, 's').exec(html)?.[1] ?? '?');
     };
     expect(missing({ repository: 1, text }, 'signed out')).toBe(
@@ -91,10 +92,35 @@ describe('a new idea', () => {
       'Prima accorcia la tua idea.',
     );
     expect(missing({ repository: 1, text })).toBe('');
+    // The engine would refuse it, and here nobody has chosen it from a list that says so.
+    expect(missing({ repository: 2, text })).toMatch(/riconfermale/);
   });
 
-  it('says the name of the repository, not its number', () => {
-    expect(fresh({ repository: 1 }).text).toContain('Repository orto');
+  it('says the name of the repository that it was opened from, and does not ask for it', () => {
+    const { html, text } = fresh({ repository: 1 });
+    expect(text).toContain('Nuova idea per orto');
+    expect(text).not.toContain('Per quale repository');
+    expect(html).not.toContain('role="combobox"');
+  });
+
+  it('asks for the repository when it is not known, with the one that was chosen', () => {
+    expect(fresh({}, 'ready', true).text).toMatch(/Nuova idea Scrivila.*Per quale repository/);
+    const { html, text } = fresh({ repository: 1 }, 'ready', true);
+    expect(text).toContain('Per quale repository orto');
+    expect(html).toContain('role="combobox"');
+  });
+
+  it('asks again when the one it was for is not there any more', () => {
+    const { text } = fresh({ repository: 3, text: 'WRITTEN' });
+    expect(text).toContain('Per quale repository');
+    expect(text).toContain('Prima scegli un repository.');
+  });
+
+  it('has room for some lines, and can be made taller', () => {
+    const [field = ''] = /<textarea[^>]*>/.exec(fresh({ repository: 1 }).html) ?? [];
+    expect(field).toContain('rows="7"');
+    expect(field).toContain('data-resize="vertical"');
+    expect(field).not.toContain('fit-content');
   });
 
   it('says how long it is when it is too long', () => {
@@ -176,22 +202,41 @@ describe('an idea', () => {
 
   it('shows each issue whole before it is created, as text and never as HTML', () => {
     const { html, text } = page({ is: 'to read', proposal, found: {} });
-    expect(text).toContain("2 issue da leggere Su GitHub non c'è ancora niente.");
-    expect(text).toContain('LIST Non dipende da altre BODY <script>x</script>');
-    expect(text).toContain('BUTTON Viene dopo «LIST» NEEDS «LIST»');
+    expect(text).toContain('2 issue da leggere Leggile. Se vanno bene le creo su GitHub');
+    expect(text).toContain('LIST Si può iniziare subito BODY <script>x</script>');
+    expect(text).toContain('BUTTON Dopo «LIST» NEEDS «LIST»');
+    // The order is in the words: a number would say it twice, and one alone has none.
+    expect(html).not.toContain('<ol');
     expect(text).toContain("C'era già THERE (chiusa) COVERS Apri #41");
     expect(html).not.toContain('<script>');
     expect(buttonsOf(html).slice(2)).toEqual([
       ['Crea le 2 issue', true],
-      ['Chiedi la modifica', false],
+      ['Chiedi a Claude di cambiarle', false],
     ]);
+  });
+
+  it('speaks of one issue as of one', () => {
+    const one = { ...proposal, issues: proposal.issues.slice(0, 1) };
+    const { html, text } = page({ is: 'to read', proposal: one, found: {} });
+    expect(text).toContain('1 issue da leggere Leggila. Se va bene la creo su GitHub, e la trovi');
+    expect(buttonsOf(html).slice(2)).toEqual([
+      ["Crea l'issue", true],
+      ['Chiedi a Claude di cambiarla', false],
+    ]);
+    const creating = page({ is: 'creating', proposal: one }).text;
+    expect(creating).toContain("L'issue sta nascendo Creo l'issue su GitHub.");
+    const created = { ...allCreated, issues: allCreated.issues.slice(0, 1) };
+    const done = page({ is: 'created', proposal: created }).text;
+    expect(done).toContain('È nata 1 issue È su GitHub, in «Da valutare». Non comincia da sola.');
+    expect(done).toContain("L'idea sparisce da qui. L'issue resta su GitHub.");
+    for (const words of [creating, done]) expect(words).not.toMatch(/le issue/i);
   });
 
   it('stops at private data, and lets the person decide', () => {
     const found = { b: [{ kind: 'email', text: 'anna@host.it' }] } as const;
     const { html, text } = page({ is: 'to read', proposal, found });
     expect(text).toContain('Ho trovato un dato privato Non ho creato niente.');
-    expect(text).toMatch(/BUTTON Viene dopo «LIST» Un indirizzo email: anna@host\.it/);
+    expect(text).toMatch(/BUTTON Dopo «LIST» Un indirizzo email: anna@host\.it/);
     expect(buttonsOf(html).slice(2, 4)).toEqual([
       ['Toglilo', true],
       ['Non è privato: crea le issue', true],
@@ -209,8 +254,8 @@ describe('an idea', () => {
     const now = { is: 'to read', proposal: halfCreated, found: {} } as const;
     const { html, text } = page(now, { trouble: { why: 'not created' } });
     expect(text).toContain('GitHub non ha creato questa issue.');
-    expect(text).toContain('LIST Non dipende da altre Apri #69');
-    expect(text).toContain('BUTTON Viene dopo #69 NEEDS #69');
+    expect(text).toContain('LIST Si può iniziare subito Apri #69');
+    expect(text).toContain('BUTTON Dopo #69 NEEDS #69');
     expect(buttonsOf(html).slice(2)).toEqual([['Crea quella che manca', true]]);
   });
 
@@ -221,7 +266,9 @@ describe('an idea', () => {
     expect(creating.html).toMatch(/<h2[^>]*>Le issue stanno nascendo<\/h2>/);
     expect(buttonsOf(creating.html)).toEqual([['Indietro', true]]);
     const { html, text } = page({ is: 'created', proposal: allCreated }, { text: '', decided: [] });
-    expect(text).toContain('Sono nate 2 issue Sono su GitHub, tra le issue da valutare.');
+    expect(text).toContain(
+      'Sono nate 2 issue Sono su GitHub, in «Da valutare». Nessuna comincia da sola.',
+    );
     expect(html).toContain('href="https://github.com/acme/shop/issues/70"');
     expect(text).not.toContain('La tua idea');
     expect(buttonsOf(html)).toEqual([
@@ -317,12 +364,12 @@ describe('a change that was asked for', () => {
   it('is there with the issues when Claude is not ready, and what to do about it', () => {
     const now = { is: 'to read', proposal, found: {}, change: 'ONLY ONE' } as const;
     const { html, text } = page(now, { trouble: { why: 'not ready' } }, 'signed out');
-    expect(text).toContain('LIST Non dipende da altre');
+    expect(text).toContain('LIST Si può iniziare subito');
     expect(html).toContain('ONLY ONE</textarea>');
     expect(buttonsOf(html).slice(2)).toEqual([
       ['Accedi a Claude', true],
       ['Crea le 2 issue', true],
-      ['Chiedi la modifica', true],
+      ['Chiedi a Claude di cambiarle', true],
     ]);
   });
 });

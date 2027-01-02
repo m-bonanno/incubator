@@ -4,16 +4,19 @@ import { formatsOf } from './formats.ts';
 type Each<T extends string> = Readonly<Record<T, string>>;
 
 const { number, time, day } = formatsOf('en-GB', { day: 'numeric', month: 'short' });
-const issues = (many: number) => (many === 1 ? '1 issue' : `${number(many)} issues`);
+const issues = (many: number): string => (many === 1 ? '1 issue' : `${number(many)} issues`);
 
 /** From an idea to its issues. */
 export const ideaEnglish = {
   new: 'New idea',
-  newSentence: 'Write it as it comes. Then I ask you a few questions, one at a time.',
+  newFor: (name: string) => `New idea for ${name}`,
+  newSentence: 'Write it in your own words. Claude turns it into issues.',
+  forWhich: 'For which repository',
   pick: 'Choose a repository',
   toConfirm: (name: string) => `${name} (rules to confirm again)`,
   yours: 'Your idea',
-  begin: 'Start the questions',
+  yoursText: 'What you want, and why you need it. If you do not know something, write it.',
+  begin: 'Talk about it with Claude',
   /** Why it cannot begin yet. */
   missing: {
     claude: 'First Claude has to be ready: look above.',
@@ -21,7 +24,8 @@ export const ideaEnglish = {
     text: 'First write your idea.',
     shorter: 'First make your idea shorter.',
   },
-  inTheEnd: 'In the end there are one or more issues. You read them first. None starts by itself.',
+  inTheEnd:
+    'Claude asks you some questions. Nothing goes to GitHub until you have read the issues.',
   tooLong: (here: number, most: number) =>
     `Too long: ${number(here)} characters, and the most is ${number(most)}.`,
 
@@ -36,11 +40,12 @@ export const ideaEnglish = {
     waits: 'It waits: Claude is busy with other work',
     held: 'It has stopped',
     question: 'A question waits for you',
-    toRead: (many: number) =>
+    toRead: (many: number): string =>
       many === 0 ? 'Nothing to create: read why' : `${issues(many)} to read`,
-    creating: 'The issues are being created',
+    creating: (many: number): string =>
+      many === 1 ? 'The issue is being created' : 'The issues are being created',
     waitsGitHub: 'Waiting for GitHub',
-    created: (many: number) => `${issues(many)} created`,
+    created: (many: number): string => `${issues(many)} created`,
   },
 
   sentence: (name: string) => `Idea for ${name}. You can leave, and come back when you want.`,
@@ -76,22 +81,34 @@ export const ideaEnglish = {
   enough: 'Prepare the issues',
 
   issues: 'Issues of this idea',
-  toRead: (many: number) => `${issues(many)} to read`,
-  toReadText: 'Nothing is on GitHub yet. Read them, then create them or say what to change.',
+  toRead: (many: number): string => `${issues(many)} to read`,
+  toReadText: (many: number): string =>
+    many === 1
+      ? 'Read it. If it is good I create it on GitHub, and you find it in “To triage”. Claude does not start it by itself.'
+      : 'Read them. If they are good I create them on GitHub, and you find them in “To triage”. Claude does not start them by itself.',
   nothing: 'Nothing to create',
-  after: (titles: string) => `It comes after ${titles}`,
-  alone: 'It does not depend on others',
-  create: (many: number) => (many === 1 ? 'Create the issue' : `Create the ${number(many)} issues`),
-  createRest: (many: number) =>
+  after: (titles: string) => `After ${titles}`,
+  alone: 'It can start at once',
+  create: (many: number): string =>
+    many === 1 ? 'Create the issue' : `Create the ${number(many)} issues`,
+  createRest: (many: number): string =>
     many === 1 ? 'Create the one left' : `Create the ${number(many)} left`,
-  change: 'What should change?',
-  changeText: 'Say it in your words. The issues come back here to be read again.',
-  askChange: 'Ask for the change',
+  change: 'Do you want to change something?',
+  changeText: (many: number): string =>
+    many === 1
+      ? 'Say it in your words. The issue comes back here to be read again.'
+      : 'Say it in your words. The issues come back here to be read again.',
+  askChange: (many: number): string =>
+    many === 0
+      ? 'Ask for the change'
+      : many === 1
+        ? 'Ask Claude to change it'
+        : 'Ask Claude to change them',
   changeAsked: 'You asked to change',
   there: 'It is there already',
   thereClosed: 'closed',
 
-  privateTitle: (many: number) =>
+  privateTitle: (many: number): string =>
     many === 1
       ? 'I found a piece of private data'
       : `I found ${number(many)} pieces of private data`,
@@ -106,9 +123,13 @@ export const ideaEnglish = {
   takeOut: 'Take it out',
   takeOutWords: (found: string) =>
     `Take this private data out of the issues, and leave the rest as it is: ${found}`,
-  notPrivate: 'It is not private: create them',
+  notPrivate: (many: number): string =>
+    many === 1 ? 'It is not private: create it' : 'It is not private: create them',
 
-  creating: 'I am creating the issues on GitHub, one after the other.',
+  creating: (many: number): string =>
+    many === 1
+      ? 'I am creating the issue on GitHub.'
+      : 'I am creating the issues on GitHub, one after the other.',
   creationWaits: {
     answer: 'GitHub is slow to answer. I am waiting for it.',
     certainty:
@@ -117,11 +138,15 @@ export const ideaEnglish = {
   } satisfies Each<CreationWaits['for']>,
   lastOne:
     'I am only looking whether the issue that was on its way has arrived on GitHub. No other is created.',
-  created: (many: number) => `${issues(many)} created`,
-  createdText: 'They are on GitHub, among the issues to look at. None starts by itself.',
+  created: (many: number): string => `${issues(many)} created`,
+  createdText: (many: number): string =>
+    many === 1
+      ? 'It is on GitHub, in “To triage”. It does not start by itself.'
+      : 'They are on GitHub, in “To triage”. None starts by itself.',
   openOnGitHub: (name: string) => `Open ${name}`,
   done: 'Done',
-  doneText: 'The idea goes away from here. The issues stay on GitHub.',
+  doneText: (many: number): string =>
+    `The idea goes away from here. ${many === 1 ? 'The issue stays' : 'The issues stay'} on GitHub.`,
 
   /** Why it does not go on, and what the person can do. */
   trouble: {

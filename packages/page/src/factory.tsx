@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import { RulesHeld } from './changed-rules.tsx';
 import { Floor } from './floor.tsx';
 import { Heading, type Remove } from './heading.tsx';
-import type { IssueActs } from './issue-lists.tsx';
+import type { Issue, IssueActs } from './issue-lists.tsx';
 import { IdeaList } from './idea-list.tsx';
 import { JournalNotice, type JournalAct } from './journal-notice.tsx';
 import { NoRepository } from './no-repository.tsx';
@@ -46,6 +46,8 @@ export interface FactoryProps {
     | undefined;
   /** When the last trial began whose end the person has seen. */
   readonly trialSeen?: number | undefined;
+  /** The issue that the person has just put in "Next". */
+  readonly put?: Issue | undefined;
   readonly onChoose: (id: number | undefined) => void;
   readonly onAdd: () => void;
   readonly onProfile: (repository: RepositoryState) => void;
@@ -254,6 +256,7 @@ export function Factory(props: FactoryProps) {
                 ...props.issues,
                 order: state,
                 focused: ofIssue && !('run' in ofIssue) ? ofIssue : undefined,
+                put: props.put,
               }}
             />
           </>

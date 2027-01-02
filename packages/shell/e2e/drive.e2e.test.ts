@@ -67,7 +67,7 @@ it('keeps one app open, does one act at a time, and leaves nothing behind', asyn
 
   // Each idea has its questions from the first, also after one that was thrown away.
   for (const another of ['A second one', 'A third one']) {
-    await act('press', 'button', 'Start the questions');
+    await act('press', 'button', 'Talk about it with Claude');
     await act('wait', 'Who can see the seeds?');
     await act('press', 'button', 'part:Throw the idea away');
     await act('press', 'button', 'Throw it away');

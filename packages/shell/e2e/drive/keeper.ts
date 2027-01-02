@@ -168,6 +168,13 @@ const acts: Readonly<Record<string, { readonly words?: string; readonly act: Act
       return nothing;
     },
   },
+  theme: {
+    words: 'light | dark',
+    act: async (to) => {
+      await (await page()).emulateMedia({ colorScheme: to === 'light' ? 'light' : 'dark' });
+      return nothing;
+    },
+  },
   wait: {
     words: '<text that will be on the page> | <seconds>',
     act: async (what = '') => {

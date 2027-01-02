@@ -82,7 +82,7 @@ export function Question({
       <OwnWords
         label={idea.answer}
         description={idea.answerText}
-        rows={2}
+        rows={4}
         value={text}
         sent={answer}
         onValue={(next) => {

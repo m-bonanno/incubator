@@ -31,7 +31,7 @@ function changed(open: MadeUpOpen, change: (body: never) => void): Replies {
 describe('what is open in a repository', () => {
   it('has the issues and the pull requests, with how many there are', async () => {
     const answer = await told({
-      issues: ['Second <b>issue</b>', 'First issue'],
+      issues: ['Second <b>issue</b>', { title: 'First issue', mine: false }],
       totalIssues: 118,
       pulls: [{ title: 'Update a tool', author: 'dependabot', draft: true, base: 'dev' }],
     });
@@ -44,6 +44,7 @@ describe('what is open in a repository', () => {
           number: 100,
           title: 'Second <b>issue</b>',
           url: 'https://github.com/acme/made-up-shop/issues/100',
+          mine: true,
         },
         { number: 99, title: 'First issue', url: 'https://github.com/acme/made-up-shop/issues/99' },
       ],

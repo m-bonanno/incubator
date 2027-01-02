@@ -1,5 +1,5 @@
 import { isToConfirm, type RepositoryState } from '@monster-oven/core';
-import { Select } from '@viraui/react';
+import { Select, Stack } from '@viraui/react';
 import { useWords } from './languages/speak.tsx';
 import { Named } from './named.tsx';
 
@@ -15,29 +15,31 @@ export function ChooseWhere({
   readonly chosen: number | undefined;
   readonly onChoose: (id: number | undefined) => void;
 }) {
-  const { idea, page } = useWords();
+  const { idea } = useWords();
   const nameOf = (one: RepositoryState) => {
     const name = names.get(one.id) ?? one.name;
     return isToConfirm(one) ? idea.toConfirm(name) : name;
   };
   return (
-    <Named name={page.repository}>
+    <Named name={idea.forWhich}>
       {(nameId) => (
-        <Select
-          aria-labelledby={nameId}
-          placeholder={idea.pick}
-          items={repositories.map((one) => ({ value: String(one.id), label: nameOf(one) }))}
-          value={chosen === undefined ? null : String(chosen)}
-          onValueChange={(value) => {
-            onChoose(value === null ? undefined : Number(value));
-          }}
-        >
-          {repositories.map((one) => (
-            <Select.Option key={one.id} value={String(one.id)} disabled={isToConfirm(one)}>
-              {nameOf(one)}
-            </Select.Option>
-          ))}
-        </Select>
+        <Stack direction="row">
+          <Select
+            aria-labelledby={nameId}
+            placeholder={idea.pick}
+            items={repositories.map((one) => ({ value: String(one.id), label: nameOf(one) }))}
+            value={chosen === undefined ? null : String(chosen)}
+            onValueChange={(value) => {
+              onChoose(value === null ? undefined : Number(value));
+            }}
+          >
+            {repositories.map((one) => (
+              <Select.Option key={one.id} value={String(one.id)} disabled={isToConfirm(one)}>
+                {nameOf(one)}
+              </Select.Option>
+            ))}
+          </Select>
+        </Stack>
       )}
     </Named>
   );

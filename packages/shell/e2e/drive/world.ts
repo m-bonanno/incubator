@@ -90,8 +90,8 @@ function withIssues(one: MadeUp, issues: readonly Issue[]): Scenario {
   const open = replies[`open R_${String(one.id)}`] as {
     body: { data: { node: { issues: object } } };
   };
-  const nodes = issues.map(({ number, title }) => ({
-    ...{ number, title },
+  const nodes = issues.map(({ number, title, mine = true }) => ({
+    ...{ number, title, viewerDidAuthor: mine },
     url: `https://github.com/${one.name ?? ''}/issues/${String(number)}`,
   }));
   open.body.data.node.issues = { totalCount: nodes.length, nodes };

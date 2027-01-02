@@ -23,6 +23,8 @@ const page = (
       told={told}
       next={next}
       names={new Map([[1, 'shop']])}
+      atWork={undefined}
+      onStart={vi.fn()}
       onChoose={vi.fn()}
       onAgain={vi.fn()}
       onBack={vi.fn()}
@@ -45,7 +47,7 @@ describe('the page where an issue is read', () => {
     const { text, html } = page({ problem: { kind: 'no network' } });
     expect(text).toMatch(/GitHub non si raggiunge.* Riprova$/);
     expect(html).toContain('role="alert"');
-    expect(text).not.toContain('La tua scelta');
+    expect(text).not.toContain('Che cosa ne fai?');
   });
 
   it('shows all the text as text, what HTML would hide too', () => {
@@ -60,31 +62,49 @@ describe('the page where an issue is read', () => {
 
   it('lets the person choose the size of their own, at first the one that can start', () => {
     const { html, text } = read();
-    expect(sizeIn(html)).toEqual([false, true]);
-    expect(text).toContain(
-      "Completa: aspetta la Preparazione, che non c'è ancora Prima Claude scrive cosa fare",
-    );
-    expect(text).toContain(
-      'Breve Per una correzione piccola: salta la Preparazione, e la fai partire con il suo bottone.',
-    );
+    expect(sizeIn(html)).toEqual([true, false]);
+    expect(text).toContain('Come la fa Claude Breve Per una correzione piccola, senza un piano.');
+    expect(text).toContain('Con un piano Prima Claude scrive un piano, e tu lo approvi.');
+    expect(text).toContain('per ora può solo aspettare in «Prossime».');
     expect(text).toContain('Metti in «Prossime»');
   });
 
+  it('starts one from here, and says that the first press changes nothing', () => {
+    const { text } = read();
+    expect(text).toMatch(
+      /Inizia… Prima ti mostro che cosa succede\. Parte solo dopo un altro sì\. Oppure più tardi/,
+    );
+    const full = read({}, [marked(25, { size: 'full' })]).text;
+    expect(full).not.toMatch(/Inizia…|Oppure/);
+    expect(read({ mine: false }).text).not.toMatch(/Inizia…|Oppure/);
+  });
+
+  it('says before the press that Claude is at another one, and only offers a place', () => {
+    const { text } = read({}, [], { atWork: 'Water it' });
+    expect(text).toContain(
+      "Claude sta facendo «Water it», e ne fa una alla volta. Questa la inizi dopo, da «Prossime», o adesso se metti in pausa l'altra.",
+    );
+    expect(text).not.toMatch(/Inizia…|Oppure/);
+    expect(text).toContain('Metti in «Prossime»');
+    // One that cannot start anyway waits for something else.
+    expect(read({ mine: false }, [], { atWork: 'Water it' }).text).not.toContain('Water it');
+  });
+
   it('never lowers one that the person chose full', () => {
-    expect(sizeIn(read({}, [marked(25, { size: 'full' })]).html)).toEqual([true, false]);
+    expect(sizeIn(read({}, [marked(25, { size: 'full' })]).html)).toEqual([false, true]);
     const was = (size: 'full' | 'short', repository = 1) => ({
       changed: [{ ...HERE, repository, size }],
     });
-    expect(sizeIn(read({}, [], was('full')).html)).toEqual([true, false]);
-    expect(sizeIn(read({}, [], was('short')).html)).toEqual([false, true]);
-    expect(sizeIn(read({}, [], was('full', 2)).html)).toEqual([false, true]);
+    expect(sizeIn(read({}, [], was('full')).html)).toEqual([false, true]);
+    expect(sizeIn(read({}, [], was('short')).html)).toEqual([true, false]);
+    expect(sizeIn(read({}, [], was('full', 2)).html)).toEqual([true, false]);
   });
 
   it('says before the choice that an open pull request closes it already, and asks', () => {
     expect(read().text).not.toContain('PR aperta');
     const { text } = read({ closedBy: [15] });
     expect(text).toContain(
-      "La tua scelta C'è già una PR aperta che la chiude: PR 15. Se la metti in «Prossime», si può fare una seconda volta. Misura",
+      "Che cosa ne fai? C'è già una PR aperta che la chiude: PR 15. Se vai avanti, si può fare una seconda volta. Come la fa Claude",
     );
     expect(text).toContain('Metti lo stesso in «Prossime»');
     expect(read({ mine: false, closedBy: [15, 16] }).text).toContain('PR 15, PR 16. ');
@@ -97,22 +117,41 @@ describe('the page where an issue is read', () => {
   it.each([
     ['somebody', 'shop #25, scritta da somebody'],
     [undefined, 'shop #25, scritta da un account cancellato'],
-  ])('says why the size of an issue by %s is always full', (author, sentence) => {
+  ])('says why an issue by %s always has a plan', (author, sentence) => {
     const { html, text } = read({ mine: false, ...(author === undefined ? {} : { author }) });
     expect(html).not.toContain('role="radio"');
-    expect(text).toContain("Sempre completa, perché non l'hai scritta tu.");
-    expect(text).toContain("Per ora aspetta: la Preparazione non c'è ancora.");
+    expect(text).toContain("Sempre con un piano, perché non l'hai scritta tu.");
+    expect(text).toContain('per ora può solo aspettare in «Prossime».');
     expect(text).toContain(sentence);
   });
 
-  it('offers a place only among others: the last at first, or where it is', () => {
+  it('offers a place only among others, by their title and never by a number', () => {
     expect(read().html).not.toContain('role="combobox"');
-    const others = [marked(1, { title: 'One' }), marked(2, { title: 'Two' })];
-    expect(read({}, others).text).toContain('Posto 3. Dopo shop #2 «Two»');
-    const [one, two] = others as [NextIssue, NextIssue];
+    const [one, two] = [marked(1, { title: 'One' }), marked(2, { title: 'Two' })];
+    const all = { ...one, size: 'short' } as const;
+    expect(read({}, [all, { ...two, size: 'short' }]).text).toContain(
+      'Posto in «Prossime» Dopo «Two» Metti',
+    );
     const { text } = read({}, [one, marked(25, { size: 'short' }), two]);
-    expect(text).toContain('Posto 2. Dopo shop #1 «One»');
-    expect(text).toContain('Salva');
-    expect(read({}, [marked(25), one]).text).toContain('Posto 1. Prima di tutte le altre');
+    expect(text).toContain('Posto in «Prossime» Dopo «One» Salva');
+    expect(read({}, [marked(25), one]).text).toContain('Posto in «Prossime» Prima di tutte');
+  });
+
+  it('proposes a place before those that wait for a plan at the end, but for one that waits too', () => {
+    const short = marked(1, { title: 'One', size: 'short' });
+    const full = [marked(2, { title: 'Two' }), marked(3, { title: 'Three' })];
+    expect(read({}, [short, ...full]).text).toContain('Dopo «One»');
+    expect(read({}, full).text).toContain('Prima di tutte');
+    expect(read({}, [...full, short]).text).toContain('Dopo «One»');
+    expect(read({ mine: false }, [short, ...full]).text).toContain('Dopo «Three»');
+  });
+
+  it('says of which repository the other is, when they are more than one', () => {
+    const names = new Map([
+      [1, 'shop'],
+      [2, 'site'],
+    ]);
+    const other = marked(4, { repository: 2, title: 'Two', size: 'short' });
+    expect(read({}, [other], { names }).text).toContain('Dopo «Two», site #4');
   });
 });

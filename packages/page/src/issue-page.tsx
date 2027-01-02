@@ -31,9 +31,12 @@ import { WholePage } from './whole-page.tsx';
 import { Written } from './written.tsx';
 import { problem as wordsOf, type Problem } from './words.ts';
 
+/** What the person chose for the text that they have read. */
 export interface Choice {
+  readonly seen: string;
   readonly size: Size;
   readonly after: IssueRef | null;
+  readonly allTheSame: boolean;
 }
 
 interface IssuePageProps {
@@ -45,10 +48,12 @@ interface IssuePageProps {
   /** Those that left it because their text changed. */
   readonly changed: readonly NextIssue[];
   readonly names: ReadonlyMap<number, string>;
+  /** The issue that Claude does now, by its title: then none other can start. */
+  readonly atWork: string | undefined;
+  /** Opens the page from which it starts. Nothing is done yet. */
+  readonly onStart: (issue: NextIssue, what: Choice) => void;
   /** Undefined when it was done. */
-  readonly onChoose: (
-    what: Choice & { readonly seen: string; readonly allTheSame: boolean },
-  ) => Promise<Problem | undefined>;
+  readonly onChoose: (what: Choice) => Promise<Problem | undefined>;
   readonly onAgain: () => void;
   readonly onBack: () => void;
 }
@@ -57,13 +62,21 @@ const FIRST = 'first';
 /** The only one that can start until Preparation is there (issue 15). */
 const AT_FIRST: Size = 'short';
 
+/** Before those at the end that wait for a plan: behind one of them it would look blocked. */
+function proposed(others: readonly NextIssue[], size: Size): NextIssue | null {
+  const before = size === 'short' ? others.findLast((one) => one.size === 'short') : others.at(-1);
+  return before ?? null;
+}
+
 function Chosen({
   read,
   next,
   changed,
   names,
+  atWork,
+  onStart,
   onChoose,
-}: Pick<IssuePageProps, 'next' | 'changed' | 'names' | 'onChoose'> & {
+}: Pick<IssuePageProps, 'next' | 'changed' | 'names' | 'atWork' | 'onStart' | 'onChoose'> & {
   readonly read: IssueToRead;
 }) {
   const words = useWords();
@@ -76,14 +89,18 @@ function Chosen({
   const [problem, setProblem] = useState<Problem>();
   const [sending, setSending] = useState(false);
 
-  // Where it is now, or last. Also when the one that was picked is not there any more.
-  const now = marked ? before(next, marked) : (others.at(-1) ?? null);
+  // Where it is now, or where it is proposed. Also when the one that was picked is not there any more.
+  const its = sizeOf(size, read.mine);
+  const now = marked ? before(next, marked) : proposed(others, its);
   const after = picked === FIRST ? null : (others.find((one) => keyOf(one) === picked) ?? now);
   const places = [
     { value: FIRST, label: say.first },
-    ...others.map((one, at) => ({
+    ...others.map((one) => ({
       value: keyOf(one),
-      label: say.after(at + 2, `${nameOf(names.get(one.repository), one.number)} «${one.title}»`),
+      // The title first, so that it is read also when the rest is cut.
+      label:
+        say.after(one.title) +
+        (names.size > 1 ? `, ${nameOf(names.get(one.repository), one.number)}` : ''),
     })),
   ];
 
@@ -91,9 +108,11 @@ function Chosen({
   // Of one that is there it was asked when it was put there.
   const allTheSame = closed !== undefined && !marked;
 
+  const chosen: Choice = { seen: read.seen, size: its, after, allTheSame };
+  const canStart = its === 'short' && atWork === undefined;
+
   async function choose() {
     setSending(true);
-    const chosen = { seen: read.seen, size: sizeOf(size, read.mine), after, allTheSame };
     setProblem(await onChoose(chosen));
     setSending(false);
   }
@@ -115,12 +134,12 @@ function Chosen({
               label={say.sizeLabel}
               render={<RadioGroup<Size> value={size} onValueChange={setSize} />}
             >
-              {(['full', 'short'] as const).map((one) => (
+              {(['short', 'full'] as const).map((one) => (
                 <Radio
                   key={one}
                   vPadding="s"
                   value={one}
-                  label={one === 'full' ? say.fullWaits : say.size[one]}
+                  label={say.size[one]}
                   description={say.sizeText[one]}
                 />
               ))}
@@ -131,31 +150,62 @@ function Chosen({
             {say.alwaysFull}
           </Text>
         )}
-        {others.length > 0 && (
-          <Named name={say.placeLabel}>
-            {(nameId) => (
-              <Select
-                aria-labelledby={nameId}
-                items={places}
-                value={after ? keyOf(after) : FIRST}
-                onValueChange={(value) => {
-                  setPicked(value ?? undefined);
-                }}
-              >
-                {places.map(({ value, label }) => (
-                  <Select.Option key={value} value={value}>
-                    {label}
-                  </Select.Option>
-                ))}
-              </Select>
-            )}
-          </Named>
+        {its === 'short' && atWork !== undefined && (
+          <Text lineHeight="m" render={<p role="status" />}>
+            {say.oneAtWork(atWork)}
+          </Text>
         )}
-        {problem && <Text render={<p role="alert" />}>{wordsOf(words, problem)}</Text>}
-        <Stack direction="row">
-          <Button loading={sending} onClick={() => void choose()}>
-            {marked ? say.save : allTheSame ? say.putAllTheSame : say.put}
-          </Button>
+        {canStart && (
+          <Stack rowGap="s" hAlign="start">
+            <Button
+              onClick={() => {
+                const { repository, number, title, url } = read;
+                onStart({ repository, number, title, url, size: its }, chosen);
+              }}
+            >
+              {words.run.start}
+            </Button>
+            <Text size="s" tone="muted" lineHeight="m" render={<p />}>
+              {say.startText}
+            </Text>
+          </Stack>
+        )}
+        <Stack rowGap="m">
+          {canStart && (
+            <Title size="6" render={<h3 />}>
+              {say.orLater}
+            </Title>
+          )}
+          {others.length > 0 && (
+            <Named name={say.placeLabel}>
+              {(nameId) => (
+                <Select
+                  aria-labelledby={nameId}
+                  items={places}
+                  value={after ? keyOf(after) : FIRST}
+                  onValueChange={(value) => {
+                    setPicked(value ?? undefined);
+                  }}
+                >
+                  {places.map(({ value, label }) => (
+                    <Select.Option key={value} value={value}>
+                      {label}
+                    </Select.Option>
+                  ))}
+                </Select>
+              )}
+            </Named>
+          )}
+          {problem && <Text render={<p role="alert" />}>{wordsOf(words, problem)}</Text>}
+          <Stack direction="row">
+            <Button
+              variant={canStart ? 'secondary' : 'primary'}
+              loading={sending}
+              onClick={() => void choose()}
+            >
+              {marked ? say.save : allTheSame ? say.putAllTheSame : say.put}
+            </Button>
+          </Stack>
         </Stack>
         <Text size="s" tone="muted" lineHeight="m" render={<p />}>
           {say.keeps}

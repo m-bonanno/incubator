@@ -13,7 +13,6 @@ import {
 } from './open-app.ts';
 
 const NAMES = ['Issue', 'Preparazione', 'Lavoro', 'Controlli', 'Il tuo OK', 'Unite e rilasciate'];
-const NUMBERED = NAMES.map((name, at) => `${String(at + 1)}. ${name}`);
 const FIRST = 'Aggiungi il primo repository';
 
 describe('the page of the real app', () => {
@@ -34,7 +33,7 @@ describe('the page of the real app', () => {
       await page.locator('main img').evaluate((image: HTMLImageElement) => image.naturalWidth > 0),
     ).toBe(true);
     const stations = await page.locator('ol > li').allInnerTexts();
-    expect(stations.map((text) => text.split(/\s*\n\s*/)[0])).toEqual(NUMBERED);
+    expect(stations.map((text) => text.split(/\s*\n\s*/)[0])).toEqual(NAMES);
     expect(await page.locator('body').innerText()).not.toMatch(/Niente qui|Nessun|Letto/);
     const controls = page.locator('button, a, input, select, textarea, [tabindex]');
     const names = await controls.evaluateAll((all) =>
@@ -57,7 +56,7 @@ describe('the page of the real app', () => {
     };
 
     expect(named('list').map((node) => node.name?.value as unknown)).toEqual(['Stazioni']);
-    expect(named('listitem').map((node) => words(node.nodeId)[0])).toEqual(NUMBERED);
+    expect(named('listitem').map((node) => words(node.nodeId)[0])).toEqual(NAMES);
   });
 
   it('has the font of its titles, served by the app itself', async () => {
@@ -179,7 +178,7 @@ describe('the page of the real app', () => {
       await page.waitForTimeout(100);
       for (const name of await wholly()) seen.add(name);
     }
-    expect([...seen].sort()).toEqual([...NUMBERED].sort());
+    expect([...seen].sort()).toEqual([...NAMES].sort());
 
     const focused = () =>
       page.evaluate(() => {

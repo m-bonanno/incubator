@@ -92,7 +92,9 @@ export const italian: Words = {
       const words =
         here === 0
           ? `aperte ma non lette: ${number(total)}`
-          : `qui ci sono le ${number(here)} più nuove su ${number(total)}`;
+          : here === 1
+            ? `qui c'è la più nuova su ${number(total)}`
+            : `qui ci sono le ${number(here)} più nuove su ${number(total)}`;
       return repository === undefined ? upperFirst(words) : `Di ${repository}, ${words}`;
     },
   },
@@ -227,12 +229,12 @@ export const italian: Words = {
       'Nessuno ha ancora confermato quali controlli di questo repository girano qui. Senza, non potrei vedere se il lavoro va bene.',
     'no test':
       'Nessuno dei controlli confermati si chiama «test». Senza, non potrei vedere se il lavoro va bene.',
-    full: "Per ora partono solo le issue brevi. Una completa aspetta la Preparazione, che non c'è ancora.",
+    full: "Per ora partono solo le issue brevi. Una con un piano aspetta la Preparazione, che non c'è ancora.",
     'at work':
       "Claude fa un'issue alla volta, e adesso ne sta facendo un'altra. Aspetta che finisca, o mettila in pausa dal Lavoro.",
     'has work': "Per questa issue c'è già un lavoro: di' se riprendere da dov'era.",
     'text changed':
-      "Il suo testo è cambiato su GitHub da quando l'hai letta, quindi non è partito niente. È di nuovo in «Da valutare»: leggila, e rimettila.",
+      "Il suo testo è cambiato su GitHub da quando l'hai letta, quindi non è partito niente. Rileggila, poi scegli di nuovo.",
     merging: 'Sto già unendo un’altra pull request: una alla volta. Aspetta che finisca.',
     'other checks':
       'I controlli del repository vanno riletti. Torna indietro e riapri questa pagina.',

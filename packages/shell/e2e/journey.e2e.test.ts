@@ -210,8 +210,7 @@ it.each([
     ({ app, page } = await open(withNew));
     await pressWhereDrawn(page, 'button', list.rest(3));
     await page.getByRole('dialog').waitFor();
-    await pressWhereDrawn(page, 'button', next.acts(INVITE));
-    await pressWhereDrawn(page, 'menuitem', next.read);
+    await pressWhereDrawn(page, 'button', `${next.readStart}: ${INVITE}`);
     await heading(page, INVITE);
     await page.getByText(`Made-up words of: ${INVITE}`).waitFor();
     await pressWhereDrawn(page, 'radio', new RegExp(`^${next.size.short}`));

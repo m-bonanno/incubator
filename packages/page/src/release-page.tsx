@@ -206,7 +206,15 @@ function mergingOf(
 
 function OneStep({ step: { name, about, time, is, chip } }: { readonly step: Step }) {
   return (
-    <Surface border="all" color={2} radius="m" hPadding="m" vPadding="m" render={<li />}>
+    <Surface
+      border="all"
+      color={2}
+      radius="m"
+      hPadding="m"
+      vPadding="m"
+      // The number of its place would be outside the box, and the order is seen.
+      render={<Stack render={<li />} />}
+    >
       <Stack
         direction="row"
         columnGap="m"
@@ -370,7 +378,7 @@ export function ReleasePage(props: ReleasePageProps) {
             {line}
           </Text>
         ))}
-        <Stack rowGap="s" render={<ol aria-label={say.steps} />}>
+        <Stack rowGap="s" hPadding={[0, 0]} render={<ol aria-label={say.steps} />}>
           {[first, ...told.steps].map((step) => (
             <OneStep key={step.name} step={step} />
           ))}

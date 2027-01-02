@@ -28,9 +28,9 @@ export const NOTHING: State = {
   changedIssues: [],
 };
 
-export const issue = (number: number, title: string): OpenIssue => ({
-  number,
-  title,
+/** One that the person wrote. */
+export const issue = (number: number, title: string): OpenIssue & { readonly mine: true } => ({
+  ...{ number, title, mine: true },
   url: `https://github.com/acme/shop/issues/${String(number)}`,
 });
 

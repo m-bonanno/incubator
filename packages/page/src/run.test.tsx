@@ -6,7 +6,7 @@ import { question } from './fixtures/idea.ts';
 import { runIn } from './fixtures/run.ts';
 import { shown } from './fixtures/shown.tsx';
 import { RunPage, type RunPageProps } from './run-page.tsx';
-import { StartPage, type StartPageProps } from './start-page.tsx';
+import { StartPage, TO_READ_AGAIN, type StartPageProps } from './start-page.tsx';
 
 const shop = added(1, 'acme/shop', {
   open: open([issue(12, 'Title 12'), issue(11, 'Title 11'), issue(10, 'Title 10')]),
@@ -50,8 +50,10 @@ describe('the issue that Claude does, among the stations', () => {
     expect(work).toBe(
       ' In corso Title 12 shop #12 Claude scrive il test, 1 min e 5 s Apri se è rosso Controlli ',
     );
-    expect(before).not.toContain('Title 12');
-    expect(before).toContain('Posto 1, #11');
+    // Said there as what the others wait for, and not as one of them.
+    expect(before).not.toContain('Title 12 #12');
+    expect(before).toContain('quando Claude ha finito «Title 12»');
+    expect(before).toContain('Breve Title 11 #11');
     expect(before).toContain('Title 10');
   });
 
@@ -107,21 +109,24 @@ describe('before an issue starts', () => {
     shown(
       <StartPage
         issue={marked(12, { title: 'Title 12\u202e' })}
-        {...{ name: 'shop', checks: ['lint', 'test'], isNext: true, whyNot: undefined }}
+        {...{ name: 'shop', isNext: true, whyNot: undefined }}
         {...{ there: undefined, closedBy: [] }}
         {...{ environment: 'ready', onBegin: vi.fn(), onChecks: vi.fn(), onProfile: vi.fn() }}
         {...{ onEnvironment: vi.fn(), onRead: vi.fn(), onBack: vi.fn() }}
         {...change}
       />,
     );
-  const canBegin = (html: string) => /<button[^>]*>(?:<[^>]*>)*Inizia</.test(html);
+  const canBegin = (html: string) => /<button[^>]*>(?:<[^>]*>)*Sì, inizia</.test(html);
 
-  it('says what will happen, with the checks by name, and offers to start', () => {
+  it('says what will happen, in five parts with no number, and offers to start', () => {
     const { html, text } = page();
     expect(text).toContain('Title 12⟨U+202E⟩');
     expect(text).toMatch(
-      /senza cambiare niente: lint, test\..*lo vedo fallire.*Un altro Claude.*Va su GitHub solo se lo dici tu/,
+      /Che cosa succede, se inizi Il punto di partenza .*Scrivere il test .*La modifica .*La seconda lettura .*La descrizione .*Sì, inizia Usa il tuo piano Claude/,
     );
+    expect(html.match(/<h3/g)).toHaveLength(5);
+    // The order is still told to who listens to the page.
+    expect(html).toContain('<ol');
     expect(canBegin(html)).toBe(true);
   });
 
@@ -198,6 +203,18 @@ describe('before an issue starts', () => {
     expect(text).toMatch(/non è più in «Prossime»\. Rileggila /);
     expect(canBegin(html)).toBe(false);
     expect(page({ isNext: false }).text).not.toContain('Rileggila');
+  });
+
+  it('is read again when the choice made while reading cannot hold any more', () => {
+    for (const kind of ['has pull', 'text changed', 'read again', 'other order'] as const)
+      expect(TO_READ_AGAIN.has(kind)).toBe(true);
+    expect(TO_READ_AGAIN.has('broken')).toBe(false);
+  });
+
+  it('can start one that is not in "Next" yet, when the person has just read it', () => {
+    const { html, text } = page({ isNext: false, isRead: true });
+    expect(text).not.toContain('non è più in');
+    expect(canBegin(html)).toBe(true);
   });
 
   it('tells of a PR that closes it already, which the person knew of, and can start', () => {
@@ -293,7 +310,7 @@ describe('the page of the issue that Claude does', () => {
     [{ why: 'failed twice', of: 'other title' }, 'un titolo', true],
     [{ why: 'change too large' }, 'più di 10 file', false],
     [{ why: 'gave up', gaveUp: { why: 'no test', words: 'WORDS <i>' } }, 'WORDS <i>', false],
-    [{ why: 'gave up', gaveUp: { why: 'larger', words: '' } }, 'come completa', false],
+    [{ why: 'gave up', gaveUp: { why: 'larger', words: '' } }, 'con un piano', false],
     [
       { why: 'gave up', gaveUp: { why: 'blocked', words: 'WORDS' } },
       'Riprendi per farlo riprovare',

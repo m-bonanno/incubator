@@ -67,11 +67,9 @@ describe.each([
       expect(await cutBy(page.getByRole('link', { name }))).toBeLessThanOrEqual(0);
 
     await button(page, 'Nuova idea').press('Enter');
-    const fields = [
-      ['Repository', page.getByRole('combobox', { name: 'Repository' })],
-      ['La tua idea', page.getByRole('textbox', { name: 'La tua idea' })],
-    ] as const;
-    for (const [name, field] of fields)
-      expect(await leftOf(page.getByText(name, { exact: true }))).toBe(await leftOf(field));
+    const field = page.getByRole('textbox', { name: 'La tua idea' });
+    expect(await leftOf(page.getByText('La tua idea', { exact: true }))).toBe(await leftOf(field));
+    // As many words as a person reads on a line, also where there is more room.
+    expect((await field.boundingBox())?.width).toBeLessThan(800);
   });
 });

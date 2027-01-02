@@ -14,6 +14,7 @@ import { formatsOf } from './formats.ts';
 import { ideaEnglish } from './idea-english.ts';
 
 type Each<T extends string> = Readonly<Record<T, string>>;
+type PartOfRun = 'before' | 'test' | 'change' | 'review' | 'text';
 type Said = Exclude<
   RunTrouble['why'],
   | 'limit'
@@ -39,16 +40,25 @@ export const runEnglish = {
   start: 'Start…',
   startOf: (title: string) => `Start “${title}”`,
   startSentence: (name: string) => `${name}. Claude does it on this computer.`,
-  happens: 'What happens',
-  before: (names: string) =>
-    `First I run the checks of the repository with nothing changed: ${names}. If one is not green, it stops there.`,
-  test: 'Claude writes a test that asks for what the issue says, and I see it fail.',
-  change: 'Claude writes the change, and I see the test and all the checks pass.',
-  review:
-    'Another Claude, which has not written it, reads the change again and corrects what is wrong. Then I run all the checks once more.',
-  end: 'Claude writes the text of the pull request, and you read it with the change. It goes to GitHub only if you say so.',
-  uses: 'It uses your Claude plan. You can pause it or stop it at any time.',
-  begin: 'Start',
+  happens: 'What happens, if you start',
+  parts: {
+    before: 'The starting point',
+    test: 'Writing the test',
+    change: 'The change',
+    review: 'The second reading',
+    text: 'The description',
+  } satisfies Each<PartOfRun>,
+  partsText: {
+    before:
+      'I try the project as it is now, with no change. If a check does not pass, it stops there.',
+    test: 'Claude writes a proof of what the issue asks. It has to fail now: it will pass with the change.',
+    change: 'Claude writes it. Then the test and all the checks have to pass.',
+    review:
+      'Another Claude, which did not write it, reads it again and puts it right. Then I repeat the checks.',
+    text: 'Claude writes what changes. Then you read it all: it goes to GitHub only with your yes.',
+  } satisfies Each<PartOfRun>,
+  uses: 'It uses your Claude plan. You can pause it or stop it whenever you want.',
+  begin: 'Yes, start',
   toChecks: 'See its checks',
   toProfile: 'Open its profile',
   gone: 'This issue is no longer in “Next”.',
@@ -75,7 +85,7 @@ export const runEnglish = {
     trouble: 'It had ended in a way that cannot go on, so it cannot go on from there.',
   } satisfies Each<WhyNotGoOn>,
 
-  reach: 'What Claude can reach',
+  reach: 'What Claude can touch',
   reachText:
     'A copy of the files of this repository, in a closed environment, and Claude’s own service. It cannot reach GitHub, the rest of the internet or the rest of this computer.',
   stays: 'What stays',
@@ -357,7 +367,7 @@ export const runEnglish = {
     'no test':
       'Claude says that this issue cannot have a test. Without one I cannot see that it is done: throw it away, and do it by hand.',
     larger:
-      'Claude says that this is not a small issue. Throw it away, and put it in “Next” as a full one.',
+      'Claude says that this is not a small issue. Throw it away, and put it in “Next” with a plan.',
     blocked: 'Claude could not go on. Below it says why. Resume to have it try again.',
   } satisfies Each<GaveUp['why']>,
 

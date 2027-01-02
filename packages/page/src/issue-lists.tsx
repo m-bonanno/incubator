@@ -1,4 +1,5 @@
 import {
+  hasPlace,
   isSameIssue,
   type IssueRef,
   type NextIssue,
@@ -12,8 +13,8 @@ import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { CardList } from './card-list.tsx';
 import { IssueCard } from './cards.tsx';
 import { useWords } from './languages/speak.tsx';
-import { keyOf, placeIn, step } from './next-order.ts';
-import { closedByWords, pullsThatClose } from './open-words.ts';
+import { keyOf, step, waitingIn } from './next-order.ts';
+import { brief, closedByWords, pullsThatClose } from './open-words.ts';
 import { overPanels } from './panels.ts';
 import { withPull } from './shown-repositories.ts';
 import { problem as wordsOf, type Problem } from './words.ts';
@@ -33,6 +34,8 @@ export interface Waiting extends IssueActs {
   readonly order: Pick<State, 'next' | 'changedIssues' | 'unreadableNext' | 'runs'>;
   /** The issue that the person comes back from: the focus goes to its menu. */
   readonly focused?: IssueRef | undefined;
+  /** The one that they have just put among those that come next. */
+  readonly put?: Issue | undefined;
 }
 
 const MOST = 2;
@@ -85,7 +88,7 @@ const Said = ({ children }: { readonly children: string }) => (
 export function IssueLists({
   repositories,
   names,
-  waiting: { order, focused, onRead, onStart, onMove, onTriage },
+  waiting: { order, focused, put, onRead, onStart, onMove, onTriage },
 }: {
   readonly repositories: readonly RepositoryState[];
   /** When the repositories are more than one. */
@@ -95,25 +98,26 @@ export function IssueLists({
   const words = useWords();
   const { next: say, page, empty } = words;
   const { unreadableNext } = order;
-  // Those that Claude does are in Work, and keep their place until they are stopped or thrown away.
   const inWork = order.runs.filter(({ now }) => now.is !== 'stopped');
-  const isWaiting = (one: IssueRef) => !inWork.some((run) => isSameIssue(one, run));
-  const next = order.next.filter(isWaiting);
-  const changedIssues = order.changedIssues.filter(isWaiting);
+  const atWork = order.runs.find(({ now }) => hasPlace(now))?.title;
+  const next = waitingIn(order.next, order.runs);
+  const changedIssues = waitingIn(order.changedIssues, order.runs);
   const heading = useRef<HTMLElement>(null);
   /** What was done last, or why it was not. */
-  const [said, setSaid] = useState<{ readonly of: IssueRef; readonly words: string }>();
+  const [said, setSaid] = useState<{ readonly of: IssueRef; readonly words: string } | undefined>(
+    put && { of: put, words: say.putDone(put.title) },
+  );
   const back = said?.of ?? focused;
   const backKey = back && keyOf(back);
 
   useEffect(() => {
     // The card was moved or is gone, and the focus with it. Never taken from where the person is.
     if (backKey === undefined || document.activeElement !== document.body) return;
-    // In the panel too, when the same card is in both: that one is on top.
-    const menus = document.querySelectorAll<HTMLElement>(
-      `[data-issue="${backKey}"] button[aria-haspopup]`,
-    );
-    ([...menus].at(-1) ?? heading.current)?.focus();
+    // In the panel too, when the same card is in both: that one is on top. Its first button is its
+    // menu, or the one to read it.
+    const cards = document.querySelectorAll(`[data-issue="${backKey}"]`);
+    const control = [...cards].at(-1)?.querySelector<HTMLElement>('button');
+    (control ?? heading.current)?.focus();
   }, [backKey, said]);
 
   async function act(of: Issue, doing: Promise<Problem | undefined>, done: string) {
@@ -132,8 +136,8 @@ export function IssueLists({
     if (!open && changed.length === 0) return [];
     const own = here.filter(({ repository }) => repository === id);
     const read = (open?.issues.list ?? []).map((issue): Issue => ({ ...issue, repository: id }));
-    const others = read
-      .filter((issue) => isWaiting(issue) && !pulled.has(issue.number))
+    const others = waitingIn(read, order.runs)
+      .filter((issue) => !pulled.has(issue.number))
       .filter((issue) => ![...own, ...changed].some((one) => isSameIssue(one, issue)));
     // GitHub gives the newest alone, and a changed one can be older.
     const list = [...changed, ...others];
@@ -145,13 +149,31 @@ export function IssueLists({
   });
   /** The person wants it all the same. */
   const closedBy = (issue: IssueRef) => closedByWords(words, pullsThatClose(repositories, issue));
+  const belowOf = (issue: NextIssue) => {
+    const why = [...(issue.size === 'full' ? [say.fullWaits] : []), closedBy(issue) ?? []].flat();
+    return why.length === 0 ? undefined : why.join('. ');
+  };
   const isChanged = (issue: Issue) => changedIssues.some((one) => isSameIssue(one, issue));
   const changedFirst = (list: readonly Issue[]) =>
     list.toSorted((one, other) => Number(isChanged(other)) - Number(isChanged(one)));
   const isRead = repositories.every(({ open }) => open);
   const isLeft = triage.some(({ open }) => open.total > 0);
+  // One that somebody else wrote needs a plan, and cannot start yet.
+  const canStart = (issue: IssueRef) =>
+    atWork === undefined &&
+    repositories.some(
+      ({ id, open }) =>
+        id === issue.repository &&
+        open?.issues.list.some(({ number, mine }) => number === issue.number && mine),
+    );
+  const canAnyStart = triage.some(({ open }) => open.list.some(canStart));
   // Those that are elsewhere are open all the same.
   const isElsewhere = isRead && repositories.some(({ open }) => (open?.issues.total ?? 0) > 0);
+
+  let nextText = isLeft ? say.chooseOne : say.none;
+  if (here.length > 0) nextText = say.chosen;
+  if (atWork !== undefined && here.some(({ size }) => size === 'short'))
+    nextText = say.waitNow(brief(atWork, 60));
 
   if (here.length === 0 && !isLeft && !isElsewhere && unreadableNext === undefined) {
     return <Said>{isRead ? empty.issues : page.notRead}</Said>;
@@ -160,7 +182,7 @@ export function IssueLists({
     <Stack rowGap="l">
       <Part title={say.title} heading={heading}>
         {unreadableNext === undefined ? (
-          <Said>{here.length === 0 ? say.none : say.nothingStarts}</Said>
+          <Said>{nextText}</Said>
         ) : (
           <>
             <Said>{say.unreadable}</Said>
@@ -179,24 +201,25 @@ export function IssueLists({
             most={MOST}
             groups={[{ id: 0, name: undefined, open: { total: here.length, list: here } }]}
             card={({ of, whole }) => {
-              const place = placeIn(next, of);
               const steps = { up: step(next, here, of, 'up'), down: step(next, here, of, 'down') };
               const move = (way: 'up' | 'down') => () => {
                 const after = steps[way];
                 if (after === undefined) return;
-                const to = (after ? placeIn(next, after) : 0) + (way === 'up' ? 1 : 0);
-                void act(of, onMove(of, after), say.moved(of.title, to));
+                const other = after && next.find((one) => isSameIssue(one, after));
+                const done = other
+                  ? say.movedAfter(of.title, other.title)
+                  : say.movedFirst(of.title);
+                void act(of, onMove(of, after), done);
               };
               return (
                 <IssueCard
                   of={of}
                   whole={whole}
                   repository={names?.get(of.repository)}
-                  place={say.place(place)}
-                  below={closedBy(of)}
+                  below={belowOf(of)}
                   above={
                     <Stack direction="row">
-                      <Chip variant="secondary">{say.size[of.size]}</Chip>
+                      <Chip variant="outline">{say.size[of.size]}</Chip>
                     </Stack>
                   }
                   act={
@@ -205,6 +228,7 @@ export function IssueLists({
                         <Button
                           size="s"
                           variant="secondary"
+                          disabled={atWork !== undefined}
                           aria-label={words.run.startOf(of.title)}
                           onClick={() => {
                             onStart(of);
@@ -216,7 +240,7 @@ export function IssueLists({
                     )
                   }
                   menu={
-                    <Acts name={say.actsAt(of.title, place)}>
+                    <Acts name={say.acts(of.title)}>
                       <Menu.Item
                         onClick={() => {
                           onRead(of);
@@ -242,6 +266,7 @@ export function IssueLists({
         )}
       </Part>
       <Part title={say.triage}>
+        {isLeft && <Said>{canAnyStart ? say.triageText : say.triageBusy}</Said>}
         {isLeft ? (
           <CardList
             title={say.triage}
@@ -251,6 +276,7 @@ export function IssueLists({
             card={(card) => {
               const { of } = card;
               const hasChanged = isChanged(of);
+              const readIt = canStart(of) ? say.readStart : say.readChoose;
               return (
                 <IssueCard
                   {...card}
@@ -262,16 +288,20 @@ export function IssueLists({
                       </Stack>
                     )
                   }
-                  menu={
-                    <Acts name={say.acts(of.title)}>
-                      <Menu.Item
+                  menu={undefined}
+                  act={
+                    <Stack direction="row">
+                      <Button
+                        size="s"
+                        variant="secondary"
+                        aria-label={`${readIt}: ${of.title}`}
                         onClick={() => {
                           onRead(of);
                         }}
                       >
-                        {say.read}
-                      </Menu.Item>
-                    </Acts>
+                        {readIt}
+                      </Button>
+                    </Stack>
                   }
                 />
               );

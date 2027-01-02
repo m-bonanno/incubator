@@ -141,6 +141,7 @@ describe('English', () => {
   it('says how many of the newest are here, and of which repository', () => {
     expect(cards.newest(100, 1118)).toBe('Here are the newest 100 of 1,118');
     expect(cards.newest(100, 1118, 'shop')).toBe('shop: here are the newest 100 of 1,118');
+    expect(cards.newest(1, 1118)).toBe('Here is the newest of 1,118');
     expect(cards.newest(0, 3)).toBe('Open but not read: 3');
   });
 });
@@ -301,12 +302,25 @@ describe('every word of a page is of its language', () => {
       />
     );
     const found = { a: [{ kind: 'email', text: 'FOUND' }] } as const;
+    const one = { ...proposal, issues: proposal.issues.slice(0, 1) };
     const pages = [
       <NewIdea
         repositories={[added(1, 'acme/shop')]}
         names={new Map()}
         environment="not prepared"
+        asks
         draft={{ id: 'made-up', text: '' }}
+        onDraft={NOTHING}
+        onEnvironment={NOTHING}
+        onBegin={NOTHING}
+        onBack={NOTHING}
+      />,
+      <NewIdea
+        repositories={[added(1, 'ACME/SHOP')]}
+        names={new Map([[1, 'NAME']])}
+        environment="ready"
+        asks={false}
+        draft={{ id: 'made-up', repository: 1, text: '' }}
         onDraft={NOTHING}
         onEnvironment={NOTHING}
         onBegin={NOTHING}
@@ -327,6 +341,9 @@ describe('every word of a page is of its language', () => {
       }),
       idea({ is: 'question', question }),
       idea({ is: 'to read', proposal, found: {} }),
+      idea({ is: 'to read', proposal: one, found: {} }),
+      idea({ is: 'creating', proposal: one }),
+      idea({ is: 'created', proposal: { ...allCreated, issues: allCreated.issues.slice(0, 1) } }),
       idea({ is: 'to read', proposal, found }),
       idea({ is: 'creating', proposal }),
       idea({ is: 'created', proposal: allCreated }),
@@ -340,13 +357,15 @@ describe('every word of a page is of its language', () => {
   it('where an issue is read', () => {
     const here = { ...issue(5, 'TITLE'), repository: 1 };
     const read = { ...here, seen: 'made-up', body: 'TEXT', mine: true, closedBy: [6] };
-    const page = (told: ComponentProps<typeof IssuePage>['told']) => (
+    const page = (told: ComponentProps<typeof IssuePage>['told'], atWork?: string) => (
       <IssuePage
         issue={here}
         told={told}
         next={[waiting(4, { title: 'TITLE' })]}
         changed={[]}
         names={new Map([[1, 'NAME']])}
+        atWork={atWork}
+        onStart={NOTHING}
         onChoose={NOTHING}
         onAgain={NOTHING}
         onBack={NOTHING}
@@ -356,6 +375,7 @@ describe('every word of a page is of its language', () => {
       page(undefined),
       page({ problem: { kind: 'not open' } }),
       page({ value: read }),
+      page({ value: read }, 'TITLE'),
       page({ value: { ...read, body: '', mine: false } }),
       page({ value: { ...read, mine: false, author: 'AUTHOR' } }),
     ];
@@ -540,7 +560,7 @@ describe('every word of a page is of its language', () => {
     const start = (change: Partial<ComponentProps<typeof StartPage>>) => (
       <StartPage
         issue={waiting(5, { title: 'TITLE', size: 'short' })}
-        {...{ name: 'NAME', checks: ['NAME'], isNext: true, whyNot: undefined }}
+        {...{ name: 'NAME', isNext: true, whyNot: undefined }}
         {...{ there: undefined, closedBy: [] }}
         {...{ onBegin: NOTHING, onRead: NOTHING, onChecks: NOTHING, onProfile: NOTHING }}
         {...{ onEnvironment: NOTHING, onBack: NOTHING }}

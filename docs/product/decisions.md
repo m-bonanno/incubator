@@ -486,3 +486,21 @@ Recommended answers for the second part of [issue 129](https://github.com/m-bona
 307. **The update is one commit more, and never a history written again.** If somebody else has put a commit there meanwhile, nothing is written: the page says it, and a press begins again from what is there.
 308. **Such a work can be paused or thrown away, and not stopped.** Thrown away, the pull request stays as it is.
 309. **A file in which the two versions cannot be seen side by side is named on the page**, with whether it is still there. A pull request with a file that is not text, is of the rules, or is a program or a link is not given to Claude at all, and the page says which.
+
+## The app at a glance, 2 January 2027
+
+The owner looked at the app as the person who uses it ([issue 126](https://github.com/m-bonanno/monster-oven/issues/126)), and left the choices to the designer: "Fai tutto quello che ritieni in quanto utilizzatore finale utile e pratico".
+
+What follows is what the designer chose, so it is the owner's by that sentence. The first part is the way from an idea and an issue to their start ([issue 137](https://github.com/m-bonanno/monster-oven/issues/137)).
+
+310. **A new idea opened from a repository is for that one, and does not ask for it.** It asks only from "All", or when what was begun there was for another one: that is not turned over in silence.
+311. **No number outside the boxes, and no number of a place.** The order is seen, and it is still told to who listens to the page. A place is said by what is before it: "Before all the others", "After “…”". It takes the place of the number of decision 155: with one repository shown, the page says that the order is one for all.
+312. **The sizes are called "Short" and "With a plan"**, in place of "Full", and the choice is "How Claude does it". What they are does not change.
+313. **An issue can start from the page where it is read.** The first press only shows what happens, the second one starts it. It enters "Next" at that second press, so who goes back has changed nothing. "Next" stays, for what is done later.
+314. **While Claude is at an issue, the page says so before the press**: which one it is, and that it can be paused.
+315. **The place proposed for a short one is before those at the end that wait for a plan.** Behind one of them it would look blocked.
+316. **Before a start the page says what happens in five parts**, in place of the steps with the names of the checks.
+
+One is a recommended answer, which the owner has still to see:
+
+317. **The card of an issue by somebody else says "Read, then choose"**, and not "Read, then start": without Preparation it cannot start. So GitHub is asked who wrote each issue of the list, in the read that was there already.

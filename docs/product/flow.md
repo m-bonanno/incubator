@@ -30,7 +30,7 @@ The owner reads the title and the text of each one first. They create them all o
 - **Full**: everything, unless the owner says otherwise.
 - **Short**: a small fix. It skips Preparation. If it turns out to be larger, it stops and becomes full. So does one whose issue brings a change of behaviour, since decision 28 makes no exception for short work.
 
-The owner sets the size when marking the issue. An issue written by someone else is always full. **Today** "short" is chosen already, since Preparation is not there yet and a full one waits for it.
+The owner sets the size when marking the issue. An issue written by someone else is always full. **Today** "short" is chosen already, since Preparation is not there yet and a full one waits for it. The page calls them "Short" and "With a plan".
 
 **A PR that is sent back has a size of its own**, which the owner chooses each time, whatever the size of the issue. A small correction goes straight back to Work, with no new plan. A full round goes through requirements, plan and work again. Both have the proof, the review, the checks and a new yes to the merge. A small correction that turns out to be larger stops, and a plan is proposed.
 
@@ -63,7 +63,7 @@ The steps of Preparation and Work are the skills of [agent-toolkit](../../.claud
 
 ## What a person can move
 
-**Today** the first three moves of this table are there. An issue is read in the app, and its size and its place are chosen. A short one has a button that starts it, and nothing starts by itself. "Next" is one list, with one order for all the repositories.
+**Today** the first three moves of this table are there. An issue is read in the app, and from there a short one can start: the page says what happens, and waits for another yes. Or its size and its place are chosen, and it waits in "next", where a short one has a button that starts it. Nothing starts by itself. "Next" is one list, with one order for all the repositories.
 
 Each move is in the card's menu, for the mouse, the keyboard and the phone. Dragging, for the mouse, comes after it, with [issue 57](https://github.com/m-bonanno/monster-oven/issues/57): while a card is held, the stations that accept it say what the drop does; the others say why not. The cards move by themselves too, as the work goes on.
 

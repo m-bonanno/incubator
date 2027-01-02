@@ -1,12 +1,13 @@
 import type { IdeaState, IdeaTrouble, Proposal } from '@monster-oven/core';
 import type { Words } from './languages/english.ts';
+import { brief } from './open-words.ts';
 import { problem } from './words.ts';
 
 /** Its own name, or the first line of what the person wrote until it has one. */
 export function ideaName({ title, text }: IdeaState): string {
   if (title !== undefined) return title;
   const [line = ''] = text.trim().split('\n');
-  return line.length > 80 ? `${line.slice(0, 79).trimEnd()}…` : line;
+  return brief(line, 80);
 }
 
 export function troubleOf(words: Words, trouble: IdeaTrouble): string {
@@ -30,7 +31,7 @@ export function lineOfIdea({ idea: { line } }: Words, { now, trouble }: IdeaStat
     case 'to read':
       return line.toRead(leftOf(now.proposal));
     case 'creating':
-      return now.waits ? line.waitsGitHub : line.creating;
+      return now.waits ? line.waitsGitHub : line.creating(now.proposal.issues.length);
     case 'created':
       return line.created(now.proposal.issues.length);
   }
