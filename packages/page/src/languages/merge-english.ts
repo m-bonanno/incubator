@@ -302,7 +302,7 @@ export const mergeEnglish = {
     noNeedText:
       'GitHub makes the release, not this computer: it goes on even if you close Monster Oven. When it is out, or if it goes wrong, you read it at the top of the first page.',
     lastTook: (minutes: number) =>
-      `The last time it took ${minutes === 1 ? '1 minute' : `${number(minutes)} minutes`}.`,
+      `The last time it took ${minutes === 0 ? 'less than a minute' : minutes === 1 ? 'about a minute' : `about ${number(minutes)} minutes`}.`,
     updates: 'This page updates by itself.',
     youCan: 'What you can do',
     runAgain:

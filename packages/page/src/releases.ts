@@ -55,7 +55,7 @@ export function lastFailed(repository: RepositoryState) {
 export function lastMinutes(repository: RepositoryState): number | undefined {
   for (const { at, release } of mergedOf(repository)) {
     if (release.is !== 'out' || !release.byItsRun || release.version.at === undefined) continue;
-    return Math.max(1, Math.round((release.version.at - at) / 60_000));
+    return Math.round((release.version.at - at) / 60_000);
   }
   return undefined;
 }

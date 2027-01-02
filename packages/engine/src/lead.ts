@@ -8,10 +8,13 @@ export interface Lead {
   readonly release: () => Promise<void>;
 }
 
+/** Of one data folder, by any of its paths, and without saying where it is. */
+export const markOf = (dataDir: string): string =>
+  createHash('sha256').update(realpathSync.native(dataDir)).digest('hex');
+
 /** A named pipe on Windows and an abstract socket on Linux: neither leaves a file behind. */
 export function leadName(dataDir: string, platform: NodeJS.Platform = process.platform): string {
-  const folder = createHash('sha256').update(realpathSync.native(dataDir)).digest('hex');
-  const name = `monster-oven-${folder.slice(0, 32)}`;
+  const name = `monster-oven-${markOf(dataDir).slice(0, 32)}`;
   if (platform === 'win32') return `\\\\.\\pipe\\${name}`;
   if (platform === 'linux') return `\0${name}`;
   throw Object.assign(new Error(`no lead on ${platform}`), { code: 'ENOTSUP' });

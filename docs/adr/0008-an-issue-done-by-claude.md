@@ -11,10 +11,10 @@ A session writes code for the first time. Claude has to run the tests while it w
 
 **Two copies of the repository. Claude works on one; the program believes only the other, which Claude cannot reach.**
 
-| Volume                            | What it holds                                                                                                   | Who reaches it                                   |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `monster-oven-issue-<id>`         | The files as GitHub gave them, kept with git, the packages as they were installed, and the copy that is checked | The program, and the checks for the last of them |
-| `monster-oven-<id>`, of a session | Claude's own copy with its packages, the plan, and what was said. The review and the text have one each         | Claude, and the program after it                 |
+| Volume                                   | What it holds                                                                                                   | Who reaches it                                   |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| `monster-oven-<mark>-issue-<id>`         | The files as GitHub gave them, kept with git, the packages as they were installed, and the copy that is checked | The program, and the checks for the last of them |
+| `monster-oven-<mark>-<id>`, of a session | Claude's own copy with its packages, the plan, and what was said. The review and the text have one each         | Claude, and the program after it                 |
 
 The files as they came and the packages as they were installed are in two folders that only the program reaches, `/work/base` and `/work/packages`: not even the checks do. There is no history in them, no remote and no credential.
 

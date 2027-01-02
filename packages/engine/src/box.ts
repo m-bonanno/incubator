@@ -4,6 +4,7 @@ import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FromLead, ToLead } from '@monster-oven/core';
 import { fromLead } from './from-lead.ts';
+import { markOf } from './lead.ts';
 import type { Given } from '../container/copies.ts';
 import { createTrialBox, type IssueBox, type TrialBox } from './trial-box.ts';
 import { BoxFailure, createWslc } from './wslc.ts';
@@ -93,7 +94,7 @@ export function createBox(options: {
   readonly env: Env;
   /**
    * Not where the app was started: a program there would be taken before PATH's. Of one program
-   * only: here it finds what it left.
+   * only: by this folder it finds what it left, and nothing of another's.
    */
   readonly cwd: string;
   /** Of every name that is given here. */
@@ -105,16 +106,18 @@ export function createBox(options: {
   const { env, cwd, prefix = 'monster-oven', program = 'wslc', timeoutMs = MINUTE } = options;
   const { window = openWindow } = options;
   const image = `${prefix}-session:${versionOf(FILES)}`;
-  const nameOf = (session: string) => `${prefix}-${session}`;
+  /** Two apps can be open, each with its data: they share the image and the sign-in alone. */
+  const own = `${prefix}-${markOf(cwd).slice(0, 12)}`;
+  const nameOf = (session: string) => `${own}-${session}`;
   const wslc = createWslc({ env, cwd, program, timeoutMs });
 
-  const issues = createTrialBox({ wslc, image, prefix, kind: 'issue' });
+  const issues = createTrialBox({ wslc, image, prefix: own, kind: 'issue' });
 
   const closedRun = ['run', '--pull', 'never', '--cap-add', 'NET_ADMIN'];
   const signInVolume = ['-v', `${prefix}-sign-in:/home/node/.claude`];
 
   async function list(): Promise<readonly Boxed[]> {
-    const all = await wslc.labels(`monster-oven=${prefix}`);
+    const all = await wslc.labels(`monster-oven=${own}`);
     return all.map((labels) => {
       const label = (name: string) =>
         new RegExp(`(?:^|,)monster-oven\\.${name}=([0-9a-f-]+)(?:,|$)`).exec(labels)?.[1] ?? '';
@@ -237,7 +240,7 @@ export function createBox(options: {
 
     start({ repository, session, act }, hear) {
       const labels = {
-        '': prefix,
+        '': own,
         '.repository': String(repository),
         '.session': session,
         '.act': act,
@@ -272,7 +275,8 @@ export function createBox(options: {
     end,
     forget,
     async forgetAll(begins) {
-      // The sign-in has the same prefix: only whole names of sessions, by a whole beginning.
+      // The copies of the trials and of the issues have the same prefix: only whole names of
+      // sessions, by a whole beginning.
       if (!/^(?:[0-9a-f]+-){4}$/.test(begins)) return;
       const names = (await wslc.volumes()).flatMap((volume) =>
         volume.startsWith(nameOf(begins)) ? [volume.slice(nameOf('').length)] : [],
@@ -280,7 +284,7 @@ export function createBox(options: {
       for (const session of names) await forget(session);
     },
 
-    trials: createTrialBox({ wslc, image, prefix }),
+    trials: createTrialBox({ wslc, image, prefix: own }),
     issues,
     close() {
       // Nobody waits for the end of a window's container: if it fails, the next start does it.

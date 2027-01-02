@@ -431,7 +431,7 @@ export const english = {
     } satisfies Each<NotYet>,
     next: 'What happens next',
     nextText:
-      'You see its issues and PRs, and you can turn an idea into issues. Claude can do a short one on this computer: it goes to GitHub only if you say so. Nothing is merged from here.',
+      'You see its issues and PRs, and you can turn an idea into issues. Claude can do a short one on this computer: it goes to GitHub only if you say so. A green PR is read and merged from here, and only with your yes.',
     leave: 'If you leave now',
     leaveAdded: 'The profile you confirmed stays.',
     leaveNew: 'Nothing is added. Nothing changes on GitHub.',

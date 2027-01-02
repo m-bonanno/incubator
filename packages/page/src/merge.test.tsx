@@ -333,7 +333,7 @@ describe('the release of one that is merged', () => {
       [
         'Il rilascio è in corso Di solito ne esce una beta. Finché non è fuori, non si sa.',
         'Unita In «develop» alle 14:32 Fatto Rilascio dalle 14:32 In corso Beta fuori Non ancora',
-        "L'ultima volta ci ha messo 4 minuti.",
+        "L'ultima volta ci ha messo circa 4 minuti.",
       ],
       'Rilascio in corso feat: made up PR 62, tua Partito alle 14:32. Di solito ne esce una beta A che punto è',
     ],

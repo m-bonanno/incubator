@@ -2,12 +2,13 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { FromLead } from '@monster-oven/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBox, type Box } from './box.ts';
 import { id } from './fixtures/entries.ts';
 import { waitFor } from './fixtures/wait-for.ts';
+import { markOf } from './lead.ts';
 
 const SESSION = join(import.meta.dirname, 'fixtures/pretend-session.cjs');
 const { prepare } = createRequire(import.meta.url)('./fixtures/pretend-wslc.cjs') as {
@@ -26,6 +27,7 @@ const calls = () =>
     .trimEnd()
     .split('\n')
     .map((line) => JSON.parse(line) as { args: string[]; variables: Record<string, string> });
+const OWN = () => `monster-oven-${markOf(cwd).slice(0, 12)}`;
 const create = (more: Partial<Parameters<typeof createBox>[0]> = {}) =>
   createBox({ env: { MADE_UP: 'yes' }, cwd, program: process.execPath, ...more });
 
@@ -109,7 +111,7 @@ describe('a container', () => {
     const given = (name: string) => args.flatMap((arg, at) => (arg === name ? [args[at + 1]] : []));
     expect(given('-v')).toEqual([
       'monster-oven-sign-in:/home/node/.claude',
-      `monster-oven-${id(1)}:/work`,
+      `${OWN()}-${id(1)}:/work`,
     ]);
     for (const name of ['-e', '--env', '--env-file', '--mount', '-p', '--network']) {
       expect(given(name)).toEqual([]);
@@ -118,7 +120,7 @@ describe('a container', () => {
 
   it('reads the files of its repository, put there with no network', async () => {
     expect(await box.fill(id(1), Buffer.alloc(300_000, 'x'))).toBe(true);
-    expect(readFileSync(join(folder, 'volumes', `monster-oven-${id(1)}`), 'utf8')).toBe('300000');
+    expect(readFileSync(join(folder, 'volumes', `${OWN()}-${id(1)}`), 'utf8')).toBe('300000');
     expect(calls().at(-1)?.args.join(' ')).toContain('--network none');
     await box.forget(id(1));
     await box.forget(id(1));
@@ -138,7 +140,7 @@ describe('a container', () => {
     expect(volumes()).toEqual(all);
     await box.forgetAll(id(1).slice(0, 24));
     expect(volumes()).toEqual(all.filter((name) => !name.includes('-00000000-')));
-    expect(volumes()).toContain(`monster-oven-${other}`);
+    expect(volumes()).toContain(`${OWN()}-${other}`);
   });
 
   it('has the copy of an issue with its plan, put there with no network', async () => {
@@ -147,7 +149,7 @@ describe('a container', () => {
     const { args } = calls().at(-1) ?? { args: [] };
     const said = args.join(' ');
     expect(said).toContain('--network none');
-    expect(said).toContain(`-v monster-oven-issue-${id(3)}:/work -v monster-oven-${id(1)}:/mine`);
+    expect(said).toContain(`-v ${OWN()}-issue-${id(3)}:/work -v ${OWN()}-${id(1)}:/mine`);
     expect(said).toMatch(/copies\.ts hand$/);
     says({ fails: 'run' });
     expect(await box.fill(id(1), { issue: id(3), plan })).toBe(false);
@@ -164,6 +166,93 @@ describe('a container', () => {
     box.close();
     await led.ended;
     expect(() => box.start(what, () => undefined)).toThrow('closed');
+  });
+});
+
+describe('two apps, each with a data folder of its own', () => {
+  const what = { repository: 7, session: id(1), act: id(2) };
+  const signal = new AbortController().signal;
+  const there = () =>
+    ['containers', 'volumes'].flatMap((kind) => readdirSync(join(folder, kind))).sort();
+  let elsewhere: string;
+  let other: Box;
+
+  beforeEach(() => {
+    elsewhere = mkdtempSync(join(tmpdir(), 'monster-oven-box-'));
+    prepare(folder, elsewhere);
+    other = create({ cwd: elsewhere });
+  });
+  afterEach(() => {
+    other.close();
+    rmSync(elsewhere, { recursive: true, force: true, maxRetries: 10 });
+  });
+
+  async function work(one: Box) {
+    await one.fill(id(1), Buffer.from('x'));
+    one.start(what, () => undefined);
+    await waitFor(async () => {
+      expect(await one.list()).toEqual([what]);
+    });
+    await one.trials.copy(id(3), Buffer.from('x'), signal);
+    await one.issues.keep(id(4));
+  }
+  const seenBy = async (one: Box) => [
+    await one.list(),
+    await one.trials.left(),
+    await one.issues.left(),
+  ];
+
+  it('see and take away only what is their own', async () => {
+    await work(box);
+    const all = there();
+    expect(await seenBy(box)).toEqual([[what], [id(3)], [id(4)]]);
+    expect(await seenBy(other)).toEqual([[], [], []]);
+    await other.forget(id(1));
+    await other.forgetAll(id(1).slice(0, 24));
+    await other.trials.takeAway(id(3));
+    await other.issues.takeAway(id(4));
+    expect(there()).toEqual(all);
+
+    // Also with the same ids.
+    await work(other);
+    await other.forget(id(1));
+    await other.trials.takeAway(id(3));
+    await other.issues.takeAway(id(4));
+    expect(there()).toEqual(all);
+  });
+
+  it('find their own again when they are opened again, by any path of the folder', async () => {
+    await work(box);
+    const again = create({ cwd: `${elsewhere}/../${basename(cwd)}` });
+    expect(await seenBy(again)).toEqual([[what], [id(3)], [id(4)]]);
+    again.close();
+  });
+
+  it('say nothing of where the folder is, and have one sign-in and one image', async () => {
+    await work(box);
+    await work(other);
+    const said = calls().map(({ args }) => args.join(' '));
+    for (const one of said)
+      for (const at of [cwd, elsewhere]) expect(one).not.toContain(basename(at));
+    const inAll = (what: RegExp) => new Set(said.flatMap((one) => one.match(what) ?? []));
+    expect(inAll(/\S+:\/home\/node\/\.claude/g)).toEqual(
+      new Set(['monster-oven-sign-in:/home/node/.claude']),
+    );
+    expect(inAll(/\S+-session:\S+/g).size).toBe(1);
+  });
+
+  it('leave alone what was made when nothing said whose it was', async () => {
+    const labels = `monster-oven=monster-oven,monster-oven.repository=7,monster-oven.session=${id(1)}`;
+    writeFileSync(join(folder, 'containers', `monster-oven-${id(1)}`), labels);
+    for (const name of ['', 'trial-', 'issue-'])
+      writeFileSync(join(folder, 'volumes', `monster-oven-${name}${id(1)}`), '');
+    const all = there();
+    expect(await seenBy(box)).toEqual([[], [], []]);
+    await box.forget(id(1));
+    await box.forgetAll(id(1).slice(0, 24));
+    await box.trials.takeAway(id(1));
+    await box.issues.takeAway(id(1));
+    expect(there()).toEqual(all);
   });
 });
 

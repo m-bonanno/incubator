@@ -22,10 +22,11 @@ let real: RealBox;
 let folder: string;
 let box: Box;
 let image: string;
+let own: string;
 
 beforeAll(async () => {
   real = await openRealBox();
-  ({ folder, box, image } = real);
+  ({ folder, box, image, own } = real);
 });
 afterAll(() => real.end());
 
@@ -33,7 +34,7 @@ afterAll(() => real.end());
 const inPlaceOfASession = (...command: string[]) =>
   wslc(
     ...['run', '--rm', '--cap-add', 'NET_ADMIN', '-v', `${FIXTURES}:/fixtures:ro`],
-    ...['-v', `${PREFIX}-sign-in:/home/node/.claude`, '-v', `${PREFIX}-${id(1)}:/work`],
+    ...['-v', `${PREFIX}-sign-in:/home/node/.claude`, '-v', `${own}-${id(1)}:/work`],
     ...[image, 'try', ...command],
   );
 
@@ -234,13 +235,13 @@ describe('a session', () => {
   it('has every process of it ended when it is stopped, also one that left its parent', async () => {
     const beat = 'while :; do date +%s%N > /work/beat; sleep 0.1; done';
     await wslc(
-      ...['run', '-d', '--name', `${PREFIX}-${id(6)}`, '-v', `${PREFIX}-${id(6)}:/work`],
-      ...['-l', `monster-oven=${PREFIX}`, '-l', `monster-oven.session=${id(6)}`],
+      ...['run', '-d', '--name', `${own}-${id(6)}`, '-v', `${own}-${id(6)}:/work`],
+      ...['-l', `monster-oven=${own}`, '-l', `monster-oven.session=${id(6)}`],
       ...['--entrypoint', 'sh', image, '-c', `setsid sh -c '${beat}' & sleep 600`],
     );
     const look = async () => {
       const both = await wslc(
-        ...['run', '--rm', '-v', `${PREFIX}-${id(6)}:/work`, '--entrypoint', 'sh', image],
+        ...['run', '--rm', '-v', `${own}-${id(6)}:/work`, '--entrypoint', 'sh', image],
         ...['-c', 'cat /work/beat; sleep 1; cat /work/beat'],
       );
       const [first, second] = both.trim().split(/\s+/);
@@ -251,6 +252,62 @@ describe('a session', () => {
     const after = await look();
     expect(after.first).toMatch(/^\d+$/);
     expect(after.isStill).toBe(true);
+  });
+
+  it('goes on, with every copy, when an app with other data starts and takes away its own', async () => {
+    const files = await archive();
+    const { signal } = new AbortController();
+    await box.fill(id(7), files);
+    const { said, led } = await begun(id(7));
+    await box.trials.copy(id(8), files, signal);
+    await box.issues.copy(id(9), files, signal);
+    const ours = async () => [
+      await box.list(),
+      await box.trials.left(),
+      await box.issues.left(),
+      (await wslc('volume', 'list', '--format', 'json')).match(
+        new RegExp(`${own}-[0-9a-z-]+`, 'g'),
+      ),
+    ];
+    const before = await ours();
+    expect(before.slice(0, 3)).toEqual([
+      [{ repository: 7, session: id(7), act: id(9) }],
+      [id(8)],
+      [id(9)],
+    ]);
+
+    const elsewhere = await mkdtemp(join(tmpdir(), 'monster-oven-container-'));
+    const env = process.env as Record<string, string>;
+    const second = createBox({ env, cwd: elsewhere, prefix: PREFIX });
+    expect(await second.isPrepared()).toBe(true);
+    expect(await second.isSignedIn()).toBe(false);
+    await second.endSignIn();
+    expect([await second.list(), await second.trials.left(), await second.issues.left()]).toEqual([
+      [],
+      [],
+      [],
+    ]);
+    // What it would do with work of its own, which has the same ids.
+    await second.trials.copy(id(8), files, signal);
+    expect(await second.trials.left()).toEqual([id(8)]);
+    await second.forget(id(7));
+    await second.forgetAll(id(7).slice(0, 24));
+    await second.trials.takeAway(id(8));
+    await second.issues.takeAway(id(9));
+    second.close();
+    await rm(elsewhere, { recursive: true, force: true });
+
+    expect(await ours()).toEqual(before);
+    led.tell({ do: 'say', text: 'made-up' });
+    await vi.waitFor(
+      () => {
+        expect(said).toContainEqual({ is: 'ended', how: 'signed out' });
+      },
+      { timeout: 50_000 },
+    );
+    await box.forget(id(7));
+    await box.trials.takeAway(id(8));
+    await box.issues.takeAway(id(9));
   });
 
   it('ends by itself when the program that leads it is killed', async () => {
