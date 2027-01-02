@@ -8,6 +8,8 @@ declare global {
      */
     readonly monsterOven?: {
       readonly startEngine: () => Promise<void>;
+      /** Undefined when the app was not installed. */
+      readonly version: () => Promise<string | undefined>;
       readonly language: () => Promise<Language>;
       readonly chooseLanguage: (language: Language) => Promise<void>;
     };

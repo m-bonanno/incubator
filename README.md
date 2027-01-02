@@ -34,6 +34,7 @@ It runs on your computer, with the Claude Code and the GitHub sign-in you alread
 | [ADR 0008](./docs/adr/0008-an-issue-done-by-claude.md)            | How Claude does an issue, and how it is checked           |
 | [ADR 0009](./docs/adr/0009-the-text-of-an-issue.md)               | How the text of an issue is read and drawn                |
 | [ADR 0010](./docs/adr/0010-a-change-goes-to-github.md)            | How a change goes to GitHub, once and only once           |
+| [ADR 0011](./docs/adr/0011-an-installer-for-windows.md)           | How the installer for Windows is made, and what is in it  |
 | [What is defended](./docs/development/what-is-defended.md)        | From whom, what stops them, and what is left open         |
 | [How we work](./docs/development/git-flow.md)                     | Branches, reviews, releases                               |
 
@@ -47,6 +48,14 @@ npm start
 ```
 
 The first start downloads Electron. `npm run gates` runs every check; its last tests open and close real windows by themselves. They use a stand-in for `gh`: only `npm run test:github` reads the real GitHub, with your sign-in. `npm run drive` keeps one app open on made-up data, to be tried by hand or by a session. `npm run test:container` tries the real containers of a session, of the checks and of an issue, on Windows with an up to date WSL, and nobody signed in.
+
+### An app to install, on Windows
+
+```bash
+npm run installer
+```
+
+It makes an installer in `release/`, from the code that is there. Open it from Explorer: it needs no administrator, and the app then opens by itself. It finds the repositories and the works of the app that `npm start` opens: close that one first. To update, pull the new code, run it again, close the app and open the new installer. The app is removed from Windows' own list of apps, and its data stays. No installer is published yet: [ADR 0011](./docs/adr/0011-an-installer-for-windows.md).
 
 ### Ubuntu 24.04 and later
 

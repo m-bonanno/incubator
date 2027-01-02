@@ -60,6 +60,9 @@ export function runCommand(
     readonly env?: Record<string, string>;
     readonly cwd?: string;
     readonly shell?: boolean;
+    /** What the program reads as its own name, and the rest as it is: for an installer of Windows. */
+    readonly argv0?: string;
+    readonly windowsVerbatimArguments?: boolean;
   } = {},
 ): Command {
   const path = [process.env.APP_TESTS_PATH_WITH_GH, process.env.PATH].join(delimiter);
@@ -124,6 +127,8 @@ export async function openApp(
     readonly language?: 'it' | 'none';
     /** The data of an app that was open before. */
     readonly userData?: string;
+    /** The program of an app that was installed, in place of the one of this checkout. */
+    readonly installed?: string;
     /** The GitHub of an app that was open before, with the issues that were created on it. */
     readonly standIn?: string;
   } = {},
@@ -139,14 +144,18 @@ export async function openApp(
   );
   const path = process.env[scenario ? 'APP_TESTS_PATH_WITH_GH' : 'APP_TESTS_PATH_WITHOUT_GH'] ?? '';
   const electron = await _electron.launch({
-    args: [options.engine === undefined ? SHELL : FIXTURES, `--user-data-dir=${userData}`],
+    args: [
+      ...(options.installed === undefined ? [options.engine === undefined ? SHELL : FIXTURES] : []),
+      `--user-data-dir=${userData}`,
+    ],
     env: environment({
       ...(options.github === 'real' ? {} : { PATH: path }),
       ...options.env,
       ...(options.engine === undefined ? {} : { TEST_ENGINE: options.engine }),
     }),
     ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
-    // No `executablePath`: with it Playwright does not hold the app until the log is followed.
+    // Only for an installed app: with it Playwright does not hold the app until the log is followed.
+    ...(options.installed === undefined ? {} : { executablePath: options.installed }),
     // Without this Playwright turns the sandbox off on Linux.
     chromiumSandbox: true,
     // Without this Playwright forces the light theme.

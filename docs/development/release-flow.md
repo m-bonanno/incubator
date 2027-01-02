@@ -18,6 +18,10 @@ Each only once the gates are green on the merged commit.
 
 Until there is an app to install, what is merged is of a type that releases nothing.
 
+## The installer
+
+`npm run installer` gives it the version of the last release, with how many commits came after it: `1.0.0-beta.18.3`. No release carries one yet, and no workflow keeps one: [ADR 0011](../adr/0011-an-installer-for-windows.md).
+
 ## What it runs on
 
 - The release job alone runs on Node 26: semantic-release does not start on an older one. The project stays on the Node of `.nvmrc`.
