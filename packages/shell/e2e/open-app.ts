@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { _electron, type ElectronApplication, type Page } from 'playwright-core';
 import { forget, keepFailure, watch } from './failures.ts';
 import { endThem, processTree } from './processes.ts';
@@ -48,7 +48,11 @@ export interface Command {
   readonly exit: Promise<number | null>;
 }
 
-/** Starts a program as a person would, with nothing between it and the test. */
+/**
+ * Starts a program as a person would, with nothing between it and the test. But for `gh` and `wslc`,
+ * which are the stand-ins: no test may touch the person's own containers, and with the real `wslc`
+ * GitHub's Windows stood still, with no log (issue 105).
+ */
 export function runCommand(
   program: string,
   args: readonly string[],
@@ -58,7 +62,11 @@ export function runCommand(
     readonly shell?: boolean;
   } = {},
 ): Command {
-  const child = spawn(program, args, { ...options, env: { ...process.env, ...options.env } });
+  const path = [process.env.APP_TESTS_PATH_WITH_GH, process.env.PATH].join(delimiter);
+  const child = spawn(program, args, {
+    ...options,
+    env: environment({ PATH: path, ...options.env }),
+  });
   const exit = once(child, 'exit').then(([code]) => code as number | null);
   cleanUps.push(async () => {
     if (child.pid !== undefined && child.exitCode === null)
