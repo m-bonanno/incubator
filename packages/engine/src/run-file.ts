@@ -59,6 +59,8 @@ export interface KeptRun extends OpenIssue, IssueRef {
   /** The files with the tests that were seen to fail. */
   readonly tests?: string;
   readonly files: readonly ChangedFile[];
+  /** The person had sent it, as it was before the base moved. */
+  readonly wasRead?: true;
   /** Claude was at work after they were read. */
   readonly isOld?: true;
   /** In ms, for how long its steps ran. None of one that was begun before this was counted. */
@@ -169,6 +171,7 @@ const isRun = fields(
   {
     ...{ commit: isTree, owed: text, tests: isTree, tree: isTree, copied: isTree },
     ...{ stopped: oneOf('leaving', 'kept'), isOld: flag, accepted: flag, cut: flag },
+    wasRead: flag,
     ...{ names: oneOf('conventional', 'free'), session: uuid, review: isReview },
     ...{ pull: fields({ title: text, body: text }), out: isOut, conflicts: names },
     spent: (value) => value === 0 || time(value),

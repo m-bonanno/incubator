@@ -192,6 +192,8 @@ export interface RunState extends OpenIssue, IssueRef {
   /** Once it is written: always there when it is `ready`. */
   readonly pull?: PullText;
   readonly out?: GoesOut;
+  /** It was ready before, and the person had sent it: now it can be another. */
+  readonly wasRead?: true;
   /** Claude was at work after that look: what it changed since is not known. */
   readonly isOld?: true;
   /**

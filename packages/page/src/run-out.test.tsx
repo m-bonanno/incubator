@@ -114,7 +114,7 @@ describe('a change that goes out', () => {
 
   it('leads to its pull request when it is there', () => {
     const { text, html } = page({ is: 'opened', number: 300, url: 'https://github.com/x' }, out());
-    expect(text).toContain('La sua pull request è aperta');
+    expect(text).toContain('La sua pull request è aperta È la PR 300 su GitHub');
     expect(html).toContain('href="https://github.com/x"');
     expect(html).toContain('aria-label="Apri su GitHub: PR 300"');
     expect(text).not.toMatch(/Ferma |Butta il lavoro/);

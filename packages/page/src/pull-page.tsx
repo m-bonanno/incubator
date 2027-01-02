@@ -20,7 +20,7 @@ import { visible } from './next-order.ts';
 import { stateWords } from './open-words.ts';
 import { ReleasePage } from './release-page.tsx';
 import { forAllOf, lastFailed, otherMerge, shortOf } from './releases.ts';
-import { Part, Said, SolvedWords } from './review-found.tsx';
+import { Part, SaidList, SolvedWords } from './review-found.tsx';
 import { HowChip } from './signs.tsx';
 import { stopOf, type Solving, type Stop } from './stop-words.ts';
 import { Acts } from './trial-page.tsx';
@@ -138,9 +138,7 @@ function UpdatedAfter({
       {solved.length > 0 && <SolvedWords solved={solved} />}
       {left.length > 0 && (
         <Part title={say.left}>
-          {left.map((one, at) => (
-            <Said key={String(at)}>{one}</Said>
-          ))}
+          <SaidList list={left} />
         </Part>
       )}
     </>
