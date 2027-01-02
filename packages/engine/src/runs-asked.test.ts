@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FromLead, RunNow, RunTrouble } from '@monster-oven/core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { baseReplies, issueReply } from './fixtures/made-up-github.ts';
 import {
   change,
@@ -51,34 +51,22 @@ const open = async () => {
   await opened.sessions.look();
 };
 
-beforeEach(async () => {
+const prepare = () => {
   dataDir = mkdtempSync(join(tmpdir(), 'monster-oven-asked-'));
   gh = pretendGh({ ...onGitHub(), ...baseReplies(7, 'main', FIRST) });
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   made = pretendBox();
   claude = pretendWork(made);
-  made.box.issues.keep.mockResolvedValueOnce(CAME).mockResolvedValue(NOW);
+  made.box.issues.keep.mockResolvedValue(NOW);
   made.box.issues.between.mockResolvedValue(SINCE);
-  await open();
-  const { seen } = await opened.next.read({ id: 7, nodeId: 'R_7' }, 12);
-  await opened.next.mark({ seen, size: 'short', after: null });
-  claude.gives({ does: TEST }, { does: WHOLE });
-  claude.reviews({ says: [reviewed(found({ is: 'left', what: 'Made up: left there' }))] });
-  await opened.runs.begin(ISSUE);
-  await until('ready');
-  made.box.fill.mockClear();
-  made.box.issues.check.mockClear();
-  claude.heard.length = 0;
-  for (const other of Object.values(claude.others)) other.heard.length = 0;
-});
-afterEach(async () => {
+};
+const close = async () => {
   await opened.close();
   await waitFor(() => {
     expect(opened.runs.isAtWork()).toBe(false);
   });
   vi.restoreAllMocks();
-  rmSync(dataDir, { recursive: true, force: true, maxRetries: 5 });
-});
+};
 
 const run = () => opened.runs.state().runs[0];
 const id = () => run()?.id ?? '';
@@ -95,6 +83,37 @@ const until = <Is extends RunNow['is']>(is: Is): Promise<Now<Is>> =>
     expect(now?.is).toBe(is);
     return now as Now<Is>;
   });
+
+/** Done once, as its many writings can take seconds: each test has a copy of its folder. */
+async function finish(): Promise<string> {
+  prepare();
+  made.box.issues.keep.mockResolvedValueOnce(CAME);
+  await open();
+  const { seen } = await opened.next.read({ id: 7, nodeId: 'R_7' }, 12);
+  await opened.next.mark({ seen, size: 'short', after: null });
+  claude.gives({ does: TEST }, { does: WHOLE });
+  claude.reviews({ says: [reviewed(found({ is: 'left', what: 'Made up: left there' }))] });
+  await opened.runs.begin(ISSUE);
+  await until('ready');
+  await close();
+  return dataDir;
+}
+const finished = await finish();
+
+beforeEach(async () => {
+  prepare();
+  cpSync(finished, dataDir, { recursive: true });
+  claude.copy.is = WHOLE;
+  await open();
+});
+afterAll(() => {
+  rmSync(finished, { recursive: true, force: true, maxRetries: 5 });
+});
+afterEach(async () => {
+  await close();
+  rmSync(dataDir, { recursive: true, force: true, maxRetries: 5 });
+});
+
 const held = async (why: RunTrouble['why']) => {
   const { trouble } = await until('held');
   expect(trouble.why).toBe(why);
