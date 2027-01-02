@@ -27,7 +27,6 @@ const page = (
       onAgain={vi.fn()}
       onBack={vi.fn()}
       changed={[]}
-      closedBy={[]}
       {...more}
     />,
   );
@@ -81,12 +80,18 @@ describe('the page where an issue is read', () => {
     expect(sizeIn(read({}, [], was('full', 2)).html)).toEqual([false, true]);
   });
 
-  it('says before the choice that an open pull request closes it already', () => {
+  it('says before the choice that an open pull request closes it already, and asks', () => {
     expect(read().text).not.toContain('PR aperta');
-    expect(read({}, [], { closedBy: [15] }).text).toContain(
-      "La tua scelta C'è già una PR aperta che la chiude: PR 15. Misura",
+    const { text } = read({ closedBy: [15] });
+    expect(text).toContain(
+      "La tua scelta C'è già una PR aperta che la chiude: PR 15. Se la metti in «Prossime», si può fare una seconda volta. Misura",
     );
-    expect(read({ mine: false }, [], { closedBy: [15, 16] }).text).toContain('PR 15, PR 16. ');
+    expect(text).toContain('Metti lo stesso in «Prossime»');
+    expect(read({ mine: false, closedBy: [15, 16] }).text).toContain('PR 15, PR 16. ');
+    // That was said already of one that is there.
+    const there = read({ closedBy: [15] }, [marked(25)]).text;
+    expect(there).toContain('PR 15. ');
+    expect(there).not.toMatch(/seconda volta|lo stesso/);
   });
 
   it.each([

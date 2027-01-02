@@ -124,6 +124,12 @@ describe('the issues that a pull request closes', () => {
     expect(await pull({ closes: [{ number: 13, of: 8 }] })).not.toHaveProperty('closes');
   });
 
+  it('are those that are still open: GitHub names one that another has closed too', async () => {
+    expect(await pull({ closes: [12, { number: 13, open: false }] })).toMatchObject({
+      closes: [12],
+    });
+  });
+
   it('do not hide its checks when one cannot be read', async () => {
     const replies = changed(
       { pulls: [{ title: 'made up', closes: [12], checks: [answered('Tests')] }] },
@@ -243,6 +249,17 @@ describe('the issues that wait, in the same read', () => {
       { nodeId: 'I_7_2', is: 'gone' },
       { nodeId: 'I_7_3', is: 'gone' },
     ]);
+  });
+
+  it('have the open pull requests that close them', async () => {
+    const pulls = [
+      { title: 'two', closes: [1, { number: 2, of: 8 }] },
+      { title: 'one', closes: [1] },
+    ];
+    const one = repository({ id: 7, open: { pulls } });
+    const told = await next(withNext(one, 7, [{ number: 1 }, { number: 2 }]), ASKED.slice(0, 2));
+    expect(told).toMatchObject([{ closedBy: [200, 199] }, { nodeId: 'I_7_2' }]);
+    expect(told[1]).not.toHaveProperty('closedBy');
   });
 
   it('are gone when GitHub says so, and nothing is said of any other that it does not give', async () => {

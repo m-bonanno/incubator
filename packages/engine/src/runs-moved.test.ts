@@ -21,6 +21,7 @@ import { pretendGh } from './fixtures/pretend-gh.ts';
 import { waitFor } from './fixtures/wait-for.ts';
 import { GhFailure } from './gh.ts';
 import type { KeptRuns } from './run-file.ts';
+import { allWritten } from './whole-file.ts';
 
 const FIRST = 'a'.repeat(40);
 const SECOND = 'b'.repeat(40);
@@ -325,6 +326,7 @@ describe('the press that sends', () => {
   it('sends one of an older version from the commit that it has', async () => {
     await ready();
     await opened.close();
+    await allWritten();
     const file = join(dataDir, 'run.json');
     const old = JSON.parse(readFileSync(file, 'utf8')) as { runs: { copied?: string }[] };
     delete old.runs[0]?.copied;

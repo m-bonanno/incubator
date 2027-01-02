@@ -20,6 +20,8 @@ Anybody can, and a session reads it.
 - **The page runs none of it and loads nothing**, in a sandbox with no Node. What GitHub hides is shown. A link is its whole address, and opens only with `https://`, in the browser: [ADR 0009](../adr/0009-the-text-of-an-issue.md), [`outside.ts`](../../packages/shell/src/outside.ts), [the test of the window](../../packages/shell/e2e/page.e2e.test.ts).
 - **What was read is what counts.** An issue in "next" whose text changes goes back to triage, and one at work stops before its next step: [`next.test.ts`](../../packages/engine/src/next.test.ts), [ADR 0008](../adr/0008-an-issue-done-by-claude.md#when-it-stops).
 
+- **Not defended: a pull request by anybody that says "Closes #N" takes that issue out of "next"** and out of "to triage" while it is open. Nothing starts and nothing is lost: its card names the issue, and closing it brings the issue back to triage ([decision 300](../product/decisions.md)).
+
 ### Claude, led astray
 
 - **It is in a container** with two volumes, no folder of Windows and no GitHub credential: [ADR 0006](../adr/0006-a-session-in-its-container.md), [`box.ts`](../../packages/engine/src/box.ts).

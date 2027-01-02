@@ -123,6 +123,7 @@ export const english = {
     draft: 'Draft',
     by: (author: string) => `by ${author}`,
     noAuthor: 'deleted account',
+    closes: (issues: string) => `closes ${issues}`,
     rules:
       'By the rules you confirmed and those that GitHub has now, read again about every five minutes.',
     onGitHub: 'Open on GitHub',
@@ -237,6 +238,8 @@ export const english = {
     private: 'There is private data: decide about it first.',
     'not saved': 'It could not be written to the disk, and nothing has changed. Try again.',
     'not open': 'This issue is no longer open on GitHub: it was closed, deleted or moved.',
+    'has pull':
+      'Meanwhile a PR that closes it was opened, so nothing was done. Read it again: there you see which one, and you can put it in “Next” all the same.',
     'read again': 'This text has to be read again before you choose. Go back and open it again.',
     'other order': 'The order has changed in the meantime: see how it is now, then try again.',
     'too many': 'There are already a hundred of this repository: take some out first.',

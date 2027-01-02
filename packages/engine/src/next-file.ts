@@ -9,6 +9,8 @@ export interface KeptNext extends NextIssue {
   readonly nodeId: string;
   readonly body: string;
   readonly mine: boolean;
+  /** The pull requests that closed it already when the person wanted it all the same. */
+  readonly despite?: readonly number[];
 }
 
 /** One whose text changed while it waited. */
@@ -31,10 +33,13 @@ const size = oneOf('full', 'short');
 const isOurs = fields({
   version: oneOf(NO_ORDER.version),
   next: list(
-    fields({
-      ...{ repository: id, number: id, nodeId: text, title: text, url: text, body: text },
-      ...{ size, mine: flag },
-    }),
+    fields(
+      {
+        ...{ repository: id, number: id, nodeId: text, title: text, url: text, body: text },
+        ...{ size, mine: flag },
+      },
+      { despite: list(id) },
+    ),
   ),
   changed: list(
     fields({ repository: id, number: id, nodeId: text, title: text, url: text }, { size }),

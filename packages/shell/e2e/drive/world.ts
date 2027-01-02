@@ -11,6 +11,7 @@ import {
   SHA,
   withNext,
   type MadeUp,
+  type MadeUpIssue,
   type MadeUpMerged,
   type MadeUpPull,
 } from '../../../engine/src/fixtures/made-up-github.ts';
@@ -59,7 +60,7 @@ const SHOP: MadeUp = {
 };
 const SITE: MadeUp = { id: 9, name: 'acme/garden-site', ways: ['squash', 'merge', 'rebase'] };
 
-export interface Issue extends Created {
+export interface Issue extends Created, Pick<MadeUpIssue, 'closedBy'> {
   readonly mine?: boolean;
   readonly author?: string;
 }
@@ -149,11 +150,18 @@ export function gitHub(
   rewritten: readonly Created[],
   merged: readonly Merged[],
 ): Scenario {
-  const issues = [...created, ...ISSUES].map((one) => ({
-    ...one,
-    ...rewritten.find(({ number }) => number === one.number),
-  }));
-  const pulls = PULLS.filter((pull) => !merged.some(({ number }) => number === pull.number));
+  const isMerged = (pull: { readonly number: number }) =>
+    merged.some(({ number }) => number === pull.number);
+  const pulls = PULLS.filter((pull) => !isMerged(pull));
+  const closing = (issue: number, from: typeof PULLS) =>
+    from.filter(({ closes = [] }) => closes.includes(issue)).map(({ number }) => ({ number }));
+  const issues = [...created, ...ISSUES]
+    .filter(({ number }) => closing(number, PULLS.filter(isMerged)).length === 0)
+    .map((one) => ({
+      ...one,
+      ...rewritten.find(({ number }) => number === one.number),
+      closedBy: closing(one.number, pulls),
+    }));
   const source = { body: { made: 'up' } };
   return {
     mine: mineOf(SHOP, SITE),

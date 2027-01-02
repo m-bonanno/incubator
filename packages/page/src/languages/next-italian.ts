@@ -55,5 +55,7 @@ export const nextItalian: NextWords = {
   keeps:
     "Il testo che leggi qui resta salvato su questo computer. Se cambia su GitHub, l'issue torna in «Da valutare».",
   put: 'Metti in «Prossime»',
+  twice: 'Se la metti in «Prossime», si può fare una seconda volta.',
+  putAllTheSame: 'Metti lo stesso in «Prossime»',
   save: 'Salva',
 };

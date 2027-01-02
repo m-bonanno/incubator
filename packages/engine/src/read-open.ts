@@ -33,7 +33,19 @@ type Context =
       } | null;
     };
 
-interface PullNode extends OpenIssue {
+/** What a pull request says of the issues that it closes. */
+export interface Closing {
+  readonly closingIssuesReferences: {
+    readonly nodes: readonly ({
+      readonly number: number;
+      readonly title: string;
+      readonly state: string;
+      readonly repository: { readonly databaseId: number };
+    } | null)[];
+  } | null;
+}
+
+interface PullNode extends OpenIssue, Closing {
   readonly isDraft: boolean;
   readonly mergeable: string;
   readonly baseRefName: string;
@@ -42,13 +54,6 @@ interface PullNode extends OpenIssue {
   readonly reviewDecision: string | null;
   readonly viewerDidAuthor: boolean;
   readonly viewerLatestReview: { readonly state: string } | null;
-  readonly closingIssuesReferences: {
-    readonly nodes: readonly ({
-      readonly number: number;
-      readonly title: string;
-      readonly repository: { readonly databaseId: number };
-    } | null)[];
-  } | null;
   readonly commits: {
     readonly nodes: readonly {
       readonly commit: {
@@ -151,9 +156,11 @@ function reviewOf(node: PullNode): ToMerge['review'] {
 }
 
 /** Those of the same repository: of another one the number would be a false one. */
-const closedBy = ({ closingIssuesReferences: closing }: PullNode, repository: number) =>
+export const closedBy = ({ closingIssuesReferences: closing }: Closing, repository: number) =>
   (closing?.nodes ?? []).flatMap((one) =>
-    one?.repository.databaseId === repository ? [{ number: one.number, title: one.title }] : [],
+    one?.repository.databaseId === repository
+      ? [{ number: one.number, title: one.title, isOpen: one.state === 'OPEN' }]
+      : [],
   );
 
 function pullOf(node: PullNode, repository: number, isTold: boolean): ReadPull {
@@ -163,7 +170,10 @@ function pullOf(node: PullNode, repository: number, isTold: boolean): ReadPull {
   const list = contexts?.nodes.filter((one) => one !== null).map(answerOf) ?? [];
   const whole = list.length === (contexts?.totalCount ?? 0);
   const review = reviewOf(node);
-  const closes = closedBy(node, repository).map((one) => one.number);
+  // Another can have closed it already.
+  const closes = closedBy(node, repository).flatMap(({ number: issue, isOpen }) =>
+    isOpen ? [issue] : [],
+  );
   return {
     number,
     title,
@@ -193,6 +203,7 @@ const nextAt = (error: Fault) => placeIn(error, 'nodes');
 
 interface NextNode {
   readonly id: string;
+  readonly number: number;
   readonly title: string;
   readonly body: string;
   readonly state: string;
@@ -205,15 +216,21 @@ function nextOf(
   asked: readonly string[],
   nodes: readonly (NextNode | null)[],
   errors: readonly Fault[],
+  pulls: readonly ReadPull[],
 ): readonly ToldIssue[] {
   const missing = new Set(errors.filter(({ type }) => type === 'NOT_FOUND').map(nextAt));
   return asked.flatMap((nodeId, at): readonly ToldIssue[] => {
     const node = nodes[at];
     if (!node) return missing.has(at) ? [{ nodeId, is: 'gone' }] : [];
     const isHere = node.state === 'OPEN' && node.repository.databaseId === repository;
-    return isHere
-      ? [{ nodeId, is: 'open', title: node.title, body: plain(node.body) }]
-      : [{ nodeId, is: 'gone' }];
+    if (!isHere) return [{ nodeId, is: 'gone' }];
+    const closing = pulls.flatMap((one) => (one.closes?.includes(node.number) ? [one.number] : []));
+    return [
+      {
+        ...{ nodeId, is: 'open', title: node.title, body: plain(node.body) },
+        ...(closing.length > 0 ? { closedBy: closing } : {}),
+      },
+    ];
   });
 }
 
@@ -248,19 +265,17 @@ export async function readOpen(
   const { nodes = [], viewer } = (
     body as { data: { nodes?: NextNode[]; viewer?: { login: string } | null } }
   ).data;
+  const pulls = pullRequests.nodes.flatMap((one, at) =>
+    one ? [pullOf(one, id, !broken.has(at))] : [],
+  );
   return {
     answer: {
       name: node.nameWithOwner,
       ...(viewer ? { account: viewer.login } : {}),
       issues: { total: issues.totalCount, list: issues.nodes.filter((one) => one !== null) },
-      pulls: {
-        total: pullRequests.totalCount,
-        list: pullRequests.nodes.flatMap((one, at) =>
-          one ? [pullOf(one, id, !broken.has(at))] : [],
-        ),
-      },
+      pulls: { total: pullRequests.totalCount, list: pulls },
     },
-    next: nextOf(id, next, nodes, errors),
+    next: nextOf(id, next, nodes, errors, pulls),
     rate: graphqlRate(body),
   };
 }
@@ -303,7 +318,11 @@ export async function readPull(
   const is = STATES[one.state] ?? 'closed';
   return {
     ...{ ...pull, commit, account, is, headline: one.viewerMergeHeadlineText },
-    ...{ body: plain(one.body), files: one.changedFiles, closing: closedBy(one, id) },
+    ...{
+      body: plain(one.body),
+      files: one.changedFiles,
+      closing: closedBy(one, id).map(({ number: issue, title }) => ({ number: issue, title })),
+    },
     changedAt: Date.parse(one.commits.nodes[0]?.commit.committedDate ?? ''),
   };
 }

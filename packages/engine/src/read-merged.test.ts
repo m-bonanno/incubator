@@ -52,6 +52,19 @@ it('has the last ones, the newest first, with their commit and what ran on it', 
   });
 });
 
+it('says which issues of its repository it closes, also when one cannot be read', async () => {
+  const closes = [44, { number: 3, of: 8 }, { number: 45, open: false }];
+  const all = [one(2, 'b', 10, { closes }), one(1, 'a', 9)];
+  const list = await from(all).read();
+  expect(list.map((pull) => pull.closes)).toEqual([[44, 45], undefined]);
+
+  const reply = mergedReply({ id: 7, name: 'acme/shop' }, 'dev', all);
+  const [[name, { body }]] = Object.entries(reply) as [[string, { body: object }]];
+  const path = ['node', 'pullRequests', 'nodes', 0, 'closingIssuesReferences', 'nodes', 1];
+  const errors = [{ type: 'FORBIDDEN', path }];
+  expect(await from(all, [], { [name]: { body: { ...body, errors } } }).read()).toHaveLength(2);
+});
+
 it('has ten at most', async () => {
   const { read } = from(Array.from({ length: 12 }, (_, hour) => one(hour + 1, 'a', hour)));
   expect((await read()).map(({ number }) => number)).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3]);

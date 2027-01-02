@@ -25,6 +25,7 @@ export const runItalian: RunWords = {
   toChecks: 'Vedi i suoi controlli',
   toProfile: 'Apri il suo profilo',
   gone: 'Questa issue non è più in «Prossime».',
+  readAgain: 'Rileggila',
 
   there: "C'è già un lavoro",
   thereText: (files) =>

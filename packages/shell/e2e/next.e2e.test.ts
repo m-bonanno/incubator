@@ -9,6 +9,7 @@ import {
   withNext,
   type MadeUp,
   type MadeUpIssue,
+  type MadeUpPull,
 } from '../../engine/src/fixtures/made-up-github.ts';
 import { filesWith } from './files.ts';
 import { cleanUp, NARROW, openApp, pageOf, WIDE, type OpenedApp } from './open-app.ts';
@@ -29,14 +30,21 @@ const ASKED = {
 };
 
 /** A repository whose issues are numbered down from 100, as they are read one by one and together. */
-function shopWith(issues: Issues): Scenario {
+function shopWith(issues: Issues, pull?: MadeUpPull & { readonly number: number }): Scenario {
   const shop: MadeUp = {
     id: 7,
     name: 'acme/made-up-shop',
     ways: ['squash'],
-    open: { issues: issues.filter((one) => one.open ?? true).map(({ title }) => title) },
+    open: {
+      issues: issues.filter((one) => one.open ?? true).map(({ title }) => title),
+      pulls: pull ? [pull] : [],
+    },
   };
-  const numbered = issues.map((one, at) => ({ ...one, number: 100 - at }));
+  const numbered = issues.map((one, at) => {
+    const number = 100 - at;
+    const isClosed = pull?.closes?.includes(number) === true;
+    return { ...one, number, closedBy: isClosed ? [{ number: pull.number }] : [] };
+  });
   return {
     mine: mineOf(shop),
     ...withNext(repository(shop), 7, numbered),
@@ -220,6 +228,43 @@ it('is there when the app is opened again, and follows what changes on GitHub', 
     await close(app);
     expect(await filesWith(userData, 'Made-up words of the door')).toEqual([]);
   }
+});
+
+it('does not offer an issue while a pull request closes it, and asks before doing it again', async () => {
+  const issues = [DOOR, WALL, ASKED];
+  const pull = { number: 300, title: 'A made-up change', closes: [100, 99] };
+  const first = await withShop(issues);
+  const { userData } = first.app;
+  let { page } = first;
+  await put(page, DOOR.title, 'Breve');
+
+  // It is opened while the person has the other one in front of them.
+  await first.app.github.says(shopWith(issues, pull));
+  await read(page, WALL.title);
+  await page.getByText("C'è già una PR aperta che la chiude: PR 300. Se la metti").waitFor();
+  await button(page, 'Metti lo stesso in «Prossime»').click();
+  await button(page, 'Indietro').waitFor({ state: 'detached' });
+  await close(first.app);
+
+  const reopen = async (github: Scenario) => {
+    const app = await openApp({ github, userData });
+    page = await pageOf(app);
+    await page.getByRole('link', { name: ASKED.title }).waitFor();
+    return app;
+  };
+  const open = await reopen(shopWith(issues, pull));
+  // What was taken out is known when GitHub has answered.
+  await expect.poll(() => lists(page)).toEqual({ next: [WALL.title], triage: [ASKED.title] });
+  expect(await nextText(page)).toContain("C'è già una PR aperta che la chiude: PR 300");
+  const main = await page.locator('main').innerText();
+  expect(main).toMatch(/PR 300, .*, chiude #100, #99/);
+  expect(main).toContain('3 issue aperte');
+  await close(open);
+
+  // Closed with no merge: the one that had left does not go back by itself.
+  const closed = await reopen(shopWith(issues));
+  expect(await lists(page)).toEqual({ next: [WALL.title], triage: [DOOR.title, ASKED.title] });
+  await close(closed);
 });
 
 it('shows what somebody else wrote as text, always full, in a narrow window', async () => {

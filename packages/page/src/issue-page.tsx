@@ -45,10 +45,10 @@ interface IssuePageProps {
   /** Those that left it because their text changed. */
   readonly changed: readonly NextIssue[];
   readonly names: ReadonlyMap<number, string>;
-  /** The open PRs that close it already. */
-  readonly closedBy: readonly number[];
   /** Undefined when it was done. */
-  readonly onChoose: (what: Choice & { readonly seen: string }) => Promise<Problem | undefined>;
+  readonly onChoose: (
+    what: Choice & { readonly seen: string; readonly allTheSame: boolean },
+  ) => Promise<Problem | undefined>;
   readonly onAgain: () => void;
   readonly onBack: () => void;
 }
@@ -62,9 +62,8 @@ function Chosen({
   next,
   changed,
   names,
-  closedBy,
   onChoose,
-}: Pick<IssuePageProps, 'next' | 'changed' | 'names' | 'closedBy' | 'onChoose'> & {
+}: Pick<IssuePageProps, 'next' | 'changed' | 'names' | 'onChoose'> & {
   readonly read: IssueToRead;
 }) {
   const words = useWords();
@@ -88,11 +87,14 @@ function Chosen({
     })),
   ];
 
-  const closed = closedByWords(words, closedBy);
+  const closed = closedByWords(words, read.closedBy ?? []);
+  // Of one that is there it was asked when it was put there.
+  const allTheSame = closed !== undefined && !marked;
 
   async function choose() {
     setSending(true);
-    setProblem(await onChoose({ seen: read.seen, size: sizeOf(size, read.mine), after }));
+    const chosen = { seen: read.seen, size: sizeOf(size, read.mine), after, allTheSame };
+    setProblem(await onChoose(chosen));
     setSending(false);
   }
 
@@ -104,7 +106,7 @@ function Chosen({
         </Title>
         {closed !== undefined && (
           <Text lineHeight="m" render={<p role="status" />}>
-            {closed}.
+            {closed}.{allTheSame && ` ${say.twice}`}
           </Text>
         )}
         {read.mine ? (
@@ -152,7 +154,7 @@ function Chosen({
         {problem && <Text render={<p role="alert" />}>{wordsOf(words, problem)}</Text>}
         <Stack direction="row">
           <Button loading={sending} onClick={() => void choose()}>
-            {marked ? say.save : say.put}
+            {marked ? say.save : allTheSame ? say.putAllTheSame : say.put}
           </Button>
         </Stack>
         <Text size="s" tone="muted" lineHeight="m" render={<p />}>
