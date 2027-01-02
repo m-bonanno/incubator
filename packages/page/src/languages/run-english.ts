@@ -286,6 +286,7 @@ export const runEnglish = {
     solve: 'Claude solves the conflict',
     review: 'Another Claude reads the change again',
     asked: 'Claude does what you asked for',
+    why: 'Claude says what does not go',
     'fails again': 'I see the tests fail again without the change',
     text: 'Claude writes the text of the pull request',
     branch: 'I create the branch on GitHub',
@@ -293,6 +294,8 @@ export const runEnglish = {
     pull: 'I open the pull request',
     update: 'I update the pull request, with one commit more',
   } satisfies Each<Exclude<RunStep['what'], 'copy' | 'packages' | 'before' | 'after' | 'last'>>,
+  /** In place of `why`, when nothing came. */
+  noWhy: 'Claude did not say what does not go',
   check: (name: string) => `Check “${name}”`,
   /** The program does not keep it when it closes. */
   noPrint: 'It printed nothing, or that is gone because Monster Oven was closed.',
@@ -336,6 +339,13 @@ export const runEnglish = {
   andToTriage: 'The issue goes back to “To triage”.',
   throwAwayAct: 'Throw away',
   claudeSays: 'In Claude’s words:',
+  hint: {
+    field: 'A hint for Claude, if you have one',
+    text: 'In your own words. You can also leave it empty.',
+    /** Where Claude stopped by itself. */
+    blocked:
+      'In your own words. If you leave it empty Claude just tries again, and it can stop again for the same reason.',
+  },
 
   /** Why it stopped, and what the person can do. */
   trouble: {

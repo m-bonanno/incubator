@@ -9,7 +9,7 @@ import { problem } from './words.ts';
 export const sendingWaits = (words: Words, failure: Failure): string =>
   `${problem(words, failure)} ${words.run.sendingWaits}`;
 
-export function runStepName({ run, trial }: Words, { what, name = '' }: RunStep): string {
+export function runStepName({ run, trial }: Words, { what, is, name = '' }: RunStep): string {
   switch (what) {
     case 'copy':
     case 'packages':
@@ -18,6 +18,8 @@ export function runStepName({ run, trial }: Words, { what, name = '' }: RunStep)
     case 'after':
     case 'last':
       return run.check(visible(name));
+    case 'why':
+      return is === 'stopped' ? run.noWhy : run.step.why;
     default:
       return run.step[what];
   }

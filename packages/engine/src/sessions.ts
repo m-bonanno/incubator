@@ -7,7 +7,7 @@ export interface Turn {
   readonly repository: number;
   readonly session: string;
   /** An interview, when it is not said. */
-  readonly does?: 'issue' | 'review' | 'text';
+  readonly does?: 'issue' | 'review' | 'text' | 'why';
   readonly model: string;
   readonly skill: string;
   /** What is said to Claude. */

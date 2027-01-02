@@ -123,6 +123,8 @@ export interface KeptRun extends OpenIssue, IssueRef {
   readonly wentBack?: Back;
   /** What they write of a change, and have not asked for. */
   readonly unsent?: string;
+  /** The same of a hint, as long as it has stopped. */
+  readonly hint?: string;
   readonly question?: IdeaQuestion;
   readonly trouble?: RunTrouble;
   /** By the person, for good. `leaving`: its issue has still to go back to triage. */
@@ -156,7 +158,7 @@ const isStep = fields(
   {
     what: oneOf(
       ...['copy', 'packages', 'before', 'test', 'fails', 'change', 'asked', 'after', 'base'],
-      'solve',
+      ...['solve', 'why'],
       ...['review', 'fails again', 'last', 'text', ...SEND_STEPS, ...UPDATE_STEPS],
     ),
     is: oneOf(
@@ -215,6 +217,7 @@ const isRun = fields(
     ...{ ...OF_ANY_WORK, owed: text, out: isOut, conflicts: names, session: uuid },
     ...{ stopped: oneOf('leaving', 'kept'), isOld: flag, cut: flag },
     ...{ names: oneOf('conventional', 'free'), answer: isAnswered, unsent: text },
+    hint: text,
     ...{ asked: list(isRequest), before: list(isWork) },
     wentBack: oneOf('as it was', 'on the new base'),
     spent: (value) => value === 0 || time(value),
@@ -235,6 +238,7 @@ const isRun = fields(
         ...{ until: time, names, files: names, of: text, said: text, than: text, account: text },
         failure: fields({ kind: text }, { until: time }),
         gaveUp: fields({ why: text, words: text }),
+        words: text,
       },
     ),
   },

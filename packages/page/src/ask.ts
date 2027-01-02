@@ -110,13 +110,18 @@ export type RunAct =
   | { readonly act: 'answer'; readonly question: string; readonly text: string }
   | { readonly act: 'send'; readonly notPrivate: boolean; readonly account: string }
   | { readonly act: 'ask'; readonly text: string }
-  | { readonly act: 'back' | 'pause' | 'stop' | 'again' | 'accept' | 'throw-away' };
+  | { readonly act: 'again'; readonly hint?: string }
+  | { readonly act: 'back' | 'pause' | 'stop' | 'accept' | 'throw-away' };
 export const toRun = (run: string, { act, ...what }: RunAct) =>
   ask<undefined>(`/api/run/${act}`, { run, ...what });
 
 /** What the person is writing of a change. `at`: how many they had asked for before it. */
 export const keepWritten = (run: string, what: { readonly at: number; readonly text: string }) =>
   ask<undefined>('/api/run/keep', { run, ...what });
+
+/** What they are writing to help Claude, which has stopped. */
+export const keepHint = (run: string, text: string) =>
+  ask<undefined>('/api/run/hint', { run, text });
 
 /** A pull request as GitHub has it now, to be read before the yes. */
 export const lookAtPull = ({ repository, number }: IssueRef) =>

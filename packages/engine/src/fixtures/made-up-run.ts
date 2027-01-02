@@ -118,16 +118,22 @@ export const reviewed = (...findings: readonly Finding[]): FromLead => ({
   is: 'reviewed',
   review: { findings, notTried: '' },
 });
+/** Why it stops after two tries. */
+const WHY: FromLead = {
+  is: 'told why',
+  words: 'Made up: the lint asks for a sign that the code does not have',
+};
 const ENDED: FromLead = { is: 'ended', how: 'done' };
 
 /** A made-up Claude, its copy, and checks that are red with a test and no change. */
 export function pretendWork(made: ReturnType<typeof pretendBox>) {
   const turns: Turn[] = [];
   const heard: string[] = [];
-  /** Those of the review and of the text. With none given, nothing is found and a text is written. */
+  /** Those of the others. With none given nothing is found, a text is written, and it says why. */
   const others = {
     review: { turns: [] as Turn[], heard: [] as string[], says: REVIEWED },
     text: { turns: [] as Turn[], heard: [] as string[], says: WROTE },
+    why: { turns: [] as Turn[], heard: [] as string[], says: WHY },
   };
   /** The tree with the tests alone. */
   const only = { is: TEST.tree };
@@ -154,7 +160,8 @@ export function pretendWork(made: ReturnType<typeof pretendBox>) {
       return;
     }
     const does = doing.get(run);
-    const other = does === 'review' || does === 'text' ? others[does] : undefined;
+    const other =
+      does !== undefined && does in others ? others[does as keyof typeof others] : undefined;
     (other?.heard ?? heard).push(told.text);
     const turn = other
       ? (other.turns.shift() ?? { says: [other.says] })
@@ -168,6 +175,7 @@ export function pretendWork(made: ReturnType<typeof pretendBox>) {
     gives: (...more: readonly Turn[]) => turns.push(...more),
     reviews: (...more: readonly Turn[]) => others.review.turns.push(...more),
     writes: (...more: readonly Turn[]) => others.text.turns.push(...more),
+    whys: (...more: readonly Turn[]) => others.why.turns.push(...more),
   };
 }
 

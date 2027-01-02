@@ -46,6 +46,16 @@ describe('the parts of a work', () => {
     ]);
   });
 
+  it('have why it stopped as the last of the one that failed', () => {
+    const before = [step('change'), check('after'), step('base', 'not run')];
+    expect(
+      brief([...before, step('review'), step('text', 'waiting'), step('why', 'running')]),
+    ).toEqual(['change done: change,after', 'review running: review,why', 'text waiting: text']);
+    expect(brief([...before, step('review'), step('text'), step('why')], HELD)).toEqual([
+      ...['change done: change,after', 'review done: review', 'text failed: text,why'],
+    ]);
+  });
+
   it('leave out what was not needed, and what is not known to be needed', () => {
     const steps = [
       ...[step('change', 'running'), check('after', 'waiting')],

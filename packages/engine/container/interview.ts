@@ -115,6 +115,13 @@ export function createInterview(tell: (what: FromLead) => void) {
       return answer('The person will read it. When the task is done, end the turn.');
     },
 
+    reason(words: string): Answer {
+      if (isGiven) return refused(ONCE);
+      isGiven = true;
+      tell({ is: 'told why', words });
+      return answer('The person will read it. End the turn now, with no other words.');
+    },
+
     review(review: Review): Answer {
       if (isGiven) return refused(ONCE);
       const { findings, notTried, notTriedInPull = '' } = review;

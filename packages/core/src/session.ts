@@ -71,7 +71,7 @@ export type ToLead =
       readonly do: 'begin';
       readonly session: string;
       /** What it is for: its tools and what it is told follow from it. */
-      readonly does: 'interview' | 'issue' | 'review' | 'text';
+      readonly does: 'interview' | 'issue' | 'review' | 'text' | 'why';
       /** Whether the session has to be there already. */
       readonly resume: boolean;
       readonly model: string;
@@ -99,6 +99,8 @@ export type FromLead =
   | { readonly is: 'reviewed'; readonly review: Review }
   | { readonly is: 'wrote'; readonly written: Written }
   | { readonly is: 'answered'; readonly answer: Answered }
+  /** What does not go, after two tries that were not good. */
+  | { readonly is: 'told why'; readonly words: string }
   /** What it kept of the two sides of a conflict, for the person. */
   | { readonly is: 'solved'; readonly words: string }
   /** `until`, for a limit: when it ends, in milliseconds. */

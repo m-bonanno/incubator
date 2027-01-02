@@ -7,6 +7,7 @@ import { LIMITS } from './limits.ts';
 import { PULL_TEXT } from './pull-text.ts';
 import { REVIEW, REVIEWER } from './review.ts';
 import { SMALL_ISSUE } from './small-issue.ts';
+import { WHY } from './why.ts';
 
 // The engine is at the other end. When it ends, however it ends, so does all that is in here:
 // nothing uses the person's plan with nobody there.
@@ -119,6 +120,17 @@ const giveAnswer = tool(
   async (what) => interview.answer(what),
 );
 
+const giveReason = tool(
+  'give_reason',
+  'Tells the person what does not go. Then end the turn.',
+  {
+    words: text(LIMITS.why).describe(
+      'What does not go and what you tried, in the language that the program names and in plain words',
+    ),
+  },
+  async ({ words }) => interview.reason(words),
+);
+
 const giveReview = tool(
   'give_review',
   'Gives all that the review found. Then end the turn.',
@@ -192,6 +204,12 @@ const KINDS = {
     page: [giveReview],
     own: ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Bash', 'Agent'],
     agents: { reviewer: REVIEWER },
+  },
+  // It goes on with the session of any of the others, and can change nothing of what that did.
+  why: {
+    append: () => WHY,
+    page: [giveReason],
+    own: ['Read', 'Glob', 'Grep'],
   },
   text: {
     append: () => PULL_TEXT,

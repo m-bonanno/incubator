@@ -105,10 +105,13 @@ const isKept = fields({ idea: uuid, at: uuid, text }, { chosen: text }) as Of<'k
 const isNewIdea = fields({ id: uuid, text }, { repository: id }) as Of<'keepNew'>;
 
 type OfRun<
-  Name extends 'begin' | 'answer' | 'ask' | 'keep' | 'changes' | 'pause' | 'send' | 'solve',
+  Name extends
+    'begin' | 'answer' | 'ask' | 'keep' | 'hint' | 'again' | 'changes' | 'pause' | 'send' | 'solve',
 > = Shape<Parameters<Runs[Name]>[0]>;
 const isRun = fields({ run: uuid }) as OfRun<'pause'>;
 const isAskedFor = fields({ run: uuid, text: isWords }) as OfRun<'ask'>;
+const isAgain = fields({ run: uuid }, { hint: isWords }) as OfRun<'again'>;
+const isHint = fields({ run: uuid, text }) as OfRun<'hint'>;
 const isWritten = fields({ run: uuid, at: isCount, text }) as OfRun<'keep'>;
 const isLines = fields({ run: uuid }, { since: flag }) as OfRun<'changes'>;
 const isSend = fields({ run: uuid, notPrivate: flag, account: text }) as OfRun<'send'>;
@@ -291,7 +294,8 @@ export async function startEngine(options: {
     'POST /api/run/keep': then(isWritten, runs.keep),
     'POST /api/run/pause': then(isRun, runs.pause),
     'POST /api/run/stop': then(isRun, runs.stop),
-    'POST /api/run/again': then(isRun, runs.again),
+    'POST /api/run/again': then(isAgain, runs.again),
+    'POST /api/run/hint': then(isHint, runs.hint),
     'POST /api/run/send': then(isSend, runs.send),
     'POST /api/run/accept': then(isRun, runs.accept),
     'POST /api/run/throw-away': then(isRun, runs.throwAway),

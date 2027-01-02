@@ -24,6 +24,8 @@ export interface RunStep {
     | 'change'
     /** Claude changes what the person wants otherwise, once they have read the work. */
     | 'asked'
+    /** Claude says what does not go, after two tries. It is the last, whatever it was at. */
+    | 'why'
     /** A check of the repository, with the change. */
     | 'after'
     /** The change is put on the base as it is now, when that has moved. */
@@ -106,7 +108,8 @@ export type RunTrouble =
   /** `base gone`: GitHub does not have the base, or the commit from which the work began. */
   | { readonly why: 'other now'; readonly than: WhatItRestsOn | 'base gone' }
   | { readonly why: 'change too large' }
-  | { readonly why: 'failed twice'; readonly of: Missed }
+  /** `words`: what does not go, as Claude says it. Not there when it did not say it. */
+  | { readonly why: 'failed twice'; readonly of: Missed; readonly words?: string }
   | SendTrouble;
 
 /** Whether to take it up again can help. */
@@ -115,6 +118,10 @@ export const canGoOn = (trouble: RunTrouble): boolean =>
     ...['change too large', 'other now', 'cannot send', 'not ours', 'already there'],
     ...['pull closed', 'no conflict'],
   ].includes(trouble.why) && !(trouble.why === 'gave up' && trouble.gaveUp.why !== 'blocked');
+
+/** Whether words of the person can help Claude to go on. */
+export const takesHint = (trouble: RunTrouble): boolean =>
+  trouble.why === 'failed twice' || (trouble.why === 'gave up' && canGoOn(trouble));
 
 export type RunNow =
   /** The steps say at what. */
@@ -219,6 +226,8 @@ export interface RunState extends OpenIssue, IssueRef {
   readonly wentBack?: Back;
   /** What the person is writing of a change, and has not asked for. */
   readonly unsent?: string;
+  /** The same of a hint for Claude, which has stopped. */
+  readonly hint?: string;
   /** Claude was at work after that look: what it changed since is not known. */
   readonly isOld?: true;
   /**

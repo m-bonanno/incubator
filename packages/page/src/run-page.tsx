@@ -1,4 +1,10 @@
-import { canGoOn, type ChangedFile, type Closed, type RunState } from '@monster-oven/core';
+import {
+  canGoOn,
+  takesHint,
+  type ChangedFile,
+  type Closed,
+  type RunState,
+} from '@monster-oven/core';
 import { Button, ButtonLink, Stack, Text, Title } from '@viraui/react';
 import { useEffect, useRef, useState } from 'react';
 import type { Answer, EnvironmentAct, RunAct } from './ask.ts';
@@ -11,6 +17,7 @@ import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
 import { Found, Part, PullWords, SolvedWords } from './review-found.tsx';
 import { Answered, ASK, AskChange, notTriedOf, requestOf, WayBack, Yours } from './run-asked.tsx';
+import { isSendable, OwnWords } from './own-words.tsx';
 import { IsOpened, Send, SEND, Sending, ToSend } from './run-out.tsx';
 import { HowDone, Parts } from './run-steps.tsx';
 import { runHeading, runName, runState, runTrouble } from './run-words.ts';
@@ -29,6 +36,9 @@ export interface RunPageProps extends Lines {
   /** What they write of a change, as it was when the page was opened. */
   readonly written: string;
   readonly onWritten: (text: string) => void;
+  /** The same of a hint for Claude, where it has stopped. */
+  readonly hint: string;
+  readonly onHint: (text: string) => void;
   /** Claude is at another issue. */
   readonly isBusy: boolean;
   /** A new idea for the same repository, with these words. */
@@ -48,6 +58,7 @@ const STILL: readonly RunState['now']['is'][] = ['held', 'question', 'ready', 's
 const DONE: readonly RunState['now']['is'][] = ['ready', 'opened'];
 
 type NowProps = Pick<RunPageProps, 'run' | 'environment' | 'onEnvironment' | 'onAct'>;
+type HintProps = Pick<RunPageProps, 'hint' | 'onHint'>;
 
 /** Since when the step of now runs, and for how long the whole has worked. */
 function Since({ run }: Pick<NowProps, 'run'>) {
@@ -66,7 +77,9 @@ function Since({ run }: Pick<NowProps, 'run'>) {
 
 function AtWork({ run }: Pick<NowProps, 'run'>) {
   const { run: say } = useWords();
-  const { now, again } = run;
+  const { now, steps } = run;
+  // Then there is no try any more.
+  const again = run.again && !steps.some(({ what }) => what === 'why');
   const goesOn = now.is === 'at work' || now.is === 'waiting';
   return (
     <>
@@ -100,14 +113,20 @@ function Held({
   trouble,
   environment,
   onEnvironment,
+  hint: written,
+  onHint,
   onAct,
-}: NowProps & {
-  readonly trouble: Extract<RunState['now'], { is: 'held' }>['trouble'];
-}) {
+}: NowProps &
+  HintProps & {
+    readonly trouble: Extract<RunState['now'], { is: 'held' }>['trouble'];
+  }) {
   const words = useWords();
   const { run: say, idea } = words;
   const { out, ofPull } = run;
-  const claude = trouble.why === 'gave up' ? trouble.gaveUp.words.trim() : '';
+  const [hint, setHint] = useState(written);
+  const own = trouble.why === 'failed twice' ? trouble.words : undefined;
+  const claude = (trouble.why === 'gave up' ? trouble.gaveUp.words : own)?.trim() ?? '';
+  const isHint = takesHint(trouble) && hint.trim() !== '';
   // What is ready goes to GitHub without Claude.
   const isMissing = canGoOn(trouble) && !out && environment !== 'ready';
   return (
@@ -130,6 +149,18 @@ function Held({
           </Text>
         </Stack>
       )}
+      {takesHint(trouble) && (
+        <OwnWords
+          label={say.hint.field}
+          description={trouble.why === 'gave up' ? say.hint.blocked : say.hint.text}
+          rows={3}
+          value={hint}
+          onValue={(next) => {
+            setHint(next);
+            onHint(next);
+          }}
+        />
+      )}
       {isMissing && (
         <Environment environment={environment} words={say.environment} onAct={onEnvironment} />
       )}
@@ -138,7 +169,8 @@ function Held({
         <Stack direction="row" columnGap="m" rowGap="s" wrap>
           <Acts
             act={trouble.why === 'serious' ? say.correct : idea.resume}
-            onAct={() => onAct({ act: 'again' })}
+            disabled={isHint && !isSendable(hint)}
+            onAct={() => onAct({ act: 'again', ...(isHint && { hint }) })}
           />
           {trouble.why === 'serious' && (
             <Acts secondary act={say.accept} onAct={() => onAct({ act: 'accept' })} />
@@ -191,7 +223,7 @@ function readyWords({ asked: say, readyText }: Words['run'], run: RunState): str
   return run.canAsk ? say.readyText : readyText;
 }
 
-function Now(props: NowProps) {
+function Now(props: NowProps & HintProps) {
   const { run, environment, onEnvironment, onAct } = props;
   const { now, ofPull } = run;
   const words = useWords();

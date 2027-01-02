@@ -247,6 +247,7 @@ export const runItalian: RunWords = {
     base: "Metto la modifica sul repository com'è adesso",
     solve: 'Claude risolve il conflitto',
     asked: 'Claude fa quello che hai chiesto',
+    why: 'Claude dice che cosa non va',
     'fails again': 'Vedo fallire di nuovo i test senza la modifica',
     text: 'Claude scrive il testo della pull request',
     branch: 'Creo il ramo su GitHub',
@@ -254,6 +255,7 @@ export const runItalian: RunWords = {
     pull: 'Apro la pull request',
     update: 'Aggiorno la pull request, con un commit in più',
   },
+  noWhy: 'Claude non ha detto che cosa non va',
   check: (name) => `Controllo «${name}»`,
   noPrint: "Non ha stampato niente, oppure non c'è più perché Monster Oven si è chiuso.",
   notPassed: (many, names) =>
@@ -296,6 +298,12 @@ export const runItalian: RunWords = {
   andToTriage: "L'issue torna in «Da valutare».",
   throwAwayAct: 'Butta',
   claudeSays: 'Con le parole di Claude:',
+  hint: {
+    field: 'Un suggerimento per Claude, se ne hai uno',
+    text: 'Con parole tue. Puoi anche lasciarlo vuoto.',
+    blocked:
+      'Con parole tue. Se lo lasci vuoto Claude riprova e basta, e può fermarsi di nuovo per lo stesso motivo.',
+  },
 
   trouble: {
     paused: "L'hai messa in pausa. Quello che era fatto è rimasto: riprendi quando vuoi.",

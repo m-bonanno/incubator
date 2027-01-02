@@ -21,6 +21,7 @@ import {
   lookAtChecks,
   lookAtPull,
   keepNewIdea,
+  keepHint,
   keepUnsent,
   keepWritten,
   markIssue,
@@ -43,7 +44,7 @@ import { Factory, type FactoryProps } from './factory.tsx';
 import { IdeaPage } from './idea-page.tsx';
 import type { Issue } from './to-start.ts';
 import { IssueReader, type Choice } from './issue-page.tsx';
-import { createKeeper } from './keeper.ts';
+import { createKeeper, hintPlace } from './keeper.ts';
 import { draftFor, NewIdea } from './new-idea.tsx';
 import { PullReader } from './pull-page.tsx';
 import { readState } from './read-state.ts';
@@ -302,6 +303,10 @@ export function App({ first }: { readonly first: State | undefined }) {
             keepWritten(run.id, last),
           );
         }}
+        hint={keeper.hintOf(run)}
+        onHint={(text) => {
+          keeper.keep(hintPlace(run.id), text, (last) => keepHint(run.id, last));
+        }}
         isBusy={state.runs.some(
           ({ id, now: { is } }) => id !== run.id && (is === 'at work' || is === 'waiting'),
         )}
@@ -313,6 +318,7 @@ export function App({ first }: { readonly first: State | undefined }) {
             // The engine has put it where it goes, and other words can be in its place.
             const isOver = act.act === 'ask' || act.act === 'back';
             if (isOver && !('problem' in answer)) keeper.forget(run.id);
+            if (!('problem' in answer)) keeper.forget(hintPlace(run.id));
             return answer;
           });
           return done(isHeard);

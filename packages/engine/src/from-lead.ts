@@ -82,6 +82,7 @@ const SHAPES: readonly ((value: unknown) => boolean)[] = [
     }),
   }),
   fields({ is: oneOf('answered'), answer: isAnswered }),
+  fields({ is: oneOf('told why'), words: textOf(1, LIMITS.why) }),
   fields({ is: oneOf('solved'), words: textOf(1, LIMITS.why) }),
   fields({ is: oneOf('ended'), how: oneOf(...HOW) }, { until: time }),
 ];
