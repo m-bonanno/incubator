@@ -49,7 +49,7 @@ They follow one yes of the person, `send change`, which has in the journal the f
 - **A program that closes while it is reading has not failed**: the act stays open, and goes on when the program is open again.
 - **GitHub's own words are shown**, up to 300 characters, as text. They are in no log and not in the journal.
 
-What the program never does on GitHub: change, move or delete. So a branch stays there when the commit after it is refused, and the page says so.
+These three never change, move or delete what is on GitHub. So a branch stays there when the commit after it is refused, and the page says so.
 
 ### Afterwards
 
