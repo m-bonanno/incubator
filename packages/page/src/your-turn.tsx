@@ -27,6 +27,10 @@ export interface YourTurnProps {
   readonly glance: Glance;
   /** When more than one repository is shown. */
   readonly names: ReadonlyMap<number, string> | undefined;
+  /** One that was taken off is not: what is left of it still has to say whose it is. */
+  readonly isListed: (repository: number) => boolean;
+  /** At an issue or an idea, also of a repository that is not shown. */
+  readonly isClaudeAtWork: boolean;
   /** Of all, also of those that are not shown. */
   readonly nameOfTrial: string;
   readonly wide: boolean;
@@ -96,13 +100,15 @@ function pullAct(words: Words, { pull, solving }: OfPull) {
 
 function itemOf(words: Words, props: YourTurnProps, one: Yours): Item {
   const { glance: say, merge, run: ofRun, changed, idea: ofIdea } = words;
-  const { names, focused } = props;
+  const { names, focused, isListed } = props;
+  const whose = ({ repository, name }: { readonly repository: number; readonly name: string }) =>
+    names?.get(repository) ?? (names || !isListed(repository) ? name : undefined);
   const lineOf = (...parts: readonly (string | undefined)[]) =>
     parts.filter((part) => part !== undefined).join(', ');
   switch (one.what) {
     case 'run': {
       const { run } = one;
-      const its = names && (names.get(run.repository) ?? run.name);
+      const its = whose(run);
       const ref = run.ofPull ? lineOf(its, pullName(run.number)) : nameOf(its, run.number);
       const why = runLine(words, run) ?? '';
       const isReady = run.now.is === 'ready';
@@ -188,7 +194,7 @@ function itemOf(words: Words, props: YourTurnProps, one: Yours): Item {
             : held === line
               ? undefined
               : held,
-        line: lineOf(names && (names.get(idea.repository) ?? idea.name), say.idea),
+        line: lineOf(whose(idea), say.idea),
         onAct: () => {
           props.onIdea(idea.id);
         },
@@ -290,7 +296,14 @@ const goingOf = ({ meanwhile: { runs, ideas, trial }, stations }: Glance): numbe
   stations.merged.going;
 
 /** What goes on by itself, said once. */
-function Meanwhile({ glance, nameOfTrial, canStart, focused, ...acts }: YourTurnProps) {
+function Meanwhile({
+  glance,
+  nameOfTrial,
+  canStart,
+  isClaudeAtWork,
+  focused,
+  ...acts
+}: YourTurnProps) {
   const words = useWords();
   const { glance: say, run: ofRun, idea: ofIdea, trial: ofTrial } = words;
   const { runs, ideas, trial } = glance.meanwhile;
@@ -306,7 +319,7 @@ function Meanwhile({ glance, nameOfTrial, canStart, focused, ...acts }: YourTurn
     if (!glance.isWhole) return null;
     return (
       <Text size="s" tone="muted" lineHeight="m" render={<p />}>
-        {canStart ? `${say.idle} ${say.toStart}` : say.idle}
+        {isClaudeAtWork ? say.elsewhere : canStart ? `${say.idle} ${say.toStart}` : say.idle}
       </Text>
     );
   }

@@ -3,6 +3,7 @@ import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { Factory } from './factory.tsx';
 import { added, issue, NOTHING, open, pull } from './fixtures/open.ts';
+import { ideaIn } from './fixtures/idea.ts';
 import { runIn } from './fixtures/run.ts';
 import { shown, turnsOf } from './fixtures/shown.tsx';
 import { english } from './languages/english.ts';
@@ -11,14 +12,19 @@ import { italian } from './languages/italian.ts';
 type Back = ComponentProps<typeof Factory>['back'];
 const page = (
   told: Partial<State>,
-  { wide = true, words = italian, back = undefined as Back } = {},
+  {
+    wide = true,
+    words = italian,
+    back = undefined as Back,
+    chosen = undefined as number | undefined,
+  } = {},
 ) => {
   const { html, text } = shown(
     <Factory
       {...{
         state: { ...NOTHING, ...told },
         wide,
-        chosen: undefined,
+        chosen,
         back,
         seen: new Set<string>(),
       }}
@@ -49,6 +55,34 @@ describe('what waits for the person', () => {
     expect(text.indexOf(turns)).toBeLessThan(text.indexOf("Quello che c'è da fare"));
     // With no issue there is none to read.
     expect(page({ repositories: [shop()] }).turns).toMatch(/non sta lavorando\.$/);
+  });
+
+  it('says that Claude works elsewhere when it does, and not that it does nothing', () => {
+    const repositories = [
+      shop([issue(1, 'Water it')]),
+      added(2, 'acme/site', { open: open([], []), merged: [] }),
+    ];
+    const runs = [{ ...runIn({ is: 'at work' }), repository: 2, name: 'acme/site' }];
+    const ideas = [{ ...ideaIn({ is: 'working', waits: false, first: true }), repository: 2 }];
+    for (const told of [{ runs }, { ideas }]) {
+      const { turns } = page({ repositories, ...told }, { chosen: 1 });
+      expect(turns).toMatch(/Claude sta lavorando in un altro repository\.$/);
+    }
+  });
+
+  it('names the repository of what is left of one that was taken off', () => {
+    const gone = { repository: 9, name: 'acme/garden' };
+    const runs = [{ ...runIn({ is: 'ready' }), ...gone }];
+    const ideas = [{ ...ideaIn({ is: 'held' }), ...gone }];
+    const { turns } = page({ repositories: [shop()], runs, ideas });
+    expect(turns).toContain('acme/garden #');
+    expect(turns).toContain("acme/garden, Un'idea");
+    // With one repository its own name is the title of the page.
+    const own = page({
+      repositories: [shop()],
+      runs: [{ ...runIn({ is: 'ready' }), repository: 1 }],
+    });
+    expect(own.turns).not.toContain('shop');
   });
 
   it('never says that nothing does when something could not be read', () => {

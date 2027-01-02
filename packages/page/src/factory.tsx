@@ -168,6 +168,10 @@ export function Factory(props: FactoryProps) {
     <YourTurn
       glance={glance}
       names={onCards}
+      isListed={(id) => names.has(id)}
+      isClaudeAtWork={[...state.runs.map(lookOfRun), ...state.ideas.map(lookOfIdea)].some(
+        ({ how }) => how === 'going',
+      )}
       nameOfTrial={(trial && names.get(trial.repository)) ?? '?'}
       wide={wide}
       canStart={(toStart?.many ?? 0) > 0}

@@ -60,6 +60,7 @@ export const glanceEnglish = {
   releasesGoing: (many: number) =>
     many === 1 ? '1 release going on' : `${number(many)} releases going on`,
   idle: 'Claude is not working now.',
+  elsewhere: 'Claude is at work in another repository.',
   toStart: 'To start, read an issue below.',
 };
 

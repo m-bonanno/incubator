@@ -49,5 +49,6 @@ export const glanceItalian: GlanceWords = {
   mergesGoing: (many) => `${number(many)} PR che si ${many === 1 ? 'sta' : 'stanno'} unendo`,
   releasesGoing: (many) => `${number(many)} ${many === 1 ? 'rilascio' : 'rilasci'} in corso`,
   idle: 'Claude adesso non sta lavorando.',
+  elsewhere: 'Claude sta lavorando in un altro repository.',
   toStart: "Per iniziare, leggi un'issue qui sotto.",
 };
