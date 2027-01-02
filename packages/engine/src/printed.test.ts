@@ -46,7 +46,8 @@ it.each([
   [LINK, 3_999] as const,
 ])('does not hold the engine, also when it is full of %j, %i in a line', (piece, times) => {
   const line = times === 1 ? piece : `${piece.repeat(times)}\n`;
-  const from = performance.now();
+  const from = process.threadCpuUsage();
   after(line.repeat(Math.ceil(1_000_000 / line.length)));
-  expect(performance.now() - from).toBeLessThan(2_000);
+  const { user, system } = process.threadCpuUsage(from);
+  expect((user + system) / 1000).toBeLessThan(1_000);
 });
