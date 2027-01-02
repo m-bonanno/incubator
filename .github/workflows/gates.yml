@@ -60,7 +60,8 @@ jobs:
         run: xvfb-run -a sh -c 'openbox & npm run gates'
       - name: Gates
         if: runner.os == 'Windows'
-        run: npm run gates
+        # Less than the job's own limit, which leaves no log here. See the script.
+        run: node scripts/end-within.mjs 22 npm run gates
 
       # Made-up data, with no path of the computer: anybody can download it from the run.
       - name: Keep the pictures and the logs of the tests of the app that failed

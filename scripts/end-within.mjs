@@ -1,0 +1,85 @@
+// node scripts/end-within.mjs <minutes> <command>: runs the command, and ends it when it stands still.
+//
+// GitHub keeps no log of a step that it cannot cancel itself, and on Windows it was seen not to manage
+// to (issue 105). This ends the step while GitHub still listens. The log is public: it says names of
+// programs and numbers, and never a command line.
+import { execFile, spawn } from 'node:child_process';
+import { freemem, totalmem } from 'node:os';
+import { promisify } from 'node:util';
+
+const NAMES = /^(node|electron|gh)(\.exe)?$/i;
+const LISTING =
+  process.platform === 'win32'
+    ? [
+        'powershell',
+        [
+          '-NoProfile',
+          '-Command',
+          'Get-CimInstance Win32_Process | Where-Object CreationDate | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $([int]((Get-Date) - $_.CreationDate).TotalSeconds) $([int](($_.KernelModeTime + $_.UserModeTime) / 1e7)) $($_.Name)" }',
+        ],
+      ]
+    : ['ps', ['-eo', 'pid=,ppid=,etimes=,cputimes=,comm=']];
+
+async function listAll() {
+  const { stdout } = await promisify(execFile)(...LISTING, { timeout: 60_000 });
+  return stdout
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => {
+      const [pid, parent, age, processor, ...name] = line.trim().split(/\s+/);
+      return {
+        ...{ pid: Number(pid), parent: Number(parent) },
+        ...{ age: Number(age), processor: Number(processor), name: name.join(' ') },
+      };
+    });
+}
+
+/** The one and all that it started. An older child only has the id of a parent that is gone. */
+function treeOf(root, all) {
+  const tree = all.filter(({ pid }) => pid === root);
+  for (const { pid, age } of tree)
+    tree.push(
+      ...all.filter((one) => one.parent === pid && one.age <= age + 1 && !tree.includes(one)),
+    );
+  return tree;
+}
+
+const [minutes, ...command] = process.argv.slice(2);
+// npm is a script on Windows, and only a shell starts it. What it says goes through here, so that a
+// program that is left does not hold the step open.
+const child = spawn(command.join(' '), { shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
+child.stdout.pipe(process.stdout);
+child.stderr.pipe(process.stderr);
+
+const limit = setTimeout(async () => {
+  console.error(`\nStood still for ${minutes} minutes. What still runs:`);
+  const gib = (bytes) => (bytes / 2 ** 30).toFixed(1);
+  console.error(`Free memory: ${gib(freemem())} of ${gib(totalmem())} GiB`);
+  const all = await listAll().catch((error) => {
+    console.error(`The programs could not be listed: ${error.code ?? 'out of time'}`);
+    return [];
+  });
+  const tree = treeOf(child.pid, all);
+  const nameOf = (id) => all.find(({ pid }) => pid === id)?.name ?? 'one that ended';
+  for (const one of all)
+    if (tree.includes(one) || NAMES.test(one.name))
+      console.error(
+        `${one.name} of ${nameOf(one.parent)}, ${one.age} s old, ${one.processor} s of the processor`,
+      );
+  for (const pid of new Set([child.pid, ...tree.map((one) => one.pid)])) {
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch {
+      // It ended meanwhile.
+    }
+  }
+  // On Windows what is said to a pipe is still on its way.
+  for (const output of [process.stdout, process.stderr])
+    await new Promise((resolve) => output.write('', resolve));
+  process.exit(1);
+}, minutes * 60_000);
+
+child.on('close', (code) => {
+  clearTimeout(limit);
+  process.exitCode = code ?? 1;
+});
