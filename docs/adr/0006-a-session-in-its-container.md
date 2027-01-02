@@ -92,7 +92,7 @@ Both are on the session ([ADR 0005](./0005-the-journal.md#what-each-kind-of-act-
 - **What does it can still be running after a kill** for the moment that `wslc` takes: the 30 seconds cover it.
 - **Time limits**: a minute for a command, two for Claude Code to be ready, fifteen for a turn of an interview, thirty for one of an issue.
 
-An interrupted start is not done again by itself: who wanted the turn asks for it again.
+An interrupted start is not done again by itself: who wanted the turn asks for it again. Who asks before the 30 seconds are over waits for them, two minutes at most: at the new start an idea asks at once, and it would stop with a trouble that is not there (issue 118).
 
 ## What was tried
 

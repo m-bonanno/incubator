@@ -425,4 +425,34 @@ describe('at a new start', () => {
     expect(made.there.size).toBe(0);
     expect(made.box.end).toHaveBeenCalledWith(id(1));
   });
+
+  /** Killed after the journal had its start, and before there was a container. */
+  async function killedAtItsStart(): Promise<void> {
+    made.box.end.mockReturnValueOnce(new Promise(() => undefined));
+    void sessions.turn(turn(1));
+    await waitFor(() => {
+      expect(journal.memory().open()).toHaveLength(1);
+    });
+    await close();
+  }
+
+  it('goes on with one whose start was cut, once it is known that it did not happen', async () => {
+    await killedAtItsStart();
+    await open();
+    expect(await sessions.turn(turn(1))).toEqual({ how: 'done' });
+    expect(made.runs).toHaveLength(1);
+  });
+
+  it('does not wait for ever to know it, nor for what is not wanted any more', async () => {
+    await killedAtItsStart();
+    made.box.list.mockRejectedValue(new Error('made up'));
+    await open({ readyMs: 20 });
+    expect(await sessions.turn(turn(1))).toEqual({ how: 'unexpected' });
+    await close();
+    await open();
+    let asked = 0;
+    const isMeant = () => (asked += 1) < 3;
+    expect(await sessions.turn(turn(1, { isMeant }))).toEqual({ how: 'stopped' });
+    expect(made.runs).toEqual([]);
+  });
 });

@@ -254,7 +254,7 @@ export function createSessions(options: {
     if (turn.isMeant?.() === false) return { how: 'stopped' };
     let found: Live | undefined;
     let why: Turned['how'] = 'unexpected';
-    const ran = await acts.run(kinds.start, {
+    const input: StartInput = {
       ...turn,
       material,
       onSaid: (said) => {
@@ -262,7 +262,15 @@ export function createSessions(options: {
         if (said.is === 'refused' && said.why === 'no skill') why = 'no skill';
       },
       onLed: (led) => (found = led),
-    });
+    };
+    const until = performance.now() + limits.readyMs;
+    let ran = await acts.run(kinds.start, input);
+    // A program that was killed had begun it: that it did not happen is known only after a while.
+    while (!ran.begun && ran.why === 'busy' && performance.now() < until) {
+      await wait(limits.againMs);
+      if (isStopped() || turn.isMeant?.() === false) return { how: 'stopped' };
+      ran = await acts.run(kinds.start, input);
+    }
     if (found) live.set(session, found);
     if (!ran.begun) return { how: ran.why === 'busy' ? 'unexpected' : 'not written' };
     return found ?? { how: why };
