@@ -1,10 +1,10 @@
-import type { PullText, Review } from '@monster-oven/core';
+import type { PullText, Review, Solved } from '@monster-oven/core';
 import { Chip, Stack, Surface, Text, Title } from '@viraui/react';
 import type { ReactNode } from 'react';
 import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
 
-function Part({
+export function Part({
   title,
   by,
   children,
@@ -30,7 +30,7 @@ function Part({
 }
 
 /** Never HTML: Claude has written it. */
-const Said = ({ children }: { readonly children: string }) => (
+export const Said = ({ children }: { readonly children: string }) => (
   <Text whiteSpace="pre-wrap" maxWidth="72ch" render={<p />}>
     {visible(children)}
   </Text>
@@ -91,6 +91,33 @@ export function Found({ review: { findings, notTried } }: { readonly review: Rev
           <Said>{notTried}</Said>
         </Stack>
       )}
+    </Part>
+  );
+}
+
+/** What Claude kept of the two sides of a conflict. The program has only seen the checks pass. */
+export function SolvedWords({ solved }: { readonly solved: readonly Solved[] }) {
+  const { run: say } = useWords();
+  return (
+    <Part title={say.solved} by={say.solvedBy}>
+      {solved.map(({ files, words, apart = [] }, at) => (
+        <Stack key={String(at)} rowGap="s">
+          <Text size="s" weight="semibold" render={<h3 />}>
+            {files.length > 0 ? say.solvedIn(visible(files.join(', '))) : say.solvedChecks}
+          </Text>
+          <Said>{words}</Said>
+          {apart.length > 0 && (
+            <Text size="s" maxWidth="72ch" render={<p />}>
+              {say.solvedApart}{' '}
+              {apart
+                .map(
+                  ({ path, stays }) => `${visible(path)} (${stays ? say.staysThere : say.goneNow})`,
+                )
+                .join(', ')}
+            </Text>
+          )}
+        </Stack>
+      ))}
     </Part>
   );
 }

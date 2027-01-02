@@ -14,7 +14,7 @@ import {
   type MadeUpPull,
 } from '../../engine/src/fixtures/made-up-github.ts';
 import { toldOf } from '../../engine/src/fixtures/made-up-objects.cjs';
-import { remoteWith } from '../../engine/src/fixtures/made-up-remote.cjs';
+import { remoteWith, type Remote } from '../../engine/src/fixtures/made-up-remote.cjs';
 import { cleanUp, NARROW, newFolder, openApp, pageOf } from './open-app.ts';
 import { prepareClaude, type Scenario } from './stand-in/make.ts';
 
@@ -28,7 +28,9 @@ const BEFORE = { 'src/door.ts': 'left\n', 'README.md': 'Made up\n' };
 const { told, tree } = toldOf(BEFORE, { ...BEFORE, 'src/door.ts': 'right\n' });
 
 /** GitHub, with these pull requests open. */
-function shop(...pulls: readonly MadeUpPull[]): Scenario {
+const shop = (...pulls: readonly MadeUpPull[]) =>
+  shopOf(remoteWith({ id: 7, files: BEFORE }), ...pulls);
+function shopOf(remote: Remote, ...pulls: readonly MadeUpPull[]): Scenario {
   const one: MadeUp = {
     ...{ id: 7, name: 'acme/made-up-shop', ways: ['squash'] },
     branches: {
@@ -40,7 +42,6 @@ function shop(...pulls: readonly MadeUpPull[]): Scenario {
     open: { issues: [TITLE], pulls },
   };
   const door = { title: TITLE, body: 'Made-up words of the door.' };
-  const remote = remoteWith({ id: 7, files: BEFORE });
   return {
     mine: mineOf(one),
     ...withNext(repository(one), 7, [{ ...door, number: 100 }]),
@@ -102,7 +103,7 @@ async function prepared(body: string) {
   return { userData, volumes: () => readdir(join(folder, 'volumes')) };
 }
 
-it('sends a change with one press, from Work to Checks and to Your OK', async () => {
+it('sends a change with one press, from Work to Your OK, and back to Work when it is in conflict', async () => {
   const { userData, volumes } = await prepared('Made-up words.\n\nCloses #100\n');
   const app = await openApp({ github: shop(), userData });
   const page = await pageOf(app);
@@ -113,7 +114,8 @@ it('sends a change with one press, from Work to Checks and to Your OK', async ()
   expect((await app.github.calls()).filter(({ args }) => args.includes('--method'))).toEqual([]);
   await button(page, 'Apri la pull request').click();
   await heading(page, 'La sua pull request è aperta');
-  const { refs, commits, pulls } = await app.github.remote();
+  const remote = await app.github.remote();
+  const { refs, commits, pulls } = remote;
   expect(Object.keys(refs)).toEqual(['main', BRANCH]);
   expect(commits[refs[BRANCH] ?? '']?.parents).toEqual([SHA]);
   expect(pulls).toMatchObject([
@@ -136,9 +138,22 @@ it('sends a change with one press, from Work to Checks and to Your OK', async ()
   await atRed.getByText("C'è già una PR aperta che la chiude: PR 300").waitFor();
   await red.closeWindow();
 
-  const atGreen = await pageOf(await openApp({ github: with300('SUCCESS'), userData }));
+  const green = await openApp({ github: with300('SUCCESS'), userData });
+  const atGreen = await pageOf(green);
   await expect.poll(() => inList(atGreen, 'PR che aspettano te')).toEqual([PULL]);
   await button(atGreen, 'Leggi, poi unisci: PR 300').waitFor();
+  await green.closeWindow();
+
+  const clash = { number: 300, title: PULL, mergeable: 'CONFLICTING' } as const;
+  for (const one of pulls) one.conflict = true;
+  const atClash = await pageOf(await openApp({ github: shopOf(remote, clash), userData }));
+  await button(atClash, 'Falla risolvere a Claude…: PR 300').click();
+  await heading(atClash, "È in conflitto con un'altra modifica");
+  await button(atClash, 'Falla risolvere a Claude').click();
+  // What Claude does of it, and what then goes to GitHub, has tests of its own.
+  await atClash.getByText('made-up-shop, PR 300. Puoi uscire').waitFor();
+  await button(atClash, 'Indietro').click();
+  await expect.poll(() => inList(atClash, 'Lavoro')).toEqual([PULL]);
 });
 
 it('asks about what is private before anything leaves, in a narrow window too', async () => {

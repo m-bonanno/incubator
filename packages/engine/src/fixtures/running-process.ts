@@ -7,13 +7,15 @@ import { openNextFile } from '../next-file.ts';
 import { openRunFile } from '../run-file.ts';
 import { createRuns } from '../runs.ts';
 import { createWork } from '../work.ts';
-import { baseReplies, issueReply, repository, SHA } from './made-up-github.ts';
+import { baseReplies, issueReply, pullReply, repository, SHA } from './made-up-github.ts';
+import { openedByUs, PULL } from './opened-by-us.ts';
 import { pretendAsk } from './pretend-ask.ts';
 
 // Has an issue done by a made-up Claude, and stops for good at the step that it is told, to be
 // killed there. Each step is before something that stays: what it asks of the containers, and the
 // writing. Started again it goes on as a person would: with one press. With `then` the steps are
 // those of a pause or a stop, and of what the person does next. A pause is at what Claude is told.
+// With `solve` it is a pull request in conflict, from the press of the person, each time that it starts.
 // With `moves` they begin when the base is seen to have moved, and with `press` the person sends it.
 const [dataDir = '', step = '', then = '', heard = ''] = process.argv.slice(2);
 
@@ -21,7 +23,7 @@ const say = (line: string) => writeSync(1, `${line}\n`);
 let steps = 0;
 /** What was asked again because it had failed is no step of its own. */
 let again = 0;
-let counts = then === '';
+let counts = then === '' || then === 'solve';
 function stepHere(what: string): void {
   if (!counts) return;
   steps += 1;
@@ -65,6 +67,12 @@ const later = {
   ...{ ...first, ...baseReplies(7, 'main', SHA, LATER) },
   'repositories/7/branches/main': { body: { commit: { sha: LATER } } },
 };
+const open = {
+  ...{ ...later, ...pullReply({ id: 7 }, PULL, { title: 'Made up', mergeable: 'CONFLICTING' }) },
+  [`repositories/7/compare/refs%2Fheads%2Fmain...${SHA}?per_page=1`]: {
+    body: { status: 'diverged', merge_base_commit: { sha: SHA }, files: [] },
+  },
+};
 /** It is there once the base has moved, for the programs that are started after this one too. */
 const moved = join(dataDir, 'moved');
 const ask: ReturnType<typeof pretendAsk> = (call) => {
@@ -72,6 +80,7 @@ const ask: ReturnType<typeof pretendAsk> = (call) => {
     writeFileSync(moved, '');
     counts = true;
   }
+  if (then === 'solve') return pretendAsk(open)(call);
   return pretendAsk(existsSync(moved) ? later : first)(call);
 };
 const gh = { ask, fetch: () => Promise.resolve(Buffer.from('x')), close: () => undefined };
@@ -100,6 +109,7 @@ const runs = await createRuns({
   ...{ gh, next, ...work, sessions, box: box.issues, againMs: 50, own: [], trial: () => undefined },
   repositories: {
     idsOf: () => ({ id: 7, nodeId: 'R_7' }),
+    readSoon: () => undefined,
     state: () => ({ repositories: [shop] }) as never,
   },
 });
@@ -125,7 +135,9 @@ async function until(is: RunNow['is']): Promise<string> {
 async function toReady(): Promise<boolean> {
   for (;;) {
     const run = only();
-    if (!run || run.now.is === 'stopped') {
+    if (!run && then === 'solve') {
+      await runs.solve({ repository: 7, number: PULL, account: 'made-up-person' });
+    } else if (!run || run.now.is === 'stopped') {
       if (next.state().next.length === 0) await mark();
       // A stop that was cut can still be on its way to its end.
       await runs.begin({ ...ISSUE, ...(run && { from: 'there' }) }).catch(() => undefined);
@@ -134,6 +146,8 @@ async function toReady(): Promise<boolean> {
       say(`held: ${why}`);
       if (why !== 'interrupted' && why !== 'paused') return false;
       await runs.again({ run: run.id });
+    } else if (run.now.is === 'ready' && then === 'solve') {
+      await runs.send({ run: run.id, notPrivate: false, account: 'made-up-person' });
     } else if (run.now.is === 'ready') {
       say(`ready: ${run.files.map(({ path }) => path).join(' ')}`);
       return true;
@@ -163,6 +177,9 @@ if (then.startsWith('/')) {
   // Its files are not proven here: that is why it stops.
   await until('held');
   say(`steps: ${String(steps - again)}`);
+} else if (then === 'solve') {
+  const isNew = journal.memory().decisions().length === 0;
+  if (isNew) for (const said of openedByUs()) journal.write(said);
 } else if (then !== '' && then !== 'moves') {
   await toReady();
   await untilClean();

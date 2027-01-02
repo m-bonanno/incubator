@@ -40,6 +40,7 @@ module.exports = ({ folder, args }) => {
     writeFileSync(volume, JSON.stringify({ said: true, change }));
     const says = JSON.parse(readFileSync(join(folder, 'says.json'), 'utf8'));
     if (says.stays === does && !/ 1\.1$/.test(text) && text.startsWith('/')) return;
+    if (text.includes(' 1.3')) tell({ is: 'solved', words: 'Made up: both are kept' });
     if (does === 'review') {
       const finding = { where: 'src/seed.ts', what: 'x', serious: false, is: 'fixed', why: 'x' };
       tell({ is: 'reviewed', review: { findings: [finding], notTried: '' } });

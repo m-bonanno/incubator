@@ -4,7 +4,7 @@ import type { Failure } from './failure.ts';
 import type { IdeaQuestion } from './idea.ts';
 import type { JournalState } from './journal.ts';
 import type { IssueRef, OpenIssue, Size } from './next.ts';
-import type { GoesOut, Made, SendStep, SendTrouble } from './sending.ts';
+import type { GoesOut, Made, SendStep, SendTrouble, Solved } from './sending.ts';
 import type { Closed, Ended, GaveUp } from './session.ts';
 import type { RepositoryState } from './state.ts';
 import type { Trial, TrialStep, TrialTrouble } from './trial.ts';
@@ -109,9 +109,10 @@ export type RunTrouble =
 
 /** Whether to take it up again can help. */
 export const canGoOn = (trouble: RunTrouble): boolean =>
-  !['change too large', 'other now', 'cannot send', 'not ours', 'already there'].includes(
-    trouble.why,
-  ) && !(trouble.why === 'gave up' && trouble.gaveUp.why !== 'blocked');
+  ![
+    ...['change too large', 'other now', 'cannot send', 'not ours', 'already there'],
+    ...['pull closed', 'no conflict'],
+  ].includes(trouble.why) && !(trouble.why === 'gave up' && trouble.gaveUp.why !== 'blocked');
 
 export type RunNow =
   /** The steps say at what. */
@@ -173,6 +174,8 @@ export interface PullText {
 /** An issue that Claude does. */
 export interface RunState extends OpenIssue, IssueRef {
   readonly id: string;
+  /** It is a pull request that is open, and no issue: the number, title and address are its own. */
+  readonly ofPull?: true;
   /** Of its repository. */
   readonly name: string;
   readonly base: string;
@@ -185,6 +188,7 @@ export interface RunState extends OpenIssue, IssueRef {
   readonly files: readonly Omit<ChangedFile, 'lines'>[];
   /** Once the review has said what it found. */
   readonly review?: Review;
+  readonly solved?: readonly Solved[];
   /** Once it is written: always there when it is `ready`. */
   readonly pull?: PullText;
   readonly out?: GoesOut;

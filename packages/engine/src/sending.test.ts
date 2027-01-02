@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { RunTrouble } from '@monster-oven/core';
+import { SEND_STEPS, type RunTrouble } from '@monster-oven/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Call } from './calls.ts';
 import { toldOf, type Files } from './fixtures/made-up-objects.cjs';
@@ -214,7 +214,7 @@ describe('a change that the person sends', () => {
       .memory()
       .actsFor(decision)
       .map(({ kind, outcome }) => `${kind}: ${outcome}`);
-  const ALL = Object.values(ACTS).map((kind) => `${kind}: done`);
+  const ALL = SEND_STEPS.map((step) => `${ACTS[step]}: done`);
 
   async function open() {
     work = createWork({

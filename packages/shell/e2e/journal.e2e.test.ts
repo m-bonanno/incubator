@@ -228,6 +228,7 @@ describe('a journal that cannot be used', () => {
         changedIssues: [],
         runs: [],
         merges: [],
+        toSolve: [],
         journal: 'usable',
         ideas: [],
         environment: 'not known',

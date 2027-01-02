@@ -102,7 +102,9 @@ const isMoved = fields({ idea: uuid, repository: id }) as Of<'move'>;
 const isKept = fields({ idea: uuid, at: uuid, text }, { chosen: text }) as Of<'keep'>;
 const isNewIdea = fields({ id: uuid, text }, { repository: id }) as Of<'keepNew'>;
 
-type OfRun<Name extends 'begin' | 'answer' | 'pause' | 'send'> = Shape<Parameters<Runs[Name]>[0]>;
+type OfRun<Name extends 'begin' | 'answer' | 'pause' | 'send' | 'solve'> = Shape<
+  Parameters<Runs[Name]>[0]
+>;
 const isRun = fields({ run: uuid }) as OfRun<'pause'>;
 const isSend = fields({ run: uuid, notPrivate: flag, account: text }) as OfRun<'send'>;
 const isRunAnswer = fields({ run: uuid, question: uuid, text: isWords }) as OfRun<'answer'>;
@@ -119,6 +121,7 @@ const isMark = fields({
 }) as OfNext<'mark'>;
 
 const isPull = isIssue as Shape<Parameters<Merges['look']>[0]>;
+const isSolve = fields({ ...issue, account: text }) as OfRun<'solve'>;
 const isMerge = fields({ ...issue, commit: isSha, round: flag, account: text }) as Shape<
   Parameters<Merges['merge']>[0]
 >;
@@ -281,9 +284,10 @@ export async function startEngine(options: {
     'POST /api/run/changes': checked(isRun, (what) =>
       Promise.resolve({ status: 200, body: runs.changes(what) }),
     ),
+    'POST /api/pull/solve': then(isSolve, runs.solve),
     'POST /api/pull/look': checked(isPull, async (what) => ({
       status: 200,
-      body: await merges.look(what),
+      body: { ...(await merges.look(what)), updated: runs.updatedOf(what) },
     })),
     'POST /api/pull/merge': then(isMerge, merges.merge),
     'POST /api/environment/look': toEnvironment(sessions.look),

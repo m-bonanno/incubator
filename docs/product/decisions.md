@@ -466,3 +466,9 @@ These are recommended answers, which the owner has still to see. With the one ab
 297. **After a conflict the change is read again by another Claude**, as after the first writing.
 298. **The same press opens the pull request when the lines that change are those that the person has read.** If Claude had to solve something the work stops, shows it, and waits for another press.
 299. **If the base moves again meanwhile it is tried once more, and then it is said.** What was done is kept each time, and a press tries again.
+300. **A pull request that comes in conflict later is solved with one press, and updated with no other.** Recommended over another press before it goes: nothing is merged without the owner, who reads it again then.
+301. **Its page says, before the merge, that it was updated after the owner had opened it**, what Claude kept of the two sides, and what the second reading left.
+302. **Only the pull requests that Monster Oven has opened.** Recommended: in another one there is the work of somebody, who may be at it now. Its card says so, and does not say to solve it by hand.
+303. **The update is one commit more, and never a history written again.** If somebody else has put a commit there meanwhile, nothing is written: the page says it, and a press begins again from what is there.
+304. **Such a work can be paused or thrown away, and not stopped.** Thrown away, the pull request stays as it is.
+305. **A file in which the two versions cannot be seen side by side is named on the page**, with whether it is still there. One that is not text, or of the rules, is not given to Claude at all, and the page says which.

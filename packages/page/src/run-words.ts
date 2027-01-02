@@ -1,4 +1,5 @@
-import type { Failure, RunNow, RunState, RunStep, RunTrouble } from '@monster-oven/core';
+import type { Failure, RunState, RunStep, RunTrouble } from '@monster-oven/core';
+import { nameOf, pullName } from './cards.tsx';
 import type { Words } from './languages/english.ts';
 import { visible } from './next-order.ts';
 import { problem } from './words.ts';
@@ -23,12 +24,25 @@ export function runStepName({ run, trial }: Words, { what, name = '' }: RunStep)
   }
 }
 
-export const runTitle = ({ run }: Words, now: RunNow): string =>
-  now.is === 'held' && now.trouble.why === 'paused' ? run.paused : run.is[now.is];
+type Run = Pick<RunState, 'now' | 'ofPull'>;
+
+/** An issue, or a pull request that is open already. */
+export const runName = (repository: string, { number, ofPull }: RunState): string =>
+  ofPull ? `${repository}, ${pullName(number)}` : nameOf(repository, number);
+
+export function runTitle({ run }: Words, { now, ofPull }: Run): string {
+  if (now.is === 'held' && now.trouble.why === 'paused') return run.paused;
+  return ofPull && now.is === 'opened' ? run.ofPull.opened : run.is[now.is];
+}
 
 /** Why it does not go on, and what the person can do. */
-export function runTrouble(words: Words, trouble: RunTrouble): string {
+export function runTrouble(words: Words, trouble: RunTrouble, ofPull?: RunState['ofPull']): string {
   const { run } = words;
+  if (ofPull) {
+    if (trouble.why === 'already there') return run.ofPull.alreadyThere;
+    if (trouble.why === 'change too large') return run.ofPull.tooLarge;
+    if (trouble.why === 'other now') return run.ofPull.otherNow;
+  }
   switch (trouble.why) {
     case 'github':
       return problem(words, trouble.failure);
@@ -64,9 +78,9 @@ export function runTrouble(words: Words, trouble: RunTrouble): string {
 }
 
 /** What is really happening, or why nothing is. Only what the engine has told. */
-export function runLine(words: Words, { now, steps }: RunState): string | undefined {
+export function runLine(words: Words, { now, steps, ofPull }: RunState): string | undefined {
   const { run, trial } = words;
-  if (now.is === 'held') return runTrouble(words, now.trouble);
+  if (now.is === 'held') return runTrouble(words, now.trouble, ofPull);
   if (now.is === 'question') return visible(now.question.question);
   if (now.is === 'sending' && now.waits) return sendingWaits(words, now.waits);
   if (now.is !== 'at work' && now.is !== 'sending') return undefined;

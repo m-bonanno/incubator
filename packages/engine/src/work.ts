@@ -5,9 +5,9 @@ import type { Gh } from './gh.ts';
 import { createDrafts, type Drafts } from './ideas.ts';
 import { CREATE_ISSUE, issueKind } from './issues.ts';
 import { createJournal, type Journal } from './journal.ts';
-import { START_ISSUE } from './runs.ts';
+import { SOLVE_PULL, START_ISSUE } from './runs.ts';
 import { createMerging, MERGE_PULL, mergeKind, type Merging } from './merging.ts';
-import { createSendings, SEND_CHANGE, sendKinds, type Sendings } from './sending.ts';
+import { createSendings, SEND_CHANGE, sendKinds, UPDATE_PULL, type Sendings } from './sending.ts';
 import type { IssueBox, TrialBox } from './trial-box.ts';
 import { createSessions, sessionKinds, type Sessions } from './sessions.ts';
 
@@ -51,6 +51,8 @@ export function createWork(options: {
         [START_ISSUE, ['size', 'text']],
         [MERGE_PULL, ['commit']],
         [SEND_CHANGE, ['text']],
+        [SOLVE_PULL, ['commit']],
+        [UPDATE_PULL, ['text']],
       ]),
     },
   });

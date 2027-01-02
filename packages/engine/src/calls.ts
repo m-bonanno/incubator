@@ -82,22 +82,34 @@ export const compare = (id: number, commit: string, later: string): Call => {
   return rest('compare', id, `compare/${both}?per_page=1&page=2`);
 };
 
+/** From which commit of `base`, a branch, another one began, and the files that it changes since. */
+export const begun = (id: number, base: string, commit: string): Call => {
+  const both = [`refs/heads/${base}`, commit].map(encodeURIComponent).join('...');
+  return rest('begun', id, `compare/${both}?per_page=1`);
+};
+/** As many files as GitHub gives in that answer. */
+export const MOST_FILES = 300;
+
+/** A commit alone, with git's name for all its files. */
+export const bareCommit = (id: number, commit: string): Call =>
+  rest('bare commit', id, `git/commits/${encodeURIComponent(commit)}`);
+
 /** A commit, with the files that it changes. */
 export const commit = (id: number, commit: string): Call =>
   rest('commit', id, `commits/${encodeURIComponent(commit)}`);
 
 /** What is written travels on the standard input. */
-function post(name: string, id: number, path: string, what: object): Call {
+function post(name: string, id: number, path: string, what: object, method = 'POST'): Call {
   const { args } = rest(name, id, path);
   return {
     name,
-    args: [...args.slice(0, -1), '--method', 'POST', '--input', '-', ...args.slice(-1)],
+    args: [...args.slice(0, -1), '--method', method, '--input', '-', ...args.slice(-1)],
     input: JSON.stringify(what),
   };
 }
 
-// These four write on GitHub: an issue, a branch, a commit and a pull request. Nothing of them
-// changes or deletes what is there. Only `mergePull` does, and there is no other that writes.
+// These write on GitHub: an issue, a branch, a commit and a pull request. Nothing of them changes or
+// deletes what is there. Only `moveBranch` and `mergePull` do, and there is no other that writes.
 
 export const createIssue = (id: number, title: string, body: string): Call =>
   post('create issue', id, 'issues', { title, body });
@@ -145,9 +157,45 @@ export const createCommit = (what: {
     },
   });
 
+// These three leave only objects that nobody sees, until a branch has the commit.
+
+export const createBlob = (id: number, bytes: Buffer): Call =>
+  post('create blob', id, 'git/blobs', { content: bytes.toString('base64'), encoding: 'base64' });
+
+/** The files of `on`, git's name for all of them, with these. One with no `blob` is not there. */
+export const createTree = (
+  id: number,
+  on: string,
+  files: readonly { readonly path: string; readonly blob?: string }[],
+): Call =>
+  post('create tree', id, 'git/trees', {
+    base_tree: on,
+    tree: files.map(({ path, blob }) => ({
+      ...{ path, mode: '100644', type: 'blob', sha: blob ?? null },
+    })),
+  });
+
+/** With as many before it as `parents`. */
+export const createMerge = (
+  id: number,
+  what: { readonly message: string; readonly tree: string; readonly parents: readonly string[] },
+): Call => {
+  const { message, tree, parents } = what;
+  return post('create merge', id, 'git/commits', { message, tree, parents });
+};
+
+/** GitHub refuses it when `commit` does not come after all that is in the branch. */
+export const moveBranch = (id: number, name: string, commit: string): Call => {
+  const path = name.split('/').map(encodeURIComponent).join('/');
+  return post(
+    ...(['move branch', id, `git/refs/heads/${path}`] as const),
+    ...([{ sha: commit, force: false }, 'PATCH'] as const),
+  );
+};
+
 const SENT = `query sent($id:ID!,$ref:String!,$branch:String!){${RATE} viewer{login}
   node(id:$id){... on Repository{databaseId
-    ref(qualifiedName:$ref){id target{oid ... on Commit{parents(first:2){nodes{oid}}}}}
+    ref(qualifiedName:$ref){id target{oid ... on Commit{parents(first:3){nodes{oid}}}}}
     pullRequests(headRefName:$branch,first:10,orderBy:{field:CREATED_AT,direction:ASC}){
       nodes{number isCrossRepository}}}}}`;
 
@@ -257,12 +305,12 @@ export const manifest = (nodeId: string, base: string): Call =>
 
 const ONE_PULL = `query pull($id:ID!,$number:Int!){${RATE} viewer{login}
   node(id:$id){... on Repository{databaseId pullRequest(number:$number){state body changedFiles
-    viewerMergeHeadlineText(mergeType:SQUASH) ${PULL}}}}}`;
+    headRefName viewerMergeHeadlineText(mergeType:SQUASH) ${PULL}}}}}`;
 
 export const pull = (nodeId: string, number: number): Call =>
   graphql('pull', ONE_PULL, { id: nodeId, number });
 
-/** Whether it was merged, and with which commit. By numbers alone, as the journal keeps them. */
+/** Whether it is open, or was merged, and with which commit. By numbers alone, as the journal keeps them. */
 export const pullEnd = (id: number, number: number): Call =>
   rest('pull end', id, `pulls/${numbered(number)}`);
 

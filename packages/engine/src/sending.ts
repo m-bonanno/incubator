@@ -4,6 +4,7 @@ import {
   isProtected,
   notPublic,
   SEND_STEPS,
+  UPDATE_STEPS,
   type ActFor,
   type Failure,
   type Made,
@@ -20,15 +21,18 @@ import { failureOf, NOT_DONE } from './issues.ts';
 import { proven, type Outgoing } from './outgoing.ts';
 import { readIssue } from './read-issue.ts';
 import type { Ids } from './read-profile.ts';
-import { fields, id, text } from './shapes.ts';
+import { fields, id, isSha, text } from './shapes.ts';
 import type { IssueBox } from './trial-box.ts';
 
 /** The person's yes to send a change, in the journal. */
 export const SEND_CHANGE = 'send change';
+/** The same, for one whose pull request is open already. */
+export const UPDATE_PULL = 'update pull';
 export const ACTS: Readonly<Record<SendStep, string>> = {
   branch: 'create branch',
   commit: 'create commit',
   pull: 'open pull request',
+  update: 'update branch',
 };
 
 /** A file of a change, by git's own name for it. One that is deleted has none. */
@@ -56,6 +60,8 @@ export interface Ready {
   readonly files: readonly { readonly path: string }[];
   readonly title: string;
   readonly body: string;
+  /** Its pull request, with this `number`, is open: the last commit of its branch. */
+  readonly head?: string | undefined;
 }
 
 /** What is known of a change before it goes out. */
@@ -109,9 +115,10 @@ export function beginAgain(sendings: Sendings, run: string): void {
 export const fingerprint = (
   what: Omit<Ready, 'files'> & Pick<ToSend, 'branch' | 'account'>,
 ): string => {
-  const { tree, commit, base, branch, title, body, account } = what;
+  const { tree, commit, base, branch, title, body, account, head } = what;
+  const all = [tree, commit, base, branch, title, body, account];
   return createHash('sha256')
-    .update(JSON.stringify([tree, commit, base, branch, title, body, account]))
+    .update(JSON.stringify(head === undefined ? all : [...all, head]))
     .digest('hex');
 };
 
@@ -235,14 +242,19 @@ export async function weigh(
   if (other.length > 0) {
     return { trouble: { why: 'cannot send', of: 'rewritten', files: other } };
   }
-  const { name, title, body } = ready;
+  const { name, title, body, head } = ready;
   const ours = notPublic(own, name);
   const places = [
-    { where: 'title', words: title },
-    { where: 'text', words: body },
-    { where: 'branch', words: apart(branch) },
+    // Those of a pull request that is open are public already, and stay as they are.
+    ...(head === undefined
+      ? ([
+          { where: 'title', words: title },
+          { where: 'text', words: body },
+          { where: 'branch', words: apart(branch) },
+        ] as const)
+      : []),
     ...files.map((file) => ({ where: 'file', path: file.path, words: newWords(file) }) as const),
-  ] as const;
+  ];
   return {
     branch,
     files: files.map(({ path, after }) => ({ path, ...(after && { blob: after.blob }) })),
@@ -266,13 +278,25 @@ interface SentNode {
   };
 }
 
+/** A file that is different, as GitHub says it. */
+export interface CommitFile {
+  readonly filename: string;
+  readonly sha: string | null;
+  readonly status: string;
+  readonly previous_filename?: string;
+}
 interface CommitBody {
-  readonly files?: readonly {
-    readonly filename: string;
-    readonly sha: string | null;
-    readonly status: string;
-    readonly previous_filename?: string;
-  }[];
+  readonly files?: readonly CommitFile[];
+}
+
+/** Git's own name for each file as it is after. One that is deleted has none. */
+export function changedBy(files: readonly CommitFile[]): ReadonlyMap<string, string | undefined> {
+  const all = new Map<string, string | undefined>();
+  for (const { filename, sha, status: how, previous_filename: old } of files) {
+    if (how === 'renamed' && old !== undefined) all.set(old, undefined);
+    all.set(filename, how === 'removed' ? undefined : (sha ?? ''));
+  }
+  return all;
 }
 
 interface SendOptions {
@@ -321,6 +345,14 @@ export async function lookFor(gh: Pick<Gh, 'ask'>, what: ToSend): Promise<Seen> 
 async function thereOf(gh: Pick<Gh, 'ask'>, what: ToSend, ref: SentNode['ref']): Promise<There> {
   if (!ref) return { is: 'nothing' };
   const { oid, parents } = ref.target;
+  if (what.head !== undefined) {
+    if (oid === what.head) return { is: 'branch', ref: ref.id };
+    const before = parents?.nodes.map((one) => one.oid) ?? [];
+    const isMerge = JSON.stringify(before) === JSON.stringify([what.head, what.commit]);
+    return isMerge && (await hasThem(gh, what, oid))
+      ? { is: 'commit', commit: oid }
+      : { is: 'not ours' };
+  }
   if (oid === what.commit) return { is: 'branch', ref: ref.id };
   const [parent, ...others] = parents?.nodes ?? [];
   if (parent?.oid !== what.commit || others.length > 0) return { is: 'not ours' };
@@ -336,15 +368,22 @@ async function hasOurFiles(
   const { status, body } = await gh.ask(calls.commit(repository.id, commit));
   const { files: changed } = (body ?? {}) as CommitBody;
   if (status !== 200 || !changed) throw new GhFailure('unexpected');
-  const all = new Map<string, string | undefined>();
-  for (const { filename, sha, status: how, previous_filename: old } of changed) {
-    if (how === 'renamed' && old !== undefined) all.set(old, undefined);
-    all.set(filename, how === 'removed' ? undefined : (sha ?? ''));
-  }
+  const all = changedBy(changed);
   return (
     all.size === files.length &&
     files.every(({ path, blob }) => all.has(path) && all.get(path) === blob)
   );
+}
+
+/** Of a commit with two before it GitHub says what is different from the first alone. */
+async function hasThem(
+  gh: Pick<Gh, 'ask'>,
+  { repository, files }: ToSend,
+  commit: string,
+): Promise<boolean> {
+  const paths = files.map(({ path }) => path);
+  const there = await inCommit(gh, repository.id, commit, paths);
+  return files.every(({ path, blob }) => there.get(path)?.sha === blob);
 }
 
 /** What is there of it, when there is no pull request. */
@@ -355,11 +394,14 @@ export const madeIn = ({ there: { is } }: Seen): Made | undefined =>
  * The three acts that take a change to GitHub: a branch, one commit and a pull request. They follow
  * one yes of the person, each after the one before. The branch has the id of the work in its name:
  * what is there with that name is the program's own, or nobody's.
+ *
+ * The fourth follows another yes: in the branch of a pull request that is open it puts one commit,
+ * which comes after the last one that is there and after the base.
  */
 export function sendKinds({ gh, box, sendings }: SendOptions): readonly ActKind<Input>[] {
   async function look(what: ToSend): Promise<Seen> {
     const seen = await lookFor(gh, what);
-    sendings.seen.set(what.id, madeIn(seen));
+    sendings.seen.set(what.id, what.head === undefined ? madeIn(seen) : undefined);
     return seen;
   }
 
@@ -367,10 +409,18 @@ export function sendKinds({ gh, box, sendings }: SendOptions): readonly ActKind<
   async function notNow(what: ToSend, account: string): Promise<RunTrouble | undefined> {
     const { repository, number, issue, commit, base } = what;
     if (account !== what.account) return { why: 'other account', account };
-    const now = await readIssue(gh, repository, number);
-    if (!now) return { why: 'issue closed' };
-    if (now.title !== issue.title || now.body !== issue.body) {
-      return { why: 'other now', than: 'text' };
+    if (what.head === undefined) {
+      const now = await readIssue(gh, repository, number);
+      if (!now) return { why: 'issue closed' };
+      if (now.title !== issue.title || now.body !== issue.body) {
+        return { why: 'other now', than: 'text' };
+      }
+    } else {
+      const { status, body } = await gh.ask(calls.pullEnd(repository.id, number));
+      if (status !== 200) throw new GhFailure(status === 404 ? 'not found' : 'unexpected');
+      const now = (body ?? {}) as PullBody;
+      if (now.state !== 'open') return { why: 'pull closed' };
+      if (now.base?.ref !== base) return { why: 'other now', than: 'base' };
     }
     // What was taken out of the base would come back with the commit of the beginning.
     const since = await baseSince(gh, { repository: repository.id, base, commit });
@@ -391,6 +441,45 @@ export function sendKinds({ gh, box, sendings }: SendOptions): readonly ActKind<
   const notAsLeft = ({ is }: There): Not => ({
     trouble: { why: is === 'not ours' ? is : 'branch gone' },
   });
+
+  /** Makes what the branch is to have. Nobody sees any of it until the branch has it. */
+  async function merged(what: ToSend, head: string): Promise<{ readonly commit: string } | Not> {
+    const checked = await checkedFiles(box, what);
+    if ('trouble' in checked) return checked;
+    const { repository, commit, base, branch } = what;
+    let refused: Not | undefined;
+    /** Undefined when GitHub has said no. */
+    async function made(call: calls.Call): Promise<string | undefined> {
+      if (refused) return undefined;
+      const answer = await gh.ask(call);
+      const { sha } = (answer.body ?? {}) as { sha?: unknown };
+      if (answer.status === 201 && isSha(sha)) return sha as string;
+      const { is, said } = refusalOf(answer);
+      if (is !== 'refused') throw new GhFailure('unexpected');
+      refused = {
+        trouble: { why: 'not taken', of: 'update', ...(said !== undefined && { said }) },
+      };
+      return undefined;
+    }
+
+    const files: NamedFile[] = [];
+    for (const { path, after } of checked.files) {
+      const blob = after && (await made(calls.createBlob(repository.id, after.bytes)));
+      if (!refused && blob !== after?.blob) throw new Error('Not what was checked');
+      files.push({ path, ...(blob !== undefined && { blob }) });
+    }
+    const { status, body } = await gh.ask(calls.bareCommit(repository.id, commit));
+    const { tree: on } = (body ?? {}) as { tree?: { sha?: unknown } | null };
+    if (status !== 200 || !isSha(on?.sha)) throw new GhFailure('unexpected');
+    const tree = await made(calls.createTree(repository.id, on?.sha as string, files));
+    const one = await made(
+      calls.createMerge(repository.id, {
+        message: `Merge branch '${base}' into ${branch}`,
+        ...{ tree: tree ?? '', parents: [head, commit] },
+      }),
+    );
+    return refused ?? { commit: one ?? '' };
+  }
 
   const STEPS: Readonly<Record<SendStep, Step>> = {
     branch: {
@@ -432,7 +521,22 @@ export function sendKinds({ gh, box, sendings }: SendOptions): readonly ActKind<
           : notAsLeft(there),
       made: ({ status, body }) => status === 201 && isCreatedPull(pickNumber(body)),
     },
+    update: {
+      found: ({ there }) =>
+        there.is === 'commit' ? { outcome: 'done', found: { commit: there.commit } } : undefined,
+      async call(what, there) {
+        // With its branch GitHub closes the pull request too.
+        if (there.is !== 'branch' || what.head === undefined) return moved(there);
+        const made = await merged(what, what.head);
+        if ('trouble' in made) return made;
+        return calls.moveBranch(what.repository.id, what.branch, made.commit);
+      },
+      made: ({ status }) => status === 200,
+    },
   };
+  const moved = ({ is }: There): Not => ({
+    trouble: { why: is === 'nothing' ? 'pull closed' : 'branch moved' },
+  });
 
   async function make(of: SendStep, run: string): Promise<Did> {
     const step = STEPS[of];
@@ -491,8 +595,11 @@ export function sendKinds({ gh, box, sendings }: SendOptions): readonly ActKind<
     try {
       // What it says that it did is looked at too, and one that it refused can be there since a
       // request that was thought to be lost.
-      const there = step.found(await look(what));
+      const seen = await look(what);
+      const there = step.found(seen);
       if (there) return there;
+      // Another commit came first. With the one of here after it GitHub would have lost it.
+      if (of === 'update' && seen.there.is !== 'branch') return failed(moved(seen.there).trouble);
     } catch {
       return 'unclear';
     }
@@ -502,16 +609,19 @@ export function sendKinds({ gh, box, sendings }: SendOptions): readonly ActKind<
   const isDone = (of: SendStep, acts: readonly ActFor[]) =>
     acts.some(({ kind, outcome }) => kind === ACTS[of] && outcome === 'done');
 
-  return SEND_STEPS.map((of, at) => ({
+  const all = [
+    ...SEND_STEPS.map((of, at) => ({ of, after: SEND_CHANGE, before: SEND_STEPS[at - 1] })),
+    ...UPDATE_STEPS.map((of) => ({ of, after: UPDATE_PULL, before: undefined })),
+  ];
+  return all.map(({ of, after, before }) => ({
     name: ACTS[of],
-    after: SEND_CHANGE,
+    after,
     on: ({ repository, run }) => ({ repository, what: 'task', id: run }),
     inputOf: ({ on }) => ({ repository: on.repository, run: String(on.id) }),
     stillMeant({ on, text: read }, acts) {
       const what = sendings.of(String(on.id));
       if (!what) return Promise.resolve(false);
       if (fingerprint(what) !== read || what.isWanted === false) return Promise.resolve('never');
-      const before = SEND_STEPS[at - 1];
       if (before !== undefined && !isDone(before, acts)) return Promise.resolve(false);
       return Promise.resolve(what.isWanted);
     },
@@ -542,6 +652,11 @@ export function sendKinds({ gh, box, sendings }: SendOptions): readonly ActKind<
 }
 
 const pickNumber = (body: unknown) => ({ number: (body as { number?: unknown } | null)?.number });
+
+interface PullBody {
+  readonly state?: unknown;
+  readonly base?: { readonly ref?: unknown } | null;
+}
 
 interface Said {
   readonly message?: unknown;

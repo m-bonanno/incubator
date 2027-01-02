@@ -78,3 +78,17 @@ it('gives an issue up once, and not after a question', () => {
   interview.next();
   expect(interview.giveUp(gaveUp)).not.toHaveProperty('isError');
 });
+
+it('tells what it kept of a conflict as many times as Claude says it, and the turn goes on', () => {
+  const said: FromLead[] = [];
+  const interview = createInterview((one) => said.push(one));
+  for (const words of ['First', 'Then']) {
+    expect(interview.solve(words)).not.toHaveProperty('isError');
+  }
+  expect(said).toEqual([
+    { is: 'solved', words: 'First' },
+    { is: 'solved', words: 'Then' },
+  ]);
+  const gaveUp = { why: 'blocked', words: 'Made up' } as const;
+  expect(interview.giveUp(gaveUp)).not.toHaveProperty('isError');
+});

@@ -1,0 +1,226 @@
+import type {
+  Closed,
+  MergeTrouble,
+  OpenPull,
+  PullLook,
+  RunNow,
+  RunState,
+  RunTrouble,
+  State,
+  Updated,
+} from '@monster-oven/core';
+import { describe, expect, it, vi } from 'vitest';
+import { Factory } from './factory.tsx';
+import { added, AT, NOTHING, open, pull } from './fixtures/open.ts';
+import { runIn } from './fixtures/run.ts';
+import { shown } from './fixtures/shown.tsx';
+import { PullPage } from './pull-page.tsx';
+import { RunPage } from './run-page.tsx';
+import { solvingOf, type Solving } from './stop-words.ts';
+
+const PULL = 62;
+const REF = { repository: 1, number: PULL };
+const account = 'made-up-person';
+const TEXT = { title: 'PULL TITLE', body: 'BODY' };
+const runOf = (now: RunNow, more: Partial<RunState> = {}) =>
+  runIn(now, { number: PULL, ofPull: true, pull: TEXT, ...more });
+const opened = { is: 'opened', number: PULL, url: 'https://github.com/x' } as const;
+
+describe('a pull request in conflict, in its station', () => {
+  const checks = (told: Partial<State>, change: Partial<OpenPull> = { conflict: 'yes' }) => {
+    const repositories = [added(1, 'acme/shop', { open: open([], [pull(PULL, change)]) })];
+    const { text } = shown(
+      <Factory
+        {...{ state: { ...NOTHING, repositories, ...told }, wide: true, chosen: undefined }}
+        {...{ onChoose: vi.fn(), onAdd: vi.fn(), onProfile: vi.fn(), onChecks: vi.fn() }}
+        {...{ onRemove: vi.fn(), onJournal: vi.fn(), onNewIdea: vi.fn(), onIdea: vi.fn() }}
+        {...{ onRun: vi.fn(), onTrial: vi.fn(), onPull: vi.fn(), seen: new Set<string>() }}
+        issues={{ onRead: vi.fn(), onStart: vi.fn(), onMove: vi.fn(), onTriage: vi.fn() }}
+      />,
+    );
+    return text.split('Le modifiche proposte (PR)')[1] ?? '';
+  };
+
+  it('has the way to have Claude solve it, when this program has opened it', () => {
+    expect(checks({ toSolve: [REF] })).toContain('Falla risolvere a Claude…');
+  });
+
+  it('has none when it is of somebody else, or is not in conflict any more', () => {
+    expect(checks({})).not.toContain('Falla risolvere a Claude…');
+    const red = { is: 'red', failed: [] } as const;
+    expect(checks({ toSolve: [REF] }, { state: red })).not.toContain('Falla risolvere');
+  });
+
+  it('says that Claude is at work on it', () => {
+    const text = checks({ runs: [runOf({ is: 'at work' })] });
+    expect(text).toMatch(/In conflitto.*Claude ci sta lavorando/);
+    expect(text).not.toContain('Falla risolvere a Claude…');
+  });
+
+  it('does not call it in conflict once it was updated, until it is read again', () => {
+    const text = checks({ runs: [runOf(opened)] });
+    expect(text).toMatch(/Non si sa ancora.*L'ho appena aggiornata/);
+    expect(text).not.toMatch(/PR appena aperte|In conflitto/);
+  });
+});
+
+it('is not at work for an issue that has closed it', () => {
+  const now = { is: 'at work' } as const;
+  expect(solvingOf({ ...NOTHING, runs: [runIn(now, { number: PULL })] }, REF)).toBe('cannot');
+});
+
+describe('its page', () => {
+  const page = (
+    solving: Solving,
+    {
+      environment = 'ready',
+      trouble,
+      ...change
+    }: Partial<PullLook> & { environment?: Closed; trouble?: MergeTrouble } = {},
+    one: Partial<OpenPull> = { conflict: 'yes' },
+  ) => {
+    const look: PullLook = {
+      pull: { ...pull(PULL, one), commit: 'a'.repeat(40) },
+      toRead: { body: 'BODY', files: 1, changedAt: AT, closing: [] },
+      ...{ required: [], round: false, comesOut: 'nothing', account },
+      ...change,
+    };
+    return shown(
+      <PullPage
+        repository={added(1, 'acme/shop', { open: open([], [pull(PULL, one)]) })}
+        {...{ name: 'shop', number: PULL, told: { value: look }, solving, environment, trouble }}
+        {...{ onEnvironment: vi.fn(), onSolve: vi.fn(), onMerge: vi.fn() }}
+        {...{ onAgain: vi.fn(), onRules: vi.fn(), onBack: vi.fn() }}
+      />,
+    ).text;
+  };
+
+  it.each<[string, Partial<PullLook> & { trouble?: MergeTrouble }]>([
+    ['before the yes', { whyNot: 'its state' }],
+    ['after it', { trouble: { why: 'its state' } }],
+  ])('has the press, which says what follows: %s', (_, change) => {
+    const text = page('can', change);
+    expect(text).toMatch(/ Falla risolvere a Claude$/);
+    expect(text).toContain(`con l'account di GitHub «${account}»`);
+    expect(text).toContain('Niente si unisce senza di te.');
+    expect(text).not.toContain('da qui non posso');
+  });
+
+  it('asks first for what Claude needs', () => {
+    const text = page('can', { whyNot: 'its state', environment: 'signed out' });
+    expect(text).toContain('Accedi a Claude');
+    expect(text).not.toContain('Falla risolvere a Claude');
+  });
+
+  it.each<[Solving, string]>([
+    ['cannot', 'solo le PR che ho aperto da qui'],
+    ['at work', 'Claude ci sta lavorando'],
+  ])('says why there is no press: %s', (solving, words) => {
+    const text = page(solving, { whyNot: 'its state' });
+    expect(text).toContain(words);
+    expect(text).not.toContain('Falla risolvere a Claude');
+  });
+
+  it('says before the merge what changed after the person had read it, and what Claude kept', () => {
+    const updated: Updated = {
+      at: AT,
+      solved: [
+        { files: ['src/a\u202e.ts', 'b.ts'], words: 'KEPT <b>both</b>' },
+        { files: [], words: 'ONLY THE CHECKS' },
+      ],
+      left: ['LEFT'],
+    };
+    const text = page('cannot', { updated }, {});
+    expect(text).toContain("Aggiornata dopo che l'hai aperta L'ho rimessa su «main»");
+    expect(text).toContain('Conflitto in: src/a⟨U+202E⟩.ts, b.ts KEPT <b>both</b>');
+    expect(text).toContain('i controlli non erano verdi ONLY THE CHECKS');
+    expect(text).toContain("Che cosa ha lasciato com'è la seconda lettura LEFT");
+    expect(text.indexOf('KEPT')).toBeLessThan(text.indexOf('Che cosa contiene'));
+  });
+
+  it('says that no Claude touched it when nothing was in conflict', () => {
+    const text = page('cannot', { updated: { at: AT, solved: [], left: [] } }, {});
+    expect(text).toContain("Claude non l'ha toccata");
+    expect(text).not.toMatch(/Come Claude ha risolto|ha lasciato com'è/);
+  });
+
+  it('says nothing of it when it is as it was opened', () => {
+    expect(page('cannot', {}, {})).not.toContain('Aggiornata dopo');
+  });
+});
+
+describe('the work on it', () => {
+  const page = (now: RunNow, more: Partial<RunState> = {}) =>
+    shown(
+      <RunPage
+        {...{ run: runOf(now, more), name: 'shop', environment: 'ready', told: undefined }}
+        {...{ onEnvironment: vi.fn(), onAct: vi.fn(), onLines: vi.fn(), onBack: vi.fn() }}
+      />,
+    ).text;
+  const out = { branch: '12-made-up', found: [], account };
+
+  it('is called by the name of the pull request, and can only be paused', () => {
+    const text = page({ is: 'at work' });
+    expect(text).toContain('shop, PR 62.');
+    expect(text).toContain(' Metti in pausa La pausa lascia il posto');
+    expect(text).not.toMatch(/ Ferma |Da valutare|Il testo della pull request/);
+  });
+
+  it('says what Claude kept of the two', () => {
+    const text = page({ is: 'at work' }, { solved: [{ files: ['a.ts'], words: 'KEPT' }] });
+    expect(text).toMatch(/Come Claude ha risolto il conflitto .* Conflitto in: a\.ts KEPT/);
+  });
+
+  it('says which files had no marks, and whether each is still there', () => {
+    const apart = [
+      { path: 'gone.ts', stays: false },
+      { path: 'left.ts', stays: true },
+    ];
+    const solved = [{ files: ['gone.ts', 'left.ts'], words: 'KEPT', apart }];
+    expect(page({ is: 'at work' }, { solved })).toMatch(
+      /una accanto all'altra.* gone\.ts \(non c'è più\), left\.ts \(c'è ancora\)/,
+    );
+  });
+
+  it('says what stands in the way when Claude may not touch a file of it', () => {
+    const trouble = { why: 'cannot send', of: 'unfit', files: ['door.png'] } as const;
+    const text = page({ is: 'held', trouble });
+    expect(text).toContain('non posso dare questa pull request a Claude');
+    expect(text).toContain('door.png');
+  });
+
+  it('asks about what is private, and then updates', () => {
+    const found = [
+      { where: 'file', path: 'a', found: [{ kind: 'email', text: 'a@c.it' }] },
+    ] as const;
+    const text = page({ is: 'ready' }, { out: { ...out, found } });
+    expect(text).toContain(' Non è privato: aggiorna la pull request ');
+    expect(text).toContain('nel ramo 12-made-up va un commit in più');
+    expect(text).not.toMatch(/apri la pull request|Ho visto il test fallire/i);
+  });
+
+  it('says that it is updated, and not that it is opened', () => {
+    const steps = [{ what: 'update', is: 'green' }] as const;
+    const text = page(opened, { out, steps });
+    expect(text).toContain('La sua pull request è aggiornata');
+    expect(text).toContain('la sua pagina dice che cosa ha tenuto Claude');
+    expect(text).toContain('Aggiorno la pull request, con un commit in più');
+    expect(text).not.toContain('La sua pull request è aperta');
+  });
+
+  it.each<[RunTrouble, string, boolean]>([
+    [{ why: 'branch moved' }, "ricomincio da quello che c'è adesso", true],
+    [{ why: 'pull closed' }, 'è stata unita o chiusa', false],
+    [{ why: 'no conflict' }, 'non è più in conflitto', false],
+    [{ why: 'already there' }, 'chiudi la pull request su GitHub', false],
+    [{ why: 'change too large' }, "la pull request resta com'è", false],
+    [{ why: 'other now', than: 'history' }, 'Butta questo lavoro, e ricomincia', false],
+    [{ why: 'not taken', of: 'update', said: 'NO' }, "è com'era. Dice: «NO».", true],
+  ])('says why it stopped, and whether it can go on: %o', (trouble, words, canGo) => {
+    const text = page({ is: 'held', trouble });
+    expect(text).toContain(words);
+    expect(text.includes(' Riprendi ')).toBe(canGo);
+    expect(text).toContain('Butta il lavoro…');
+    expect(text).not.toMatch(/Da valutare|ferma questa issue|chiudi l'issue/i);
+  });
+});

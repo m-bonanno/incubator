@@ -43,6 +43,12 @@ export const mergeEnglish = {
       isToday(at) ? `Last change today at ${time(at)}` : `Last change ${when(at)}`,
     git: (commit: string, branch: string, way: string | undefined) =>
       `For who uses git: commit ${commit}, into the branch “${branch}”${way === undefined ? '' : `, with “${way}”`}`,
+    updated: 'Updated after you opened it',
+    updatedText: (at: number, branch: string) =>
+      `I put it on “${branch}” again ${when(at)}, because it was in conflict. So it may have other lines than those you had read.`,
+    noneSolved:
+      'In the end the two went together without changing either of them, and no Claude touched it. The checks passed again.',
+    left: 'What the second reading left as it is',
     text: 'The text of who wrote the change',
     noText: 'Who wrote the change did not leave a text.',
     seeChanges: 'See what it changes, on GitHub',
@@ -140,7 +146,7 @@ export const mergeEnglish = {
     otherStateText: 'Its checks are not green any more, or it cannot be merged like this.',
     conflict: 'It is in conflict with another change',
     conflictText: (branch: string) =>
-      `They touch the same parts. The other one is already in “${branch}”, and GitHub does not know which to keep. Until it is solved no check starts on it. For now I cannot have Claude solve it from here.`,
+      `They touch the same parts. The other one is already in “${branch}”, and GitHub does not know which to keep. Until it is solved no check starts on it.`,
     update: 'It has to be updated first',
     updateText: (branch: string) =>
       `Another change went into ${branch} meanwhile, and GitHub wants them tried together. Open the PR and press “Update branch”: the checks start again, then come back here for your OK.`,

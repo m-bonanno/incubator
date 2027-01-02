@@ -107,7 +107,7 @@ export const italian: Words = {
     whenRed:
       'Se una è rossa, aprila su GitHub: lì vedi cosa ha stampato il controllo, e puoi farlo ripartire, correggerla o chiuderla. Per ora Monster Oven non la corregge da solo.',
     whenConflict:
-      "Su una PR in conflitto non parte nessun controllo, quindi non c'è niente da aspettare. Per ora da qui non posso farlo risolvere a Claude.",
+      "Su una PR in conflitto non parte nessun controllo, quindi non c'è niente da aspettare. Se l'ho aperta da qui, la può risolvere Claude: il pulsante è sulla sua scheda.",
     whenNotStarted:
       'Se un controllo non parte entro qualche minuto, guarda perché su GitHub: da solo potrebbe non partire mai.',
     waits: {

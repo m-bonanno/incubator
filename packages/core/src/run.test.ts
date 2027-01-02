@@ -49,6 +49,9 @@ it.each<[boolean, RunTrouble]>([
   [false, { why: 'change too large' }],
   [false, { why: 'already there' }],
   [true, { why: 'base moves' }],
+  [true, { why: 'branch moved' }],
+  [false, { why: 'pull closed' }],
+  [false, { why: 'no conflict' }],
 ])('can go on: %s, after %o', (can, trouble) => {
   expect(canGoOn(trouble)).toBe(can);
 });

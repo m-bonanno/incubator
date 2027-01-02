@@ -10,7 +10,6 @@ import {
   isNamed,
   isTooLarge,
   isToConfirm,
-  SEND_STEPS,
   whyNotStart,
   type Asked,
   type ChangedFile,
@@ -18,6 +17,7 @@ import {
   type Review,
   type IssueRef,
   type Missed,
+  type RepositoryState,
   type RunNow,
   type RunState,
   type RunStep,
@@ -26,16 +26,17 @@ import {
   type StartFrom,
   type State,
   type Trial,
+  type Updated,
   type WhatItRestsOn,
   type WhyNotGoOn,
   type Written,
 } from '@monster-oven/core';
 import type { Brought, Given } from '../container/copies.ts';
 import type { Acts } from './acts.ts';
-import { copyBase, Trouble } from './base-copy.ts';
+import { copyBase, ofGitHub, Trouble } from './base-copy.ts';
 import { baseSince } from './base-since.ts';
-import { GhFailure, type Gh } from './gh.ts';
-import { failureOf } from './issues.ts';
+import { copyBranch, type Branched } from './branch-copy.ts';
+import type { Gh } from './gh.ts';
 import type { Journal } from './journal.ts';
 import { perform, shownStep, type Live } from './live-step.ts';
 import type { Next } from './next.ts';
@@ -67,16 +68,19 @@ import {
   ticketOf,
 } from './review-words.ts';
 import { Refusal, type Repositories } from './repositories.ts';
-import { createRunSending, type RunSending } from './run-sending.ts';
-import { NO_RUNS, type KeptRun, type KeptRuns } from './run-file.ts';
+import { readPull } from './read-open.ts';
+import { createRunSending, isOnGitHub, type RunSending } from './run-sending.ts';
+import { NO_RUNS, type KeptRun, type KeptRuns, type KeptUpdate } from './run-file.ts';
 import type { Sessions, Turned } from './sessions.ts';
-import type { Sendings } from './sending.ts';
+import { ACTS, SEND_CHANGE, type Sendings } from './sending.ts';
 import type { Held, IssueBox } from './trial-box.ts';
 import type { WholeFile } from './whole-file.ts';
 import { without } from './without.ts';
 
 /** The person's yes to the start of an issue, in the journal. */
 export const START_ISSUE = 'start issue';
+/** And to having a pull request put on its base again, from the last commit of its branch. */
+export const SOLVE_PULL = 'solve pull';
 
 interface OfRun {
   readonly run: string;
@@ -84,11 +88,18 @@ interface OfRun {
 
 /** The issues that Claude does: one at a time is at work. */
 export interface Runs {
-  state(): Pick<State, 'runs' | 'unreadableRun'>;
+  state(): Pick<State, 'runs' | 'unreadableRun' | 'toSolve'>;
   /** Whether one of them goes on now. */
   isAtWork(): boolean;
   /** It answers once it has begun: how it goes is in `state`. */
   readonly begin: (issue: IssueRef & { readonly from?: StartFrom }) => Promise<void>;
+  /**
+   * The same for a pull request in conflict that this program has opened. Nothing else is asked of
+   * the person before it is updated, but what Claude cannot know. `account`: that the page showed.
+   */
+  readonly solve: (pull: IssueRef & { readonly account: string }) => Promise<void>;
+  /** What became of it since it was opened. Undefined when it is as it was. */
+  updatedOf(pull: IssueRef): Updated | undefined;
   readonly answer: (
     what: OfRun & { readonly question: string; readonly text: string },
   ) => Promise<void>;
@@ -140,13 +151,20 @@ interface Shown {
   printed: string;
 }
 
+const isOfClaude = ({ what }: RunStep) => ['solve', 'after', 'review'].includes(what);
 const keptStep = (step: Live<RunStep>) => without(shownStep(step), 'printed');
 const pathsOf = (files: readonly ChangedFile[]) => files.map(({ path }) => path);
 
 const seriousIn = (review?: Review) =>
   (review?.findings ?? []).filter(({ serious, is }) => serious && is === 'left');
 
-const stepsOf = (checks: readonly string[]): Live<RunStep>[] => [
+/** Of a pull request that is open only what comes after its base has moved. */
+const ONTO = ['copy', 'base', 'before', 'solve', 'after', 'review', 'fails again', 'last'];
+const stepsOf = ({ checks, onto }: Pick<KeptRun, 'checks' | 'onto'>): Live<RunStep>[] => {
+  const all = allSteps(checks);
+  return onto ? ONTO.flatMap((one) => all.filter(({ what }) => what === one)) : all;
+};
+const allSteps = (checks: readonly string[]): Live<RunStep>[] => [
   { what: 'copy', is: 'waiting' },
   { what: 'packages', is: 'waiting' },
   ...checks.map((name) => ({ what: 'before', name, is: 'waiting' }) as const),
@@ -185,10 +203,22 @@ const afresh = (run: KeptRun, at: 'solve' | 'review' | 'text'): Patch => ({
   ...{ told: false, missed: 0, cut: undefined, owed: firstOf(run, at) },
 });
 
+/** In which git has put no marks: with them solved nothing else would show that these are not. */
+function apartOf(conflicts: readonly string[], files: readonly ChangedFile[]): KeptRun['apart'] {
+  const all = conflicts.flatMap((path) => {
+    const file = files.find((one) => one.path === path);
+    return MARKS.test(file?.lines ?? '') ? [] : [{ path, inBase: file?.is !== 'new' }];
+  });
+  return all.length > 0 ? all : undefined;
+}
+
 /** To Claude, for what does not go together with the base: all that comes after is done again. */
-const toSolve = (run: KeptRun, conflicts: readonly string[]): Patch => ({
+const toSolve = (run: KeptRun, { conflicts, files }: Omit<Brought, 'tree'>): Patch => ({
   ...afresh(run, 'solve'),
-  ...{ conflicts, review: undefined, accepted: undefined, pull: undefined, press: undefined },
+  ...{ conflicts, apart: apartOf(conflicts, files) },
+  ...{ review: undefined, accepted: undefined, solution: undefined },
+  // That one has its text already, and the press was for this.
+  ...(run.onto ? {} : { pull: undefined, press: undefined }),
   ...(run.out && { out: { ...run.out, found: [] } }),
 });
 
@@ -209,7 +239,7 @@ function asNow(run: KeptRun): KeptRun {
     ({ what, name }: RunStep) =>
     (one: RunStep) =>
       one.what === what && one.name === name;
-  const all = stepsOf(run.checks);
+  const all = stepsOf(run);
   const others = run.steps.filter((step) => !all.some(has(step)));
   const steps = [...all.map((step) => run.steps.find(has(step)) ?? step), ...others];
   const whole = { ...run, steps };
@@ -219,7 +249,7 @@ function asNow(run: KeptRun): KeptRun {
 export async function createRuns(options: {
   readonly file: WholeFile<KeptRuns>;
   readonly gh: Pick<Gh, 'ask' | 'fetch'>;
-  readonly repositories: Pick<Repositories, 'state' | 'idsOf'>;
+  readonly repositories: Pick<Repositories, 'state' | 'idsOf' | 'readSoon'>;
   readonly next: Pick<Next, 'marked' | 'hasChanged' | 'toStart' | 'toTriage'>;
   readonly journal: Pick<Journal, 'state' | 'onUsable' | 'memory'>;
   readonly acts: Pick<Acts, 'decide'>;
@@ -256,6 +286,7 @@ export async function createRuns(options: {
   const cleaning = new Set<string>();
 
   // Functions, so that each wait is followed by a fresh look.
+  const isAborted = (signal: AbortSignal) => signal.aborted;
   const isClosed = () => closed;
   const isStopped = (now: Drive) => now.stop.signal.aborted;
 
@@ -359,12 +390,59 @@ export async function createRuns(options: {
   }
 
   /** In one writing with what is still to be deleted of it. */
-  const takeOut = (run: KeptRun) =>
-    save({
-      ...kept,
+  const takeOut = (run: KeptRun) => {
+    const update = updateOf(run);
+    const others = (kept.updated ?? []).filter(
+      (one) => isStillOpen(one) && !(update && isSameIssue(one, update)),
+    );
+    const updated = [...others, ...(update ? [update] : [])];
+    return save({
+      ...without(kept, 'updated'),
       runs: kept.runs.filter((one) => one !== run),
       gone: [...kept.gone, ...allOf(run)],
+      ...(updated.length > 0 && { updated }),
     });
+  };
+
+  /** What the person reads before they merge it. */
+  function updateOf({ repository, number, onto, out, solved = [], review }: KeptRun) {
+    if (!onto || !out?.opened) return undefined;
+    const left = (review?.findings ?? []).filter(({ is }) => is === 'left').map(({ what }) => what);
+    return { repository, number, at: out.opened.at, solved, left } satisfies KeptUpdate;
+  }
+  /** What is not known to be over stays. */
+  function isStillOpen({ repository, number }: IssueRef): boolean {
+    const listed = repositoryOf(repository);
+    if (!listed) return false;
+    const { total, list } = listed.open?.pulls ?? { total: 1, list: [] };
+    return total > list.length || list.some((one) => one.number === number);
+  }
+  /** Its branch is this program's own: another one is its author's to touch. */
+  const isOurs = ({ repository, number }: IssueRef): boolean => {
+    const memory = journal.memory();
+    return memory
+      .decisions()
+      .some(
+        ({ decision, kind, on }) =>
+          kind === SEND_CHANGE &&
+          on.repository === repository &&
+          memory
+            .actsFor(decision)
+            .some(
+              (act) =>
+                act.kind === ACTS.pull && act.outcome === 'done' && act.found?.pull === number,
+            ),
+      );
+  };
+  const inConflict = (): readonly IssueRef[] =>
+    unreadable !== undefined
+      ? []
+      : repositories.state().repositories.flatMap(({ id: repository, open, profile }) =>
+          (open?.pulls.list ?? [])
+            .filter(({ conflict, base }) => conflict === 'yes' && base === profile.choices.base)
+            .map(({ number }) => ({ repository, number }))
+            .filter((one) => !kept.runs.some((run) => isSameIssue(run, one)) && isOurs(one)),
+        );
 
   /** A stop is written first, so that one that is cut in the middle still comes to its end. */
   async function leave(run: KeptRun): Promise<void> {
@@ -381,12 +459,25 @@ export async function createRuns(options: {
       ...{ all: () => kept.runs, stepsOf: (id) => liveOf(id).steps, inTurn, note, missing },
       async bring(run, press) {
         refuseStart(run.repository, 'short');
-        const steps = liveOf(run.id).steps.filter(
-          ({ what }) => !SEND_STEPS.some((one) => one === what),
-        );
+        const steps = liveOf(run.id).steps.filter((step) => !isOnGitHub(step));
         await save(withRun(run.id, { at: 'base', press, trouble: undefined, missed: 0 }));
         liveOf(run.id).steps = steps;
         waits(run.id, 'base');
+        goOn(run.id);
+      },
+      async restart(run, press) {
+        refuseStart(run.repository, 'short');
+        const steps = stepsOf(run);
+        await save(
+          withRun(run.id, {
+            ...{ at: 'before', press, steps, files: [], filled: false, begun: false, told: false },
+            ...{ missed: 0, trouble: undefined, commit: undefined, copied: undefined },
+            ...{ tree: undefined, tests: undefined, out: undefined, review: undefined },
+            ...{ accepted: undefined, solved: undefined, solution: undefined, cut: undefined },
+            ...{ conflicts: undefined, apart: undefined, isOld: undefined },
+          }),
+        );
+        liveOf(run.id).steps = steps;
         goOn(run.id);
       },
       // The press was heard, whatever came of it.
@@ -472,7 +563,7 @@ export async function createRuns(options: {
     const listed = repositoryOf(repository);
     const checks = listed?.ownChecks ?? run.checks;
     const base = listed?.profile.choices.base ?? run.base;
-    liveOf(id).steps = stepsOf(checks);
+    liveOf(id).steps = stepsOf({ checks });
     await box.takeAway(id);
     let commit: string | undefined;
     let copied: string | undefined;
@@ -498,6 +589,36 @@ export async function createRuns(options: {
     if (isStopped(now)) return begun;
     if (names.length > 0) return { ...begun, trouble: { why: 'not green before', names } };
     return { ...begun, at: 'test', owed: commandOf(run.number, 'test'), told: false };
+  }
+
+  /** The same for a pull request that is open: what it changes is in its branch. */
+  async function fromBranch(run: KeptRun, { stop }: Drive): Promise<Patch> {
+    const { signal } = stop;
+    const { id, repository, number } = run;
+    const listed = repositoryOf(repository);
+    const checks = listed?.ownChecks ?? run.checks;
+    const base = listed?.profile.choices.base ?? run.base;
+    liveOf(id).steps = stepsOf({ ...run, checks });
+    await box.takeAway(id);
+    const one = await ofGitHub(() => readPull(gh, repositories.idsOf(repository), number));
+    if (one.is !== 'open') return { trouble: { why: 'pull closed' } };
+    if (one.base !== base) return { trouble: { why: 'other now', than: 'base' } };
+    if (one.conflict === 'no') return { trouble: { why: 'no conflict' } };
+    const { title, body, branch, commit: head } = one;
+    let branched: Branched | undefined;
+    let trouble: RunTrouble | undefined;
+    await perform(stepOf(id, 'copy'), { signal }, async () => {
+      const came = await copyBranch({ gh, box, id, repository, base, head, signal });
+      if ('is' in came) return came;
+      if ('trouble' in came) trouble = came.trouble;
+      else branched = came;
+      return { is: branched ? 'green' : 'stopped', printed: '' };
+    });
+    if (isAborted(signal)) return {};
+    if (trouble) return { trouble };
+    if (!branched) return { trouble: { why: 'not copied' } };
+    const now = { title, body, pull: { title, body }, onto: { branch, head } };
+    return { ...now, ...branched, base, checks, at: 'base' };
   }
 
   /** What the work rests on can go away while it goes on. */
@@ -531,6 +652,7 @@ export async function createRuns(options: {
     let gaveUp: GaveUp | undefined;
     let review: Review | undefined;
     let written: Written | undefined;
+    let solution: string | undefined;
     const words = run.told ? interruptedWords(owed) : owed;
 
     now.waits = true;
@@ -555,6 +677,7 @@ export async function createRuns(options: {
         if (said.is === 'gave up') gaveUp ??= said.gaveUp;
         if (said.is === 'reviewed') review ??= said.review;
         if (said.is === 'wrote') written ??= said.written;
+        if (said.is === 'solved') solution = said.words;
       },
     });
     const onStop = () => {
@@ -580,7 +703,7 @@ export async function createRuns(options: {
       return { is: isDone ? 'green' : 'stopped', printed: '' };
     });
     live.printed = '';
-    const said = { owed: undefined, told: false };
+    const said = { owed: undefined, told: false, ...(solution !== undefined && { solution }) };
     // What it gave is good, however its turn ended.
     if (gaveUp) {
       // A conflict is Claude's to solve: it can always be asked again.
@@ -613,12 +736,12 @@ export async function createRuns(options: {
 
   /** What a session of its own finds beside the repository. */
   function givenTo(run: KeptRun, what: ClaudeStep): Given {
-    const { number, title, body, checks, tree, review, conflicts = [] } = run;
+    const { number, title, body, checks, tree, review, conflicts = [], apart = [], onto } = run;
     const change = tree !== undefined && { tree };
     if (what === 'test' || what === 'change' || what === 'solve') {
       const isSolving = what === 'solve';
       const words = { title, body, checks, tests: checks.filter(isTestCheck) };
-      const text = planOf({ ...words, ...(isSolving && { conflicts }) });
+      const text = planOf({ ...words, ...(isSolving && { conflicts, apart }), isPull: !!onto });
       return { plan: [{ name: planName(number), text }], ...(isSolving && change) };
     }
     return { plan: [ticketOf(run), ...(review ? [reviewFile(number, review)] : [])], ...change };
@@ -698,7 +821,9 @@ export async function createRuns(options: {
     if (seriousIn(review).length > 0 && !accepted) return { ...seen, trouble: { why: 'serious' } };
 
     const done = await proved({ ...run, files, tree }, stop);
-    return { ...seen, ...(done.is === 'seen' ? afresh(run, 'text') : {}), ...done.patch };
+    // One that is open has its text, which stays as the person has read it.
+    const following: Patch = run.onto ? { at: 'ready', session: undefined } : afresh(run, 'text');
+    return { ...seen, ...(done.is === 'seen' ? following : {}), ...done.patch };
   }
 
   /** The tests of a change are seen to fail without the rest of it, and all the checks to pass. */
@@ -723,19 +848,18 @@ export async function createRuns(options: {
 
   /** Puts the change on the base as it is now, when that has moved. */
   async function onBase(run: KeptRun, now: Drive): Promise<Patch> {
-    const { id, repository, base, commit, tree, copied, pull, press } = run;
+    const { id, repository, base, commit, tree, copied, pull, press, onto } = run;
     const { signal } = now.stop;
     const following: Patch = pull ? { at: 'ready' } : afresh(run, 'review');
     // One that an older version has begun can be without.
     if (commit === undefined || tree === undefined || copied === undefined) return following;
-    const since = await baseSince(gh, { repository, base, commit }).catch((error: unknown) => {
-      if (!(error instanceof GhFailure)) throw error;
-      throw new Trouble({ why: 'github', failure: failureOf(error) });
-    });
+    const since = await ofGitHub(() => baseSince(gh, { repository, base, commit }));
     if (typeof since !== 'string') return { trouble: since };
     // One that was stopped on its way has the files of another already.
     const isAsItCame = ['waiting', 'not run'].includes(stepOf(id, 'base').is);
     if (since === 'same' && isAsItCame) {
+      // Its base went back to where it had begun.
+      if (onto && run.files.length === 0) return { trouble: { why: 'no conflict' } };
       for (const what of ['base', 'solve'] as const) {
         const step = stepOf(id, what);
         if (step.is === 'waiting') step.is = 'not run';
@@ -772,15 +896,16 @@ export async function createRuns(options: {
     const moved = { commit: last, copied: kept, tree: brought.tree };
     if (conflicts.length > 0) {
       waits(id, 'solve', 'after', 'review', 'fails again', 'last', 'text');
-      return { ...moved, ...toSolve(run, conflicts) };
+      return { ...moved, ...toSolve(run, brought) };
     }
     if (files.length === 0) return { trouble: { why: 'already there' } };
     const trouble = unfit(files);
     if (trouble) return { files, trouble };
     stepOf(id, 'solve').is = 'not run';
     if (!pull) return { ...moved, files, ...following };
-    // The yes was to what the person has read.
-    const isAsRead = changedLines(files) === changedLines(run.files);
+    if (onto) for (const step of liveOf(id).steps) if (isOfClaude(step)) step.is = 'not run';
+    // The yes was to what the person has read. That for one that is open was to having it done.
+    const isAsRead = onto !== undefined || changedLines(files) === changedLines(run.files);
     return { ...moved, files, at: 'moved', missed: 0, press: isAsRead ? press : undefined };
   }
 
@@ -790,13 +915,13 @@ export async function createRuns(options: {
     if (is === 'seen') return { ...patch, at: 'ready' };
     if (patch.owed === undefined) return patch;
     waits(run.id, 'solve', 'after', 'review', 'text');
-    const solve = toSolve(run, []);
+    const solve = toSolve(run, { conflicts: [], files: [] });
     return { ...solve, owed: `${firstOf(run, 'solve')}\n\n${patch.owed}` };
   }
 
   /** What Claude made of the two. It goes on as any other change. */
   async function lookSolved(run: KeptRun, { stop }: Drive): Promise<Patch> {
-    const { id } = run;
+    const { id, solution, conflicts = [], apart, solved = [] } = run;
     const { tree, files } = await box.read(id, sessionOf(run));
     const trouble = unfit(files);
     if (trouble?.why === 'change too large') {
@@ -806,9 +931,20 @@ export async function createRuns(options: {
     if (files.length === 0) return { files, ...missed(run, 'nothing changed', []) };
     const marked = pathsOf(files.filter(({ lines = '' }) => MARKS.test(lines)));
     if (marked.length > 0) return { files, ...missed(run, 'still in conflict', marked) };
+    if (solution === undefined) return { files, ...missed(run, 'nothing given', []) };
     await box.put(id, tree);
     const wrong = await passing(run, stop, 'after');
-    return { files, ...(wrong ?? { tree, conflicts: undefined, ...afresh(run, 'review') }) };
+    if (wrong) return { files, ...wrong };
+    const ends = apart?.map(({ path, inBase }) => {
+      const file = files.find((one) => one.path === path);
+      return { path, stays: file ? file.is !== 'deleted' : inBase };
+    });
+    const now = { files: conflicts, words: solution, ...(ends && { apart: ends }) };
+    const all = [...solved, now];
+    return {
+      ...{ files, tree, solved: all, conflicts: undefined, apart: undefined, solution: undefined },
+      ...afresh(run, 'review'),
+    };
   }
 
   /** Looks at what Claude did, and tries it on the copy that Claude does not reach. */
@@ -865,7 +1001,7 @@ export async function createRuns(options: {
     if (run.at === 'solve' && run.owed === undefined) return lookSolved(run, now);
     if (run.at === 'review' && run.owed === undefined) return lookAgain(run, now);
     if (run.at !== 'before' && run.at !== 'ready') return claude(run, now, run.at);
-    return before(run, now);
+    return run.onto ? fromBranch(run, now) : before(run, now);
   }
 
   const isGoing = (run: KeptRun) => !run.trouble && !run.question && run.at !== 'ready';
@@ -937,6 +1073,30 @@ export async function createRuns(options: {
     if (why) throw new Refusal(why);
   }
 
+  /** In one writing with the end of `there`: no issue has ever two works, or none. */
+  async function start(
+    what: IssueRef & Pick<KeptRun, 'title' | 'url' | 'body' | 'pull' | 'onto' | 'press'>,
+    { name, ownChecks: checks = [], profile }: RepositoryState,
+    there?: KeptRun,
+  ): Promise<void> {
+    const id = randomUUID();
+    const { base, names } = profile.choices;
+    const steps = stepsOf({ ...what, checks });
+    const first: KeptRun = {
+      ...{ ...what, id, name, base, checks, at: 'before', steps, files: [] },
+      ...{ filled: false, begun: false, told: false, missed: 0 },
+      ...(names && { names }),
+    };
+    await save({
+      ...kept,
+      runs: [...kept.runs.filter((other) => other !== there), first],
+      gone: [...kept.gone, ...(there ? allOf(there) : [])],
+    });
+    shown = new Map(shown).set(id, { steps, printed: '' });
+    goOn(id);
+    clean();
+  }
+
   function asked(id: string): KeptRun {
     const run = runOf(id);
     if (!run) throw new Refusal('moved on');
@@ -947,8 +1107,9 @@ export async function createRuns(options: {
   /** What its person wants back: more attempts, and its files as they have to be. */
   const resumed = (run: KeptRun): Patch => ({
     ...owedTo(run),
+    ...{ trouble: undefined, missed: 0, cut: undefined, names: namesOf(run) },
     // After a stop the person is asked again before it goes to GitHub.
-    ...{ trouble: undefined, missed: 0, cut: undefined, names: namesOf(run), press: undefined },
+    ...(run.onto ? {} : { press: undefined }),
   });
 
   /** One of before this was asked has none. */
@@ -1007,6 +1168,8 @@ export async function createRuns(options: {
       again: (run.missed > 0 || run.cut === true) && run.at !== 'ready',
       files: run.files.map((one) => without(one, 'lines')),
       ...sending.outOf(run),
+      ...(run.onto && { ofPull: true as const }),
+      ...(run.solved && { solved: run.solved }),
       ...(run.isOld && { isOld: true as const }),
       ...(run.review && { review: run.review }),
       ...(run.pull && { pull: run.pull }),
@@ -1018,6 +1181,7 @@ export async function createRuns(options: {
   return {
     state: () => ({
       runs: states(),
+      toSolve: inConflict(),
       ...(unreadable === undefined ? {} : { unreadableRun: unreadable }),
     }),
 
@@ -1058,25 +1222,42 @@ export async function createRuns(options: {
           goOn(there.id);
           return;
         }
-        const id = randomUUID();
-        const steps = stepsOf(listed.ownChecks);
-        const first: KeptRun = {
-          ...{ id, repository, number, title, url, body },
-          ...{ name: listed.name, base: listed.profile.choices.base },
-          ...{ checks: listed.ownChecks, at: 'before', steps, files: [] },
-          ...{ filled: false, begun: false, told: false, missed: 0 },
-          ...(listed.profile.choices.names && { names: listed.profile.choices.names }),
-        };
-        // In one writing: there is never an issue with two works, or with none.
-        await save({
-          ...kept,
-          runs: [...kept.runs.filter((other) => other !== there), first],
-          gone: [...kept.gone, ...(there ? allOf(there) : [])],
-        });
-        shown = new Map(shown).set(id, { steps, printed: '' });
-        goOn(id);
-        clean();
+        await start({ repository, number, title, url, body }, listed, there);
       }),
+
+    solve: ({ repository, number, account }) =>
+      inTurn(async () => {
+        const pull = { repository, number };
+        // The same press, twice.
+        if (kept.runs.some((one) => isSameIssue(one, pull))) return;
+        if (unreadable !== undefined) throw new Refusal('unreadable');
+        refuseStart(repository, 'short', states());
+        if (!isOurs(pull)) throw new Refusal('moved on');
+        const one = await readPull(gh, repositories.idsOf(repository), number);
+        // Something can have changed while GitHub answered.
+        refuseStart(repository, 'short');
+        const listed = repositoryOf(repository);
+        if (!listed?.ownChecks) throw new Refusal('not listed');
+        const isAsShown = one.is === 'open' && one.conflict !== 'no' && one.account === account;
+        if (!isAsShown || one.base !== listed.profile.choices.base) throw new Refusal('moved on');
+        const { title, url, body, branch, commit } = one;
+        const on = { repository, what: 'pull', id: number } as const;
+        const yes = { decision: randomUUID(), kind: SOLVE_PULL, on, commit };
+        if (!acts.decide({ entry: 'decision', ...yes })) throw new Refusal('not written');
+        await start(
+          {
+            ...{ ...pull, title, url, body, pull: { title, body } },
+            ...{ onto: { branch, head: commit }, press: { account, notPrivate: false, times: 1 } },
+          },
+          listed,
+        );
+      }),
+
+    updatedOf(pull) {
+      const run = kept.runs.find((one) => isSameIssue(one, pull));
+      const one = (run && updateOf(run)) ?? kept.updated?.find((each) => isSameIssue(each, pull));
+      return one && without(without(one, 'repository'), 'number');
+    },
 
     answer: ({ run: id, question, text }) =>
       inTurn(async () => {
@@ -1100,6 +1281,8 @@ export async function createRuns(options: {
     async stop({ run: id }) {
       const run = asked(id);
       if (run.stopped) return;
+      // It has no issue that goes back to triage: it is paused, or thrown away.
+      if (run.onto) throw new Refusal('moved on');
       // At once: another work can have the turn for as long as GitHub takes to answer.
       sending.halt(id);
       try {
@@ -1152,7 +1335,7 @@ export async function createRuns(options: {
           throw new Refusal('moved on');
         }
         // It comes back only when the person puts it in what comes next. A stopped one went already.
-        if (run.stopped !== 'kept') await next.toTriage(run);
+        if (run.stopped !== 'kept' && !run.onto) await next.toTriage(run);
         await takeOut(run);
         clean();
       }),

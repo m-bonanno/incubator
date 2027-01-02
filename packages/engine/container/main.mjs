@@ -85,6 +85,17 @@ const giveUp = tool(
   async (what) => interview.giveUp(what),
 );
 
+const giveSolution = tool(
+  'give_solution',
+  'For task 1.3 alone: tells the person how you put the change on the repository as it is now.',
+  {
+    words: text(LIMITS.why).describe(
+      'What the two had changed both and what you kept of each, in the language that the program names and in plain words',
+    ),
+  },
+  async ({ words }) => interview.solve(words),
+);
+
 const giveReview = tool(
   'give_review',
   'Gives all that the review found. Then end the turn.',
@@ -147,7 +158,7 @@ const KINDS = {
   },
   issue: {
     append: () => SMALL_ISSUE,
-    page: [ask('The subject of the question, in two to six words'), giveUp],
+    page: [ask('The subject of the question, in two to six words'), giveUp, giveSolution],
     own: ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Bash'],
   },
   review: {

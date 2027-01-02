@@ -5,6 +5,7 @@ import {
   canGoOn,
   isListed,
   SEND_STEPS,
+  UPDATE_STEPS,
   type Made,
   type PrivateIn,
   type RepositoryState,
@@ -30,6 +31,7 @@ import {
   lookFor,
   madeIn,
   SEND_CHANGE,
+  UPDATE_PULL,
   weigh,
   type NamedFile,
   type Ready,
@@ -87,6 +89,12 @@ const READ_MS = 120_000;
 /** With a base that moves each time, the person decides whether to go on. */
 const MOST_TIMES = 2;
 
+/** What is done on GitHub with one: a pull request that is open gets only a commit more. */
+const outOfRun = ({ onto }: KeptRun): readonly SendStep[] => (onto ? UPDATE_STEPS : SEND_STEPS);
+/** Of those steps, and not of the work before. */
+export const isOnGitHub = ({ what }: RunStep): boolean =>
+  [...SEND_STEPS, ...UPDATE_STEPS].some((one) => one === what);
+
 /** One for each thing that was found, with its place. */
 const namesOf = (all: readonly PrivateIn[]) =>
   all.flatMap(({ where, path, found }) =>
@@ -98,7 +106,7 @@ export function createRunSending(options: {
   readonly box: Pick<IssueBox, 'outgoing'>;
   readonly journal: Pick<Journal, 'state' | 'memory'>;
   readonly acts: Pick<Acts, 'decide'>;
-  readonly repositories: Pick<Repositories, 'state' | 'idsOf'>;
+  readonly repositories: Pick<Repositories, 'state' | 'idsOf' | 'readSoon'>;
   readonly next: Pick<Next, 'toTriage'>;
   readonly sendings: Sendings;
   /** The names of the computer and of its person. */
@@ -116,6 +124,8 @@ export function createRunSending(options: {
     ) => Promise<void>;
     /** Puts it on its base as it is now. Then it goes out by itself, if it is as it was read. */
     readonly bring: (run: KeptRun, press: Press) => Promise<void>;
+    /** The same, from what is in its branch now. */
+    readonly restart: (run: KeptRun, press: Press) => Promise<void>;
     /** It holds also when the disk refuses it. */
     readonly note: (
       id: string,
@@ -140,7 +150,7 @@ export function createRunSending(options: {
     repositories.state().repositories.find((one) => one.id === id);
 
   function readyOf(run: KeptRun): Ready | undefined {
-    const { id, number, name, base, commit, tree, copied, files, pull } = run;
+    const { id, number, name, base, commit, tree, copied, files, pull, onto } = run;
     if (run.at !== 'ready' || commit === undefined || tree === undefined || !pull) return undefined;
     return {
       id,
@@ -152,12 +162,14 @@ export function createRunSending(options: {
       copied,
       files,
       ...pull,
+      head: onto?.head,
     };
   }
   /** As they were when the work began: its title was written for them. */
   const namesOfRun = ({ names, repository }: KeptRun) =>
     names ?? repositoryOf(repository)?.profile.choices.names;
   function branchNameOf(run: KeptRun, { number, title }: Ready): string {
+    if (run.onto) return run.onto.branch;
     if (run.out) return run.out.branch;
     return branchOf({ names: namesOfRun(run) ?? 'free', title, number, run: run.id });
   }
@@ -191,10 +203,10 @@ export function createRunSending(options: {
   };
 
   /** Each of the three as the journal says it, and GitHub before it. */
-  function showSteps(id: string, decision: string): void {
+  function showSteps(run: KeptRun, decision: string): void {
     const done = journal.memory().actsFor(decision);
-    for (const what of SEND_STEPS) {
-      const step = runs.stepsOf(id).find((one) => one.what === what);
+    for (const what of outOfRun(run)) {
+      const step = runs.stepsOf(run.id).find((one) => one.what === what);
       const act = done.findLast(({ kind }) => kind === ACTS[what]);
       if (!step) continue;
       if (act?.outcome === 'done') step.is = 'green';
@@ -257,19 +269,22 @@ export function createRunSending(options: {
         if (!isHalted && !memory.hasDecision(yes)) {
           const on = { repository: run.repository, what: 'task', id } as const;
           const text = fingerprint({ ...ready, branch: out.branch, account });
-          const decision = { decision: yes, kind: SEND_CHANGE, on, text };
+          const kind = run.onto ? UPDATE_PULL : SEND_CHANGE;
+          const decision = { decision: yes, kind, on, text };
           if (!acts.decide({ entry: 'decision', ...decision })) {
             await runs.note(id, { out, trouble: { why: 'not written' } });
             return;
           }
         }
-        showSteps(id, yes);
+        showSteps(run, yes);
         const all = memory.actsFor(yes);
         const done = (what: SendStep) =>
           all.find(({ kind, outcome }) => kind === ACTS[what] && outcome === 'done');
-        const pull = done('pull');
-        if (pull) {
-          await runs.note(id, { out: isOpened(out, Number(pull.found?.pull)) });
+        const last = done(run.onto ? 'update' : 'pull');
+        if (last) {
+          const number = run.onto ? run.number : Number(last.found?.pull);
+          await runs.note(id, { out: isOpened(out, number) });
+          repositories.readSoon(run.repository);
           return;
         }
         const first = out.made ?? (done('branch') ? 'branch' : undefined);
@@ -282,7 +297,7 @@ export function createRunSending(options: {
         }
         const isOver =
           all.some(({ outcome }) => outcome === 'failed') ||
-          SEND_STEPS.some((what) => memory.isVoid(yes, ACTS[what]));
+          outOfRun(run).some((what) => memory.isVoid(yes, ACTS[what]));
         if (isOver && !isHalted && !isOpen) {
           const trouble = runs.missing(run) ?? sendings.troubles.get(id) ?? { why: 'unexpected' };
           const isRefused = trouble.why === 'not taken' && trouble.of === 'branch';
@@ -295,6 +310,12 @@ export function createRunSending(options: {
     }
   }
 
+  /** One that was open already is in the list of before too, in conflict. */
+  const isNew = ({ onto, number }: KeptRun, { open }: RepositoryState, at: number) =>
+    !onto ||
+    ((open?.readAt ?? 0) > at &&
+      open?.pulls.list.find((one) => one.number === number)?.commit !== onto.head);
+
   /** Until GitHub gives it, open or merged: from then on that is its card. */
   async function shown(id: string): Promise<void> {
     while (!isClosed()) {
@@ -303,11 +324,11 @@ export function createRunSending(options: {
       const { number, at } = run.out.opened;
       const listed = repositoryOf(run.repository);
       const readAt = listed?.open?.readAt ?? 0;
-      const isThere = listed !== undefined && isListed(listed, number);
+      const isThere = listed !== undefined && isListed(listed, number) && isNew(run, listed, at);
       // One that was closed at once is never in a list.
       if (isThere || readAt > at + READ_MS || !listed) {
         try {
-          await next.toTriage(run);
+          if (!run.onto) await next.toTriage(run);
           await runs.forget(id);
           return;
         } catch {
@@ -363,6 +384,12 @@ export function createRunSending(options: {
       const first = toSend(id);
       // The same press, twice.
       if (weighing.has(id) || isOut(first.run)) return;
+      if (first.run.trouble?.why === 'branch moved') {
+        await runs.inTurn(() =>
+          runs.restart(toSend(id).run, { account, notPrivate: false, times: 1 }),
+        );
+        return;
+      }
       const press = Symbol();
       weighing.set(id, press);
       halted.delete(id);
@@ -404,8 +431,9 @@ export function createRunSending(options: {
             throw new Refusal('private');
           }
           const steps = runs.stepsOf(id);
-          const before = steps.filter(({ what }) => !SEND_STEPS.some((one) => one === what));
-          const all = [...before, ...SEND_STEPS.map((what) => ({ what, is: 'waiting' }) as const)];
+          const before = steps.filter((step) => !isOnGitHub(step));
+          const after = outOfRun(run).map((what) => ({ what, is: 'waiting' }) as const);
+          const all = [...before, ...after];
           beginAgain(sendings, id);
           await runs.change(run, {
             ...{ out: { ...out, account, yes: randomUUID() }, trouble: undefined, steps: all },

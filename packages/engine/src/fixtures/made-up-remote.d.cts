@@ -31,7 +31,11 @@ export interface Remote {
     readonly head: string;
     readonly base: string;
     state: 'open' | 'closed';
+    /** Whether it goes together with its base. Without it nobody can read it alone. */
+    conflict?: boolean;
   }[];
+  /** It takes no commit that comes after two. */
+  isLinear?: boolean;
   issue?: Issue;
 }
 export function remoteWith(what: {

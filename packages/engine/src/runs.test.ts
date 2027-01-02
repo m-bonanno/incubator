@@ -1108,7 +1108,7 @@ describe('the next start of the program', () => {
     expect(made.box.issues.takeAway).not.toHaveBeenCalled();
     expect(made.box.forgetAll).not.toHaveBeenCalled();
     expect(opened.runs.state()).toEqual({
-      ...{ runs: [], unreadableRun: join(dataDir, 'run.json') },
+      ...{ runs: [], toSolve: [], unreadableRun: join(dataDir, 'run.json') },
     });
     await expect(begin()).rejects.toThrow('unreadable');
     expect(readFileSync(join(dataDir, 'run.json'), 'utf8')).toBe('{"version":9}');

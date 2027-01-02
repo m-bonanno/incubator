@@ -96,7 +96,7 @@ const listed = {
 
 const NOTHING = {
   ...{ repositories: [], journal: 'usable', ideas: [], environment: 'not known' },
-  ...{ next: [], changedIssues: [], runs: [], merges: [] },
+  ...{ next: [], changedIssues: [], runs: [], merges: [], toSolve: [] },
 };
 
 type JournalOptions = Partial<Parameters<typeof createJournal>[0]>;
@@ -292,7 +292,7 @@ describe('a repository, asked rightly', () => {
       expect(await state()).toEqual({
         repositories: [{ id: 7, name: 'acme/made-up-7', profile, open, merged: [], versions: {} }],
         ...{ journal: 'usable', ideas: [], environment: 'not known' },
-        ...{ next: [], changedIssues: [], runs: [], merges: [] },
+        ...{ next: [], changedIssues: [], runs: [], merges: [], toSolve: [] },
       });
     });
 
@@ -714,6 +714,22 @@ describe('an idea and its closed environment', () => {
   });
 });
 
+describe('a conflict that Claude is asked to solve', () => {
+  const body = { repository: 7, number: 12, account: 'made-up' };
+  const press = (engine: Engine, what: object) =>
+    ask(engine, 'POST', '/api/pull/solve', withSecret(engine), JSON.stringify(what));
+
+  it('is of one pull request, with the account that the person saw', async () => {
+    const engine = await start();
+    const { account, ...others } = body;
+    for (const what of [others, { ...body, number: 0 }, { ...body, account: 1 }]) {
+      expect((await press(engine, what)).status).toBe(400);
+    }
+    expect((await press(engine, { ...others, account, branch: 'main' })).status).toBe(400);
+    expect((await press(engine, body)).status).toBe(404);
+  });
+});
+
 describe('a merge', () => {
   const body = {
     repository: 7,
@@ -727,7 +743,7 @@ describe('a merge', () => {
 
   it('is only for who has the secret: no session and no container has it', async () => {
     const engine = await start();
-    for (const path of ['/api/pull/merge', '/api/pull/look']) {
+    for (const path of ['/api/pull/merge', '/api/pull/look', '/api/pull/solve']) {
       for (const headers of [{}, { authorization: 'Bearer made-up' }]) {
         const answer = await ask(engine, 'POST', path, headers, JSON.stringify(body));
         expect(answer.status).toBe(403);

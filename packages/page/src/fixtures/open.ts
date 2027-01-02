@@ -22,6 +22,7 @@ export const NOTHING: State = {
   ideas: [],
   runs: [],
   merges: [],
+  toSolve: [],
   environment: 'ready',
   next: [],
   changedIssues: [],
