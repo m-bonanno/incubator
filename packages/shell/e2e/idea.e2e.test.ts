@@ -138,8 +138,11 @@ it('has Claude ask in the language of the app, also when it is changed between t
   await canBegin(page);
   await button(page, 'Comincia le domande').click();
   await heading(page, who.question).waitFor();
+  // The language is chosen on the first page.
+  await button(page, 'Indietro').click();
   await pressWhereDrawn(page, 'button', 'Lingua: Italiano');
   await pressWhereDrawn(page, 'menuitemradio', 'English');
+  await button(page, `Open: ${who.title}`).click();
   await page.getByRole('radio', { name: 'Solo chi inviti tu (recommended)' }).click();
   await button(page, 'Send the answer').click();
   await heading(page, pay.question).waitFor();
