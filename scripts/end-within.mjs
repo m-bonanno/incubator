@@ -6,6 +6,7 @@
 // programs and numbers, and never a command line.
 import { execFile, spawn } from 'node:child_process';
 import { freemem, totalmem } from 'node:os';
+import { setTimeout as wait } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
 const NAMES = /^(node|electron|gh)(\.exe)?$/i;
@@ -38,42 +39,47 @@ function treeOf(root, all) {
   return tree;
 }
 
-const [minutes, ...command] = process.argv.slice(2);
-// npm is a script on Windows, and only a shell starts it. What it says goes through here, so that a
-// program that is left does not hold the step open.
-const child = spawn(command.join(' '), { shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
-child.stdout.pipe(process.stdout);
-child.stderr.pipe(process.stderr);
+/** `list` can stand still as well: what holds the command up can hold up whoever looks at it. */
+export function endWithin(minutes, command, list = listAll, listMs = 60_000) {
+  // npm is a script on Windows, and only a shell starts it. What it says goes through here, so that
+  // a program that is left does not hold the step open.
+  const child = spawn(command, { shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
+  child.stdout.pipe(process.stdout);
+  child.stderr.pipe(process.stderr);
 
-const limit = setTimeout(async () => {
-  console.error(`\nStood still for ${minutes} minutes. What still runs:`);
-  const gib = (bytes) => (bytes / 2 ** 30).toFixed(1);
-  console.error(`Free memory: ${gib(freemem())} of ${gib(totalmem())} GiB`);
-  const all = await listAll().catch((error) => {
-    console.error(`The programs could not be listed: ${error.code ?? 'out of time'}`);
-    return [];
-  });
-  const tree = treeOf(child.pid, all);
-  const nameOf = (id) => all.find(({ pid }) => pid === id)?.name ?? 'one that ended';
-  for (const one of all)
-    if (tree.includes(one) || NAMES.test(one.name))
-      console.error(
-        `${one.name} of ${nameOf(one.parent)}, ${one.age} s old, ${one.processor} s of the processor`,
-      );
-  for (const pid of new Set([child.pid, ...tree.map((one) => one.pid)])) {
-    try {
-      process.kill(pid, 'SIGKILL');
-    } catch {
-      // It ended meanwhile.
+  const limit = setTimeout(async () => {
+    console.error(`\nStood still for ${minutes} minutes. What still runs:`);
+    const gib = (bytes) => (bytes / 2 ** 30).toFixed(1);
+    console.error(`Free memory: ${gib(freemem())} of ${gib(totalmem())} GiB`);
+    const all = (await Promise.race([list().catch(() => undefined), wait(listMs)])) ?? [];
+    if (all.length === 0) console.error('The programs could not be listed');
+    const tree = treeOf(child.pid, all);
+    const nameOf = (id) => all.find(({ pid }) => pid === id)?.name ?? 'one that ended';
+    for (const one of all)
+      if (tree.includes(one) || NAMES.test(one.name))
+        console.error(
+          `${one.name} of ${nameOf(one.parent)}, ${one.age} s old, ${one.processor} s of the processor`,
+        );
+    for (const pid of new Set([child.pid, ...tree.map((one) => one.pid)])) {
+      try {
+        process.kill(pid, 'SIGKILL');
+      } catch {
+        // It ended meanwhile.
+      }
     }
-  }
-  // On Windows what is said to a pipe is still on its way.
-  for (const output of [process.stdout, process.stderr])
-    await new Promise((resolve) => output.write('', resolve));
-  process.exit(1);
-}, minutes * 60_000);
+    // On Windows what is said to a pipe is still on its way.
+    for (const output of [process.stdout, process.stderr])
+      await new Promise((resolve) => output.write('', resolve));
+    process.exit(1);
+  }, minutes * 60_000);
 
-child.on('close', (code) => {
-  clearTimeout(limit);
-  process.exitCode = code ?? 1;
-});
+  child.on('close', (code) => {
+    clearTimeout(limit);
+    process.exitCode = code ?? 1;
+  });
+}
+
+if (import.meta.main) {
+  const [minutes, ...command] = process.argv.slice(2);
+  endWithin(Number(minutes), command.join(' '));
+}
