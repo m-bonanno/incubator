@@ -75,11 +75,12 @@ jobs:
           retention-days: 14
 
   trial:
-    name: Trial (${{ matrix.n }})
+    name: Trial (${{ matrix.which }} ${{ matrix.n }})
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4, 5, 6, 7, 8]
+        which: [wslc, corrected]
+        n: [1, 2, 3, 4, 5]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -92,99 +93,273 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run build
-      - name: Round 1 life 1
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command.+of.+the.+README.+once.+and.+ends.+when.+its.+window.+is.+closed
-      - name: Round 1 life 2
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t comes.+back.+to.+the.+front.+with.+the.+same.+engine.+when.+it.+is.+started.+again
-      - name: Round 1 life 3
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+did.+not.+start.+and.+starts.+it.+with.+the.+button
-      - name: Round 1 life 4
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+its.+window.+is.+closed
-      - name: Round 1 life 5
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+it.+is.+closed.+while.+the.+engine.+starts
-      - name: Round 1 life 6
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t ends.+an.+engine.+that.+does.+not.+stop.+when.+asked
-      - name: Round 1 life 7
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+engine.+when.+the.+process.+of.+the.+window.+is.+killed
-      - name: Round 1 life 8
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+is.+lost.+and.+starts.+another.+only.+with.+the.+button
-      - name: Round 2 life 1
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command.+of.+the.+README.+once.+and.+ends.+when.+its.+window.+is.+closed
-      - name: Round 2 life 2
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t comes.+back.+to.+the.+front.+with.+the.+same.+engine.+when.+it.+is.+started.+again
-      - name: Round 2 life 3
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+did.+not.+start.+and.+starts.+it.+with.+the.+button
-      - name: Round 2 life 4
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+its.+window.+is.+closed
-      - name: Round 2 life 5
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+it.+is.+closed.+while.+the.+engine.+starts
-      - name: Round 2 life 6
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t ends.+an.+engine.+that.+does.+not.+stop.+when.+asked
-      - name: Round 2 life 7
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+engine.+when.+the.+process.+of.+the.+window.+is.+killed
-      - name: Round 2 life 8
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+is.+lost.+and.+starts.+another.+only.+with.+the.+button
-      - name: Round 3 life 1
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command.+of.+the.+README.+once.+and.+ends.+when.+its.+window.+is.+closed
-      - name: Round 3 life 2
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t comes.+back.+to.+the.+front.+with.+the.+same.+engine.+when.+it.+is.+started.+again
-      - name: Round 3 life 3
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+did.+not.+start.+and.+starts.+it.+with.+the.+button
-      - name: Round 3 life 4
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+its.+window.+is.+closed
-      - name: Round 3 life 5
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+it.+is.+closed.+while.+the.+engine.+starts
-      - name: Round 3 life 6
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t ends.+an.+engine.+that.+does.+not.+stop.+when.+asked
-      - name: Round 3 life 7
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+engine.+when.+the.+process.+of.+the.+window.+is.+killed
-      - name: Round 3 life 8
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+is.+lost.+and.+starts.+another.+only.+with.+the.+button
-      - name: Round 4 life 1
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command.+of.+the.+README.+once.+and.+ends.+when.+its.+window.+is.+closed
-      - name: Round 4 life 2
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t comes.+back.+to.+the.+front.+with.+the.+same.+engine.+when.+it.+is.+started.+again
-      - name: Round 4 life 3
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+did.+not.+start.+and.+starts.+it.+with.+the.+button
-      - name: Round 4 life 4
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+its.+window.+is.+closed
-      - name: Round 4 life 5
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+it.+is.+closed.+while.+the.+engine.+starts
-      - name: Round 4 life 6
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t ends.+an.+engine.+that.+does.+not.+stop.+when.+asked
-      - name: Round 4 life 7
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+engine.+when.+the.+process.+of.+the.+window.+is.+killed
-      - name: Round 4 life 8
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+is.+lost.+and.+starts.+another.+only.+with.+the.+button
-      - name: Round 5 life 1
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command.+of.+the.+README.+once.+and.+ends.+when.+its.+window.+is.+closed
-      - name: Round 5 life 2
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t comes.+back.+to.+the.+front.+with.+the.+same.+engine.+when.+it.+is.+started.+again
-      - name: Round 5 life 3
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+did.+not.+start.+and.+starts.+it.+with.+the.+button
-      - name: Round 5 life 4
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+its.+window.+is.+closed
-      - name: Round 5 life 5
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+it.+is.+closed.+while.+the.+engine.+starts
-      - name: Round 5 life 6
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t ends.+an.+engine.+that.+does.+not.+stop.+when.+asked
-      - name: Round 5 life 7
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+engine.+when.+the.+process.+of.+the.+window.+is.+killed
-      - name: Round 5 life 8
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+is.+lost.+and.+starts.+another.+only.+with.+the.+button
-      - name: Round 6 life 1
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command.+of.+the.+README.+once.+and.+ends.+when.+its.+window.+is.+closed
-      - name: Round 6 life 2
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t comes.+back.+to.+the.+front.+with.+the.+same.+engine.+when.+it.+is.+started.+again
-      - name: Round 6 life 3
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+did.+not.+start.+and.+starts.+it.+with.+the.+button
-      - name: Round 6 life 4
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+its.+window.+is.+closed
-      - name: Round 6 life 5
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+it.+is.+closed.+while.+the.+engine.+starts
-      - name: Round 6 life 6
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t ends.+an.+engine.+that.+does.+not.+stop.+when.+asked
-      - name: Round 6 life 7
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+engine.+when.+the.+process.+of.+the.+window.+is.+killed
-      - name: Round 6 life 8
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+is.+lost.+and.+starts.+another.+only.+with.+the.+button
+      - name: Round 1 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 1 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 2 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 2 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 3 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 3 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 4 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 4 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 5 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 5 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 6 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 6 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 7 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 7 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 8 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 8 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 9 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 9 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 10 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 10 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 11 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 11 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 12 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 12 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 13 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 13 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 14 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 14 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 15 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 15 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 16 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 16 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 17 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 17 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 18 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 18 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 19 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 19 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 20 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 20 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 21 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 21 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 22 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 22 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 23 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 23 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 24 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 24 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 25 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 25 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 26 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 26 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 27 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 27 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 28 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 28 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 29 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 29 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 30 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 30 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 31 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 31 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 32 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 32 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 33 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 33 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 34 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 34 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 35 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 35 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 36 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 36 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 37 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 37 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 38 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 38 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 39 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 39 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 40 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 40 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 41 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 41 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 42 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 42 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 43 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 43 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 44 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 44 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
+      - name: Round 45 wslc
+        if: matrix.which == 'wslc'
+        run: node scripts/trial-105.mjs
+      - name: Round 45 corrected
+        if: matrix.which == 'corrected'
+        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
