@@ -1,8 +1,9 @@
-import type { Requested, RunState } from '@monster-oven/core';
+import type { Closed, Requested, RunState } from '@monster-oven/core';
 import { Button, Stack, Surface, Text, Title } from '@viraui/react';
 import { useRef, useState } from 'react';
-import type { RunAct } from './ask.ts';
+import type { EnvironmentAct, RunAct } from './ask.ts';
 import { ChangedFiles, type Lines } from './changed-files.tsx';
+import { Environment } from './environment.tsx';
 import { useWords } from './languages/speak.tsx';
 import { isSendable, OwnWords } from './own-words.tsx';
 import { Part, Said } from './review-found.tsx';
@@ -193,11 +194,15 @@ export const ASK = 'ask';
 
 /** One field for what the person wants otherwise, before it goes to GitHub. */
 export function AskChange({
+  environment,
+  onEnvironment,
   text,
   isBusy,
   onText,
   onAct,
 }: {
+  readonly environment: Closed;
+  readonly onEnvironment: (act: EnvironmentAct) => void;
   readonly text: string;
   /** Claude is at another issue. */
   readonly isBusy: boolean;
@@ -225,10 +230,14 @@ export function AskChange({
           value={text}
           onValue={onText}
         />
+        {/* It is what looks for Claude, when the app was opened with the work finished already. */}
+        {environment !== 'ready' && (
+          <Environment environment={environment} words={run.environment} onAct={onEnvironment} />
+        )}
         <Acts
           secondary
           act={say.act}
-          disabled={!isSendable(text)}
+          disabled={!isSendable(text) || environment !== 'ready'}
           onAct={() => onAct({ act: 'ask', text })}
         >
           {text !== '' && (

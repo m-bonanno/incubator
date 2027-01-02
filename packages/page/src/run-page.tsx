@@ -328,9 +328,11 @@ function Decide({
   run,
   written,
   isBusy,
+  environment,
+  onEnvironment,
   onWritten,
   onAct,
-}: Pick<RunPageProps, 'run' | 'written' | 'isBusy' | 'onWritten' | 'onAct'>) {
+}: NowProps & Pick<RunPageProps, 'written' | 'isBusy' | 'onWritten'>) {
   const { out, ofPull, review, canAsk } = run;
   const [text, setText] = useState(written);
   return (
@@ -344,7 +346,7 @@ function Decide({
       )}
       {canAsk && (
         <AskChange
-          {...{ text, isBusy, onAct }}
+          {...{ text, isBusy, environment, onEnvironment, onAct }}
           onText={(next) => {
             setText(next);
             onWritten(next);

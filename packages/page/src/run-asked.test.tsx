@@ -54,6 +54,14 @@ describe('a finished work', () => {
     expect(text).toContain("Claude sta facendo un'altra issue");
   });
 
+  it('says when Claude is not ready, and keeps what is written', () => {
+    const props = { written: 'DARKER', environment: 'signed out' } as const;
+    const { text, html } = page(READY, ready, props);
+    expect(text).toContain('Accedi a Claude');
+    expect(text).toContain('DARKER');
+    expect(isOff(html, 'Chiedi la modifica')).toBe(true);
+  });
+
   it('has no such field when it cannot be asked', () => {
     const { text } = page(READY, { out });
     expect(text).not.toMatch(/Vuoi cambiare|chiedere una modifica|chiedi una modifica/);

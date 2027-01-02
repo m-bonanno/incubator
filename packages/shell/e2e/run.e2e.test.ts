@@ -209,14 +209,15 @@ it('stops at something serious that the review has left, until the person decide
 
 const answered = (words: string) => ({ answer: { words, notTried: '', notTriedInPull: '' } });
 
-it('is changed as the person asks, and goes back to how it was, with nothing on GitHub', async () => {
-  const asked = left('3', 'src/door.test.ts', 'src/door.ts', 'src/handle.ts');
-  const { app, page, userData, claude } = await prepared([
-    ...[TEST, CHANGE, { ...asked, ...answered('The handle is <b>lower</b>.') }],
-    answered('It is another work.'),
-  ]);
-  const field = (at: Page) => at.getByRole('textbox', { name: 'Vuoi cambiare qualcosa prima?' });
-  const send = (at: Page) => button(at, 'Mandala su GitHub');
+const ASKED = {
+  ...left('3', 'src/door.test.ts', 'src/door.ts', 'src/handle.ts'),
+  ...answered('The handle is <b>lower</b>.'),
+};
+const field = (page: Page) => page.getByRole('textbox', { name: 'Vuoi cambiare qualcosa prima?' });
+const send = (page: Page) => button(page, 'Mandala su GitHub');
+
+it('is changed as the person asks, with what they wrote there after a kill too', async () => {
+  const { app, page, userData, claude } = await prepared([TEST, CHANGE, ASKED]);
   await start(page);
   await heading(page, 'Leggila, poi decidi');
   await page.getByRole('link', { name: 'Vai a chiedere una modifica' }).click();
@@ -231,8 +232,7 @@ it('is changed as the person asks, and goes back to how it was, with nothing on 
     .poll(() => readFile(join(userData, 'run.json'), 'utf8').catch(String))
     .toContain('Lower the handle');
   await killAtOnce([app.pid, (await app.enginePid()) ?? 0]);
-  const next = await openApp({ github: shop(), userData });
-  const again = await pageOf(next);
+  const again = await pageOf(await openApp({ github: shop(), userData }));
   await open(again).click();
   await expect.poll(() => field(again).inputValue()).toBe('Lower the handle');
   expect(await send(again).isDisabled()).toBe(true);
@@ -246,30 +246,39 @@ it('is changed as the person asks, and goes back to how it was, with nothing on 
   expect(await since.getByText('src/door.ts').count()).toBe(0);
   expect((await claude.heard())[2]).toMatch(/^\/execute-plan-tasks .* 1\.4/);
   expect(await field(again).inputValue()).toBe('');
+});
 
-  await button(again, "Torna a com'era…").click();
-  await button(again, "Torna a com'era").click();
-  await again.getByText("È tornata com'era prima della tua ultima richiesta").waitFor();
-  expect(await field(again).inputValue()).toBe('Lower the handle');
-  expect(await again.getByText('src/handle.ts').count()).toBe(0);
-  await button(again, 'Cancella il testo').click();
-  expect(await field(again).evaluate((one) => one === document.activeElement)).toBe(true);
-  await expect.poll(() => send(again).isEnabled()).toBe(true);
+it('goes back to how it was before what was asked, with nothing on GitHub', async () => {
+  const no = answered('It is another work.');
+  const { app, page } = await prepared([TEST, CHANGE, ASKED, no]);
+  await start(page);
+  await heading(page, 'Leggila, poi decidi');
+  await field(page).fill('Lower the handle');
+  await button(page, 'Chiedi la modifica').click();
+  await heading(page, 'Leggi che cosa è cambiato, poi decidi');
+  await button(page, "Torna a com'era…").click();
+  await button(page, "Torna a com'era").click();
+  await page.getByText("È tornata com'era prima della tua ultima richiesta").waitFor();
+  expect(await field(page).inputValue()).toBe('Lower the handle');
+  expect(await page.getByText('src/handle.ts').count()).toBe(0);
+  await button(page, 'Cancella il testo').click();
+  expect(await field(page).evaluate((one) => one === document.activeElement)).toBe(true);
+  await expect.poll(() => send(page).isEnabled()).toBe(true);
 
-  await again.setViewportSize(NARROW);
-  await field(again).fill('Paint the wall too');
-  await button(again, 'Chiedi la modifica').press('Enter');
-  await heading(again, 'Claude non ha cambiato niente');
-  await again.getByText('It is another work.').waitFor();
-  const fits = await again.evaluate(
+  await page.setViewportSize(NARROW);
+  await field(page).fill('Paint the wall too');
+  await button(page, 'Chiedi la modifica').press('Enter');
+  await heading(page, 'Claude non ha cambiato niente');
+  await page.getByText('It is another work.').waitFor();
+  const fits = await page.evaluate(
     () => document.documentElement.scrollWidth <= document.body.clientWidth,
   );
   expect(fits).toBe(true);
-  const calls = await next.github.calls();
+  const calls = await app.github.calls();
   expect(calls.filter(({ args }) => args.includes('--method'))).toEqual([]);
-  await button(again, 'Apri come nuova idea…').press('Enter');
+  await button(page, 'Apri come nuova idea…').press('Enter');
   await expect
-    .poll(() => again.getByRole('textbox').first().inputValue())
+    .poll(() => page.getByRole('textbox').first().inputValue())
     .toBe('Paint the wall too');
 });
 
