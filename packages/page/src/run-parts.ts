@@ -51,6 +51,8 @@ const isEachOnce = ({ steps, spent }: Run): boolean =>
 export function partsOf(run: Run): readonly RunPart[] {
   const isShown = ({ what, is }: RunStep) => {
     if (is === 'not run') return false;
+    // It waits for another yes: what is there is of a sending that did not go.
+    if (run.now.is === 'ready' && PART_OF[what] === 'sending') return false;
     // Only when the base moves, which is not known before.
     return run.ofPull === true || is !== 'waiting' || (what !== 'base' && what !== 'solve');
   };

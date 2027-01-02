@@ -957,7 +957,7 @@ export async function createRuns(options: {
     const { is, patch } = await proved(run, stop);
     if (is === 'seen') return { ...patch, at: 'ready' };
     if (patch.owed === undefined) return patch;
-    waits(run.id, 'solve', 'after', 'review', 'text');
+    waits(run.id, 'solve', 'after', 'review', 'fails again', 'last', 'text');
     const solve = toSolve(run, { conflicts: [], files: [] });
     return { ...solve, owed: `${firstOf(run, 'solve')}\n\n${patch.owed}` };
   }

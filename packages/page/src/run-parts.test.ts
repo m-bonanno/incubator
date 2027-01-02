@@ -104,6 +104,16 @@ describe('the parts of a work', () => {
     ]);
   });
 
+  it('have nothing of a sending that failed, when it waits for another yes', () => {
+    const steps = [step('test'), step('text'), step('branch', 'red'), step('commit', 'waiting')];
+    expect(brief(steps, HELD)).toEqual([
+      'test done: test',
+      'text done: text',
+      'sending failed: branch,commit',
+    ]);
+    expect(brief(steps, { is: 'ready' })).toEqual(['test done: test', 'text done: text']);
+  });
+
   describe('have a time', () => {
     const steps = [step('test', 'green', 70_000), step('fails', 'green', 4_000)];
     const change = step('change', 'running', 9_000);
