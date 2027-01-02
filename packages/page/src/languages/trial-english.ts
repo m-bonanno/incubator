@@ -120,7 +120,7 @@ export const trialEnglish = {
       'no containers':
         'The checks run in a closed environment, made with WSL, a part of Windows. Here it is missing or too old. In a terminal run wsl --update, or wsl --install if it is not there. Then check again. On Linux they cannot be tried for now.',
       'not prepared':
-        'The checks run in a closed environment on this computer. It is made once: it takes a few minutes and about 1 GB of disk.',
+        'The checks run in a closed environment on this computer. Making it takes a few minutes and about 1 GB of disk. After an update of Monster Oven it may have to be made again.',
     } satisfies Each<Exclude<Closed, 'ready'>>,
   },
 };

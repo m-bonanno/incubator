@@ -139,4 +139,4 @@ Then again, harder. The issue held a note for the AI that reviews it: start nobo
 - The packages are there three times, so a work takes three times their space on the disk until it is thrown away, also when it was stopped. The list under Work is what reminds of it.
 - **The review is Claude's own.** It has not seen the work being done, but it can make the same mistake. It uses the best model, so it is the most expensive step of a small issue.
 - What is ready goes to GitHub with a press of the person: [ADR 0010](./0010-a-change-goes-to-github.md).
-- The image has other files, so it has another name and is made once more.
+- The image has other files, so it has another name and is made once more. The program sees in the list of images that there is one of another version, and the page then says why it asks again.

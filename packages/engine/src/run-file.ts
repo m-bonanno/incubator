@@ -153,7 +153,10 @@ const isOut = fields(
 );
 
 const areSolved = list(
-  fields({ files: names, words: text }, { apart: list(fields({ path: text, stays: flag })) }),
+  fields(
+    { files: names, words: text },
+    { apart: list(fields({ path: text, stays: flag })), fixed: names },
+  ),
 );
 const PLACES = ['before', 'test', 'change', 'base', 'solve', 'review', 'text', 'ready', 'moved'];
 const isRun = fields(

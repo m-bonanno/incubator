@@ -215,9 +215,13 @@ describe('a pull request in conflict', () => {
     expect(opened.runs.updatedOf(pull)).toBeUndefined();
     await solve();
     await until('opened');
+    expect(run()?.solved).toEqual([
+      { files: ['a.ts'], words: 'Made up: both are kept', fixed: ['Made-up fault'] },
+    ]);
     const updated = {
       at: expect.any(Number) as number,
-      solved: [{ files: ['a.ts'], words: 'Made up: both are kept' }],
+      // The words are from before the second reading.
+      solved: [{ files: ['a.ts'], words: 'Made up: both are kept', fixed: ['Made-up fault'] }],
       left: ['Made-up thing that is left'],
     };
     expect(opened.runs.updatedOf(pull)).toEqual(updated);
@@ -236,7 +240,7 @@ describe('a pull request in conflict', () => {
   });
 
   it('says too what came of it the time before, which the person may not have read', async () => {
-    const before = { files: ['x.ts'], words: 'Made up: the first time' };
+    const before = { files: ['x.ts'], words: 'Made up: the first time', fixed: ['Put right'] };
     const updated = [{ ...pull, at: 1, solved: [before], left: ['Left the first time'] }];
     await opened.close();
     writeFileSync(

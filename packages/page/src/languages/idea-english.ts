@@ -182,7 +182,9 @@ export const ideaEnglish = {
       'no containers':
         'Claude works in a closed environment, made with WSL, a part of Windows. Here it is missing or too old. In a terminal run wsl --update, or wsl --install if it is not there. Then check again. On Linux there are no ideas for now.',
       'not prepared':
-        'Claude works in a closed environment on this computer, where it sees one repository and nothing else. It is made once: it takes a few minutes and about 1 GB of disk.',
+        'Claude works in a closed environment on this computer, where it sees one repository and nothing else. Making it takes a few minutes and about 1 GB of disk. After an update of Monster Oven it may have to be made again.',
+      'made for another':
+        'There is a closed environment already, but for another version of Monster Oven: this one needs a new one. Making it takes a few minutes and about 1 GB of disk.',
       preparing: 'I am making the closed environment. It can take a few minutes.',
       'preparing failed':
         'The closed environment could not be made. Check the connection and the space on the disk, then try again.',

@@ -57,6 +57,11 @@ describe('what waits for the person', () => {
     expect(page({ repositories: [shop()] }).turns).toMatch(/non sta lavorando\.$/);
   });
 
+  it('sends the person to nothing else while something waits', () => {
+    const { turns } = page({ repositories: [shop([issue(1, 'Water it')], [red('Tests')])] });
+    expect(turns).toMatch(/Claude adesso non sta lavorando\.$/);
+  });
+
   it('says that Claude works elsewhere when it does, and not that it does nothing', () => {
     const repositories = [
       shop([issue(1, 'Water it')]),
@@ -169,7 +174,7 @@ describe('what waits for the person', () => {
       { words: english },
     );
     expect(turns).toBe(
-      'Your turn: 1 thing 2 going on A check failed Change 62 “Tests” does not pass. On GitHub you read why PR 62, in “Checks” See what failed Meanwhile Going on Water it Open 1 PR in the checks',
+      'Your turn: 1 thing 2 under way A check failed Change 62 “Tests” does not pass. On GitHub you read why PR 62, in “Checks” See what failed Meanwhile Under way Water it Open 1 PR in the checks',
     );
   });
 });

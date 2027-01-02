@@ -313,13 +313,15 @@ function Meanwhile({
     { station: 'your ok', many: stations['your ok'].going, of: say.mergesGoing },
     { station: 'merged', many: stations.merged.going, of: say.releasesGoing },
   ] as const;
+  // What waits for the person comes first.
+  const isFree = canStart && glance.turns.length === 0;
   const some = counted.filter(({ many }) => many > 0);
   if (goingOf(glance) === 0) {
     // What cannot be read can be at work.
     if (!glance.isWhole) return null;
     return (
       <Text size="s" tone="muted" lineHeight="m" render={<p />}>
-        {isClaudeAtWork ? say.elsewhere : canStart ? `${say.idle} ${say.toStart}` : say.idle}
+        {isClaudeAtWork ? say.elsewhere : isFree ? `${say.idle} ${say.toStart}` : say.idle}
       </Text>
     );
   }
