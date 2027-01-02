@@ -64,6 +64,19 @@ export interface Called {
 
 const require = createRequire(import.meta.url);
 
+/** Of each app's data, the folders of its stand-ins. */
+const folders = new Map<string, Set<string>>();
+const addFolder = (userData: string, folder: string) =>
+  folders.set(userData, new Set(folders.get(userData)).add(folder));
+
+/** When the app asked its stand-ins for each thing, and when each ended, in their order. */
+export async function whenAsked(userData: string): Promise<string[]> {
+  const all = [...(folders.get(userData) ?? [])].map((folder) =>
+    readFile(join(folder, 'when.log'), 'utf8').catch(() => ''),
+  );
+  return (await Promise.all(all)).join('').split('\n').filter(Boolean).sort();
+}
+
 /** How the closed environment is, and what each step of a trial does there, by its name. */
 export interface Closed {
   readonly prepared?: boolean;
@@ -113,6 +126,7 @@ export async function prepareClaude(
     prepare: (folder: string, cwd: string) => void;
   };
   prepare(folder, userData);
+  addFolder(userData, folder);
   const session = join(import.meta.dirname, 'interview.cjs');
   /** What a session that is given a change finds in its copy. */
   const trees = Object.fromEntries(
@@ -179,6 +193,7 @@ export async function prepareStandIn(
     await writeFile(join(folder, 'scenario.new'), JSON.stringify(next));
     await rename(join(folder, 'scenario.new'), join(folder, 'scenario.json'));
   };
+  addFolder(userData, folder);
   await says(scenario);
   // Kept, when it is the folder of an app that was open before.
   await appendFile(join(folder, 'calls.jsonl'), '');

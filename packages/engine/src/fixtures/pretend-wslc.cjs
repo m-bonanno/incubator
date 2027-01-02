@@ -10,6 +10,7 @@ const {
   writeFileSync,
 } = require('node:fs');
 const { join } = require('node:path');
+const note = require('./when-asked.cjs');
 
 const COMMANDS = ['run', 'image', 'build', 'list', 'remove', 'volume'];
 
@@ -33,6 +34,9 @@ function answer(folder) {
     join(folder, 'calls.jsonl'),
     `${JSON.stringify({ args, variables: process.env })}\n`,
   );
+  // Short words alone: the last can be a whole script.
+  const last = /^[\w-]{1,40}$/.test(args.at(-1)) ? ` ${args.at(-1)}` : '';
+  note(folder, `wslc ${args[0]}${last}`);
   let says = {};
   try {
     says = JSON.parse(readFileSync(join(folder, 'says.json'), 'utf8'));

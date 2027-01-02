@@ -6,7 +6,7 @@ import { delimiter, join } from 'node:path';
 import { _electron, type ElectronApplication, type Page } from 'playwright-core';
 import { forget, keepFailure, watch } from './failures.ts';
 import { endThem, processTree } from './processes.ts';
-import { prepareStandIn, type Scenario, type StandIn } from './stand-in/make.ts';
+import { prepareStandIn, whenAsked, type Scenario, type StandIn } from './stand-in/make.ts';
 
 export const SHELL = join(import.meta.dirname, '..');
 const FIXTURES = join(import.meta.dirname, 'fixtures');
@@ -153,7 +153,7 @@ export async function openApp(
     colorScheme: null,
   });
   const log = collect(electron.process());
-  if (options.github !== 'real') watch(electron);
+  if (options.github !== 'real') watch(electron, () => whenAsked(userData));
   // Not electron.process().pid, which on Windows is that of a shell.
   const pid = await electron.evaluate(() => process.pid);
   const known: Tree = [];

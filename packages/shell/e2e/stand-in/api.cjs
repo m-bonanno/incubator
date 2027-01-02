@@ -2,6 +2,7 @@
 // `api.js` of the folder it is started in, which the test has made to call this one.
 const { appendFileSync, existsSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
+const note = require('../../../engine/src/fixtures/when-asked.cjs');
 const { answerOf } = require('../../../engine/src/fixtures/made-up-remote.cjs');
 
 const LIMIT = 5000;
@@ -91,6 +92,8 @@ module.exports = function answer(folder) {
     join(folder, 'calls.jsonl'),
     `${JSON.stringify({ args, input, variables: process.env })}\n`,
   );
+
+  note(folder, `gh ${namesOf(args, input)[0]}`);
 
   const scenario = JSON.parse(readFileSync(join(folder, 'scenario.json'), 'utf8'));
   const found = namesOf(args, input).find((name) => Object.hasOwn(scenario, name));

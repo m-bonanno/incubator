@@ -84,7 +84,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       # Before the job's own limit, which leaves no log here, with the time to say what ran. See the script.
-      - run: node scripts/end-within.mjs 16 ${{ matrix.run }}
+      - run: node scripts/end-within.mjs 15 ${{ matrix.run }}
       # As on Ubuntu.
       - name: Keep the pictures and the logs of the tests of the app that failed
         if: failure() || cancelled()
