@@ -920,3 +920,25 @@ it('says what became of those that were merged, by the workflow of the profile',
     beta: { name: 'v1.0.0-beta.1' },
   });
 });
+
+it('says that a later version brought out one that failed, also with no release on GitHub', async () => {
+  const release = { how: 'by itself', workflow: '.github/workflows/release.yml' } as const;
+  const repositories = await withShop({ release });
+  const [commit, later] = ['a'.repeat(40), 'b'.repeat(40)];
+  const runs = [{ path: release.workflow, word: 'FAILURE' }];
+  const merged = [{ number: 1, commit, at: '2027-01-01T10:00:00Z', runs }];
+  const tag = { name: 'v1.0.1', commit: later, at: '2027-01-01T11:00:00Z' };
+  gh.says({
+    ...{ ...github(SHOP, TOOLS, OLD), ...mergedReply(SHOP, 'main', merged, [tag]) },
+    [`repositories/7/compare/${commit}...${later}?per_page=1&page=2`]: {
+      body: { status: 'ahead' },
+    },
+  });
+  repositories.start();
+  await waitFor(() => {
+    expect(repositories.state().repositories[0]?.merged?.[0]?.release).toMatchObject({
+      ...{ is: 'out', hadFailed: true, version: { name: 'v1.0.1' } },
+    });
+  });
+  repositories.stop();
+});

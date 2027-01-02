@@ -130,10 +130,10 @@ const mergedOf = (
   list: readonly ReadMerged[],
   { choices: { release } }: Profile,
 ): readonly MergedPull[] =>
-  list.map(({ version, runs, whole, versionKnown, commit: _, ...pull }) => ({
+  list.map(({ version, tagCommitAt, runs, whole, versionKnown, commit: _, ...pull }) => ({
     ...pull,
     release: releaseOf(release, {
-      ...{ version, whole, versionKnown },
+      ...{ version, tagCommitAt, whole, versionKnown },
       run: runs.find(({ path }) => release.how === 'by itself' && path === release.workflow),
     }),
   }));

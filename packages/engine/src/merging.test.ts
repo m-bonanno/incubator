@@ -215,6 +215,26 @@ describe('whether it was merged', () => {
     expect(why()).toEqual({ why: 'refused', said: 'Made-up words' });
   });
 
+  it('is not known either when GitHub is at work on it for minutes', async () => {
+    vi.useFakeTimers();
+    gh.says('merge pull', at('pending'));
+    gh.says('merge result', at('pending'));
+    gh.says('pull end', end(false));
+    merging.requests.set(KEY, 'made-up');
+    expect(await kind.ask(begin)).toBe('running');
+    vi.advanceTimersByTime(2 * 60_000);
+    expect(await kind.ask(begin)).toBe('running');
+    expect(merging.unanswered.size).toBe(0);
+    vi.advanceTimersByTime(60_000);
+    expect(await kind.ask(begin)).toBe('running');
+    expect(merging.unanswered.get(KEY)).toEqual({ kind: 'no answer' });
+    // Another request has its own time.
+    merging.requests.set(KEY, 'another');
+    expect(await kind.ask(begin)).toBe('running');
+    expect(merging.unanswered.size).toBe(0);
+    vi.useRealTimers();
+  });
+
   it('is not known while GitHub does not answer, or with no decision', async () => {
     gh.says('pull end', new GhFailure('no network'));
     await expect(kind.ask(begin)).rejects.toThrow('no network');

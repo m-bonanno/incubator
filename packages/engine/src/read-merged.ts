@@ -15,7 +15,9 @@ type Run = NonNullable<ToldRelease['run']> & { readonly path: string };
 
 /** A pull request that was merged, and what GitHub tells of its commit since. */
 export interface ReadMerged
-  extends Omit<MergedPull, 'release'>, Pick<ToldRelease, 'version' | 'whole' | 'versionKnown'> {
+  extends
+    Omit<MergedPull, 'release'>,
+    Pick<ToldRelease, 'version' | 'tagCommitAt' | 'whole' | 'versionKnown'> {
   /** The one that its merge made, or the last of them. */
   readonly commit: string;
   /** The last run of each workflow that the merge began. */
@@ -154,14 +156,22 @@ export function createReadMerged(gh: Pick<Gh, 'ask'>) {
       return { name, url, ...(typeof at === 'string' && { at: Date.parse(at) }) };
     }
 
-    async function versionOf(commit: Required<Commit>): Promise<Version | undefined | 'unknown'> {
+    const found = ({ name, at }: (typeof tags)[number]) => ({
+      version: version(name),
+      tagCommitAt: at,
+    });
+
+    async function versionOf(
+      commit: Required<Commit>,
+    ): Promise<ReturnType<typeof found> | undefined | 'unknown'> {
       const since = Date.parse(commit.committedDate);
       const later = tags.filter(({ at }) => at >= since);
       // The one on the commit itself needs no question.
       const own = later.find(({ oid }) => oid === commit.oid);
-      if (own) return version(own.name);
+      if (own) return found(own);
       let asked = 0;
-      for (const { name, oid } of later) {
+      for (const tag of later) {
+        const { oid } = tag;
         const key = `${commit.oid} ${oid}`;
         let isIn = known.get(key);
         if (isIn === undefined) {
@@ -169,7 +179,7 @@ export function createReadMerged(gh: Pick<Gh, 'ask'>) {
           isIn = await holds(gh, id, commit.oid, oid);
           known.set(key, isIn);
         }
-        if (isIn) return version(name);
+        if (isIn) return found(tag);
       }
       return olderNotRead && (read[0]?.at ?? 0) >= since ? 'unknown' : undefined;
     }
@@ -203,7 +213,7 @@ export function createReadMerged(gh: Pick<Gh, 'ask'>) {
         ...pull,
         commit: mergeCommit.oid,
         runs: runsOf(suites),
-        ...(typeof first === 'object' ? { version: first } : {}),
+        ...(typeof first === 'object' ? first : {}),
         versionKnown: first !== 'unknown',
         whole: suites.length === totalCount && isNamed,
       });

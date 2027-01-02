@@ -42,3 +42,4 @@ Read before every push. An entry is one or two sentences: the rule, and where it
 - When GitHub refuses a merge through `merge-async`, its reason is in `details.message`, and the usual `message` can be missing. A made-up answer had it in the wrong place, and only the real one told (same issue).
 - semantic-release pushes the tag before the rest: a run that fails after it leaves a tag with no whole release. That a tag is there does not say that the release went well (issue 92, 2 January 2027).
 - `vitest run --project app` alone opens the page that was built last, not the one in the source: give the file to `npm run test:app -- <file>`, which builds it first (same issue).
+- A list of ViraUI's `Select` is seen some milliseconds before it has the focus, as its menus are: an arrow pressed then is lost, and Enter chooses what was chosen already. Wait for the focus to be on an `option`, not for the option to be there (issue 92, 2 January 2027).

@@ -118,9 +118,12 @@ it('has the version whose tag is on its commit, with no other question', async (
   for (const annotated of [false, true]) {
     const tag = { name: 'v1.0.0-beta.2', commit: sha('a'), at: at(9), annotated };
     const { gh, read } = from([one(1, 'a', 9)], [tag]);
-    expect((await read())[0]?.version).toEqual({
-      name: 'v1.0.0-beta.2',
-      url: 'https://github.com/acme/shop/releases/tag/v1.0.0-beta.2',
+    expect((await read())[0]).toMatchObject({
+      version: {
+        name: 'v1.0.0-beta.2',
+        url: 'https://github.com/acme/shop/releases/tag/v1.0.0-beta.2',
+      },
+      tagCommitAt: Date.parse(at(9)),
     });
     expect(gh.ask).toHaveBeenCalledTimes(1);
   }

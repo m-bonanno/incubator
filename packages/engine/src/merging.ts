@@ -68,6 +68,8 @@ const thingOf = ({ repository, number }: Pick<Input, 'repository' | 'number'>): 
 /** How long GitHub is waited for, while it merges in the background. */
 const MOST_MS = 60_000;
 const EVERY_MS = 1_000;
+/** After it, that GitHub is still at work says no more than no answer. */
+const LONG_MS = 3 * 60_000;
 /** GitHub's own words, and not the whole of a page that is not its own. */
 const MOST_SAID = 300;
 
@@ -89,6 +91,8 @@ export function mergeKind(options: {
   readonly everyMs?: number;
 }): ActKind<Input> {
   const { gh, merging, everyMs = EVERY_MS } = options;
+  /** Since when GitHub says that it is at work, by its own name for the request. */
+  const pendingSince = new Map<string, number>();
 
   /** Whether it is merged, and with that commit as its last one. */
   async function end({ repository, number, commit }: Omit<Input, 'decision'>) {
@@ -189,7 +193,13 @@ export function mergeKind(options: {
     const uuid = merging.requests.get(key);
     if (now.is === 'open' && uuid !== undefined) {
       const result = resultOf(await gh.ask(calls.mergeResult(repository, number, uuid)));
-      if (result.status === 'pending') return 'running';
+      if (result.status === 'pending') {
+        const since = pendingSince.get(uuid) ?? performance.now();
+        pendingSince.set(uuid, since);
+        if (performance.now() - since < LONG_MS) merging.unanswered.delete(key);
+        else merging.unanswered.set(key, { kind: 'no answer' });
+        return 'running';
+      }
       if (result.status === 'failed') {
         merging.troubles.set(key, { commit, trouble: refusedWith(result) });
       }
@@ -232,7 +242,8 @@ export function mergeKind(options: {
       const key = thingKey(on);
       try {
         const answer = await asked(on, commit);
-        merging.unanswered.delete(key);
+        // One that is still at work says by itself whether it has been for too long.
+        if (answer !== 'running') merging.unanswered.delete(key);
         return answer;
       } catch (error) {
         if (error instanceof GhFailure) merging.unanswered.set(key, failureOf(error));

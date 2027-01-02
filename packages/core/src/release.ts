@@ -41,6 +41,8 @@ export const isBeta = (name: string): boolean => /\d\.\d+-/.test(name);
 export interface ToldRelease {
   /** The first one that holds it. */
   readonly version?: Version | undefined;
+  /** When the commit of its tag was made: also where no release on GitHub says when it came out. */
+  readonly tagCommitAt?: number | undefined;
   /** The one that the merge started, of the workflow in the profile. */
   readonly run?:
     | {
@@ -83,13 +85,14 @@ export type ReleaseState =
 /** A tag says it, and not the run of the change: a later release can hold one that failed. */
 export function releaseOf(
   release: Release,
-  { version, run, whole, versionKnown }: ToldRelease,
+  { version, tagCommitAt, run, whole, versionKnown }: ToldRelease,
 ): ReleaseState {
   if (version) {
     const { at } = version;
     const isLater = run !== undefined && at !== undefined && at > run.ended;
     if (run?.is === 'failed') {
-      if (isLater) return { is: 'out', version, hadFailed: true };
+      // The commit of a tag says it too: one on the change itself is from before its run.
+      if ((at ?? tagCommitAt ?? 0) > run.ended) return { is: 'out', version, hadFailed: true };
       return { is: 'failed', url: run.url, at: run.ended, version };
     }
     const byItsRun =
@@ -109,16 +112,21 @@ export function releaseOf(
 }
 
 /**
- * What comes out of the branch of these. A version for everybody that holds one of them can be of
- * another branch: only one that the own release of a change made says it of this one.
+ * What comes out of the branch of these. What holds one of them can be of another branch, so what
+ * the own release of a change made comes first. After it only a beta says something: a version for
+ * everybody holds what was in the betas too.
  */
 export function makesOf(
   merged: readonly { readonly release: ReleaseState }[],
 ): 'beta' | 'version' | undefined {
-  const isOfBeta = ({ release }: { readonly release: ReleaseState }) =>
-    (release.is === 'out' || release.is === 'failed') && isBeta(release.version?.name ?? '');
-  if (merged.some(isOfBeta)) return 'beta';
-  return merged.some(({ release }) => 'byItsRun' in release) ? 'version' : undefined;
+  const named = merged.flatMap(({ release }) =>
+    (release.is === 'out' || release.is === 'failed') && release.version
+      ? [{ beta: isBeta(release.version.name), own: 'byItsRun' in release }]
+      : [],
+  );
+  if (named.some(({ beta, own }) => own && beta)) return 'beta';
+  if (named.some(({ own }) => own)) return 'version';
+  return named.some(({ beta }) => beta) ? 'beta' : undefined;
 }
 
 const SEMANTIC_RELEASE = /^(?:\.releaserc(?:\..+)?|release\.config\..+)$/;

@@ -100,7 +100,8 @@ describe('the release of a change that was merged', () => {
 
   it('came out with a later one, when its own run failed before that version', () => {
     const later = { ...version, at: 21 };
-    expect(releaseOf(byItself, { version: later, run: run('failed'), ...all })).toEqual({
+    const told = { version: later, tagCommitAt: 9, run: run('failed'), ...all };
+    expect(releaseOf(byItself, told)).toEqual({
       ...{ is: 'out', version: later, hadFailed: true },
     });
   });
@@ -113,6 +114,17 @@ describe('the release of a change that was merged', () => {
       expect(releaseOf(byItself, { version: half, run: run('failed'), ...all })).toEqual({
         ...{ is: 'failed', url, at: 20, version: half },
       });
+    },
+  );
+
+  it.each([
+    ['a later commit', 21, { is: 'out', hadFailed: true }],
+    ['its own commit, which is from before its run', 9, { is: 'failed', at: 20 }],
+  ] as const)(
+    'failed or came out later by the commit of the tag, with no release on GitHub: %s',
+    (_, tagCommitAt, is) => {
+      const told = { version, tagCommitAt, run: run('failed'), ...all };
+      expect(releaseOf(byItself, told)).toMatchObject({ ...is, version });
     },
   );
 
@@ -179,8 +191,16 @@ describe('what a branch makes', () => {
   });
 
   it.each<[string, readonly ReleaseState[], string | undefined]>([
-    ['betas, when one of them is', [out('v1.0.0', own), out('v1.0.0-beta.3')], 'beta'],
-    ['betas, when one was half done', [out('v1.0.0', own), failed('v1.1.0-beta.1')], 'beta'],
+    ['betas, when a run of its own made one', [out('v1.0.0'), out('v1.0.0-beta.3', own)], 'beta'],
+    // Main released them all, and the last one had waited for it.
+    ['betas, when nothing else says it', [out('v1.0.0'), out('v1.0.0-beta.3')], 'beta'],
+    ['betas, when one was half done', [out('v1.0.0'), failed('v1.1.0-beta.1')], 'beta'],
+    // The betas are of another branch.
+    [
+      'versions, also when a beta of another branch held one first',
+      [out('v1.1.1', own), out('v1.1.0', own), out('v2.0.0-beta.1')],
+      'version',
+    ],
     ['versions, when a run of its own made one', [out('v1.1.0'), out('v1.0.0', own)], 'version'],
     // One of another branch can hold it too.
     [

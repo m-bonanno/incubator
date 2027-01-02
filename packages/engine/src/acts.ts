@@ -115,6 +115,8 @@ export function createActs(options: {
   const underWay = new Map<string, string>();
   /** Since when an act can no longer have been asked for again. */
   const quietSince = new Map<string, number>();
+  /** Those that the world said to be still running, the last time that it was asked. */
+  const runs = new Set<string>();
   const forOwner = new Set<string>();
   /** How many times more it was asked for, while a decision is being looked at. */
   const lookedAt = new Map<string, number>();
@@ -172,6 +174,7 @@ export function createActs(options: {
     const begin = beginOf(act);
     if (!begin || !write({ entry: 'end', act, ...end })) return false;
     quietSince.delete(act);
+    runs.delete(act);
     forOwner.delete(act);
     if (begin.for !== undefined) lookAtDecision(begin.for);
     lookAtWaiting(thingKey(begin.on));
@@ -183,7 +186,6 @@ export function createActs(options: {
     const { act } = begin;
     const unreachable = pauses(AGAIN_MS.first);
     const running = pauses(RUNNING_MS);
-    let wasRunning = false;
     if (!quietSince.has(act)) quietSince.set(act, clock());
     for (;;) {
       const asked = clock();
@@ -193,7 +195,7 @@ export function createActs(options: {
       if (answer === 'unreachable') {
         await pause(unreachable.next().value);
       } else if (answer === 'running') {
-        wasRunning = true;
+        runs.add(act);
         await pause(running.next().value);
       } else if (answer !== 'cannot tell' && answer.happened) {
         const { found } = answer;
@@ -201,8 +203,7 @@ export function createActs(options: {
         return;
       } else {
         // It can have ended just before this answer.
-        if (wasRunning) quietSince.set(act, asked);
-        wasRunning = false;
+        if (runs.delete(act)) quietSince.set(act, asked);
         const left = quietMs - (asked - (quietSince.get(act) ?? asked));
         if (left > 0) {
           await pause(Math.ceil(left));

@@ -127,7 +127,7 @@ It is on a pull request, by its number, and follows the person's yes, which hold
 - **It happened when GitHub says that the pull request is merged, with that commit as its last one.** Merged with another is not this act.
 - **GitHub does it in the background.** Of the two ways that it has, this is the one that goes past no rule unless it is asked to. It gives a name for the request, by which the engine asks how it goes, for a minute at most. After that the act is unclear, and for as long as GitHub says that it is at work the 30 seconds do not begin.
 - **After a kill that name is lost.** If GitHub took more than the 30 seconds, the page would say that it was not merged, until the next read of the repository says that it was. No second request would leave by itself.
-- **One at a time**, for all the repositories. One that GitHub tells nothing of (the repository is gone, or the account cannot open it any more) can stay so for ever: it holds back its own repository alone. Taking that repository off the app frees it, and the page says so.
+- **One at a time**, for all the repositories. One that GitHub tells nothing of (the repository is gone, or the account cannot open it any more) can stay so for ever: it holds back its own repository alone. So does one that GitHub says to be at work on for more than three minutes. Taking that repository off the app frees it, and the page says so.
 - **While GitHub says that it is at work it is asked less and less**: after one second, then two, four, and so on up to a minute.
 - **No session and no container has a way to it**: it starts from a request of the page, which needs the secret of [ADR 0003](./0003-the-engine-the-page-and-the-window.md).
 
