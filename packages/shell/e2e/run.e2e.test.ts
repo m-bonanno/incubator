@@ -122,8 +122,10 @@ it('does a short issue, from its button to the lines that changed', async () => 
     expect.stringMatching(/^Claude scrive la modifica .* Fatto$/),
     expect.stringMatching(/^lint, con la modifica .* Verde$/),
     expect.stringMatching(/^test, con la modifica .* Verde$/),
+    "Metto la modifica sul repository com'è adesso Non serviva",
+    'Claude risolve il conflitto Non serviva',
     expect.stringMatching(/^Un altro Claude rilegge la modifica .* Fatto$/),
-    expect.stringMatching(/^Vedo fallire i test cambiati dalla rilettura Non serviva$/),
+    'Vedo fallire di nuovo i test senza la modifica Non serviva',
     expect.stringMatching(/^lint, alla fine .* Verde$/),
     expect.stringMatching(/^test, alla fine .* Verde$/),
     expect.stringMatching(/^Claude scrive il testo della pull request .* Fatto$/),
@@ -293,7 +295,7 @@ it('asks nothing of Claude when a check is red before any change', async () => {
   const { page, claude } = await prepared([], { trial: { lint: { code: 1, prints } } });
   await start(page);
   await page
-    .getByText('Non erano verdi già prima di ogni modifica: lint.')
+    .getByText("Non sono verdi sul repository com'è, senza questa modifica: lint.")
     .waitFor({ timeout: 40_000 });
   await page.getByText('made-up mistake in <b>seeds</b>').waitFor();
   expect(await claude.heard()).toEqual([]);
