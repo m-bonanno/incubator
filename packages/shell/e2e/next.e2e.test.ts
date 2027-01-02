@@ -103,15 +103,11 @@ async function openMenu(page: Page): Promise<void> {
 }
 
 /** With the mouse: the first test is the one that proves the keyboard. */
-async function put(
-  page: Page,
-  title: string,
-  size: 'Breve' | 'Completa' = 'Completa',
-): Promise<void> {
+async function put(page: Page, title: string, size?: 'Breve' | 'Completa'): Promise<void> {
   await pressWhereDrawn(page, 'button', `Cosa fare di «${title}»`);
   await pressWhereDrawn(page, 'menuitem', 'Leggi e metti in «Prossime»…');
   await page.getByRole('heading', { name: 'La tua scelta' }).waitFor();
-  await page.getByRole('radio', { name: size }).click();
+  if (size) await page.getByRole('radio', { name: size }).click();
   await button(page, 'Metti in «Prossime»').click();
   await button(page, 'Indietro').waitFor({ state: 'detached' });
 }
@@ -194,7 +190,7 @@ it('chooses what comes next, its size and its order, by keyboard alone', async (
 it('is there when the app is opened again, and follows what changes on GitHub', async () => {
   const first = await withShop([DOOR, ASKED, WALL]);
   await put(first.page, WALL.title, 'Breve');
-  await put(first.page, DOOR.title);
+  await put(first.page, DOOR.title, 'Completa');
   await put(first.page, ASKED.title);
   const order = [WALL.title, DOOR.title, ASKED.title];
   expect((await lists(first.page)).next).toEqual(order);
