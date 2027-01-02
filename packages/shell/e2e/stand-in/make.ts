@@ -83,10 +83,11 @@ export interface Closed {
   readonly red?: Readonly<Record<string, readonly string[]>>;
   /** The objects of git of a change that goes out. */
   readonly outgoing?: Told;
-  /** What each turn of the review, and of the text, gives. */
+  /** What each turn of the review, of the text, and of why it stopped gives. */
   readonly others?: {
     readonly review?: readonly ('nothing ever' | (Review & { readonly change?: ReadChange }))[];
     readonly text?: readonly ('nothing ever' | Written)[];
+    readonly why?: readonly ('nothing ever' | { readonly words: string })[];
   };
   /** Each session has all that Claude gives, from the first: else they go on from one to another. */
   readonly forEach?: boolean;
@@ -111,7 +112,7 @@ export async function prepareClaude(
   gives: readonly Gives[],
   says: Closed = {},
 ): Promise<{
-  /** All that was said to Claude, but to the sessions of the review and of the text. */
+  /** All that was said to Claude, but to those that are in `others`. */
   readonly heard: () => Promise<string[]>;
   readonly heardByOthers: () => Promise<{ readonly does: string; readonly text: string }[]>;
   /** The language that each turn was told to speak to the person in, or `none`. */

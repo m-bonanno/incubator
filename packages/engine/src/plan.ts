@@ -184,6 +184,13 @@ export const interruptedWords = (owed: string): string =>
 export const GO_ON =
   'The person has read why you stopped, and asks you to go on with the same task.';
 
+/** After the second try that was not good. `last`: what the program would have said of it. */
+export const whyWords = (last: string): string =>
+  `You stop here: this was the second try, and it is not good yet. Do not go on with it. Say with \`give_reason\` what does not go and what you tried, then end the turn. What the program saw:\n\n${quoted(last)}`;
+
+export const hintWords = (hint: string): string =>
+  `The person has read why you stopped, and gives you this hint:\n\n${quoted(hint)}`;
+
 export const undoWords = (files: readonly string[]): string =>
   `These files must stay as they were: ${files.join(', ')}. Put them back, and do the same task without them. If it cannot be done without them, call \`give_up\`.`;
 

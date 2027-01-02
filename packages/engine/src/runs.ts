@@ -10,6 +10,7 @@ import {
   isNamed,
   isTooLarge,
   isToConfirm,
+  takesHint,
   whyNotStart,
   type Answered,
   type Asked,
@@ -48,6 +49,7 @@ import {
   commandOf,
   correctWords,
   GO_ON,
+  hintWords,
   interruptedWords,
   missedAsked,
   missedReview,
@@ -61,6 +63,7 @@ import {
   RUN_SKILL,
   undoneReview,
   undoWords,
+  whyWords,
 } from './plan.ts';
 import {
   pullOf,
@@ -125,8 +128,10 @@ export interface Runs {
   readonly pause: (what: OfRun) => Promise<void>;
   /** The same, and its issue goes back to triage. */
   readonly stop: (what: OfRun) => Promise<void>;
-  /** Goes on from where it was, as soon as there is a place. */
-  readonly again: (what: OfRun) => Promise<void>;
+  /** Goes on from where it was, as soon as there is a place. `hint`: what the person tells Claude. */
+  readonly again: (what: OfRun & { readonly hint?: string }) => Promise<void>;
+  /** What is being written of such a hint. */
+  readonly hint: (what: OfRun & { readonly text: string }) => Promise<void>;
   /** Goes on with what the review left, which the person has read. */
   readonly accept: (what: OfRun) => Promise<void>;
   /** The one way in which what was done is deleted, with a new beginning. */
@@ -140,6 +145,8 @@ export interface Runs {
   close(): void;
 }
 
+/** From the press of nobody: a short turn, and the work waits for the person already. */
+const WHY_MS = 3 * 60_000;
 /** Longer than that of an interview: Claude writes, and runs the checks itself. */
 const TURN_MS = 30 * 60_000;
 const AGAIN_MS = 5_000;
@@ -272,7 +279,7 @@ const restored = (work: Work, before: readonly Work[]): Patch => ({
   ...Object.fromEntries(OF_WORK.map((name) => [name, work[name]])),
   ...{ at: 'ready', session: undefined, owed: undefined, told: false, missed: 0, cut: undefined },
   ...{ conflicts: undefined, apart: undefined, solution: undefined, answer: undefined },
-  ...{ question: undefined, trouble: undefined, press: undefined, out: undefined },
+  ...{ question: undefined, trouble: undefined, press: undefined, out: undefined, hint: undefined },
   ...{ isOld: undefined, before: before.length > 0 ? before : undefined },
 });
 
@@ -368,6 +375,7 @@ export async function createRuns(options: {
   const isAborted = (signal: AbortSignal) => signal.aborted;
   const isClosed = () => closed;
   const isStopped = (now: Drive) => now.stop.signal.aborted;
+  const isWaiting = (now: Drive) => now.waits;
 
   async function load(): Promise<void> {
     const read = await file.read();
@@ -864,6 +872,60 @@ export async function createRuns(options: {
     return { trouble: missing(run) ?? troubleOf(turned) };
   }
 
+  /**
+   * Claude says what does not go, in the session that had tried, which can change nothing now. That
+   * the work has stopped is written already: cut here, it is as if Claude had not said it.
+   */
+  async function askWhy(run: KeptRun, now: Drive): Promise<void> {
+    const { id, repository, at, owed, trouble, begun } = run;
+    if (trouble?.why !== 'failed twice' || owed === undefined) return;
+    if (!begun || !(at in JOBS)) return;
+    const thing = { repository, session: sessionOf(run) };
+    const live = liveOf(id);
+    const step: Live<RunStep> = { what: 'why', is: 'waiting' };
+    live.steps.push(step);
+    const over = AbortSignal.any([now.stop.signal, AbortSignal.timeout(WHY_MS)]);
+    let words: string | undefined;
+    now.waits = true;
+    const working = Promise.withResolvers<undefined>();
+    const turn = sessions.turn({
+      ...{ ...thing, ...JOBS[at as ClaudeStep], does: 'why', limitMs: WHY_MS },
+      text: whyWords(live.printed === '' ? owed : `${owed}\n\n${printedWords(live.printed)}`),
+      material: () => Promise.resolve(''),
+      isMeant: () => !over.aborted && !missing(run),
+      onWork: () => {
+        now.waits = false;
+        working.resolve(undefined);
+      },
+      onSaid: (said) => {
+        if (said.is === 'told why') words ??= said.words;
+      },
+    });
+    const onOver = () => {
+      // One that waits for its place has nothing to end, and is not meant any more.
+      if (isWaiting(now)) working.resolve(undefined);
+      else void sessions.end(thing);
+    };
+    over.addEventListener('abort', onOver);
+    if (over.aborted) onOver();
+    await Promise.race([working.promise, turn]);
+    if (isWaiting(now)) step.is = 'stopped';
+    else {
+      await timed(id, step, { signal: over }, async () => {
+        await turn;
+        return { is: words === undefined ? 'stopped' : 'green', printed: '' };
+      });
+      // What it gave is good, however its turn ended.
+      if (words !== undefined) step.is = 'green';
+      // Who goes on with the task has other tools.
+      await sessions.end(thing);
+    }
+    now.waits = false;
+    // Its time goes on, and the session can be at work again by then.
+    over.removeEventListener('abort', onOver);
+    if (!isClosed()) await note(id, words === undefined ? {} : { trouble: { ...trouble, words } });
+  }
+
   /** What a session of its own finds beside the repository. */
   function givenTo(run: KeptRun, what: ClaudeStep): Given {
     const { number, title, body, checks, tree, conflicts = [], apart = [], onto, asked } = run;
@@ -1188,6 +1250,7 @@ export async function createRuns(options: {
   async function work(now: Drive): Promise<void> {
     // What a program that was killed asked for can be still there, and has the same name.
     const { id } = now;
+    liveOf(id).steps = liveOf(id).steps.filter(({ what }) => what !== 'why');
     await box.end(id).catch(() => undefined);
     for (;;) {
       const run = runOf(id);
@@ -1215,6 +1278,8 @@ export async function createRuns(options: {
       }
       if (isClosed()) return;
       await note(id, patch.files ? { ...patch, isOld: undefined } : patch);
+      const last = runOf(id);
+      if (last && !isStopped(now) && !isClosed()) await askWhy(last, now);
     }
   }
 
@@ -1292,9 +1357,9 @@ export async function createRuns(options: {
   const change = ({ id }: KeptRun, patch: Patch) => save(withRun(id, patch));
 
   /** What its person wants back: more attempts, and its files as they have to be. */
-  const resumed = (run: KeptRun): Patch => ({
-    ...owedTo(run),
-    ...{ trouble: undefined, missed: 0, cut: undefined, names: namesOf(run) },
+  const resumed = (run: KeptRun, hint = run.hint): Patch => ({
+    ...owedTo(run, hint),
+    ...{ trouble: undefined, missed: 0, cut: undefined, names: namesOf(run), hint: undefined },
     // After a stop the person is asked again before it goes to GitHub.
     ...(run.onto ? {} : { press: undefined }),
   });
@@ -1303,7 +1368,10 @@ export async function createRuns(options: {
   const namesOf = (run: KeptRun) =>
     run.names ?? repositoryOf(run.repository)?.profile.choices.names;
 
-  function owedTo({ at, trouble, review }: KeptRun): Patch {
+  function owedTo({ at, trouble, review, owed = '' }: KeptRun, hint = ''): Patch {
+    if (trouble && takesHint(trouble) && hint.trim() !== '') {
+      return { owed: `${owed}\n\n${hintWords(hint)}`.trim(), told: false };
+    }
     if (trouble?.why === 'serious') {
       return { owed: correctWords(seriousIn(review)), told: false };
     }
@@ -1392,6 +1460,7 @@ export async function createRuns(options: {
       ...(back && { back }),
       ...(run.wentBack && { wentBack: run.wentBack }),
       ...(run.unsent !== undefined && { unsent: run.unsent }),
+      ...(run.hint !== undefined && { hint: run.hint }),
       ...(run.onto && { ofPull: true as const }),
       ...(solved && { solved }),
       ...(run.isOld && { isOld: true as const }),
@@ -1531,7 +1600,8 @@ export async function createRuns(options: {
         const before = run.asked?.slice(0, at) ?? [];
         // Those after it, for which nothing was done, go away with it.
         const cut = run.asked?.slice(at).map(({ text }) => text) ?? [];
-        const words = [...cut, ...(run.unsent === undefined ? [] : [run.unsent])];
+        const written = [run.hint, run.unsent].filter((one) => one !== undefined);
+        const words = [...cut, ...written];
         // The files here are of another base: its own are to be put back, whatever GitHub says.
         const steps = isMoved
           ? read.steps.map((step) =>
@@ -1559,6 +1629,14 @@ export async function createRuns(options: {
         // What was written before a press can come after it.
         if (!run || !canAsk(run) || (run.asked?.length ?? 0) !== at) return;
         await change(run, { unsent: text.trim() === '' ? undefined : text });
+      }),
+
+    hint: ({ run: id, text }) =>
+      inTurn(async () => {
+        const run = runOf(id);
+        // What was written before a press can come after it.
+        if (!run?.trouble || isActive(id) || !takesHint(run.trouble)) return;
+        await change(run, { hint: text.trim() === '' ? undefined : text });
       }),
 
     async pause({ run: id }) {
@@ -1590,7 +1668,7 @@ export async function createRuns(options: {
       await leave(run).catch(() => void untilDone(() => leave(run)));
     },
 
-    again: ({ run: id }) =>
+    again: ({ run: id, hint = '' }) =>
       inTurn(async () => {
         const run = asked(id);
         if (isActive(id)) return;
@@ -1599,7 +1677,7 @@ export async function createRuns(options: {
           throw new Refusal('moved on');
         }
         refuseStart(run.repository, 'short');
-        await change(run, resumed(run));
+        await change(run, resumed(run, hint));
         clean();
         goOn(id);
       }),

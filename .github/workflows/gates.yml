@@ -61,8 +61,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Together the parts are `npm run gates`. Vitest divides the files of the tests of the app by itself:
-  # for one more part, divide by three here, and not a list of files.
+  # Together the parts are `npm run gates`. Vitest divides the files of its tests by itself: for one
+  # more part, divide by three here, and not a list of files.
   windows-part:
     name: Windows, ${{ matrix.part }}
     strategy:
@@ -70,6 +70,8 @@ jobs:
       matrix:
         include:
           - { part: checks, run: npm run checks }
+          - { part: killed-1, run: npm run test:killed -- --shard=1/2 }
+          - { part: killed-2, run: npm run test:killed -- --shard=2/2 }
           - { part: app-1, run: npm run test:app -- --shard=1/2 }
           - { part: app-2, run: npm run test:app -- --shard=2/2 }
     runs-on: windows-latest

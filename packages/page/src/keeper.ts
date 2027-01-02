@@ -1,5 +1,8 @@
 import type { IdeaState, RunState, Unsent } from '@monster-oven/core';
 
+/** Apart from what is written of a change of the same work. */
+export const hintPlace = (run: string): string => `hint ${run}`;
+
 /**
  * Gives the engine what the person writes, as they write it, so that a window that is closed loses
  * none of it. One at a time for each place: while one is on its way only the last one waits.
@@ -34,6 +37,8 @@ export function createKeeper() {
       const written = last.get(id) as { at: number; text: string } | undefined;
       return written?.at === asked.length ? written.text : unsent;
     },
+    hintOf: ({ id, hint = '' }: RunState): string =>
+      (last.get(hintPlace(id)) as string | undefined) ?? hint,
     /** For what the idea shows now. The state can be older than what was just written. */
     unsentOf({ now, unsent }: IdeaState): Unsent | undefined {
       const at = now.is === 'question' ? now.question.id : now.is === 'to read' && now.proposal.id;

@@ -636,6 +636,8 @@ describe('every word of a page is of its language', () => {
       run({ is: 'at work' }, { wentBack: moved }),
       run({ is: 'waiting' }, { asked: [request], back: moved }),
       run({ ...held, trouble: twice }, { asked: [request], back: moved }),
+      run({ ...held, trouble: { ...twice, words: 'TEXT' } }, { steps: [{ what: 'why', is }] }),
+      run({ ...held, trouble: twice }, { steps: [{ what: 'why', is: 'stopped' }] }),
       run({ ...held, trouble: { why: 'serious' } }, { review }),
       run({ ...held, trouble: { why: 'signed out' } }),
       run({ ...held, trouble: { why: 'gave up', gaveUp } }),

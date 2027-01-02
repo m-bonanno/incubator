@@ -19,14 +19,15 @@
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
-    "test": "vitest run --project unit",
+    "test": "vitest run --project unit --project killed",
     "test:coverage": "vitest run --project unit --coverage",
+    "test:killed": "vitest run --project killed",
     "test:app": "npm run build && vitest run --project app",
     "test:github": "npm run build && vitest run --project github",
     "drive": "npm run build && node packages/shell/e2e/drive/drive.ts",
     "test:container": "vitest run --project container",
     "checks": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage",
-    "gates": "npm run checks && npm run test:app"
+    "gates": "npm run checks && npm run test:killed && npm run test:app"
   },
   "lint-staged": {
     "*.{ts,tsx}": [

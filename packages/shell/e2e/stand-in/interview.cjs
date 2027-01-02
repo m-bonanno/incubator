@@ -1,8 +1,8 @@
 // A session in the container of the stand-in: at each turn it gives the next thing of `gives.json`,
 // also when another container takes the session up again. With an issue at work what it leaves is in
 // the volume, and a turn can end with that alone. With `says.forEach` each session has them all. The
-// review and the text of an issue have answers of their own: with none said, nothing is found and a
-// text is written.
+// review and the text of an issue have answers of their own, and so has why it stopped: with none
+// said, nothing is found, a text is written, and it says something.
 const { appendFileSync, existsSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { createInterface } = require('node:readline');
@@ -10,6 +10,12 @@ const { createInterface } = require('node:readline');
 const ANSWERS = {
   review: { findings: [], notTried: '' },
   text: { title: 'fix: made-up title', body: 'Made-up words of the change.', language: 'en' },
+  why: { words: 'Made-up words of why it stopped.' },
+};
+const SAID = {
+  review: (review) => ({ is: 'reviewed', review }),
+  text: (written) => ({ is: 'wrote', written }),
+  why: ({ words }) => ({ is: 'told why', words }),
 };
 
 module.exports = ({ folder, args }) => {
@@ -19,7 +25,7 @@ module.exports = ({ folder, args }) => {
   const mounted = args[args.lastIndexOf('-v') + 1].split(':')[0];
   const linesOf = (path) => readFileSync(path, 'utf8').split('\n').filter(Boolean);
   let does;
-  /** What a turn of the review, or of the text, gives. */
+  /** What a turn of one of these gives. */
   const answer = (text) => {
     const before = linesOf(others).filter((line) => JSON.parse(line).does === does).length;
     appendFileSync(others, `${JSON.stringify({ does, text })}\n`);
@@ -28,7 +34,7 @@ module.exports = ({ folder, args }) => {
     if (given === 'nothing ever') return;
     const { change, ...rest } = given;
     if (change) writeFileSync(join(folder, 'volumes', mounted), JSON.stringify({ change }));
-    tell(does === 'review' ? { is: 'reviewed', review: rest } : { is: 'wrote', written: rest });
+    tell(SAID[does](rest));
     tell({ is: 'ended', how: 'done' });
   };
   createInterface({ input: process.stdin }).on('line', (line) => {
@@ -39,7 +45,7 @@ module.exports = ({ folder, args }) => {
       return;
     }
     appendFileSync(join(folder, 'languages.jsonl'), `${JSON.stringify(language ?? 'none')}\n`);
-    if (does === 'review' || does === 'text') {
+    if (does in SAID) {
       answer(text);
       return;
     }

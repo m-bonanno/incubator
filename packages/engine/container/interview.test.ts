@@ -68,6 +68,12 @@ it('gives back a review that does not say for the pull request what was left or 
   ).toBeUndefined();
 });
 
+it('gives why the work stops once', () => {
+  expect(interview.reason('Made up').isError).toBeUndefined();
+  expect(interview.reason('And more').isError).toBe(true);
+  expect(told).toEqual([{ is: 'told why', words: 'Made up' }]);
+});
+
 it('gives an issue up once, and not after a question', () => {
   const said: FromLead[] = [];
   const interview = createInterview((one) => said.push(one));
