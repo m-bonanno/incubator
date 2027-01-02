@@ -34,7 +34,7 @@ The program reads `package.json` at the root of the base branch, and proposes it
 
 - The first program watches its own input, which the engine holds. When the engine stops it, or is killed, the input closes, and the whole container ends with its first program, with what had left its parent too. Windows then takes the container away by itself (`--rm`).
 - **When the window is closed, the volume goes too**: the engine waits for it before it ends, at most three seconds. It was measured at about half a second with the files and the packages of this repository.
-- The volume stays after a kill. It is taken away at the next start, once the journal says that no other engine leads, and is looked for again when a trial begins. One that cannot be taken away is tried again until it is gone, and does not hold up a new trial.
+- The volume stays after a kill. It is taken away at the next start of the app with the same data ([ADR 0006](./0006-a-session-in-its-container.md#whose-it-is)), once the journal says that no other engine leads, and is looked for again when a trial begins. One that cannot be taken away is tried again until it is gone, and does not hold up a new trial.
 - **A trial is not an act of the journal.** The journal is for what must not be done twice or lost ([ADR 0005](./0005-the-journal.md)). A trial changes nothing outside its own volume, and doing it again is right. So nothing starts again by itself: the person presses the button.
 
 ### What is kept
