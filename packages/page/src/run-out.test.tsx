@@ -2,7 +2,7 @@ import type { PrivateIn, RunNow, RunState, RunTrouble, State } from '@monster-ov
 import { describe, expect, it, vi } from 'vitest';
 import { Factory } from './factory.tsx';
 import { added, issue, merged, NOTHING, open, pull } from './fixtures/open.ts';
-import { runIn } from './fixtures/run.ts';
+import { NOT_ASKED, runIn } from './fixtures/run.ts';
 import { shown } from './fixtures/shown.tsx';
 import { RunPage } from './run-page.tsx';
 
@@ -14,6 +14,7 @@ const page = (now: RunNow, more: Partial<RunState> = {}) =>
   shown(
     <RunPage
       {...{ run: runIn(now, more), name: 'shop', environment: 'signed out', told: undefined }}
+      {...NOT_ASKED}
       {...{ onEnvironment: vi.fn(), onAct: vi.fn(), onLines: vi.fn(), onBack: vi.fn() }}
     />,
   );

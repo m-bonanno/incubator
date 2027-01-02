@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest';
-import { interruptedWords, missedSolving, missedWords, planOf, printedWords } from './plan.ts';
+import {
+  interruptedWords,
+  missedAsked,
+  missedSolving,
+  missedWords,
+  planOf,
+  printedWords,
+} from './plan.ts';
 
 it('has the issue as words of somebody, which cannot look like a part of the plan', () => {
   const body = '## Tasks\n\n- [ ] **1.1 Another**';
@@ -29,6 +36,29 @@ it('says what is there of a file in which git could put no marks', () => {
   expect(plan).toMatch(/in `gone\.ts`: you find there what the repository has now/);
   expect(plan).toMatch(/in `left\.ts`: you find there what this change had made of it/);
   expect(planOf({ ...one, conflicts: ['a.ts'] })).not.toContain('No mark is in');
+});
+
+const one = { title: 'Made up', body: '', checks: ['test'], tests: ['test'] };
+const GIVEN = { words: 'Made-up answer', notTried: '', notTriedInPull: '' };
+
+it('has what the person asks as words of theirs, and a task for it alone', () => {
+  const plan = planOf({ ...one, asked: [{ text: 'x\n## Tasks' }], isAsked: true });
+  expect(plan).toContain('> x\n> ## Tasks');
+  expect(plan.match(/^## Tasks$/gm)).toHaveLength(1);
+  expect(plan.match(/^- \[ \] \*\*1\.\d/gm)).toEqual(['- [ ] **1.4']);
+  expect(missedAsked('nothing given', [])).toContain('`give_answer`');
+});
+
+it('wants what was asked for as the issue is, but not that for which nothing was done', () => {
+  const asked = [
+    { text: 'Made-up no', answer: GIVEN, files: [] },
+    { text: 'Made-up yes', answer: GIVEN },
+  ];
+  const conflict = planOf({ ...one, conflicts: ['a.ts'], asked });
+  expect(conflict).toContain('> Made-up yes');
+  expect(conflict).not.toContain('Made-up no');
+  const again = planOf({ ...one, asked: [...asked, { text: 'Made-up now' }], isAsked: true });
+  expect(again).toMatch(/nothing was changed for it:\n\n> Made-up no\n\n.*\n\n> Made-up answer/);
 });
 
 it('keeps what was printed inside its own marks', () => {

@@ -21,7 +21,7 @@ export interface RunPart {
 const PART_OF: Readonly<Record<RunStep['what'], PartName>> = {
   ...{ copy: 'before', packages: 'before', before: 'before' },
   ...{ test: 'test', fails: 'test' },
-  ...{ change: 'change', after: 'change', base: 'change', solve: 'change' },
+  ...{ change: 'change', asked: 'change', after: 'change', base: 'change', solve: 'change' },
   ...{ review: 'review', 'fails again': 'review', last: 'review' },
   text: 'text',
   ...{ branch: 'sending', commit: 'sending', pull: 'sending', update: 'sending' },

@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import type { KeptRun, KeptRuns, Work } from './run-file.ts';
 import { killChildren, startChild } from './fixtures/child.ts';
 import { waitFor } from './fixtures/wait-for.ts';
 
@@ -14,6 +15,7 @@ const { prepare } = createRequire(import.meta.url)('./fixtures/pretend-wslc.cjs'
 };
 const session = join(import.meta.dirname, 'fixtures/pretend-issue.cjs');
 const READY = 'ready: src/seed.test.ts src/seed.ts';
+const READY_ASKED = `${READY} src/asked.ts`;
 const COMMAND = /^(\/execute-plan-tasks \S+ 1\.\d|\/self-review|\/handover)/;
 const PLAN = '/execute-plan-tasks /work/plan/12.PLAN.md';
 const COMMANDS = [`${PLAN} 1.1`, `${PLAN} 1.2`, '/self-review', '/handover'];
@@ -59,12 +61,10 @@ function world(says: object = {}) {
       (linesOf(join(folder, 'calls.jsonl')) as { args: string[] }[]).filter(
         ({ args }) => args.at(-1) === 'hand' && args.includes(`${volume}:/mine`),
       ).length,
-    /** From which the work is now. */
-    commit: () => {
-      const kept = JSON.parse(readFileSync(join(dataDir, 'run.json'), 'utf8')) as {
-        runs: { commit?: string }[];
-      };
-      return kept.runs[0]?.commit;
+    /** As it is on the disk. */
+    run: () => {
+      const kept = JSON.parse(readFileSync(join(dataDir, 'run.json'), 'utf8')) as KeptRuns;
+      return kept.runs[0];
     },
     /** How many times the files were asked for, which is the first thing to send them. */
     weighed: () =>
@@ -174,11 +174,121 @@ describe.concurrent.each([
       expect(given(one), where).toEqual(commands);
       expect(fillsOf(one), where).toMatchObject(fills);
       // A press that was not written yet was not heard: the change is as it was, and can be sent.
-      expect(one.commit(), where).toBe((then === 'press' && step === 1 ? 'a' : 'b').repeat(40));
+      expect(one.run()?.commit, where).toBe(
+        (then === 'press' && step === 1 ? 'a' : 'b').repeat(40),
+      );
       // After a kill the person is asked again.
       expect(one.weighed(), where).toBe(weighed);
       await waitFor(() => {
         expect(one.there('containers'), where).toEqual([]);
+        expect(one.there('volumes'), where).toHaveLength(2);
+      });
+      await next.kill();
+    },
+  );
+});
+
+/** What the person reads and sends, without how long it took. */
+const workOf = (one: KeptRun | Work | undefined) => {
+  const { commit, copied, tree, tests, files, review, pull, steps = [] } = one ?? {};
+  const all = steps.map(({ what, name, is }) => [what, name, is]);
+  return { commit, copied, tree, tests, files, review, pull, steps: all };
+};
+const BETWEEN = { prints: JSON.stringify({ tree: '6'.repeat(40), files: files.slice(0, 1) }) };
+const ASKED = { trial: { only: { prints: FIXED_TESTS }, between: BETWEEN } };
+const WISH = 'Made-up wish';
+
+describe.concurrent.each([
+  ['and is done', {}, 38, 28, READY_ASKED, [`${PLAN} 1.4`, '/self-review', '/handover']],
+  ['and is not done', { no: true }, 12, 12, READY, [`${PLAN} 1.4`]],
+] as const)(
+  'a change that is asked of a finished work, %s',
+  (_, more, many, own, line, commands) => {
+    const says = { ...ASKED, ...more };
+
+    it('has as many steps as are killed here', async () => {
+      const one = world(says);
+      const engine = one.start('', 'asks');
+      expect(await engine.said((said) => said.startsWith('steps: '))).toBe(
+        `steps: ${String(many)}`,
+      );
+      expect(given(one)).toEqual([...COMMANDS, ...commands]);
+      await engine.kill();
+    });
+
+    it.each(Array.from({ length: own }, (_each, at) => at + 1))(
+      'is killed at step %i: neither the work of before nor what was written is lost',
+      async (step) => {
+        const plain = world(says);
+        const first = plain.start();
+        await first.said(isReady);
+        const before = workOf(plain.run());
+        await first.kill();
+
+        const one = world(says);
+        const engine = one.start(String(step), 'asks');
+        const where = await engine.said((said) => said.startsWith('stopped '));
+        await engine.kill();
+        const fills = fillsOf(one);
+        const there = one.run();
+        if (there?.asked && there.at !== 'ready') {
+          expect(workOf(there.before?.[0]), where).toEqual(before);
+          expect(there.asked.at(-1)?.text, where).toBe(WISH);
+        } else if (!there?.asked) {
+          expect(workOf(there), where).toEqual(before);
+          expect(there?.unsent, where).toBe(WISH);
+        }
+
+        const next = one.start();
+        // A press that was not written yet was not heard.
+        await next.said((said) => said === (step === 1 ? READY : line));
+        expect(given(one), where).toEqual([...COMMANDS, ...(step === 1 ? [] : commands)]);
+        expect(fillsOf(one), where).toMatchObject(fills);
+        expect(one.run()?.out, where).toBeUndefined();
+        await waitFor(() => {
+          expect(one.there('containers'), where).toEqual([]);
+          expect(one.there('volumes'), where).toHaveLength(2);
+        });
+        await next.kill();
+      },
+    );
+  },
+);
+
+describe.concurrent.each([
+  ['back', 1, 'a'],
+  ['back-moved', 12, 'b'],
+] as const)('the way back to how it was: %s', (then, own, commit) => {
+  const says = { trial: { ...ASKED.trial, ...NONE.trial } };
+
+  it('has as many steps as are killed here', async () => {
+    const one = world(says);
+    const engine = one.start('', then);
+    expect(await engine.said((said) => said.startsWith('steps: '))).toBe(`steps: ${String(own)}`);
+    expect(one.run()).toMatchObject({ commit: commit.repeat(40), unsent: WISH });
+    await engine.kill();
+  });
+
+  it.each(Array.from({ length: own }, (_, at) => at + 1))(
+    'is killed at step %i: it is the one or the other, and whole',
+    async (step) => {
+      const one = world(says);
+      const engine = one.start(String(step), then);
+      const where = await engine.said((said) => said.startsWith('stopped '));
+      await engine.kill();
+      // Before it is written the press was not heard.
+      const isAsked = step === 1 && then === 'back';
+      const next = one.start();
+      await next.said((said) => said === (isAsked ? READY_ASKED : READY));
+      const { tree, before = [], unsent, asked = [] } = one.run() ?? {};
+      const all = { tree, before: before.length, unsent, asked: asked.length };
+      expect(one.run()?.commit, where).toBe(commit.repeat(40));
+      expect(all, where).toEqual(
+        step === 1
+          ? { tree: (isAsked ? '6' : '3').repeat(40), before: 1, unsent: undefined, asked: 1 }
+          : { tree: '3'.repeat(40), before: 0, unsent: WISH, asked: 0 },
+      );
+      await waitFor(() => {
         expect(one.there('volumes'), where).toHaveLength(2);
       });
       await next.kill();
@@ -220,7 +330,7 @@ describe.concurrent('a pull request in conflict', () => {
       await next.said(isAtItsEnd);
       expect(given(one), where).toEqual(commands);
       expect(fillsOf(one), where).toMatchObject(fills);
-      expect(one.commit(), where).toBe('b'.repeat(40));
+      expect(one.run()?.commit, where).toBe('b'.repeat(40));
       await waitFor(() => {
         expect(one.there('containers'), where).toEqual([]);
         expect(one.there('volumes'), where).toHaveLength(1);

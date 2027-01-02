@@ -128,6 +128,63 @@ export const runItalian: RunWords = {
   solvedText:
     'Altri avevano cambiato le stesse parti del repository, e Claude ha messo insieme le due cose. Quindi la modifica può non essere più quella che avevi letto.',
 
+  asked: {
+    field: 'Vuoi cambiare qualcosa prima?',
+    hint: 'Scrivilo con parole tue. Claude la cambia, ripete i controlli e la seconda lettura, e poi la rileggi. Su GitHub non va niente.',
+    waits: "Claude sta facendo un'altra issue: questa riparte da sola quando ha finito.",
+    act: 'Chiedi la modifica',
+    clear: 'Cancella il testo',
+    sendWaits: 'Qui sotto hai scritto una modifica: chiedila, oppure cancella il testo.',
+    toField: 'Vai a chiedere una modifica',
+    readyText:
+      'Claude ha finito, e ho visto passare tutti i controlli. In fondo la mandi su GitHub, o chiedi una modifica.',
+    since: (time, all) =>
+      `Da ${time}. In tutto ${all}, compreso il lavoro che avevi già letto. Quanto manca non si sa.`,
+    checksBefore: (many) =>
+      many === 1
+        ? '1 controllo, prima di quello che hai chiesto'
+        : `${number(many)} controlli, prima di quello che hai chiesto`,
+    partsText: {
+      change:
+        'Claude fa quello che hai chiesto. Poi il test e tutti i controlli devono passare di nuovo.',
+      review: 'Si ripete, perché la modifica non è più quella che era stata letta.',
+      text: 'Claude la scrive di nuovo. Poi rileggi tu: su GitHub va solo con il tuo sì.',
+    },
+    held: 'Claude ha provato due volte a fare quello che hai chiesto. Il lavoro che avevi già letto è ancora qui.',
+    resumeTwo: 'Se riprendi, fa altri due tentativi da qui.',
+    back: "Torna a com'era",
+    backText:
+      "Se torni a com'era, ritrovi il lavoro che avevi già letto, senza questa modifica, e le tue parole nel campo.",
+    backWaiting:
+      "Claude non ha ancora iniziato quello che hai chiesto. Se torni a com'era non si perde niente: ritrovi il lavoro che avevi già letto, e le tue parole nel campo.",
+    backAsk: "Torna a com'era…",
+    backAskText: 'Toglie solo quello che Claude ha fatto per questa richiesta.',
+    backTitle: "Tornare a com'era?",
+    backSure:
+      'Quello che Claude ha fatto per la tua ultima richiesta si cancella da questo computer, e non si può recuperare. Ritrovi il lavoro di prima, e le tue parole nel campo. Su GitHub non cambia niente.',
+    backMoved:
+      "Intanto altri hanno cambiato il repository: prima lo metto su com'è adesso e ripeto tutti i controlli, quindi non è pronto subito.",
+    wentBack: {
+      'as it was':
+        "È tornata com'era prima della tua ultima richiesta. Le tue parole sono nel campo in fondo: cambiale e chiedi di nuovo, oppure cancellale per mandarla così.",
+      'on the new base':
+        "È tornata com'era prima della tua ultima richiesta, ma sul repository com'è adesso: può avere righe diverse da quelle che avevi letto. Lì ho visto passare tutti i controlli. Le tue parole sono nel campo in fondo: cambiale e chiedi di nuovo, oppure cancellale per mandarla così.",
+    },
+    goesBack:
+      "Torno al lavoro di prima della tua ultima richiesta. Intanto altri hanno cambiato il repository, quindi lo metto su com'è adesso e ripeto tutti i controlli. Poi lo rileggi tu.",
+    changedTitle: 'Leggi che cosa è cambiato, poi decidi',
+    changedText:
+      'Claude ha risposto a quello che hai chiesto, e ho visto passare tutti i controlli.',
+    yours: 'Hai chiesto',
+    answer: 'Claude risponde',
+    lines: "Che cosa è cambiato da quando l'hai letta",
+    whole: "Da qui in giù c'è di nuovo tutto il lavoro, per intero.",
+    unchangedTitle: 'Claude non ha cambiato niente',
+    unchangedText: "Qui sotto ti dice perché. Il lavoro è rimasto come l'avevi letto.",
+    asIdea: 'Apri come nuova idea…',
+    before: 'Che cosa avevi chiesto prima',
+  },
+
   sendTitle: 'La mandi su GitHub?',
   toKnow: (list) => `Da sapere prima: ${list}.`,
   leftAsIs: (many) =>
@@ -185,6 +242,7 @@ export const runItalian: RunWords = {
     review: 'Un altro Claude rilegge la modifica',
     base: "Metto la modifica sul repository com'è adesso",
     solve: 'Claude risolve il conflitto',
+    asked: 'Claude fa quello che hai chiesto',
     'fails again': 'Vedo fallire di nuovo i test senza la modifica',
     text: 'Claude scrive il testo della pull request',
     branch: 'Creo il ramo su GitHub',

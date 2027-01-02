@@ -6,9 +6,11 @@ import { ChangedFiles, type Lines } from './changed-files.tsx';
 import { Environment } from './environment.tsx';
 import { Question } from './idea-question.tsx';
 import { lookOfRun } from './glance.ts';
+import type { Words } from './languages/english.ts';
 import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
 import { Found, Part, PullWords, SolvedWords } from './review-found.tsx';
+import { Answered, ASK, AskChange, notTriedOf, requestOf, WayBack, Yours } from './run-asked.tsx';
 import { IsOpened, Send, SEND, Sending, ToSend } from './run-out.tsx';
 import { HowDone, Parts } from './run-steps.tsx';
 import { runHeading, runName, runState, runTrouble } from './run-words.ts';
@@ -22,6 +24,15 @@ import { problem as wordsOf, type Problem } from './words.ts';
 
 export interface RunPageProps extends Lines {
   readonly run: RunState;
+  /** Only of what has changed since the person read it. */
+  readonly since: Lines;
+  /** What they write of a change, as it was when the page was opened. */
+  readonly written: string;
+  readonly onWritten: (text: string) => void;
+  /** Claude is at another issue. */
+  readonly isBusy: boolean;
+  /** A new idea for the same repository, with these words. */
+  readonly onIdea: (text: string) => void;
   /** Of its repository. */
   readonly name: string;
   readonly environment: Closed;
@@ -39,14 +50,16 @@ const DONE: readonly RunState['now']['is'][] = ['ready', 'opened'];
 type NowProps = Pick<RunPageProps, 'run' | 'environment' | 'onEnvironment' | 'onAct'>;
 
 /** Since when the step of now runs, and for how long the whole has worked. */
-function Since({ run: { steps, spent } }: Pick<NowProps, 'run'>) {
+function Since({ run }: Pick<NowProps, 'run'>) {
+  const { steps, spent } = run;
   const { run: say, trial } = useWords();
+  const inAll = requestOf(run)?.is === 'going' ? say.asked.since : say.sinceInAll;
   const ms = steps.find(({ is }) => is === 'running')?.ms;
   if (ms === undefined) return null;
   const time = trial.took(ms);
   return (
     <Text maxWidth="72ch" render={<p />}>
-      {spent === undefined ? say.since(time) : say.sinceInAll(time, trial.took(spent))}
+      {spent === undefined ? say.since(time) : inAll(time, trial.took(spent))}
     </Text>
   );
 }
@@ -61,6 +74,11 @@ function AtWork({ run }: Pick<NowProps, 'run'>) {
       {now.is === 'waiting' && (
         <Text maxWidth="72ch" render={<p />}>
           {say.waitsLong}
+        </Text>
+      )}
+      {goesOn && run.wentBack && (
+        <Text maxWidth="72ch" render={<p />}>
+          {say.asked.goesBack}
         </Text>
       )}
       {again && goesOn && (
@@ -78,7 +96,7 @@ function AtWork({ run }: Pick<NowProps, 'run'>) {
 }
 
 function Held({
-  run: { out, ofPull },
+  run,
   trouble,
   environment,
   onEnvironment,
@@ -88,13 +106,14 @@ function Held({
 }) {
   const words = useWords();
   const { run: say, idea } = words;
+  const { out, ofPull } = run;
   const claude = trouble.why === 'gave up' ? trouble.gaveUp.words.trim() : '';
   // What is ready goes to GitHub without Claude.
   const isMissing = canGoOn(trouble) && !out && environment !== 'ready';
   return (
     <>
       <Text maxWidth="72ch" render={<p role="alert" />}>
-        {runTrouble(words, trouble, ofPull)}
+        {runTrouble(words, trouble, run)}
       </Text>
       {trouble.why === 'failed twice' && !ofPull && (
         <Text maxWidth="72ch" render={<p />}>
@@ -162,6 +181,16 @@ function Leave({ run: { now, ofPull }, onAct }: Pick<NowProps, 'run' | 'onAct'>)
   );
 }
 
+/** What came of it, when it is ready. */
+function readyWords({ asked: say, readyText }: Words['run'], run: RunState): string {
+  const is = requestOf(run)?.is;
+  if (is === 'changed') return say.changedText;
+  if (is === 'unchanged') return say.unchangedText;
+  // Once the words are deleted it is a work as any other.
+  if (run.wentBack && run.unsent !== undefined) return say.wentBack[run.wentBack];
+  return run.canAsk ? say.readyText : readyText;
+}
+
 function Now(props: NowProps) {
   const { run, environment, onEnvironment, onAct } = props;
   const { now, ofPull } = run;
@@ -171,6 +200,9 @@ function Now(props: NowProps) {
   const isDone = (step: 'base' | 'solve') =>
     run.steps.some(({ what, is }) => what === step && is === 'green');
   const isMoved = isDone('base') || isDone('solve');
+  // That it is on another base is said with that it is as it was.
+  const wentBack = run.unsent === undefined ? undefined : run.wentBack;
+  const isSaid = wentBack === 'on the new base' && !isDone('solve');
   if (now.is === 'question') {
     const { question } = now;
     return (
@@ -209,19 +241,26 @@ function Now(props: NowProps) {
       {now.is === 'held' && <Held {...props} trouble={now.trouble} />}
       {now.is === 'ready' && (
         <Text maxWidth="72ch" render={<p />}>
-          {ofPull ? say.ofPull.readyText : say.readyText}
+          {ofPull ? say.ofPull.readyText : readyWords(say, run)}
         </Text>
       )}
-      {now.is === 'ready' && isMoved && !ofPull && (
+      {now.is === 'ready' && isMoved && !isSaid && !ofPull && (
         <Text maxWidth="72ch" render={<p />}>
           {isDone('solve') ? say.solvedText : say.movedText}
         </Text>
       )}
-      {now.is === 'ready' && run.out && (
-        <Stack direction="row">
-          <ButtonLink size="s" variant="secondary" href={`#${SEND}`}>
-            {say.toSending}
-          </ButtonLink>
+      {now.is === 'ready' && (run.out ?? run.canAsk) && (
+        <Stack direction="row" columnGap="m" rowGap="s" wrap>
+          {run.out && (
+            <ButtonLink size="s" variant="secondary" href={`#${SEND}`}>
+              {say.toSending}
+            </ButtonLink>
+          )}
+          {run.canAsk && (
+            <ButtonLink size="s" variant="secondary" href={`#${ASK}`}>
+              {say.asked.toField}
+            </ButtonLink>
+          )}
         </Stack>
       )}
       {now.is === 'sending' && <Sending now={now} />}
@@ -281,17 +320,51 @@ function NotWanted({ run, onAct }: Pick<NowProps, 'run' | 'onAct'>) {
 }
 
 /** Changes when it goes on to something else, and what was said of the one before goes away. */
-const placeOf = ({ now }: RunState): string => (now.is === 'question' ? now.question.id : now.is);
+const placeOf = ({ now, asked = [], wentBack }: RunState): string =>
+  now.is === 'question' ? now.question.id : [now.is, asked.length, wentBack ?? ''].join(' ');
+
+/** What the person decides once they have read it. What they write of a change holds the sending. */
+function Decide({
+  run,
+  written,
+  isBusy,
+  onWritten,
+  onAct,
+}: Pick<RunPageProps, 'run' | 'written' | 'isBusy' | 'onWritten' | 'onAct'>) {
+  const { out, ofPull, review, canAsk } = run;
+  const [text, setText] = useState(written);
+  return (
+    <>
+      {out && (
+        <ToSend
+          {...{ out, ofPull, onAct }}
+          review={review && { ...review, notTried: notTriedOf(run) }}
+          waits={canAsk === true && text.trim() !== ''}
+        />
+      )}
+      {canAsk && (
+        <AskChange
+          {...{ text, isBusy, onAct }}
+          onText={(next) => {
+            setText(next);
+            onWritten(next);
+          }}
+        />
+      )}
+    </>
+  );
+}
 
 /** An issue that Claude does: what is happening, and what the person can read, answer and stop. */
 export function RunPage(props: RunPageProps) {
-  const { run, name, told, onLines, onAct, onBack } = props;
+  const { run, name, told, since, onLines, onAct, onIdea, onBack } = props;
   const { now, ofPull } = run;
   const { run: say, next } = useWords();
   const isStill = STILL.includes(now.is);
   const isDone = DONE.includes(now.is);
   const isSerious = now.is === 'held' && now.trouble.why === 'serious';
-  const found = run.review && <Found review={run.review} />;
+  const found = run.review && <Found review={{ ...run.review, notTried: notTriedOf(run) }} />;
+  const request = requestOf(run);
   const words = run.pull && !ofPull && <PullWords pull={run.pull} />;
   const solved = run.solved && <SolvedWords solved={run.solved} />;
   const files = (
@@ -328,9 +401,12 @@ export function RunPage(props: RunPageProps) {
     >
       <Stack rowGap="xl">
         <Now key={placeOf(run)} {...props} />
+        <WayBack run={run} onAct={onAct} />
         {now.is !== 'ready' && <Leave run={run} onAct={onAct} />}
+        {request?.is === 'going' && <Yours request={request.request} />}
         {isDone ? (
           <>
+            {now.is === 'ready' && <Answered {...{ run, since, onAct, onIdea }} />}
             {words}
             {solved}
             {found}
@@ -340,9 +416,7 @@ export function RunPage(props: RunPageProps) {
                 <HowDone run={run} />
               </Part>
             )}
-            {now.is === 'ready' && run.out && (
-              <ToSend {...{ out: run.out, ofPull, onAct, review: run.review }} />
-            )}
+            {now.is === 'ready' && <Decide key={placeOf(run)} {...props} />}
           </>
         ) : (
           <>
@@ -359,18 +433,13 @@ export function RunPage(props: RunPageProps) {
   );
 }
 
-/** Reads the lines only when the person wants them, and again when the files are others. */
-export function RunReader({
-  onChanges,
-  ...page
-}: Omit<RunPageProps, 'told' | 'onLines'> & {
-  readonly onChanges: () => Promise<Answer<readonly ChangedFile[]>>;
-}) {
-  const { files, now, again } = page.run;
+type Read = () => Promise<Answer<readonly ChangedFile[]>>;
+
+/** Reads the lines only when the person wants them, and again when they are others. */
+function useLines(onChanges: Read, of: string): Lines {
   const [asked, setAsked] = useState(0);
   const [told, setTold] = useState<{ readonly of: string; readonly answer: Lines['told'] }>();
   const changes = useRef(onChanges);
-  const of = JSON.stringify([files, now.is, again]);
   useEffect(() => {
     if (asked === 0) return;
     let isOver = false;
@@ -381,13 +450,24 @@ export function RunReader({
       isOver = true;
     };
   }, [asked, of]);
-  return (
-    <RunPage
-      {...page}
-      told={told?.of === of ? told.answer : undefined}
-      onLines={() => {
-        setAsked((times) => times + 1);
-      }}
-    />
-  );
+  return {
+    told: told?.of === of ? told.answer : undefined,
+    onLines: () => {
+      setAsked((times) => times + 1);
+    },
+  };
+}
+
+export function RunReader({
+  onChanges,
+  onSince,
+  ...page
+}: Omit<RunPageProps, 'told' | 'onLines' | 'since'> & {
+  readonly onChanges: Read;
+  readonly onSince: Read;
+}) {
+  const { files, now, again, asked } = page.run;
+  const all = useLines(onChanges, JSON.stringify([files, now.is, again]));
+  const since = useLines(onSince, JSON.stringify([asked?.length, asked?.at(-1)?.files]));
+  return <RunPage {...page} {...all} since={since} />;
 }

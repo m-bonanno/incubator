@@ -1,4 +1,12 @@
-import type { Asked, FromLead, GaveUp, Proposed, Review, Written } from '@monster-oven/core';
+import type {
+  Answered,
+  Asked,
+  FromLead,
+  GaveUp,
+  Proposed,
+  Review,
+  Written,
+} from '@monster-oven/core';
 
 /** What Claude is told beside the skill, whatever the idea. */
 export const INSTRUCTIONS = `
@@ -94,6 +102,17 @@ export function createInterview(tell: (what: FromLead) => void) {
     solve(words: string): Answer {
       tell({ is: 'solved', words });
       return answer('The program has it. When the task is done, end the turn.');
+    },
+
+    /** To what the person wants changed. It can say it again too. */
+    answer(given: Answered): Answer {
+      if (given.notTried !== '' && given.notTriedInPull === '') {
+        return refused(
+          'The pull request says what was not tried too. Give `notTriedInPull` with `notTried`.',
+        );
+      }
+      tell({ is: 'answered', answer: given });
+      return answer('The person will read it. When the task is done, end the turn.');
     },
 
     review(review: Review): Answer {

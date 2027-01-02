@@ -11,13 +11,16 @@ import {
   isTooLarge,
   isToConfirm,
   whyNotStart,
+  type Answered,
   type Asked,
+  type Back,
   type ChangedFile,
   type GaveUp,
   type Review,
   type IssueRef,
   type Missed,
   type RepositoryState,
+  type Requested,
   type RunNow,
   type RunState,
   type RunStep,
@@ -46,6 +49,7 @@ import {
   correctWords,
   GO_ON,
   interruptedWords,
+  missedAsked,
   missedReview,
   missedSolving,
   missedWords,
@@ -70,7 +74,15 @@ import {
 import { Refusal, type Repositories } from './repositories.ts';
 import { readPull } from './read-open.ts';
 import { createRunSending, isOnGitHub, type RunSending } from './run-sending.ts';
-import { NO_RUNS, type KeptRun, type KeptRuns, type KeptUpdate } from './run-file.ts';
+import {
+  NO_RUNS,
+  OF_WORK,
+  type KeptRequest,
+  type KeptRun,
+  type KeptRuns,
+  type KeptUpdate,
+  type Work,
+} from './run-file.ts';
 import type { Sessions, Turned } from './sessions.ts';
 import { ACTS, SEND_CHANGE, type Sendings } from './sending.ts';
 import type { Held, IssueBox } from './trial-box.ts';
@@ -103,6 +115,12 @@ export interface Runs {
   readonly answer: (
     what: OfRun & { readonly question: string; readonly text: string },
   ) => Promise<void>;
+  /** Has something of a finished work changed, by a session of its own. */
+  readonly ask: (what: OfRun & { readonly text: string }) => Promise<void>;
+  /** Takes away what was done for the last request. */
+  readonly back: (what: OfRun) => Promise<void>;
+  /** What is being written of a request. `at`: how many there were before it. */
+  readonly keep: (what: OfRun & { readonly at: number; readonly text: string }) => Promise<void>;
   /** Ends its processes and leaves the place to the others. What was done is kept. */
   readonly pause: (what: OfRun) => Promise<void>;
   /** The same, and its issue goes back to triage. */
@@ -115,8 +133,8 @@ export interface Runs {
   readonly throwAway: (what: OfRun) => Promise<void>;
   /** Opens its pull request. `notPrivate`: the person has seen what was found, and says that. */
   readonly send: RunSending['send'];
-  /** What changed, with its lines. */
-  changes(what: OfRun): readonly ChangedFile[];
+  /** What changed, with its lines. `since`: only for the last request. */
+  changes(what: OfRun & { readonly since?: boolean }): readonly ChangedFile[];
   /** The repository was taken off. */
   drop(repository: number): void;
   close(): void;
@@ -168,17 +186,21 @@ const seriousIn = (review?: Review) =>
 
 /** Of a pull request that is open only what comes after its base has moved. */
 const ONTO = ['copy', 'base', 'before', 'solve', 'after', 'review', 'fails again', 'last'];
-const stepsOf = ({ checks, onto }: Pick<KeptRun, 'checks' | 'onto'>): Live<RunStep>[] => {
-  const all = allSteps(checks);
+const stepsOf = (
+  { checks, onto }: Pick<KeptRun, 'checks' | 'onto'>,
+  isAsked = false,
+): Live<RunStep>[] => {
+  const all = allSteps(checks, isAsked);
   return onto ? ONTO.flatMap((one) => all.filter(({ what }) => what === one)) : all;
 };
-const allSteps = (checks: readonly string[]): Live<RunStep>[] => [
+const allSteps = (checks: readonly string[], isAsked: boolean): Live<RunStep>[] => [
   { what: 'copy', is: 'waiting' },
   { what: 'packages', is: 'waiting' },
   ...checks.map((name) => ({ what: 'before', name, is: 'waiting' }) as const),
   { what: 'test', is: 'waiting' },
   { what: 'fails', is: 'waiting' },
   { what: 'change', is: 'waiting' },
+  ...(isAsked ? [{ what: 'asked', is: 'waiting' } as const] : []),
   ...checks.map((name) => ({ what: 'after', name, is: 'waiting' }) as const),
   { what: 'base', is: 'waiting' },
   { what: 'solve', is: 'waiting' },
@@ -190,10 +212,10 @@ const allSteps = (checks: readonly string[]): Live<RunStep>[] => [
 
 const isGoing = (run: KeptRun) => !run.trouble && !run.question && run.at !== 'ready';
 
-type ClaudeStep = 'test' | 'change' | 'solve' | 'review' | 'text';
+type ClaudeStep = 'test' | 'change' | 'solve' | 'asked' | 'review' | 'text';
 const CODE_JOB = { does: 'issue', model: RUN_MODEL, skill: RUN_SKILL } as const;
 const JOBS = {
-  ...{ test: CODE_JOB, change: CODE_JOB, solve: CODE_JOB },
+  ...{ test: CODE_JOB, change: CODE_JOB, solve: CODE_JOB, asked: CODE_JOB },
   ...{ review: REVIEW_JOB, text: TEXT_JOB },
 } as const;
 /** What begins each of them. */
@@ -208,7 +230,7 @@ const sessionOf = ({ id, session = id }: KeptRun) => session;
 const BEGINS = 24;
 const newSession = (id: string) => `${id.slice(0, BEGINS)}${randomBytes(6).toString('hex')}`;
 /** A session of its own, which knows nothing of those before it. */
-const afresh = (run: KeptRun, at: 'solve' | 'review' | 'text'): Patch => ({
+const afresh = (run: KeptRun, at: 'solve' | 'asked' | 'review' | 'text'): Patch => ({
   ...{ at, session: newSession(run.id), filled: false, begun: false },
   ...{ told: false, missed: 0, cut: undefined, owed: firstOf(run, at) },
 });
@@ -224,6 +246,39 @@ function apartOf(conflicts: readonly string[], files: readonly ChangedFile[]): K
   });
   return all.length > 0 ? all : undefined;
 }
+
+/** What is done again once the person wants something of it changed. */
+const AFTER_ASKED: readonly RunStep['what'][] = ['after', 'review', 'fails again', 'last', 'text'];
+/** That of a new base is done before the next yes, if there is one. */
+const OF_BASE: readonly RunStep['what'][] = ['base', 'solve'];
+
+const withoutIts = (run: KeptRun): Patch =>
+  Object.fromEntries(OF_WORK.map((name) => [name, run[name]]));
+const workOf = (run: KeptRun): Work =>
+  Object.fromEntries(
+    Object.entries(withoutIts(run)).filter(([, value]) => value !== undefined),
+  ) as unknown as Work;
+
+/** The steps of a work that was read, when something of it is asked to be changed. */
+const askedSteps = (run: KeptRun): RunStep[] =>
+  stepsOf(run, true).map((step): RunStep => {
+    if (OF_BASE.includes(step.what)) return { ...step, is: 'not run' };
+    if (AFTER_ASKED.includes(step.what)) return step;
+    return run.steps.find(({ what, name }) => what === step.what && name === step.name) ?? step;
+  });
+
+/** Ready as the person had read it, and nothing of what came after. */
+const restored = (work: Work, before: readonly Work[]): Patch => ({
+  ...Object.fromEntries(OF_WORK.map((name) => [name, work[name]])),
+  ...{ at: 'ready', session: undefined, owed: undefined, told: false, missed: 0, cut: undefined },
+  ...{ conflicts: undefined, apart: undefined, solution: undefined, answer: undefined },
+  ...{ question: undefined, trouble: undefined, press: undefined, out: undefined },
+  ...{ isOld: undefined, before: before.length > 0 ? before : undefined },
+});
+
+/** Where the last request is for which something was done, or is being done. */
+const lastWanted = (asked: readonly KeptRequest[] = []): number =>
+  asked.findLastIndex(({ files }) => files?.length !== 0);
 
 /** To Claude, for what does not go together with the base: all that comes after is done again. */
 const toSolve = (run: KeptRun, { conflicts, files }: Omit<Brought, 'tree'>): Patch => ({
@@ -252,7 +307,10 @@ function asNow(run: KeptRun): KeptRun {
     ({ what, name }: RunStep) =>
     (one: RunStep) =>
       one.what === what && one.name === name;
-  const all = stepsOf(run);
+  const all = stepsOf(
+    run,
+    run.steps.some(({ what }) => what === 'asked'),
+  );
   const others = run.steps.filter((step) => !all.some(has(step)));
   const steps = [...all.map((step) => run.steps.find(has(step)) ?? step), ...others];
   const whole = { ...run, steps };
@@ -365,6 +423,7 @@ export async function createRuns(options: {
   const note = (id: string, patch: Patch): Promise<void> =>
     inTurn(async () => {
       const live = liveOf(id);
+      if (patch.steps) live.steps = patch.steps.map((step) => ({ ...step }));
       const change = withRun(id, {
         ...patch,
         steps: live.steps.map(keptStep),
@@ -485,7 +544,15 @@ export async function createRuns(options: {
       async bring(run, press) {
         refuseStart(run.repository, 'short');
         const steps = liveOf(run.id).steps.filter((step) => !isOnGitHub(step));
-        await save(withRun(run.id, { at: 'base', press, trouble: undefined, missed: 0 }));
+        await save(
+          withRun(run.id, {
+            at: 'base',
+            press,
+            trouble: undefined,
+            missed: 0,
+            wentBack: undefined,
+          }),
+        );
         liveOf(run.id).steps = steps;
         waits(run.id, 'base');
         goOn(run.id);
@@ -696,6 +763,7 @@ export async function createRuns(options: {
     let review: Review | undefined;
     let written: Written | undefined;
     let solution: string | undefined;
+    let answer: Answered | undefined;
     const words = run.told ? interruptedWords(owed) : owed;
 
     now.waits = true;
@@ -721,6 +789,7 @@ export async function createRuns(options: {
         if (said.is === 'reviewed') review ??= said.review;
         if (said.is === 'wrote') written ??= said.written;
         if (said.is === 'solved') solution = said.words;
+        if (said.is === 'answered') answer = said.answer;
       },
     });
     const onStop = () => {
@@ -746,9 +815,17 @@ export async function createRuns(options: {
       return { is: isDone ? 'green' : 'stopped', printed: '' };
     });
     live.printed = '';
-    const said = { owed: undefined, told: false, ...(solution !== undefined && { solution }) };
+    const said = {
+      ...{ owed: undefined, told: false },
+      ...(solution !== undefined && { solution }),
+      ...(answer && { answer }),
+    };
     // What it gave is good, however its turn ended.
     if (gaveUp) {
+      if (what === 'asked') {
+        await sessions.end(thing);
+        return untouched(run, { words: gaveUp.words, notTried: '', notTriedInPull: '' });
+      }
       // A conflict is Claude's to solve: it can always be asked again.
       const why = what === 'solve' ? 'blocked' : gaveUp.why;
       return { ...said, owed: GO_ON, trouble: { why: 'gave up', gaveUp: { ...gaveUp, why } } };
@@ -779,15 +856,20 @@ export async function createRuns(options: {
 
   /** What a session of its own finds beside the repository. */
   function givenTo(run: KeptRun, what: ClaudeStep): Given {
-    const { number, title, body, checks, tree, review, conflicts = [], apart = [], onto } = run;
+    const { number, title, body, checks, tree, conflicts = [], apart = [], onto, asked } = run;
+    // Who changes what the person asks knows what was found in what they had read.
+    const review = what === 'asked' ? run.before?.[0]?.review : run.review;
     const change = tree !== undefined && { tree };
-    if (what === 'test' || what === 'change' || what === 'solve') {
-      const isSolving = what === 'solve';
-      const words = { title, body, checks, tests: checks.filter(isTestCheck) };
-      const text = planOf({ ...words, ...(isSolving && { conflicts, apart }), isPull: !!onto });
-      return { plan: [{ name: planName(number), text }], ...(isSolving && change) };
-    }
-    return { plan: [ticketOf(run), ...(review ? [reviewFile(number, review)] : [])], ...change };
+    const found = review ? [reviewFile(number, review)] : [];
+    if (what === 'review' || what === 'text') return { plan: [ticketOf(run), ...found], ...change };
+    const isSolving = what === 'solve';
+    const isAsked = what === 'asked';
+    const words = { title, body, checks, tests: checks.filter(isTestCheck), asked, isAsked };
+    const text = planOf({ ...words, ...(isSolving && { conflicts, apart }), isPull: !!onto });
+    return {
+      plan: [{ name: planName(number), text }, ...(isAsked ? found : [])],
+      ...((isSolving || isAsked) && change),
+    };
   }
 
   /** Of the text all is known, but whether the repository would take its title. */
@@ -795,14 +877,16 @@ export async function createRuns(options: {
     const { review = { findings: [], notTried: '' }, names = 'free' } = run;
     const pull = pullOf(written, { ...run, review });
     if (!isNamed(pull.title, names)) return missed(run, 'other title', []);
-    return { at: 'ready', pull, session: undefined };
+    // The way back is one step long.
+    return { at: 'ready', pull, session: undefined, before: run.before?.slice(0, 1) };
   }
 
   /** What was not good goes back to Claude once. The second time the person sees it. */
   function missed(run: KeptRun, of: Missed, names: readonly string[], said = ''): Patch {
     liveOf(run.id).printed = said;
     const isMoved = run.at === 'solve' || run.at === 'moved';
-    const words = run.at === 'review' ? missedReview : isMoved ? missedSolving : missedWords;
+    const ofOthers = isMoved ? missedSolving : missedWords;
+    const words = { review: missedReview, asked: missedAsked }[run.at as string] ?? ofOthers;
     const again = { owed: words(of, names), told: false };
     return run.missed === 0
       ? { ...again, missed: 1 }
@@ -864,9 +948,11 @@ export async function createRuns(options: {
     if (seriousIn(review).length > 0 && !accepted) return { ...seen, trouble: { why: 'serious' } };
 
     const done = await proved({ ...run, files, tree }, stop);
+    const asked = done.is === 'seen' ? await sinceRead(run, tree) : {};
+    if (asked === 'nothing') return untouched(run, run.answer);
     // One that is open has its text, which stays as the person has read it.
     const following: Patch = run.onto ? { at: 'ready', session: undefined } : afresh(run, 'text');
-    return { ...seen, ...(done.is === 'seen' ? following : {}), ...done.patch };
+    return { ...seen, ...(done.is === 'seen' ? following : {}), ...done.patch, ...asked };
   }
 
   /** The tests of a change are seen to fail without the rest of it, and all the checks to pass. */
@@ -962,6 +1048,47 @@ export async function createRuns(options: {
     return { ...solve, owed: `${firstOf(run, 'solve')}\n\n${patch.owed}` };
   }
 
+  /** What is different now from what the person had read, the first time that all of it is proven. */
+  async function sinceRead(run: KeptRun, tree: string): Promise<Patch | 'nothing'> {
+    const { id, asked = [], before: [read] = [], answer } = run;
+    const last = asked.at(-1);
+    // On another base it would have the changes of the others too.
+    const isToSee = last && !last.files && read?.tree !== undefined && read.commit === run.commit;
+    if (!isToSee) return {};
+    if (read.tree === tree) return 'nothing';
+    const files = await box.between(id, read.tree, tree);
+    return {
+      asked: [...asked.slice(0, -1), { ...last, ...(answer && { answer }), files }],
+      answer: undefined,
+    };
+  }
+
+  /** Nothing is changed for what was asked: the work is as the person had read it. */
+  function untouched(run: KeptRun, answer: Answered | undefined): Patch {
+    const { asked = [], before: [read, ...others] = [] } = run;
+    if (!read) return { trouble: { why: 'unexpected' } };
+    const last = asked.slice(-1).map((one) => ({ ...one, ...(answer && { answer }), files: [] }));
+    return { ...restored(read, others), asked: [...asked.slice(0, -1), ...last] };
+  }
+
+  /** What Claude did for what the person wants changed. It goes on as any other change. */
+  async function lookAsked(run: KeptRun, { stop }: Drive): Promise<Patch> {
+    const { id, answer, before: [read] = [] } = run;
+    const { tree, files } = await box.read(id, sessionOf(run));
+    const isSame = tree === read?.tree;
+    if (!isSame && files.length === 0) return { files, ...missed(run, 'nothing changed', []) };
+    const trouble = isSame ? undefined : unfit(files);
+    if (trouble?.why === 'change too large') {
+      return { files, ...missed(run, 'too large now', []) };
+    }
+    if (trouble) return { files, trouble };
+    if (!answer) return { files, ...missed(run, 'nothing given', []) };
+    if (isSame) return untouched(run, answer);
+    await box.put(id, tree);
+    const wrong = await passing(run, stop, 'after');
+    return { files, ...(wrong ?? { tree, ...afresh(run, 'review') }) };
+  }
+
   /** What Claude made of the two. It goes on as any other change. */
   async function lookSolved(run: KeptRun, { stop }: Drive): Promise<Patch> {
     const { id, solution, conflicts = [], apart, solved = [] } = run;
@@ -1026,7 +1153,7 @@ export async function createRuns(options: {
       await box.end(id);
       // Who writes the text changes nothing.
       if (at === 'text') return {};
-      const locked = at === 'review' || at === 'solve' ? [] : [tests];
+      const locked = at === 'review' || at === 'solve' || at === 'asked' ? [] : [tests];
       return { files: (await box.read(id, session, ...locked)).files };
     } catch {
       return {};
@@ -1042,6 +1169,7 @@ export async function createRuns(options: {
     if (run.at === 'base') return onBase(run, now);
     if (run.at === 'moved') return onMoved(run, now);
     if (run.at === 'solve' && run.owed === undefined) return lookSolved(run, now);
+    if (run.at === 'asked' && run.owed === undefined) return lookAsked(run, now);
     if (run.at === 'review' && run.owed === undefined) return lookAgain(run, now);
     if (run.at !== 'before' && run.at !== 'ready') return claude(run, now, run.at);
     return run.onto ? fromBranch(run, now) : before(run, now);
@@ -1208,9 +1336,39 @@ export async function createRuns(options: {
     return { is: 'held', trouble: { why: 'interrupted' } };
   }
 
+  /** Nothing of it is on GitHub, nor on its way there. */
+  const isHere = ({ id, out, onto }: KeptRun) =>
+    !onto && !out?.made && !out?.yes && !out?.opened && !sending.isWeighed(id);
+  const canAsk = (run: KeptRun) =>
+    run.at === 'ready' && !run.stopped && !run.trouble && run.tree !== undefined && isHere(run);
+
+  function backOf(run: KeptRun): Back | undefined {
+    const [read] = run.before ?? [];
+    if (!read || run.stopped || drive?.id === run.id || !isHere(run)) return undefined;
+    // In its turn to go on it is only what was not begun.
+    if (waiting.includes(run.id) && (run.at !== 'asked' || run.filled)) return undefined;
+    const base = liveOf(run.id).steps.find(({ what }) => what === 'base')?.is ?? 'waiting';
+    const isOnItsBase = read.commit === run.commit && ['waiting', 'not run'].includes(base);
+    return isOnItsBase ? 'as it was' : 'on the new base';
+  }
+
+  /** What the person asked for is answered once there is all to read, and not when it is proven. */
+  const askedOf = ({ id, asked = [], at }: KeptRun): readonly Requested[] => {
+    const isBase = ({ what, is }: RunStep) => what === 'base' && is === 'not run';
+    const isWritten = at !== 'text' || !liveOf(id).steps.some(isBase);
+    return asked.map(({ text, answer, files }, index) => ({
+      text,
+      ...((isWritten || index < asked.length - 1) && {
+        ...(answer && { answer: without(answer, 'notTriedInPull') }),
+        ...(files && { files: files.map((one) => without(one, 'lines')) }),
+      }),
+    }));
+  };
+
   const stateOf = (run: KeptRun): RunState => {
     const { id, repository, number, title, url, name, base, commit } = run;
     const spent = spentOf(liveOf(id));
+    const back = backOf(run);
     return {
       ...{ id, repository, number, title, url, name, base },
       ...(commit === undefined ? {} : { commit }),
@@ -1218,6 +1376,11 @@ export async function createRuns(options: {
       again: (run.missed > 0 || run.cut === true) && run.at !== 'ready',
       files: run.files.map((one) => without(one, 'lines')),
       ...sending.outOf(run),
+      ...(run.asked && { asked: askedOf(run) }),
+      ...(canAsk(run) && { canAsk: true as const }),
+      ...(back && { back }),
+      ...(run.wentBack && { wentBack: run.wentBack }),
+      ...(run.unsent !== undefined && { unsent: run.unsent }),
       ...(run.onto && { ofPull: true as const }),
       ...(run.solved && { solved: run.solved }),
       ...(run.isOld && { isOld: true as const }),
@@ -1322,6 +1485,66 @@ export async function createRuns(options: {
         goOn(id);
       }),
 
+    ask: ({ run: id, text }) =>
+      inTurn(async () => {
+        const run = asked(id);
+        // The same press, twice.
+        if (isActive(id) && run.at === 'asked' && run.asked?.at(-1)?.text === text) return;
+        if (isActive(id) || !canAsk(run)) throw new Refusal('moved on');
+        refuseStart(run.repository, 'short');
+        const steps = askedSteps(run);
+        await change(run, {
+          ...afresh(run, 'asked'),
+          ...{ steps, asked: [...(run.asked ?? []), { text }], names: namesOf(run) },
+          // In one writing, so that what they had read is never lost.
+          before: [workOf(run), ...(run.before ?? []).slice(0, 1)],
+          ...{ unsent: undefined, wentBack: undefined, answer: undefined, press: undefined },
+          ...{ review: undefined, accepted: undefined, pull: undefined, out: undefined },
+        });
+        liveOf(id).steps = steps.map((step) => ({ ...step }));
+        goOn(id);
+      }),
+
+    back: ({ run: id }) =>
+      inTurn(async () => {
+        const run = asked(id);
+        const wentBack = backOf(run);
+        const [read, ...others] = run.before ?? [];
+        if (!wentBack || !read) throw new Refusal('moved on');
+        const isMoved = wentBack === 'on the new base';
+        if (isMoved) refuseStart(run.repository, 'short');
+        const at = lastWanted(run.asked);
+        const before = run.asked?.slice(0, at) ?? [];
+        const words = [run.asked?.[at]?.text, run.unsent].filter((one) => one !== undefined);
+        // The files here are of another base: its own are to be put back, whatever GitHub says.
+        const steps = isMoved
+          ? read.steps.map((step) =>
+              OF_BASE.includes(step.what)
+                ? ({ what: step.what, is: step.what === 'base' ? 'stopped' : 'waiting' } as const)
+                : step,
+            )
+          : read.steps;
+        await change(run, {
+          ...restored(read, others),
+          ...{ steps, wentBack, unsent: words.join('\n\n') },
+          ...{ asked: before.length > 0 ? before : undefined },
+          ...(isMoved && { at: 'base' }),
+        });
+        waiting = waiting.filter((one) => one !== id);
+        liveOf(id).steps = steps.map((step) => ({ ...step }));
+        liveOf(id).printed = '';
+        clean();
+        if (isMoved) goOn(id);
+      }),
+
+    keep: ({ run: id, at, text }) =>
+      inTurn(async () => {
+        const run = runOf(id);
+        // What was written before a press can come after it.
+        if (!run || !canAsk(run) || (run.asked?.length ?? 0) !== at) return;
+        await change(run, { unsent: text.trim() === '' ? undefined : text });
+      }),
+
     async pause({ run: id }) {
       if (drive?.id === id) drive.stop.abort();
       if (!waiting.includes(id)) return;
@@ -1393,7 +1616,8 @@ export async function createRuns(options: {
 
     send: sending.send,
 
-    changes: ({ run }) => asked(run).files,
+    changes: ({ run, since = false }) =>
+      since ? (asked(run).asked?.at(-1)?.files ?? []) : asked(run).files,
 
     drop(repository) {
       if (drive && runOf(drive.id)?.repository === repository) drive.stop.abort();

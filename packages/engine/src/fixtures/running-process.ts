@@ -16,6 +16,8 @@ import { pretendAsk } from './pretend-ask.ts';
 // writing. Started again it goes on as a person would: with one press. With `then` the steps are
 // those of a pause or a stop, and of what the person does next. A pause is at what Claude is told.
 // With `solve` it is a pull request in conflict, from the press of the person, each time that it starts.
+// With `asks` the person wants something of it changed, and with `back` they want that away again:
+// with `back-moved` once the base has moved, and the change is on the new one.
 // With `moves` they begin when the base is seen to have moved, and with `press` the person sends it.
 const [dataDir = '', step = '', then = '', heard = ''] = process.argv.slice(2);
 
@@ -27,6 +29,7 @@ let counts = then === '' || then === 'solve';
 function stepHere(what: string): void {
   if (!counts) return;
   steps += 1;
+  if (process.env.STEPS === 'say') say(`${String(steps)} ${what}`);
   if (String(steps) !== step) return;
   say(`stopped before: ${what}`);
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
@@ -53,6 +56,7 @@ const issues = stepping(
     'put',
     'only',
     'bring',
+    'between',
   ] as const),
 );
 const end = (session: string) =>
@@ -177,6 +181,25 @@ if (then.startsWith('/')) {
   // Its files are not proven here: that is why it stops.
   await until('held');
   say(`steps: ${String(steps - again)}`);
+} else if (then === 'asks' || then.startsWith('back')) {
+  await toReady();
+  const run = await until('ready');
+  await runs.keep({ run, at: 0, text: 'Made-up wish' });
+  await untilClean();
+  counts = then === 'asks';
+  await runs.ask({ run, text: 'Made-up wish' });
+  if (then !== 'asks') {
+    await toReady();
+    await untilClean();
+    if (then === 'back-moved') {
+      writeFileSync(moved, '');
+      await runs.send({ run, notPrivate: false, account: 'made-up-person' });
+      while (only()?.commit !== LATER) await pause();
+      await until('ready');
+    }
+    counts = true;
+    await runs.back({ run });
+  }
 } else if (then === 'solve') {
   const isNew = journal.memory().decisions().length === 0;
   if (isNew) for (const said of openedByUs()) journal.write(said);

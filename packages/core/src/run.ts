@@ -5,7 +5,7 @@ import type { IdeaQuestion } from './idea.ts';
 import type { JournalState } from './journal.ts';
 import type { IssueRef, OpenIssue, Size } from './next.ts';
 import type { GoesOut, Made, SendStep, SendTrouble, Solved } from './sending.ts';
-import type { Closed, Ended, GaveUp } from './session.ts';
+import type { Answered, Closed, Ended, GaveUp } from './session.ts';
 import type { RepositoryState } from './state.ts';
 import type { Trial, TrialStep, TrialTrouble } from './trial.ts';
 
@@ -22,6 +22,8 @@ export interface RunStep {
     | 'fails'
     /** Claude writes the change. */
     | 'change'
+    /** Claude changes what the person wants otherwise, once they have read the work. */
+    | 'asked'
     /** A check of the repository, with the change. */
     | 'after'
     /** The change is put on the base as it is now, when that has moved. */
@@ -171,6 +173,21 @@ export interface PullText {
   readonly body: string;
 }
 
+/** What the person wanted changed in a finished work, and what came of it. */
+export interface Requested {
+  readonly text: string;
+  /** Not there until Claude has given it. */
+  readonly answer?: Pick<Answered, 'words' | 'notTried'>;
+  /**
+   * What is different since the person read the work, as the program saw it. None when nothing is,
+   * and not there as long as that is not known. Their lines are asked for apart.
+   */
+  readonly files?: readonly Omit<ChangedFile, 'lines'>[];
+}
+
+/** At once, or only once it is on the base as it is now. */
+export type Back = 'as it was' | 'on the new base';
+
 /** An issue that Claude does. */
 export interface RunState extends OpenIssue, IssueRef {
   readonly id: string;
@@ -192,6 +209,16 @@ export interface RunState extends OpenIssue, IssueRef {
   /** Once it is written: always there when it is `ready`. */
   readonly pull?: PullText;
   readonly out?: GoesOut;
+  /** The last is that of now. */
+  readonly asked?: readonly Requested[];
+  /** A change of it can be asked for: it is ready, and nothing of it is on GitHub. */
+  readonly canAsk?: true;
+  /** The work of before the last request can be had back. */
+  readonly back?: Back;
+  /** It is that, since the person wanted it back. */
+  readonly wentBack?: Back;
+  /** What the person is writing of a change, and has not asked for. */
+  readonly unsent?: string;
   /** Claude was at work after that look: what it changed since is not known. */
   readonly isOld?: true;
   /**

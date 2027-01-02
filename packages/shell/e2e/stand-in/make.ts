@@ -6,6 +6,7 @@ import type { Remote } from '../../../engine/src/fixtures/made-up-remote.cjs';
 import type { Told } from '../../../engine/src/outgoing.ts';
 import { writeWhole } from '../../../engine/src/whole-file.ts';
 import type {
+  Answered,
   Asked,
   Ended,
   GaveUp,
@@ -98,6 +99,8 @@ export type Gives =
   | 'nothing ever'
   /** What it left in its files. */
   | { readonly change: ReadChange }
+  /** To what the person has asked for, with what it changed for it, if anything. */
+  | { readonly answer: Answered; readonly change?: ReadChange }
   | { readonly gaveUp: GaveUp }
   | { readonly how: Ended };
 

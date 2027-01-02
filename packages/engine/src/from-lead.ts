@@ -57,6 +57,12 @@ export const isReview = fields(
   { notTriedInPull: textOf(0, LIMITS.why) },
 );
 
+export const isAnswered = fields({
+  words: textOf(1, LIMITS.why),
+  notTried: textOf(0, LIMITS.why),
+  notTriedInPull: textOf(0, LIMITS.why),
+});
+
 const SHAPES: readonly ((value: unknown) => boolean)[] = [
   fields({ is: oneOf('ready') }),
   fields({ is: oneOf('refused'), why: oneOf('no skill', 'unexpected') }),
@@ -75,6 +81,7 @@ const SHAPES: readonly ((value: unknown) => boolean)[] = [
       language: oneOf('it', 'en', 'other'),
     }),
   }),
+  fields({ is: oneOf('answered'), answer: isAnswered }),
   fields({ is: oneOf('solved'), words: textOf(1, LIMITS.why) }),
   fields({ is: oneOf('ended'), how: oneOf(...HOW) }, { until: time }),
 ];

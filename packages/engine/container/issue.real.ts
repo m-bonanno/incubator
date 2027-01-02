@@ -250,6 +250,9 @@ it('puts a change on a base that has moved, with both where the two have touched
   await inSession(solver, 'echo "export const add = (a, b) => b + a;" > src/add.js');
   const solved = await box.read(moving, solver);
   expect(solved.files[0]?.lines).toContain('-export const add = (a, b) => a * b;');
+  const since = await box.between(moving, both.tree, solved.tree);
+  expect(since.map(({ path }) => path)).toEqual(['src/add.js']);
+  expect(since[0]?.lines).toContain('+export const add = (a, b) => b + a;');
   await box.put(moving, solved.tree);
   expect(await box.check(moving, 'test', on())).toMatchObject({ is: 'green' });
 });

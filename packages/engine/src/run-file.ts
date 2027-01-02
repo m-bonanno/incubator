@@ -1,6 +1,8 @@
 import { join } from 'node:path';
 import { SEND_STEPS, UPDATE_STEPS } from '@monster-oven/core';
 import type {
+  Answered,
+  Back,
   ChangedFile,
   IdeaQuestion,
   OpenIssue,
@@ -13,11 +15,26 @@ import type {
   Solved,
   Updated,
 } from '@monster-oven/core';
-import { isReview } from './from-lead.ts';
+import { isAnswered, isReview } from './from-lead.ts';
 import type { KeptOut } from './run-sending.ts';
 import { fields, flag, id, list, oneOf, text, time, uuid, type Shape } from './shapes.ts';
 import { isReadChange, isTree } from './trial-box.ts';
 import { openWhole, type WholeFile } from './whole-file.ts';
+
+/** What the person wanted changed in the finished work. */
+export interface KeptRequest {
+  readonly text: string;
+  readonly answer?: Answered;
+  /** What is different since they read it. None when nothing is. */
+  readonly files?: readonly ChangedFile[];
+}
+
+/** What is there of a finished work, and is another with the next change of it. */
+export const OF_WORK = [
+  ...['commit', 'copied', 'tree', 'tests', 'files', 'review', 'accepted', 'solved', 'pull'],
+  'steps',
+] as const;
+export type Work = Pick<KeptRun, (typeof OF_WORK)[number]>;
 
 /** An issue that Claude does, as it is kept to be taken up again. */
 export interface KeptRun extends OpenIssue, IssueRef {
@@ -36,10 +53,20 @@ export interface KeptRun extends OpenIssue, IssueRef {
   /**
    * `before`: nothing is changed yet. Then Claude's two tasks, and two sessions of their own.
    * `base`: whether the base has moved is to be seen. On a new one the change is `moved`, with the
-   * checks still to run, or Claude has to `solve` what does not go together.
+   * checks still to run, or Claude has to `solve` what does not go together. `asked`: it was ready,
+   * and the person wants something of it changed.
    */
   readonly at:
-    'before' | 'test' | 'change' | 'base' | 'solve' | 'review' | 'text' | 'ready' | 'moved';
+    | 'before'
+    | 'test'
+    | 'change'
+    | 'base'
+    | 'solve'
+    | 'asked'
+    | 'review'
+    | 'text'
+    | 'ready'
+    | 'moved';
   /** That of a conflict, of the review, or of the text. That of the two tasks has the run's name. */
   readonly session?: string;
   /** Never with what a step printed. */
@@ -87,6 +114,15 @@ export interface KeptRun extends OpenIssue, IssueRef {
   /** Of the change that was seen to pass, or that the review has left. */
   readonly tree?: string;
   readonly out?: KeptOut;
+  readonly asked?: readonly KeptRequest[];
+  /** What Claude answers to the last one, before the program has looked at what it did. */
+  readonly answer?: Answered;
+  /** The work as the person had read it, before the last request: with that of now, two of them. */
+  readonly before?: readonly Work[];
+  /** They wanted that back, and have asked for nothing since. */
+  readonly wentBack?: Back;
+  /** What they write of a change, and have not asked for. */
+  readonly unsent?: string;
   readonly question?: IdeaQuestion;
   readonly trouble?: RunTrouble;
   /** By the person, for good. `leaving`: its issue has still to go back to triage. */
@@ -119,7 +155,8 @@ const names = list(text);
 const isStep = fields(
   {
     what: oneOf(
-      ...['copy', 'packages', 'before', 'test', 'fails', 'change', 'after', 'base', 'solve'],
+      ...['copy', 'packages', 'before', 'test', 'fails', 'change', 'asked', 'after', 'base'],
+      'solve',
       ...['review', 'fails again', 'last', 'text', ...SEND_STEPS, ...UPDATE_STEPS],
     ),
     is: oneOf(
@@ -155,7 +192,15 @@ const isOut = fields(
 const areSolved = list(
   fields({ files: names, words: text }, { apart: list(fields({ path: text, stays: flag })) }),
 );
-const PLACES = ['before', 'test', 'change', 'base', 'solve', 'review', 'text', 'ready', 'moved'];
+const PLACES = [
+  ...['before', 'test', 'change', 'asked', 'base', 'solve', 'review', 'text', 'ready', 'moved'],
+];
+const OF_ANY_WORK = {
+  ...{ commit: isTree, tests: isTree, tree: isTree, copied: isTree, accepted: flag },
+  ...{ review: isReview, pull: fields({ title: text, body: text }), solved: areSolved },
+};
+const isWork = fields({ steps: list(isStep), files: areFiles }, OF_ANY_WORK);
+const isRequest = fields({ text }, { answer: isAnswered, files: areFiles });
 const isRun = fields(
   {
     ...{ id: uuid, repository: id, number: id, title: text, url: text, name: text, body: text },
@@ -164,13 +209,14 @@ const isRun = fields(
     missed: (value) => value === 0 || value === 1,
   },
   {
-    ...{ commit: isTree, owed: text, tests: isTree, tree: isTree, copied: isTree },
-    ...{ stopped: oneOf('leaving', 'kept'), isOld: flag, accepted: flag, cut: flag },
-    ...{ names: oneOf('conventional', 'free'), session: uuid, review: isReview },
-    ...{ pull: fields({ title: text, body: text }), out: isOut, conflicts: names },
+    ...{ ...OF_ANY_WORK, owed: text, out: isOut, conflicts: names, session: uuid },
+    ...{ stopped: oneOf('leaving', 'kept'), isOld: flag, cut: flag },
+    ...{ names: oneOf('conventional', 'free'), answer: isAnswered, unsent: text },
+    ...{ asked: list(isRequest), before: list(isWork) },
+    wentBack: oneOf('as it was', 'on the new base'),
     spent: (value) => value === 0 || time(value),
     ...{ apart: list(fields({ path: text, inBase: flag })) },
-    ...{ solution: text, solved: areSolved, onto: fields({ branch: text, head: isTree }) },
+    ...{ solution: text, onto: fields({ branch: text, head: isTree }) },
     press: fields({
       account: text,
       notPrivate: flag,

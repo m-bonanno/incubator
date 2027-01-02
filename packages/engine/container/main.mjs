@@ -96,6 +96,29 @@ const giveSolution = tool(
   async ({ words }) => interview.solve(words),
 );
 
+const giveAnswer = tool(
+  'give_answer',
+  'For task 1.4 alone: answers the person, who has asked for a change of the finished work.',
+  {
+    words: text(LIMITS.why).describe(
+      'What you changed for it, or why you changed nothing, in the language that the program names and in plain words',
+    ),
+    notTried: z
+      .string()
+      .trim()
+      .max(LIMITS.why)
+      .default('')
+      .describe('What you could not try of what you changed. Empty when nothing was left out'),
+    notTriedInPull: z
+      .string()
+      .trim()
+      .max(LIMITS.why)
+      .default('')
+      .describe('`notTried` in the language of the repository, for the pull request'),
+  },
+  async (what) => interview.answer(what),
+);
+
 const giveReview = tool(
   'give_review',
   'Gives all that the review found. Then end the turn.',
@@ -158,7 +181,10 @@ const KINDS = {
   },
   issue: {
     append: () => SMALL_ISSUE,
-    page: [ask('The subject of the question, in two to six words'), giveUp, giveSolution],
+    page: [
+      ...[ask('The subject of the question, in two to six words'), giveUp],
+      ...[giveSolution, giveAnswer],
+    ],
     own: ['Read', 'Glob', 'Grep', 'Edit', 'Write', 'Bash'],
   },
   review: {

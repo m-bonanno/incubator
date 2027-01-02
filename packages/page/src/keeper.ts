@@ -1,4 +1,4 @@
-import type { IdeaState, Unsent } from '@monster-oven/core';
+import type { IdeaState, RunState, Unsent } from '@monster-oven/core';
 
 /**
  * Gives the engine what the person writes, as they write it, so that a window that is closed loses
@@ -24,6 +24,15 @@ export function createKeeper() {
       last.set(place, what);
       waiting.set(place, () => send(what));
       void sendAll(place);
+    },
+    /** It was for what has ended: what the engine says holds. */
+    forget(place: string): void {
+      last.delete(place);
+    },
+    /** What is written of a change of this work. */
+    writtenOf({ id, asked = [], unsent = '' }: RunState): string {
+      const written = last.get(id) as { at: number; text: string } | undefined;
+      return written?.at === asked.length ? written.text : unsent;
     },
     /** For what the idea shows now. The state can be older than what was just written. */
     unsentOf({ now, unsent }: IdeaState): Unsent | undefined {

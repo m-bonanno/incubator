@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Factory } from './factory.tsx';
 import { added, AT, issue, marked, NOTHING, open } from './fixtures/open.ts';
 import { question } from './fixtures/idea.ts';
-import { runIn } from './fixtures/run.ts';
+import { NOT_ASKED, runIn } from './fixtures/run.ts';
 import { shown, turnsOf } from './fixtures/shown.tsx';
 import { RunPage, type RunPageProps } from './run-page.tsx';
 import { StartPage, TO_READ_AGAIN, type StartPageProps } from './start-page.tsx';
@@ -241,7 +241,7 @@ describe('the page of the issue that Claude does', () => {
   const page = (run: RunPageProps['run'], change: Partial<RunPageProps> = {}) =>
     shown(
       <RunPage
-        {...{ run, name: 'shop', environment: 'ready', told: undefined }}
+        {...{ run, name: 'shop', environment: 'ready', told: undefined, ...NOT_ASKED }}
         {...{ onEnvironment: vi.fn(), onAct: vi.fn(), onLines: vi.fn(), onBack: vi.fn() }}
         {...change}
       />,

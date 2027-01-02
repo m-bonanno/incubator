@@ -12,7 +12,7 @@ import type {
 import { describe, expect, it, vi } from 'vitest';
 import { Factory } from './factory.tsx';
 import { added, AT, NOTHING, open, pull } from './fixtures/open.ts';
-import { runIn } from './fixtures/run.ts';
+import { NOT_ASKED, runIn } from './fixtures/run.ts';
 import { shown, turnsOf } from './fixtures/shown.tsx';
 import { PullPage } from './pull-page.tsx';
 import { RunPage } from './run-page.tsx';
@@ -161,6 +161,7 @@ describe('the work on it', () => {
     shown(
       <RunPage
         {...{ run: runOf(now, more), name: 'shop', environment: 'ready', told: undefined }}
+        {...NOT_ASKED}
         {...{ onEnvironment: vi.fn(), onAct: vi.fn(), onLines: vi.fn(), onBack: vi.fn() }}
       />,
     ).text;

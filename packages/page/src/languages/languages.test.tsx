@@ -30,7 +30,7 @@ import {
   pull,
 } from '../fixtures/open.ts';
 import { allCreated, ideaIn, proposal, question } from '../fixtures/idea.ts';
-import { runIn } from '../fixtures/run.ts';
+import { NOT_ASKED, runIn } from '../fixtures/run.ts';
 import { shown } from '../fixtures/shown.tsx';
 import { IdeaList } from '../idea-list.tsx';
 import { IdeaPage } from '../idea-page.tsx';
@@ -573,7 +573,8 @@ describe('every word of a page is of its language', () => {
     const run = (now: RunNow, more?: Partial<RunState>) => (
       <RunPage
         run={runIn(now, more)}
-        {...{ name: 'NAME', environment: 'signed out', told: undefined }}
+        {...{ name: 'NAME', environment: 'signed out', told: undefined, ...NOT_ASKED }}
+        {...{ written: more?.unsent ?? '', isBusy: true }}
         {...{ onEnvironment: NOTHING, onAct: NOTHING, onLines: NOTHING, onBack: NOTHING }}
       />
     );
@@ -601,6 +602,10 @@ describe('every word of a page is of its language', () => {
       notTried: 'TEXT',
     } as const;
     const gaveUp = { why: 'blocked', words: 'TEXT' } as const;
+    const twice = { why: 'failed twice', of: 'checks red' } as const;
+    const moved = 'on the new base';
+    const request = { text: 'TEXT', answer: { words: 'TEXT', notTried: 'TEXT' } };
+    const ready = { canAsk: true, out: { branch: 'NAME', found: [], account: 'NAME' } } as const;
     const pages = [
       start({}),
       start({ isNext: false }),
@@ -620,6 +625,17 @@ describe('every word of a page is of its language', () => {
       run({ is: 'stopped' }, { files }),
       run({ is: 'ready' }, { files, review, pull: { title: 'TITLE', body: 'TEXT' } }),
       run({ is: 'ready' }, { review: { findings: [], notTried: '' } }),
+      run({ is: 'ready' }, { ...ready, asked: [request, { ...request, files }], back: moved }),
+      run({ is: 'ready' }, { ...ready, asked: [{ ...request, files: [] }] }),
+      run({ is: 'ready' }, { ...ready, unsent: 'TEXT', wentBack: 'as it was' }),
+      run({ is: 'ready' }, { ...ready, unsent: 'TEXT', wentBack: moved }),
+      run(
+        { is: 'at work' },
+        { steps: [{ what: 'asked', is }, ...steps], spent: 1, asked: [request] },
+      ),
+      run({ is: 'at work' }, { wentBack: moved }),
+      run({ is: 'waiting' }, { asked: [request], back: moved }),
+      run({ ...held, trouble: twice }, { asked: [request], back: moved }),
       run({ ...held, trouble: { why: 'serious' } }, { review }),
       run({ ...held, trouble: { why: 'signed out' } }),
       run({ ...held, trouble: { why: 'gave up', gaveUp } }),

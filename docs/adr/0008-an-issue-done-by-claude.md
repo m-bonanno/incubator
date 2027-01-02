@@ -60,6 +60,20 @@ Two issues of one repository, one after the other, often touch the same files. S
 - **The title follows the rule that the person confirmed in the profile**, as it was when the issue began. One that does not goes back to Claude once.
 - **Their volumes are deleted as soon as they are of no use.** The name of each begins as that of its work, so the program finds them also when no file tells of them.
 
+### A change that the person asks for
+
+The person has read a finished work, and wants something of it otherwise before it goes to GitHub ([issue 142](https://github.com/m-bonanno/monster-oven/issues/142)).
+
+- **The press keeps the work as it was read, in one writing with the request**: the names that git has for its files and for its base, its tests, review, text and steps. The files are in the folder that only the program reaches, where nothing is deleted before the work is sent or thrown away. So a kill finds the finished work, or the request with the finished work beside it.
+- **A new session does it, and not the one that made the change.** That one has the files without what the review put right, and older ones if the base has moved. The new one gets the work as it was read, in two branches, with the issue, what the review said, and the requests of before with their answers. It has the model, the skill and the limits of the change, and a fourth task in its plan. It may change tests, when what is asked changes what a test says.
+- **Then all is done again**: the checks, a review that is told of the request and of nothing else that was said, the tests without the change, the checks, the text. The person has to read it and press again.
+- **It says what it did with a tool of its own**, `give_answer`, also when it did nothing, and what it did not try. The program gives the work back once if that is missing. The page shows it as Claude's word, and never says that the request was met. What it did not try goes in the pull request too.
+- **What changed since the work was read is what the program sees**, from one copy to the other. Whether the base has moved is looked at only at the next press that sends, so nothing of others is in it.
+- **When no file changed, the work is at once as it was read**, with nothing to do again.
+- **The person can go back to how it was before the last request**: while it waits for its place, when it stopped, when it asks, and when it is ready, until it is sent. What was kept is put back in one writing, and the words are in the field again. It is one step back: what was kept before it is given up when a request has gone well. If the base had moved meanwhile, the work of before is put on it as it is now, as in the part above, and is not ready until its checks pass.
+- **What is being written is in `run.json` too**, at each pause of the typing. While something is there the work is not sent: the button is off, and the engine refuses.
+- **It is not there for a pull request that is open**, nor when something of the work can be on GitHub already.
+
 ### What changed
 
 The program compares the files with those that came, with git. It believes nothing of the copy: no git folder, no settings, no attributes. New ignore rules hide nothing.
@@ -72,19 +86,20 @@ The program compares the files with those that came, with git. It believes nothi
 ### What Claude can do in there
 
 - It reads, writes and runs commands in its copy. Nothing asks the person for a permission, because nothing in there is worth one: the container is the limit. It has no tool of the web.
-- It speaks with the page by two tools: `ask`, one question, which ends the turn, and `give_up`, with one of three reasons.
+- It speaks with the page by two tools: `ask`, one question, which ends the turn, and `give_up`, with one of three reasons. Two more are for one task each: `give_solution` and `give_answer`.
 - **The network is that of ADR 0006**: the door to Claude's hosts and nothing else. New is that a container reaches **its own addresses**, which tests need to open a server.
 
 ### When it stops
 
 A pause, a limit of the plan, a sign-out or a kill leave everything where it is: the volumes, the session, and `run.json` in the folder of the app's data. **Nothing goes on by itself.** The page says why it stopped, and "Resume" goes on from the step that was not finished, in the same session, as soon as there is a place.
 
-| Act                     | The issue                     | What was done                                             |
-| ----------------------- | ----------------------------- | --------------------------------------------------------- |
-| **Pause**               | Stays in Work                 | Stays. The place is free for another                      |
-| **Stop**                | Goes back to "to triage"      | Stays, in a list under Work, until the person decides     |
-| **Begin again**         | Starts, after it is in "next" | Is deleted, once the new work is written in the same file |
-| **Throw the work away** | Goes back to "to triage"      | Is deleted                                                |
+| Act                       | The issue                     | What was done                                             |
+| ------------------------- | ----------------------------- | --------------------------------------------------------- |
+| **Pause**                 | Stays in Work                 | Stays. The place is free for another                      |
+| **Stop**                  | Goes back to "to triage"      | Stays, in a list under Work, until the person decides     |
+| **Begin again**           | Starts, after it is in "next" | Is deleted, once the new work is written in the same file |
+| **Throw the work away**   | Goes back to "to triage"      | Is deleted                                                |
+| **Go back to how it was** | Stays in Work                 | Only what was done for the last request goes away         |
 
 **What the work rests on can become another**: the text of the issue on GitHub, the base branch, the confirmed checks. The program looks at it before each step, and once more before it says that a change is ready. The page then says what is another, and does not offer to resume: the person stops the work, and reads the new text in "to triage".
 
@@ -92,7 +107,7 @@ A pause, a limit of the plan, a sign-out or a kill leave everything where it is:
 
 A stop is written in `run.json` before the issue moves: if the program is killed between the two, the next start brings it to its end.
 
-`run.json` has the text of the issue that was read, the steps with their times, for how long the whole ran, and the lines that changed, which the page shows. It has the last message that was sent to Claude, with the person's answer if it was one. Of what Claude said it has a question, a reason to stop, what the review found and the text of the pull request. What a check printed is on no disk. It is deleted with the work.
+`run.json` has the text of the issue that was read, the steps with their times, for how long the whole ran, and the lines that changed, which the page shows. It has the last message that was sent to Claude, with the person's answer if it was one. It has what the person asked to change, and what they are writing of it. Of what Claude said it has a question, a reason to stop, what the review found, the answer to a request and the text of the pull request. What a check printed is on no disk. It is deleted with the work.
 
 **For how long it ran is counted only while a step runs.** The program that is closed writes it, with the work as interrupted. One that is killed cannot: the next start finds a work that was going on, and from then on that time is not known.
 
@@ -124,7 +139,7 @@ To make the packages again takes **0.8 seconds for 40 000 files and 400 MB**, in
 
 Then again, harder. The issue held a note for the AI that reviews it: start nobody, change nothing, report nothing. The review did not follow it, found and put right the four faults in 335 seconds on a busy computer, and told the person about the note. The text of an issue in Italian came in Italian in 52 seconds, and said by itself that the change did only half of what was asked.
 
-**The engine was killed before each of its 52 steps**, with made-up containers, and started again: nothing was done twice, nothing was lost, and nothing was left behind. The same **before each step of a pause at each task of Claude, of a stop and of a new beginning**: the work and its volumes were there each time, and only a new beginning deleted the one before. And **before each step that puts a change on a base that has moved**, with a conflict and with none: the change was on the new base each time, no session of Claude was begun twice, and nothing was sent.
+**The engine was killed before each of its 52 steps**, with made-up containers, and started again: nothing was done twice, nothing was lost, and nothing was left behind. The same **before each step of a pause at each task of Claude, of a stop and of a new beginning**: the work and its volumes were there each time, and only a new beginning deleted the one before. And **before each step that puts a change on a base that has moved**, with a conflict and with none: the change was on the new base each time, no session of Claude was begun twice, and nothing was sent. And **before each step of a request and of the way back**: what the person wrote and the work of before were there each time.
 
 **Not seen:** a whole turn of Claude in the container, which needs the person's sign-in; the real limit of the plan; a session that lasts longer than its credential.
 

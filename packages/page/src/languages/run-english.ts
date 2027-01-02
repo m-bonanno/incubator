@@ -1,4 +1,5 @@
 import type {
+  Back,
   GaveUp,
   Made,
   Missed,
@@ -163,6 +164,67 @@ export const runEnglish = {
   solvedText:
     'Others had changed the same parts of the repository, and Claude has put the two together. So the change may not be the one that you had read.',
 
+  /** What the person wants changed in a finished work. */
+  asked: {
+    field: 'Do you want to change something first?',
+    hint: 'Write it in your own words. Claude changes it, does the checks and the second reading again, and then you read it again. Nothing goes to GitHub.',
+    waits: 'Claude is at another issue: this one goes on by itself when it has finished.',
+    act: 'Ask for the change',
+    /** Beside `act`, as long as something is written. */
+    clear: 'Delete the text',
+    sendWaits: 'Below you wrote a change: ask for it, or delete the text.',
+    toField: 'Go to ask for a change',
+    readyText:
+      'Claude has finished, and I saw all the checks pass. At the end you send it to GitHub, or ask for a change.',
+    since: (time: string, all: string) =>
+      `For ${time}. ${all} in all, with the work that you had read already. How long is left is not known.`,
+    checksBefore: (many: number) =>
+      many === 1
+        ? '1 check, before what you asked for'
+        : `${number(many)} checks, before what you asked for`,
+    partsText: {
+      change:
+        'Claude does what you asked for. Then the test and all the checks have to pass again.',
+      review: 'It is done again, as the change is not the one that was read any more.',
+      text: 'Claude writes it again. Then you read it again: it goes to GitHub only with your yes.',
+    },
+    held: 'Claude tried twice to do what you asked for. The work that you had read already is still here.',
+    resumeTwo: 'If you resume, it makes two more tries from here.',
+    back: 'Go back to how it was',
+    backText:
+      'If you go back to how it was, you find the work that you had read already, without this change, and your words in the field.',
+    backWaiting:
+      'Claude has not begun what you asked for yet. If you go back to how it was nothing is lost: you find the work that you had read already, and your words in the field.',
+    backAsk: 'Go back to how it was…',
+    backAskText: 'It takes away only what Claude did for this request.',
+    backTitle: 'Go back to how it was?',
+    backSure:
+      'What Claude did for your last request is deleted from this computer, and cannot be brought back. You find the work of before, and your words in the field. On GitHub nothing changes.',
+    /** After `backText` or `backSure`, when it is known. */
+    backMoved:
+      'Meanwhile others have changed the repository: I first put it on that as it is now and do all the checks again, so it is not ready at once.',
+    /** With the words in the field. */
+    wentBack: {
+      'as it was':
+        'It is as it was before your last request. Your words are in the field at the end: change them and ask again, or delete them to send it as it is.',
+      'on the new base':
+        'It is as it was before your last request, but on the repository as it is now: it may have other lines than those you had read. There I saw all the checks pass. Your words are in the field at the end: change them and ask again, or delete them to send it as it is.',
+    } satisfies Each<Back>,
+    goesBack:
+      'I go back to the work of before your last request. Meanwhile others have changed the repository, so I put it on that as it is now and do all the checks again. Then you read it again.',
+    changedTitle: 'Read what has changed, then decide',
+    changedText: 'Claude has answered what you asked for, and I saw all the checks pass.',
+    yours: 'You asked',
+    answer: 'Claude answers',
+    /** As the program saw it. */
+    lines: 'What has changed since you read it',
+    whole: 'From here down there is all the work again, whole.',
+    unchangedTitle: 'Claude has changed nothing',
+    unchangedText: 'Below it tells you why. The work is still as you had read it.',
+    asIdea: 'Open as a new idea…',
+    before: 'What you had asked for before',
+  },
+
   sendTitle: 'Do you send it to GitHub?',
   toKnow: (list: string) => `To know first: ${list}.`,
   leftAsIs: (many: number) =>
@@ -218,6 +280,7 @@ export const runEnglish = {
     base: 'I put the change on the repository as it is now',
     solve: 'Claude solves the conflict',
     review: 'Another Claude reads the change again',
+    asked: 'Claude does what you asked for',
     'fails again': 'I see the tests fail again without the change',
     text: 'Claude writes the text of the pull request',
     branch: 'I create the branch on GitHub',
