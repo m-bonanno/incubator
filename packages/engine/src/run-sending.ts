@@ -15,13 +15,14 @@ import {
   type SendStep,
 } from '@monster-oven/core';
 import type { Acts } from './acts.ts';
+import { baseSince } from './base-since.ts';
 import { GhFailure, type Gh } from './gh.ts';
 import { failureOf } from './issues.ts';
 import type { Journal } from './journal.ts';
 import type { Live } from './live-step.ts';
 import type { Next } from './next.ts';
 import { Refusal, type Repositories } from './repositories.ts';
-import type { KeptRun } from './run-file.ts';
+import type { KeptRun, Press } from './run-file.ts';
 import {
   ACTS,
   beginAgain,
@@ -60,6 +61,8 @@ export interface RunSending {
     readonly notPrivate: boolean;
     /** That the page showed: it goes out with no other. */
     readonly account: string;
+    /** How many times the base has moved since the press. */
+    readonly times?: number;
   }) => Promise<void>;
   /** From now on nothing more of it is asked of GitHub, whatever is still to be written of that. */
   readonly halt: (run: string) => void;
@@ -80,6 +83,9 @@ const LOOK_EVERY_MS = 100;
 const MOST_BETWEEN_MS = 30_000;
 /** A list of GitHub's that was being read while the pull request was opened can lack it. */
 const READ_MS = 120_000;
+
+/** With a base that moves each time, the person decides whether to go on. */
+const MOST_TIMES = 2;
 
 /** One for each thing that was found, with its place. */
 const namesOf = (all: readonly PrivateIn[]) =>
@@ -108,6 +114,8 @@ export function createRunSending(options: {
       run: KeptRun,
       patch: Pick<KeptRun, 'out'> & Untroubled & { readonly steps?: readonly Live<RunStep>[] },
     ) => Promise<void>;
+    /** Puts it on its base as it is now. Then it goes out by itself, if it is as it was read. */
+    readonly bring: (run: KeptRun, press: Press) => Promise<void>;
     /** It holds also when the disk refuses it. */
     readonly note: (
       id: string,
@@ -335,8 +343,22 @@ export function createRunSending(options: {
     return { run, ready };
   }
 
+  /**
+   * One of which a part is on GitHub stays on the commit that it has there. One of an older version
+   * stays on its own too: what it began from has no name.
+   */
+  async function sinceBegun({ out, repository, base, commit, copied }: KeptRun) {
+    if (out?.made || commit === undefined || copied === undefined) return 'same';
+    try {
+      return await baseSince(gh, { repository, base, commit });
+    } catch (error) {
+      if (!(error instanceof GhFailure)) throw error;
+      return { why: 'github', failure: failureOf(error) } as const;
+    }
+  }
+
   return {
-    async send({ run: id, notPrivate, account }) {
+    async send({ run: id, notPrivate, account, times = 0 }) {
       const isOut = ({ out }: KeptRun) => out?.yes !== undefined || out?.opened !== undefined;
       const first = toSend(id);
       // The same press, twice.
@@ -348,17 +370,26 @@ export function createRunSending(options: {
         const { ready } = first;
         const branch = branchNameOf(first.run, ready);
         const { id: repository } = repositories.idsOf(first.run.repository);
-        const weighed = await weigh({ gh, box, own }, ready, { repository, branch }).catch(
-          (error: unknown) => {
-            // Its name alone: the words of an error can hold what a repository said.
-            console.error(`A change was not sent: ${error instanceof Error ? error.name : ''}`);
-            return { trouble: { why: 'unexpected' } } as const;
-          },
-        );
+        const looked = async () => {
+          const since = await sinceBegun(first.run);
+          if (since === 'moved') return since;
+          if (since !== 'same') return { trouble: since };
+          return weigh({ gh, box, own }, ready, { repository, branch });
+        };
+        const weighed = await looked().catch((error: unknown) => {
+          // Its name alone: the words of an error can hold what a repository said.
+          console.error(`A change was not sent: ${error instanceof Error ? error.name : ''}`);
+          return { trouble: { why: 'unexpected' } } as const;
+        });
         await runs.inTurn(async () => {
           // It can have been stopped while it was looked at, and be at work again since then.
           if (weighing.get(id) !== press) throw new Refusal('moved on');
           const { run } = toSend(id);
+          if (weighed === 'moved') {
+            if (times >= MOST_TIMES) await runs.change(run, { trouble: { why: 'base moves' } });
+            else await runs.bring(run, { account, notPrivate, times: times + 1 });
+            return;
+          }
           if ('trouble' in weighed) {
             await runs.change(run, { trouble: weighed.trouble });
             return;

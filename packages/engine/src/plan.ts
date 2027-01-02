@@ -5,8 +5,8 @@ export const RUN_SKILL = 'execute-plan-tasks';
 /** Sonnet for the code (decision 32). */
 export const RUN_MODEL = 'sonnet';
 
-export type Task = 'test' | 'change';
-const TASKS: Readonly<Record<Task, string>> = { test: '1.1', change: '1.2' };
+export type Task = 'test' | 'change' | 'solve';
+const TASKS: Readonly<Record<Task, string>> = { test: '1.1', change: '1.2', solve: '1.3' };
 
 export const planName = (number: number): string => `${String(number)}.PLAN.md`;
 export const commandOf = (number: number, task: Task): string =>
@@ -22,19 +22,39 @@ export const quoted = (text: string) =>
 export const named = (checks: readonly string[]): string =>
   checks.map((name) => `\`npm run ${name}\``).join(', ');
 
-/** The least that the skill asks for: the issue, and two tasks. */
+/** The step and the task of who solves a conflict. `conflicts` are the files that have both. */
+function solving(conflicts: readonly string[], checks: readonly string[]) {
+  const where =
+    conflicts.length === 0
+      ? 'Git has put the two together, but the checks are not green.'
+      : `The two have touched the same in: ${conflicts.map((name) => `\`${name}\``).join(', ')}. Between \`<<<<<<<\` and \`|||||||\` is the repository as it is now, then what was there before, and after \`=======\` is this change. A file with no such marks was deleted on one side.`;
+  return {
+    step: `
+3. Steps 1 and 2 are done. Since then the repository has got other changes: the branch \`base\` has it as it is now, and the files here are that with this change put on it. ${where} Put the change right on the repository as it is now: keep what the others have done and what the issue asks. Change nothing else. If only one of two behaviours can stay, never choose by yourself which of them goes: ask. If it cannot be done, give up with \`blocked\`.`,
+    task: `- [ ] **1.3 Put the change on the repository as it is now** — step 3
+  - *Done when* no mark of a conflict is left, and ${named(checks)} pass
+`,
+  };
+}
+
+/** The least that the skill asks for: the issue, and two tasks. A third one for a conflict. */
 export function planOf({
   title,
   body,
   checks,
   tests,
+  conflicts,
 }: {
   readonly title: string;
   readonly body: string;
   /** All the checks of the repository that run, and those of them that run the tests. */
   readonly checks: readonly string[];
   readonly tests: readonly string[];
+  /** For who solves them. */
+  readonly conflicts?: readonly string[];
 }): string {
+  const more = conflicts && solving(conflicts, checks);
+  const box = more ? '[x]' : '[ ]';
   return `# One small issue
 
 ## Summary
@@ -46,12 +66,12 @@ ${quoted(`${title}\n\n${body}`)}
 ## Conventions
 
 - The test comes first and has to fail before the change: fail-first.
-- Nothing is committed: there is no git here.
+- Nothing is committed.
 
 ## Steps
 
 1. Write the test, or the tests, of what the issue asks, where the repository keeps its tests. Change only files of tests. Run them, and see them fail because what the issue asks is not there yet.
-2. Make the smallest change that gives what the issue asks, and leave the tests of step 1 as they are.
+2. Make the smallest change that gives what the issue asks, and leave the tests of step 1 as they are.${more?.step ?? ''}
 
 ## Acceptance criteria
 
@@ -64,12 +84,12 @@ ${quoted(`${title}\n\n${body}`)}
 
 - *Depends on* nothing
 
-- [ ] **1.1 Write the failing test** — step 1
+- ${box} **1.1 Write the failing test** — step 1
   - *Done when* ${named(tests)} fails because of the new test alone. Here a failure is the success: the change is task 1.2
-- [ ] **1.2 Make the change** — step 2
+- ${box} **1.2 Make the change** — step 2
   - *Done when* ${named(checks)} pass
   - *Satisfies* AC-1, AC-2
-`;
+${more?.task ?? ''}`;
 }
 
 // Never the bare words of a person: what begins with `/` is a command for Claude Code.
@@ -97,10 +117,28 @@ export function missedWords(missed: Missed, names: readonly string[]): string {
       return 'The program ran the tests on its own copy, and none was seen to fail. Make the new test fail because what the issue asks is not there yet.';
     case 'nothing given':
       return 'The turn ended, and the program was given nothing. End the task with the tool that it has for that.';
+    case 'still in conflict':
+      return `These files still have marks of a conflict: ${list}. Solve it, and take the marks out.`;
+    case 'too large now':
+      return `The change is too large for the program: it stays within ${String(SMALL.files)} files and ${String(SMALL.lines)} lines. Keep only what the issue needs.`;
     case 'other title':
       return 'The title is not written by the rule that you were told. Give the title and the description again.';
     case 'checks red':
       return `The program ran the checks on its own copy, and these are not green: ${list}. The files of tests of task 1.1 were put back as they were. Find out why, and put it right.`;
+  }
+}
+
+/** The same for who puts the change on a base that has moved. */
+export function missedSolving(missed: Missed, names: readonly string[]): string {
+  switch (missed) {
+    case 'nothing changed':
+      return 'The program looked at the files, and nothing of the change is left: they are as the repository is now. Put the change on it, or call `give_up`.';
+    case 'test passes':
+      return 'The program ran the tests of the change on the repository as it is now, without the rest of the change, and none was seen to fail. Make them ask for what is not there yet. If all that the issue asks is there already, call `give_up`.';
+    case 'checks red':
+      return `The program ran the checks on its own copy, with the change on the repository as it is now, and these are not green: ${names.join(', ')}. Without the change they are. Find out why, and put it right.`;
+    default:
+      return missedWords(missed, names);
   }
 }
 

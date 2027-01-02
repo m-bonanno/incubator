@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { proven } from '../src/outgoing.ts';
 import { createCopies } from './copies.ts';
 
@@ -222,4 +222,75 @@ it('gives what goes out as it was checked, so that each file can be proven', () 
   });
   expect(out.map(({ after }) => after?.mode)).toEqual(['100644', '100644', undefined, '100644']);
   expect(proven(copies.outgoing('base'), copies.outgoing('base').base)).toEqual([]);
+});
+
+describe('a base that has moved', () => {
+  /** What GitHub has now, in place of the copy in which the checks ran. */
+  function moves(files: Readonly<Record<string, string>>): void {
+    rmSync(checked, { recursive: true, force: true });
+    write(checked, { '.gitignore': 'dist/\n*.log\n', 'src/b.ts': 'b\n', ...files });
+    copies.keep();
+    copies.keepPackages();
+  }
+  const changeTo = (text: string) => {
+    write(mine, { 'src/a.ts': text, 'src/a.test.ts': 'new\n' });
+    return copies.read(mine).tree;
+  };
+
+  it('has the change put on it when the two do not touch', () => {
+    const tree = changeTo('one\ntwo\nthree\nfour\n');
+    moves({ 'src/a.ts': 'one\ntwo\nthree\n', 'src/c.ts': 'of the base\n' });
+    const brought = copies.bring(kept, tree);
+    expect(brought.conflicts).toEqual([]);
+    expect(brought.files.map(({ path, is }) => [path, is])).toEqual([
+      ['src/a.test.ts', 'new'],
+      ['src/a.ts', 'changed'],
+    ]);
+    copies.put(brought.tree);
+    expect([read(checked, 'src/a.ts'), read(checked, 'src/c.ts')]).toEqual([
+      ...['one\ntwo\nthree\nfour\n', 'of the base\n'],
+    ]);
+  });
+
+  it('names the files in which both have changed the same, with the two sides and the one before', () => {
+    const tree = changeTo('one\n2\nthree\n');
+    moves({ 'src/a.ts': 'one\nTWO\nthree\n' });
+    const { tree: both, conflicts } = copies.bring(kept, tree);
+    expect(conflicts).toEqual(['src/a.ts']);
+    copies.put(both);
+    expect(read(checked, 'src/a.ts').replaceAll(/ [0-9a-f]{7,}$/gm, '')).toBe(
+      'one\n<<<<<<<\nTWO\n|||||||\ntwo\n=======\n2\n>>>>>>>\nthree\n',
+    );
+    expect(read(checked, 'src/a.test.ts')).toBe('new\n');
+  });
+
+  it('names one that the base has deleted', () => {
+    const tree = changeTo('one\n2\nthree\n');
+    moves({});
+    expect(copies.bring(kept, tree).conflicts).toEqual(['src/a.ts']);
+  });
+
+  it('begins from nothing when it was cut while its git was being made', () => {
+    for (const one of ['node_modules', 'packages']) rmSync(join(checked, one), { recursive: true });
+    const base = join(folder, 'base');
+    for (const left of [{}, { HEAD: 'ref: refs/heads/main\n' }]) {
+      rmSync(base, { recursive: true });
+      mkdirSync(base);
+      write(base, left);
+      const next = createCopies({ base, packages: join(folder, 'packages'), checked });
+      expect(next.keep()).toBe(kept);
+      next.end();
+    }
+  });
+
+  it('gives the same when it is cut, and the base has moved again meanwhile', () => {
+    const tree = changeTo('one\n2\nthree\n');
+    moves({ 'src/a.ts': 'one\nTWO\nthree\n' });
+    copies.bring(kept, tree);
+    writeFileSync(join(folder, 'base/refs/tags/base.lock'), '');
+    moves({ 'src/a.ts': 'one\ntwo\nthree\n', 'src/c.ts': 'of the base\n' });
+    const { conflicts, files } = copies.bring(kept, tree);
+    expect(conflicts).toEqual([]);
+    expect(files.map(({ path }) => path)).toEqual(['src/a.test.ts', 'src/a.ts']);
+  });
 });

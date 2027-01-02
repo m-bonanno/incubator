@@ -1,4 +1,4 @@
-import type { Given } from '../container/copies.ts';
+import type { Brought, Given } from '../container/copies.ts';
 import type { ReadChange, TrialStep } from '@monster-oven/core';
 import { isTold, type Told } from './outgoing.ts';
 import { createPrinted } from './printed.ts';
@@ -44,6 +44,11 @@ export interface IssueBox extends TrialBox {
   keep(issue: string): Promise<string>;
   /** The same of the packages. */
   keepPackages(issue: string): Promise<void>;
+  /**
+   * Puts a change, made on the files that were kept with the name `from`, on those that are kept
+   * now. Nothing that is there is lost: asked again it does the same.
+   */
+  bring(issue: string, from: string, tree: string): Promise<Brought>;
   /** Gives the files, the packages and the plan to the volume of a session. */
   hand(issue: string, session: string, given: Given): Promise<boolean>;
   /** The files as they came, and of a change these alone. */
@@ -59,7 +64,7 @@ export interface IssueBox extends TrialBox {
 const count = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
 export const isTree = (value: unknown): value is string =>
   text(value) && /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(value);
-export const isReadChange = fields({
+const readChange = {
   tree: isTree,
   files: list(
     fields(
@@ -67,7 +72,9 @@ export const isReadChange = fields({
       { odd: flag, added: count, removed: count, lines: text },
     ),
   ),
-}) as Shape<ReadChange>;
+};
+export const isReadChange = fields(readChange) as Shape<ReadChange>;
+const isBrought = fields({ ...readChange, conflicts: list(text) }) as Shape<Brought>;
 
 const MINUTE = 60_000;
 export const TRIAL_LIMITS = {
@@ -213,6 +220,11 @@ export function createTrialBox(options: {
     },
     async keepPackages(issue) {
       await copies(issue, [], 'keep', 'packages');
+    },
+    async bring(issue, from, tree) {
+      const said: unknown = JSON.parse(await copies(issue, [], 'bring', from, tree));
+      if (!isBrought(said)) throw new BoxFailure('unexpected');
+      return said;
     },
     async hand(issue, session, given) {
       const args = asked(issue, ['-v', `${prefix}-${session}:/mine`], 'hand');

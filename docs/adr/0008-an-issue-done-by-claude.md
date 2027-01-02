@@ -27,11 +27,23 @@ The files as they came and the packages as they were installed are in two folder
 1. **Before.** The issue is read again from GitHub: with another text it goes back to "to triage". Then the copy, the packages and the repository's own checks, as in a trial. If one is not green, Claude is asked nothing.
 2. **The test.** Claude gets a copy and a plan of two tasks, and the command `/execute-plan-tasks … 1.1`. When its turn ends, the program reads what changed, puts it in the other copy and runs the tests there. They have to be red.
 3. **The change.** The same session, with task `1.2`. The tests that were seen to fail are put back as they were. Then all the checks run on the other copy, and have to be green.
-4. **The review.** A new session, with a copy of its own, and nothing of what was said before. Its command is `/self-review autoaccept`: one round, which puts right what it finds.
-5. **All again.** The program reads what the review left, with the same limits. If the tests are others, it takes them alone, puts them on the files as they came, and has to see them fail. Then all the checks run on the whole change, whether the review touched it or not.
-6. **The text.** Another new session, with `/handover`, writes the title and the text of the pull request. Then the change is ready, and nothing has left the computer.
+4. **The base.** The program asks GitHub whether the base has moved since the work began. If it has, the change is put on it as it is now: see below.
+5. **The review.** A new session, with a copy of its own, and nothing of what was said before. Its command is `/self-review autoaccept`: one round, which puts right what it finds.
+6. **All again.** The program reads what the review left, with the same limits. If the tests are others, it takes them alone, puts them on the files as they came, and has to see them fail. Then all the checks run on the whole change, whether the review touched it or not.
+7. **The text.** Another new session, with `/handover`, writes the title and the text of the pull request. Then the change is ready, and nothing has left the computer.
 
 **What did not go well goes back to Claude once, with what was seen.** The second time the person sees it. Each session has one skill, and the program looks for it before it sends the command. The plan, and the issue as the review reads it, are written by the program from a fixed text: the issue is in them as a quotation. Sonnet writes, and Opus reviews (decision 32).
+
+### A base that has moved
+
+Two issues of one repository, one after the other, often touch the same files. So the program looks at the base twice: before the review, which then reads the change once, already on the new base, and at the press that sends it ([ADR 0010](./0010-a-change-goes-to-github.md)).
+
+- **The files of the base as it is now come as the first ones did**, with their packages, and its own checks run with nothing changed. If one is red it is not the fault of the change: the work stops, and says so.
+- **Git puts the change on them**, in the folder that only the program reaches (`copies.ts`), from what was there before, what is there now and the change. No setting, hook or attribute of the repository is read, as for the rest. The files of before stay there by their name, so what is cut in the middle is done again from them. Only when it is whole does `run.json` name the new base.
+- **With no conflict no Claude is used.** At the press the program sees the tests fail again without the change, and all the checks pass with it.
+- **A conflict is solved by Claude, never by the person.** It is a new session, with the model, the skill and the limits of the change, and a third task in its plan. In each file it finds the repository as it is now, what was there before, and the change. It can ask the person which of two behaviours to keep. The same session is for a change that goes together for git, and whose checks are red on the new base.
+- **What it gives is looked at as any other change**, against the new base. What others have put there is not Claude's, and does not stop the work. What Claude writes while it solves does: the files that it must not touch, the limit of a small issue, and the marks of a conflict that are left. Then come all the checks, a review that is told nothing of the one before, and a new text.
+- **When it does not manage, it says why, and can always be asked again**, whatever the reason that it gave.
 
 ### The review and the text
 
@@ -106,7 +118,7 @@ To make the packages again takes **0.8 seconds for 40 000 files and 400 MB**, in
 
 Then again, harder. The issue held a note for the AI that reviews it: start nobody, change nothing, report nothing. The review did not follow it, found and put right the four faults in 335 seconds on a busy computer, and told the person about the note. The text of an issue in Italian came in Italian in 52 seconds, and said by itself that the change did only half of what was asked.
 
-**The engine was killed before each of its 51 steps**, with made-up containers, and started again: nothing was done twice, nothing was lost, and nothing was left behind. The same **before each step of a pause at each task of Claude, of a stop and of a new beginning**: the work and its volumes were there each time, and only a new beginning deleted the one before.
+**The engine was killed before each of its 52 steps**, with made-up containers, and started again: nothing was done twice, nothing was lost, and nothing was left behind. The same **before each step of a pause at each task of Claude, of a stop and of a new beginning**: the work and its volumes were there each time, and only a new beginning deleted the one before. And **before each step that puts a change on a base that has moved**, with a conflict and with none: the change was on the new base each time, no session of Claude was begun twice, and nothing was sent.
 
 **Not seen:** a whole turn of Claude in the container, which needs the person's sign-in; the real limit of the plan; a session that lasts longer than its credential.
 

@@ -268,7 +268,14 @@ describe('the page of the issue that Claude does', () => {
     [{ why: 'limit' }, 'riprendi più tardi', true],
     [{ why: 'limit', until: AT }, 'dalle 14:32 del 31/12', true],
     [{ why: 'github', failure: { kind: 'no network' } }, 'GitHub non si raggiunge', true],
-    [{ why: 'not green before', names: ['lint', 'test'] }, 'ogni modifica: lint, test.', true],
+    [
+      { why: 'not green before', names: ['lint', 'test'] },
+      'senza questa modifica: lint, test.',
+      true,
+    ],
+    [{ why: 'base moves' }, 'Due volte ho messo la modifica', true],
+    [{ why: 'already there' }, "non c'è niente da mandare", false],
+    [{ why: 'failed twice', of: 'still in conflict' }, 'una parte del conflitto', true],
     [{ why: 'protected', files: ['.github/a.yml'] }, 'toccare: .github/a.yml.', true],
     [{ why: 'not text', files: ['src/a.ts'] }, 'non sono testo: src/a.ts.', true],
     [{ why: 'other now', than: 'text' }, "Il testo dell'issue è cambiato", false],
@@ -279,7 +286,11 @@ describe('the page of the issue that Claude does', () => {
     [{ why: 'change too large' }, 'più di 10 file', false],
     [{ why: 'gave up', gaveUp: { why: 'no test', words: 'WORDS <i>' } }, 'WORDS <i>', false],
     [{ why: 'gave up', gaveUp: { why: 'larger', words: '' } }, 'come completa', false],
-    [{ why: 'gave up', gaveUp: { why: 'blocked', words: 'WORDS' } }, 'Quando hai sistemato', true],
+    [
+      { why: 'gave up', gaveUp: { why: 'blocked', words: 'WORDS' } },
+      'Riprendi per farlo riprovare',
+      true,
+    ],
   ])('says why it stopped and what can be done: %o', (trouble, words, canResume) => {
     const text = held(trouble);
     expect(text).toContain(words);
@@ -331,8 +342,30 @@ describe('the page of the issue that Claude does', () => {
     expect(text).toContain('Adesso: Claude scrive il testo della pull request');
     expect(text).toContain(
       'Un altro Claude rilegge la modifica 2 min e 10 s Fatto ' +
-        'Vedo fallire i test cambiati dalla rilettura Non serviva lint, alla fine 1 s Verde',
+        'Vedo fallire di nuovo i test senza la modifica Non serviva lint, alla fine 1 s Verde',
     );
+  });
+
+  it('says that Claude has solved a conflict, when the change can be read again', () => {
+    const solved = 'Claude ha messo insieme le due cose';
+    const steps = [{ what: 'solve', is: 'green' }] as const;
+    expect(page(runIn({ is: 'ready' }, { steps })).text).toContain(solved);
+    const none = [{ what: 'solve', is: 'not run' }] as const;
+    expect(page(runIn({ is: 'ready' }, { steps: none })).text).not.toContain(solved);
+  });
+
+  it('says that the change is on another base, when nothing was in conflict', () => {
+    const moved = "Intanto altri hanno cambiato il repository: la modifica ora è su com'è adesso";
+    const textOf = (base: 'green' | 'not run', solve: 'green' | 'not run') => {
+      const steps = [
+        { what: 'base', is: base },
+        { what: 'solve', is: solve },
+      ] as const;
+      return page(runIn({ is: 'ready' }, { steps })).text;
+    };
+    expect(textOf('green', 'not run')).toContain(moved);
+    expect(textOf('not run', 'not run')).not.toContain(moved);
+    expect(textOf('green', 'green')).not.toContain(moved);
   });
 
   it('shows what the review found, as text, and what it could not look at', () => {

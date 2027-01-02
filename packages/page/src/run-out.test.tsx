@@ -193,4 +193,14 @@ describe('the stations', () => {
     expect(two.match(/Se un controllo non parte/g)).toHaveLength(1);
     expect(withPulls(waiting(1, ['test'], []))).not.toContain('Se un controllo non parte');
   });
+
+  it('do not say to wait for the checks of one in conflict: none starts', () => {
+    const state = { is: 'waiting', running: [], notStarted: ['test'] } as const;
+    const list = [pull(1, { state, conflict: 'yes' }), pull(2, { conflict: 'yes' })];
+    const { checks } = factory({
+      repositories: [added(1, 'acme/shop', { open: open([], list) })],
+    });
+    expect(checks).not.toContain('Se un controllo non parte');
+    expect(checks.match(/non parte nessun controllo/g)).toHaveLength(1);
+  });
 });

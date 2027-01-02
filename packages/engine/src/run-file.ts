@@ -31,9 +31,14 @@ export interface KeptRun extends OpenIssue, IssueRef {
   readonly checks: readonly string[];
   /** As they were confirmed when it began. */
   readonly names?: Names;
-  /** `before`: nothing is changed yet. Then Claude's two tasks, and two sessions of their own. */
-  readonly at: 'before' | 'test' | 'change' | 'review' | 'text' | 'ready';
-  /** That of the review, or of the text. That of the two tasks has the name of the run. */
+  /**
+   * `before`: nothing is changed yet. Then Claude's two tasks, and two sessions of their own.
+   * `base`: whether the base has moved is to be seen. On a new one the change is `moved`, with the
+   * checks still to run, or Claude has to `solve` what does not go together.
+   */
+  readonly at:
+    'before' | 'test' | 'change' | 'base' | 'solve' | 'review' | 'text' | 'ready' | 'moved';
+  /** That of a conflict, of the review, or of the text. That of the two tasks has the run's name. */
   readonly session?: string;
   /** Never with what a step printed. */
   readonly steps: readonly Omit<RunStep, 'printed'>[];
@@ -58,6 +63,10 @@ export interface KeptRun extends OpenIssue, IssueRef {
   /** The person goes on with what the review left. */
   readonly accepted?: true;
   readonly pull?: PullText;
+  /** The files with both, for who solves them. None when it is only the checks that are red. */
+  readonly conflicts?: readonly string[];
+  /** It goes to GitHub by itself once it is on the new base, if it is still what the person read. */
+  readonly press?: Press;
   /** Of the files as they came, by the name that they had before any code of theirs ran. */
   readonly copied?: string;
   /** Of the change that was seen to pass, or that the review has left. */
@@ -67,6 +76,14 @@ export interface KeptRun extends OpenIssue, IssueRef {
   readonly trouble?: RunTrouble;
   /** By the person, for good. `leaving`: its issue has still to go back to triage. */
   readonly stopped?: 'leaving' | 'kept';
+}
+
+/** The yes of a person, which the program could not follow yet: the base had moved. */
+export interface Press {
+  readonly account: string;
+  readonly notPrivate: boolean;
+  /** How many times the change was put on a new base for it. */
+  readonly times: number;
 }
 
 export interface KeptRuns {
@@ -82,7 +99,7 @@ const names = list(text);
 const isStep = fields(
   {
     what: oneOf(
-      ...['copy', 'packages', 'before', 'test', 'fails', 'change', 'after'],
+      ...['copy', 'packages', 'before', 'test', 'fails', 'change', 'after', 'base', 'solve'],
       ...['review', 'fails again', 'last', 'text', ...SEND_STEPS],
     ),
     is: oneOf(
@@ -115,7 +132,7 @@ const isOut = fields(
   },
 );
 
-const PLACES = ['before', 'test', 'change', 'review', 'text', 'ready'];
+const PLACES = ['before', 'test', 'change', 'base', 'solve', 'review', 'text', 'ready', 'moved'];
 const isRun = fields(
   {
     ...{ id: uuid, repository: id, number: id, title: text, url: text, name: text, body: text },
@@ -127,7 +144,12 @@ const isRun = fields(
     ...{ commit: isTree, owed: text, tests: isTree, tree: isTree, copied: isTree },
     ...{ stopped: oneOf('leaving', 'kept'), isOld: flag, accepted: flag, cut: flag },
     ...{ names: oneOf('conventional', 'free'), session: uuid, review: isReview },
-    ...{ pull: fields({ title: text, body: text }), out: isOut },
+    ...{ pull: fields({ title: text, body: text }), out: isOut, conflicts: names },
+    press: fields({
+      account: text,
+      notPrivate: flag,
+      times: (value) => value === 1 || value === 2,
+    }),
     question: fields({
       ...{ id: uuid, title: text, question: text, why: text },
       options: list(fields({ label: text, description: text })),
