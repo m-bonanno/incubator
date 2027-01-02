@@ -2,7 +2,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createBox } from '../packages/engine/src/box.ts';
-import { ghVariables } from '../packages/engine/src/gh.ts';
+import { ghVariables } from '../packages/engine/src/gh-variables.ts';
 // What the engine asks of the containers at its start, and how it lets go of them at its end.
 for (let n = 1; n <= 4; n++) {
   const cwd = mkdtempSync(join(tmpdir(), 'trial-'));
