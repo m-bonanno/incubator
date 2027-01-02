@@ -14,8 +14,9 @@ if (!root) throw new Error('The page has no root');
 /** The same width as in page.css. */
 const BREAKPOINTS = { wide: '64em' };
 
-const [language = LANGUAGES[0], first] = await Promise.all([
+const [language = LANGUAGES[0], version, first] = await Promise.all([
   window.monsterOven?.language(),
+  window.monsterOven?.version(),
   readState(),
 ]);
 createRoot(root).render(
@@ -30,7 +31,7 @@ createRoot(root).render(
         <Dialog.IndentBackground />
         <Dialog.Indent>
           <BreakpointsProvider breakpoints={BREAKPOINTS}>
-            <App first={first} />
+            <App first={first} version={version} />
           </BreakpointsProvider>
         </Dialog.Indent>
         <div ref={panels} className="panels" />

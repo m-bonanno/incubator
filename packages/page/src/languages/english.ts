@@ -43,6 +43,7 @@ export const english = {
     first: 'Add your first repository',
     firstText:
       'Its issues (what there is to do) and its pull requests (PRs: the proposed changes) show up here. From here you can also turn an idea into issues. Nothing changes on GitHub until you press the button.',
+    version: (version: string) => `Version ${version}`,
     /** Of a station that does not work yet. */
     notThere: 'This part is not there yet',
     notRead: 'Not read yet',

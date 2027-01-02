@@ -26,12 +26,14 @@ function factory(
     trialSeen,
     seen = new Set<string>(),
     put,
+    version,
   }: {
     readonly chosen?: number;
     readonly wide?: boolean;
     readonly trialSeen?: number;
     readonly seen?: ReadonlySet<string>;
     readonly put?: Issue;
+    readonly version?: string;
   } = {},
 ) {
   const state = told && { ...NOTHING, ...told };
@@ -54,6 +56,7 @@ function factory(
       onPull={vi.fn()}
       seen={seen}
       put={put}
+      version={version}
       issues={{ onRead: vi.fn(), onStart: vi.fn(), onMove: vi.fn(), onTriage: vi.fn() }}
     />,
   );
@@ -151,6 +154,11 @@ describe('the factory with no repository', () => {
 });
 
 describe('the sidebar', () => {
+  it('says the version of an installed app, and nothing where there is none', () => {
+    expect(factory(NOTHING, { version: '1.0.0-beta.18' }).nav).toContain('Versione 1.0.0-beta.18');
+    expect(factory(NOTHING).nav).not.toContain('Versione');
+  });
+
   it('has all, each repository, and how many things wait for the person there', () => {
     const page = factory({ repositories: [shop, site] });
     expect(page.nav).toBe(

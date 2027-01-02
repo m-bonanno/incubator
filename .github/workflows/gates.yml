@@ -61,8 +61,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Together the parts are `npm run gates`. Vitest divides the files of its tests by itself: for one
-  # more part, divide by three here, and not a list of files.
+  # Together the parts are `npm run gates`, and `npm run test:installer`. The installer is never kept:
+  # anybody could download it from here (docs/adr/0011-an-installer-for-windows.md).
+  # Vitest divides the files of its tests by itself: for one more part, divide by three here, and not
+  # a list of files.
   windows-part:
     name: Windows, ${{ matrix.part }}
     strategy:
@@ -74,6 +76,7 @@ jobs:
           - { part: killed-2, run: npm run test:killed -- --shard=2/2 }
           - { part: app-1, run: npm run test:app -- --shard=1/2 }
           - { part: app-2, run: npm run test:app -- --shard=2/2 }
+          - { part: installer, run: npm run test:installer }
     runs-on: windows-latest
     timeout-minutes: 18
     steps:

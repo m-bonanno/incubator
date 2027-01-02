@@ -90,7 +90,13 @@ const oneOf = (one: RepositoryState): One => ({
 });
 const emptyDraft = (): IdeaDraft => ({ id: crypto.randomUUID(), text: '' });
 
-export function App({ first }: { readonly first: State | undefined }) {
+export function App({
+  first,
+  version,
+}: {
+  readonly first: State | undefined;
+  readonly version: string | undefined;
+}) {
   const [state, setState] = useState(first);
   const [shown, setShown] = useState<Shown>({ page: 'stations' });
   const [chosen, setChosen] = useState<number>();
@@ -467,6 +473,7 @@ export function App({ first }: { readonly first: State | undefined }) {
   return (
     <Factory
       state={state}
+      version={version}
       wide={wide}
       chosen={chosen}
       onChoose={(id) => {

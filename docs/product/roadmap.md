@@ -47,7 +47,8 @@ The rules it follows: [the flow](./flow.md).
 
 ## 4. For others
 
-- ⬜ An installer, and a first opening that a person who does not know the project gets through alone
+- 🟡 An installer, and the update from the app ([issue 25](https://github.com/m-bonanno/monster-oven/issues/25), [ADR 0011](../adr/0011-an-installer-for-windows.md)). Today: each one makes the installer for Windows on their own computer. None is published, and the app does not update itself yet
+- ⬜ A first opening that a person who does not know the project gets through alone
 - ✅ The app in English and Italian, starting in English ([issue 58](https://github.com/m-bonanno/monster-oven/issues/58))
 - ⬜ A page that presents it, once there is something to show
 

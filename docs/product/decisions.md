@@ -568,6 +568,15 @@ This is a recommended answer, which the owner has still to see:
 
 350. **The program spends one short turn of Claude to have it say so**, of three minutes at the most, in which it can read and change nothing. Nobody can give a hint without knowing what does not go, and what a check prints is for programmers.
 
+The installer for Windows ([issue 25](https://github.com/m-bonanno/monster-oven/issues/25)). The owner asked for it first ("Sì, prima l'exe"), and for the update from the app ("Un auto update tipo scia lo implementiamo?"). These are recommended answers, which the owner has still to see:
+
+361. **No installer is published until Anthropic has said what is allowed**, neither on a release nor as a file of a workflow. Each one makes it on their own computer. What the owner asks Anthropic is theirs to send.
+362. **The installer is not signed**, as long as the app is for the owner alone. To be looked at again before others use it.
+363. **The installed app opens the data of the one started with `npm start`**, and never both at once. Removing the app leaves the data, the closed environment and the sign-in to Claude.
+364. **An installer never closes an app that is open.** It asks the person to close it. Recommended over closing it, which would cut a work of Claude in half.
+365. **The sidebar shows the version of an installed app.** Started from the code it shows none: there is no true one to say.
+366. **A press on "Update" while Claude is at work holds**: the update goes in when the work has ended, the page says that it waits, and the press can be taken back. For the next parts of issue 25.
+
 A request on a finished work cost it good tests, taken away to be within the limit ([issue 153](https://github.com/m-bonanno/monster-oven/issues/153)). These are recommended answers, which the owner has still to see:
 
 371. **The limit of 10 files and 400 lines holds for the first work on an issue alone.** Not once something that the owner asked for is part of the work, nor for a pull request that is open already. Such a work is shown, with one line that says how large it has become.
