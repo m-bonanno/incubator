@@ -111,8 +111,8 @@ describe('the last release', () => {
     expect(lastMinutes(shop([merged(9, atWork)]))).toBeUndefined();
   });
 
-  it('took at least a minute, and only its own release counts', () => {
-    expect(lastMinutes(shop([merged(8, out('v1.0.0', AT + 9), { at: AT })]))).toBe(1);
+  it('can take less than a minute, and only its own release counts', () => {
+    expect(lastMinutes(shop([merged(8, out('v1.0.0', AT + 28_000), { at: AT })]))).toBe(0);
     const late = out('v1.0.0', AT + 90 * MINUTE, false);
     expect(lastMinutes(shop([merged(8, late, { at: AT })]))).toBeUndefined();
     const own = merged(7, out('v1.0.0-beta.1', AT), { at: AT - 3 * MINUTE });
