@@ -427,3 +427,9 @@ The owner's own words, in [issue 92](https://github.com/m-bonanno/monster-oven/i
 
 260. **The tests of the app and the app that a session tries wait for each other by themselves, in the order they came.** Recommended over a script that each session has to remember: the place in the row is held by the system, so one that is killed leaves it.
 261. **An app that a session has opened to try closes after ten minutes with no act.** Recommended, since a forgotten one would keep all the others waiting.
+
+## The first steps, 2 January 2027
+
+Recommended answers for [issue 107](https://github.com/m-bonanno/monster-oven/issues/107), which the owner has still to see.
+
+290. **"Short" is chosen already, until Preparation is there ([issue 15](https://github.com/m-bonanno/monster-oven/issues/15)).** It changes decision 157 only until then. Recommended, since a full one cannot start today: a new person had an issue in "Next" with no button to begin it. "Full" says beside itself that it waits. One that the person chose full stays full, also when its text changes on GitHub and it is read again, and one by somebody else is always full.

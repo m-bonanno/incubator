@@ -34,6 +34,8 @@ export const nextEnglish = {
   sentBack: (title: string) => `“${title}” is in “To triage” again.`,
 
   size: { full: 'Full', short: 'Short' } satisfies Each<Size>,
+  /** In place of its name where it is chosen, until Preparation is there. */
+  fullWaits: 'Full: it waits for Preparation, which is not there yet',
   sizeText: {
     full: 'Claude first writes what to do and how, and you approve it. Then the work.',
     short: 'For a small fix: it skips Preparation, and you start it with its button.',
@@ -52,7 +54,7 @@ export const nextEnglish = {
   choice: 'Your choice',
   sizeLabel: 'Size',
   alwaysFull:
-    'Always full, because you did not write it. Anybody can write an issue, so you see the plan before the work.',
+    'Always full, because you did not write it. Anybody can write an issue, so you see the plan before the work. For now it waits: Preparation is not there yet.',
   placeLabel: 'Place',
   first: '1. Before all the others',
   after: (place: number, name: string) => `${String(place)}. After ${name}`,

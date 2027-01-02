@@ -48,6 +48,7 @@ export const trialEnglish = {
   ready: 'To be tried',
   readyText: (names: string) => `These will run, one after the other: ${names}.`,
   try: 'Try the checks',
+  toIssue: 'Back to the issue',
   again: 'Try again',
   change: 'Change the checks',
   stop: 'Stop',

@@ -57,7 +57,7 @@ const SHOP: MadeUp = {
     },
   },
 };
-const SITE: MadeUp = { id: 9, name: 'acme/garden-site', ways: ['merge'] };
+const SITE: MadeUp = { id: 9, name: 'acme/garden-site', ways: ['squash', 'merge', 'rebase'] };
 
 export interface Issue extends Created {
   readonly mine?: boolean;

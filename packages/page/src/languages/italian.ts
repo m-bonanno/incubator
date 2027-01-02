@@ -284,6 +284,12 @@ export const italian: Words = {
       merge: 'Commit di unione',
       rebase: 'Tutti i commit, in fila',
     },
+    wayDoes: (way, does) => `«${way}»: ${does}`,
+    waysDo: {
+      squash: 'tutta la modifica diventa un commit solo.',
+      merge: 'restano tutti i suoi commit, più uno che li unisce.',
+      rebase: "restano tutti i suoi commit, uno dopo l'altro, senza quello che li unisce.",
+    },
     waysAllowed: (many) => `GitHub permette ${String(many)} modi.`,
     waysPerhaps: (many) =>
       `Il repository permette ${String(many)} modi, ma questo ramo potrebbe vietarne qualcuno.`,

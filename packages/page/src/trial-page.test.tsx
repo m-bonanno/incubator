@@ -160,6 +160,17 @@ describe('a trial', () => {
     expect(text).toContain('Prova di nuovo Cambia i controlli');
   });
 
+  it('goes back to the issue from which the person came, once all is green', () => {
+    const back = "Torna all'issue";
+    expect(page({ trial: trial(), ofIssue: true }).text).toContain(
+      `${back} Prova di nuovo Cambia i controlli`,
+    );
+    expect(page({ trial: trial() }).text).not.toContain(back);
+    const red = trial({}, { what: 'check', name: 'test', is: 'red', ms: 9_000 });
+    for (const one of [red, trial({ is: 'running' })])
+      expect(page({ trial: one, ofIssue: true }).text).not.toContain(back);
+  });
+
   it('shows which one is red, and the end of what it printed as text', () => {
     const printed = 'one\n<b>two</b>\u202e';
     const { html, text } = page({
