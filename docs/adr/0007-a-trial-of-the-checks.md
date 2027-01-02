@@ -41,7 +41,7 @@ The program reads `package.json` at the root of the base branch, and proposes it
 
 How a trial goes is in the memory of the engine, until the program closes or another trial begins. Of what a step printed there is only the end, at most 200 lines, and only when it was not green. It goes to the page of this computer, as text. It is in no file, no log, and is not sent.
 
-That a trial runs, of which repository and since when, is in `trial.json` until it is over. So the page can say that one was cut by the end of the program, until another begins. How it was going is not there.
+That a trial runs, of which repository and since when, is in `trial.json` before its first step begins, and until it is over. So the page can say that one was cut by the end of the program, until another begins. How it was going is not there.
 
 ### What the page shows
 

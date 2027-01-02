@@ -151,7 +151,9 @@ function trial({ args, says, containers, volumes }) {
   }
   if (step === 'copy') {
     readFileSync(0);
-    setTimeout(() => end(code, ''), says.trialMs ?? 0);
+    // With all of its input it goes on, also when nobody is at the other end, until it is removed.
+    if (waits) setInterval(() => existsSync(join(containers, name)) || process.exit(137), 50);
+    else setTimeout(() => end(code, ''), says.trialMs ?? 0);
     return;
   }
   // As the real one: with nobody at the other end it ends, with no word. What the program itself
