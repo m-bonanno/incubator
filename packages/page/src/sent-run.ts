@@ -13,8 +13,11 @@ export function sentOf(
   // A page that was hidden asks for the state so seldom that it can miss that one.
   const its = repositories.find(({ id }) => id === last.repository);
   const pull = [...(its?.open?.pulls.list ?? []), ...(its?.merged ?? [])].find(
-    ({ number, mine, closes }) =>
-      last.ofPull ? number === last.number : mine && closes?.includes(last.number),
+    ({ number, title, mine, closes }) =>
+      last.ofPull
+        ? number === last.number
+        : // An older one can be for the same issue.
+          mine && title === last.pull?.title && closes?.includes(last.number),
   );
   return pull && { ...last, now: { is: 'opened', number: pull.number, url: pull.url } };
 }
