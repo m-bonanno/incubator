@@ -509,7 +509,7 @@ The second part is the first page ([issue 138](https://github.com/m-bonanno/mons
 
 318. **What waits for the person is at the top of the first page, always in the same place, also when nothing does.** First the questions, then what broke, then what is ready. Three at most, then a button for the others. The full buttons are only there: the cards below say "Your turn" and have none, and "New idea" is grey while something waits.
 319. **Two signs, kept apart.** A diamond and "Your turn" say that it waits for the person. Yellow, red and green, each with its own icon and words, say how it goes. A station has the colour of its worst card, and counts what is in it. The diamond of "Your OK" is empty when nothing waits there.
-320. **What goes on by itself is said under it, once, as "Meanwhile"**, with the way to it. It takes the place of the notices of decision 278 for a release at work, and "Your turn" that of the one for a release that failed. The notice of a version that is out stays, and says how to try a beta.
+320. **What goes on by itself is said under it, once, as "Meanwhile"**, with the way to it. How many there are is beside the title too, as what waits can fill the first screen. It takes the place of the notices of decision 278 for a release at work, and "Your turn" that of the one for a release that failed. The notice of a version that is out stays, and says how to try a beta.
 321. **Every list shows three cards, and then a button**, also when one alone is left.
 
 These are recommended answers for what the drawings do not cover, which the owner has still to see:

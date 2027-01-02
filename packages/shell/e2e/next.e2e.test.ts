@@ -322,7 +322,7 @@ it.each([
     await button(page, 'Indietro').waitFor({ state: 'detached' });
   }
 
-  await button(page, 'Mostra le altre 2').first().click();
+  await button(page, "Mostra l'altra").first().click();
   await panel.waitFor();
   await pressWhereDrawn(page, 'button', 'Cosa fare di «Five»');
   await pressWhereDrawn(page, 'menuitem', 'Sposta su');

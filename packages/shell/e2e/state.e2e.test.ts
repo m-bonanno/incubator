@@ -291,7 +291,7 @@ describe('the place of the stations', () => {
     const add = await page.getByRole('button', { name: 'Aggiungi un repository' }).boundingBox();
     expect((list?.x ?? 0) + (list?.width ?? 0)).toBeLessThan(add?.x ?? 0);
 
-    await page.getByRole('button', { name: 'Mostra le altre 98' }).click();
+    await page.getByRole('button', { name: 'Mostra le altre 97' }).click();
     const panel = page.getByRole('dialog', { name: 'Da valutare' });
     await expect.poll(() => panel.getByRole('link').count()).toBe(100);
     // It stays in sight at the end of the list, and gives the focus back.
@@ -303,7 +303,7 @@ describe('the place of the stations', () => {
     await panel.waitFor({ state: 'hidden' });
     await expect
       .poll(() => page.evaluate(() => document.activeElement?.textContent))
-      .toBe('Mostra le altre 98');
+      .toBe('Mostra le altre 97');
   });
 
   it('changes with the repository that is chosen, from the sidebar and from the list', async () => {

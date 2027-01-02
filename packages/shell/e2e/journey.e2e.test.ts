@@ -242,7 +242,9 @@ it.each([
     await expect.poll(() => cards(page, words.station.work)).toEqual([INVITE]);
     await page.getByText(glance.readSendText, { exact: true }).waitFor();
     // What Claude does is on the disk, the others come from GitHub a moment later.
-    await expect.poll(() => cards(page, next.triage)).toEqual([LIST, 'Mend the roof']);
+    await expect
+      .poll(() => cards(page, next.triage))
+      .toEqual([LIST, 'Mend the roof', 'Sweep the yard']);
     expect(await page.getByText(glance.idea).count()).toBe(0);
     await pressWhereDrawn(page, 'button', idea.new);
     expect(await page.getByRole('textbox', { name: idea.yours }).inputValue()).toBe(HALF);
@@ -286,7 +288,9 @@ it.each([
     const others = [...NEW.filter(({ title }) => title !== INVITE), ...OLD];
     ({ page } = await open(shopWith(others, { release: 'SUCCESS' })));
     await page.getByText('1.0.0-beta.1').first().waitFor();
-    await expect.poll(() => cards(page, next.triage)).toEqual([LIST, 'Mend the roof']);
+    await expect
+      .poll(() => cards(page, next.triage))
+      .toEqual([LIST, 'Mend the roof', 'Sweep the yard']);
     expect(await times()).toBe(1);
     expect(await page.getByText(INVITE, { exact: true }).count()).toBe(0);
   },

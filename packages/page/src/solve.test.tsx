@@ -58,7 +58,7 @@ describe('a pull request in conflict, in its station', () => {
 
   it('says that Claude is at work on it', () => {
     const { turns, checks } = page({ runs: [runOf({ is: 'at work' })] });
-    expect(checks).toMatch(/In conflitto.*Claude ci sta lavorando/);
+    expect(checks).toMatch(/In conflitto.*Il suo conflitto è nel «Lavoro»/);
     expect(checks).not.toMatch(/per te|non va|in corso/);
     expect(turns).toMatch(/Intanto In corso .* Apri/);
     expect(turns).not.toContain('Falla risolvere a Claude…');
@@ -121,7 +121,7 @@ describe('its page', () => {
 
   it.each<[Solving, string]>([
     ['cannot', 'solo le PR che ho aperto da qui'],
-    ['at work', 'Claude ci sta lavorando'],
+    ['at work', 'Il suo conflitto è nel «Lavoro»'],
   ])('says why there is no press: %s', (solving, words) => {
     const text = page(solving, { whyNot: 'its state' });
     expect(text).toContain(words);

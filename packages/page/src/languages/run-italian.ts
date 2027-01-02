@@ -259,7 +259,7 @@ export const runItalian: RunWords = {
     uses: 'Usa il tuo piano Claude. Puoi metterla in pausa in ogni momento.',
     cannotSolve:
       'Per ora posso dare a Claude solo le PR che ho aperto da qui, verso il ramo di base del repository.',
-    atWork: 'Claude ci sta lavorando: la trovi nel «Lavoro».',
+    atWork: 'Il suo conflitto è nel «Lavoro»: lì vedi come va.',
     justUpdated: "L'ho appena aggiornata. I suoi controlli li leggo tra circa un minuto.",
     opened: 'La sua pull request è aggiornata',
     openedText:
