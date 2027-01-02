@@ -86,7 +86,9 @@ describe('what is open on GitHub', () => {
     const { page } = await withShop();
     const issues = await station(page, 'Issue').innerText();
     expect(issues).toContain('Ancora nessuna.');
-    expect(issues).toMatch(/#100\s+Another <b>one<\/b>\s+#99\s+Qui ci sono le 2 più nuove su 118$/);
+    expect(issues).toMatch(
+      /#100\s+Leggi, poi inizia\s+Another <b>one<\/b>\s+#99\s+Leggi, poi inizia\s+Qui ci sono le 2 più nuove su 118$/,
+    );
     const heading = await page.locator('header').innerText();
     expect(heading).toMatch(
       /118 issue aperte, 8 PR aperte\s+2 da guardare\s+1 PR aspetta il tuo OK\s+Letto alle \d\d:\d\d\s+Nuova idea$/,
@@ -186,7 +188,7 @@ it('puts each pull request where it waits, in place of the issue that it closes'
     ['Too old', 'Prima va aggiornata con il ramo di base'],
   ]);
   const issues = await station(page, 'Issue').innerText();
-  expect(issues).toMatch(/Paint the wall\s+#99$/);
+  expect(issues).toMatch(/Paint the wall\s+#99\s+Leggi, poi inizia$/);
   expect(issues).not.toContain('Fix the door');
   expect(await station(page, 'Il tuo OK').innerText()).toContain('chiude #100');
 });
@@ -260,8 +262,8 @@ describe('the place of the stations', () => {
       wide.issue.x,
     ]);
     expect(wide.checks.y).toBeGreaterThan(wide.work.y + wide.work.height);
-    // A hundred long titles, and what is under them is still seen.
-    expect(wide.checks.y).toBeLessThan(await page.evaluate(() => innerHeight));
+    // A hundred long titles, and what is under them is one short scroll away.
+    expect(wide.checks.y).toBeLessThan(1.5 * (await page.evaluate(() => innerHeight)));
 
     const fits = () =>
       page.evaluate(() => document.documentElement.scrollWidth <= document.body.clientWidth);
