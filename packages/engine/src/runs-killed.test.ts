@@ -1,8 +1,9 @@
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { markOf } from './lead.ts';
 import type { KeptRun, KeptRuns, Work } from './run-file.ts';
 import { killChildren, startChild } from './fixtures/child.ts';
 import { waitFor } from './fixtures/wait-for.ts';
@@ -25,6 +26,9 @@ const { trees } = createRequire(import.meta.url)('./fixtures/pretend-issue.cjs')
 /** The tests of the change as the review has left it, alone. */
 const FIXED_TESTS = '4'.repeat(40);
 
+/** The folder of the containers, and that of the data of the app. */
+type Disk = readonly [string, string];
+
 const folders: string[] = [];
 const newFolder = () => {
   const folder = mkdtempSync(join(tmpdir(), 'monster-oven-runs-killed-'));
@@ -36,21 +40,35 @@ afterAll(async () => {
   for (const one of folders) rmSync(one, { recursive: true, force: true, maxRetries: 10 });
 });
 
-/** An engine with its containers, outside of it. */
-function world(says: object = {}) {
+/** The names of containers and volumes are of their data folder: here they are those of the other. */
+function copyOf([folder, dataDir]: Disk, [to, itsData]: Disk): void {
+  const renamed = (text: string) =>
+    text.replaceAll(markOf(dataDir).slice(0, 12), markOf(itsData).slice(0, 12));
+  for (const name of readdirSync(join(folder, 'volumes')))
+    cpSync(join(folder, 'volumes', name), join(to, 'volumes', renamed(name)));
+  for (const name of ['calls.jsonl', 'heard.jsonl'])
+    writeFileSync(join(to, name), renamed(readFileSync(join(folder, name), 'utf8')));
+  const isData = (path: string) => !path.endsWith('.js');
+  cpSync(dataDir, itsData, { recursive: true, filter: isData });
+}
+
+/** An engine with its containers, outside of it. `from`: with all that this one has on the disk. */
+function world(says: object = {}, from?: { readonly disk: Disk }) {
   const [folder, dataDir] = [newFolder(), newFolder()];
   prepare(folder, dataDir);
+  if (from) copyOf(from.disk, [folder, dataDir]);
   const red = { ['1'.repeat(40)]: ['test'], [FIXED_TESTS]: ['test'] };
   const trial = { only: { prints: FIXED_TESTS } };
   const all = { session, red, trees, trial, ...says };
   writeFileSync(join(folder, 'says.json'), JSON.stringify(all));
-  writeFileSync(join(folder, 'heard.jsonl'), '');
+  if (!from) writeFileSync(join(folder, 'heard.jsonl'), '');
   const linesOf = (path: string) =>
     readFileSync(path, 'utf8')
       .split('\n')
       .filter(Boolean)
       .map((line) => JSON.parse(line) as unknown);
   return {
+    disk: [folder, dataDir] as Disk,
     start: (step = '', then = '') =>
       startChild('running-process.ts', dataDir, step, then, join(folder, 'heard.jsonl')),
     there: (kind: 'containers' | 'volumes') => readdirSync(join(folder, kind)),
@@ -127,6 +145,17 @@ describe.concurrent('an issue', () => {
 
 const isReady = (line: string) => line === READY;
 
+let done: Promise<World> | undefined;
+/** A work that is ready, for what comes after it: to do it is most of the time of a test here. */
+const finished = () =>
+  (done ??= (async () => {
+    const one = world();
+    const engine = one.start();
+    await engine.said((line) => line.startsWith('steps: '));
+    await engine.kill();
+    return one;
+  })());
+
 const files = ['src/seed.test.ts', 'src/seed.ts'].map((path) => ({
   ...{ path, is: 'changed', added: 1, removed: 0, lines: '@@ -1 +1,2 @@\n+x' },
 }));
@@ -151,8 +180,10 @@ describe.concurrent.each([
   ['moves', 45, 24, CONFLICT, [...COMMANDS.slice(0, 2), `${PLAN} 1.3`, ...COMMANDS.slice(2)]],
   ['press', 13, 13, NONE, COMMANDS],
 ] as const)('a base that has moved: %s', (then, many, own, says, commands) => {
+  const begun = async () => world(says, then === 'press' ? await finished() : undefined);
+
   it('has as many steps as are killed here', async () => {
-    const one = world(says);
+    const one = await begun();
     const engine = one.start('', then);
     expect(await engine.said((line) => line.startsWith('steps: '))).toBe(`steps: ${String(many)}`);
     expect(given(one)).toEqual(commands);
@@ -162,7 +193,7 @@ describe.concurrent.each([
   it.each(Array.from({ length: own }, (_, at) => at + 1))(
     'is killed at step %i: the change is on the new base, and nothing is done twice or sent',
     async (step) => {
-      const one = world(says);
+      const one = await begun();
       const engine = one.start(String(step), then);
       const where = await engine.said((line) => line.startsWith('stopped '));
       await engine.kill();
@@ -207,7 +238,7 @@ describe.concurrent.each([
     const says = { ...ASKED, ...more };
 
     it('has as many steps as are killed here', async () => {
-      const one = world(says);
+      const one = world(says, await finished());
       const engine = one.start('', 'asks');
       expect(await engine.said((said) => said.startsWith('steps: '))).toBe(
         `steps: ${String(many)}`,
@@ -219,13 +250,8 @@ describe.concurrent.each([
     it.each(Array.from({ length: own }, (_each, at) => at + 1))(
       'is killed at step %i: neither the work of before nor what was written is lost',
       async (step) => {
-        const plain = world(says);
-        const first = plain.start();
-        await first.said(isReady);
-        const before = workOf(plain.run());
-        await first.kill();
-
-        const one = world(says);
+        const before = workOf((await finished()).run());
+        const one = world(says, await finished());
         const engine = one.start(String(step), 'asks');
         const where = await engine.said((said) => said.startsWith('stopped '));
         await engine.kill();
@@ -262,7 +288,7 @@ describe.concurrent.each([
   const says = { trial: { ...ASKED.trial, ...NONE.trial } };
 
   it('has as many steps as are killed here', async () => {
-    const one = world(says);
+    const one = world(says, await finished());
     const engine = one.start('', then);
     expect(await engine.said((said) => said.startsWith('steps: '))).toBe(`steps: ${String(own)}`);
     expect(one.run()).toMatchObject({ commit: commit.repeat(40), unsent: WISH });
@@ -272,7 +298,7 @@ describe.concurrent.each([
   it.each(Array.from({ length: own }, (_, at) => at + 1))(
     'is killed at step %i: it is the one or the other, and whole',
     async (step) => {
-      const one = world(says);
+      const one = world(says, await finished());
       const engine = one.start(String(step), then);
       const where = await engine.said((said) => said.startsWith('stopped '));
       await engine.kill();
@@ -413,8 +439,10 @@ describe.concurrent.each([
   ['there', 5, 5, {}],
   ['zero', 58, 10, {}],
 ] as const)('a work that is stopped or paused, then: %s', (then, many, own, says) => {
+  const begun = async () => world(says, then.startsWith('/') ? undefined : await finished());
+
   it('has as many steps as are killed here', async () => {
-    const one = world(says);
+    const one = await begun();
     const engine = one.start('', then);
     expect(await engine.said((line) => line.startsWith('steps: '))).toBe(`steps: ${String(many)}`);
     await engine.kill();
@@ -423,7 +451,7 @@ describe.concurrent.each([
   it.each(Array.from({ length: own }, (_, at) => at + 1))(
     'is killed at step %i: nothing is lost, and nothing is deleted that was not asked for',
     async (step) => {
-      const one = world(says);
+      const one = await begun();
       const engine = one.start(String(step), then);
       const where = await engine.said((line) => line.startsWith('stopped '));
       await engine.kill();
