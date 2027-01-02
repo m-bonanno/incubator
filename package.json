@@ -25,7 +25,8 @@
     "test:github": "npm run build && vitest run --project github",
     "drive": "npm run build && node packages/shell/e2e/drive/drive.ts",
     "test:container": "vitest run --project container",
-    "gates": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run test:app"
+    "checks": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage",
+    "gates": "npm run checks && npm run test:app"
   },
   "lint-staged": {
     "*.{ts,tsx}": [
