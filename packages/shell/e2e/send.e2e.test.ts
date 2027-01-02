@@ -137,7 +137,8 @@ it('sends a change with one press, from Work to Checks and to Your OK', async ()
   await red.closeWindow();
 
   const atGreen = await pageOf(await openApp({ github: with300('SUCCESS'), userData }));
-  await expect.poll(() => inList(atGreen, 'PR che aspettano te')).toEqual([PULL, 'Apri su GitHub']);
+  await expect.poll(() => inList(atGreen, 'PR che aspettano te')).toEqual([PULL]);
+  await button(atGreen, 'Leggi, poi unisci: PR 300').waitFor();
 });
 
 it('asks about what is private before anything leaves, in a narrow window too', async () => {
