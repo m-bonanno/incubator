@@ -159,9 +159,13 @@ export const runItalian: RunWords = {
       "Claude non ha ancora iniziato quello che hai chiesto. Se torni a com'era non si perde niente: ritrovi il lavoro che avevi già letto, e le tue parole nel campo.",
     backAsk: "Torna a com'era…",
     backAskText: 'Toglie solo quello che Claude ha fatto per questa richiesta.',
+    backAskEarlier:
+      "Toglie quello che Claude ha fatto per l'ultima richiesta che ha cambiato qualcosa.",
     backTitle: "Tornare a com'era?",
     backSure:
       'Quello che Claude ha fatto per la tua ultima richiesta si cancella da questo computer, e non si può recuperare. Ritrovi il lavoro di prima, e le tue parole nel campo. Su GitHub non cambia niente.',
+    backSureEarlier:
+      "Quello che Claude ha fatto per l'ultima richiesta che ha cambiato qualcosa si cancella da questo computer, e non si può recuperare. Ritrovi il lavoro di prima, e le tue parole nel campo. Su GitHub non cambia niente.",
     backMoved:
       "Intanto altri hanno cambiato il repository: prima lo metto su com'è adesso e ripeto tutti i controlli, quindi non è pronto subito.",
     wentBack: {

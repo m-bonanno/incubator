@@ -285,6 +285,8 @@ describe('a request for which Claude changes nothing', () => {
     expect(run()?.back).toBe('as it was');
     await back();
     expect(workOf()).toEqual(before);
+    // The words of both, as both go away.
+    expect(run()?.unsent).toBe(`${WISH}\n\nMade up: another`);
   });
 });
 
@@ -351,6 +353,36 @@ describe('the way back to how it was', () => {
     expect(run()).not.toHaveProperty('back');
   });
 
+  it('is not there a second time when the new base stops it, and keeps the request before', async () => {
+    await asks();
+    await until('ready');
+    claude.gives({ does: DARKEST, says: [answered()] });
+    await ask('Made up: more');
+    await until('ready');
+    gh.says({
+      ...{ ...onGitHub(), ...baseReplies(7, 'main', FIRST, SECOND) },
+      'repositories/7/branches/main': { body: { commit: { sha: SECOND } } },
+    });
+    made.box.issues.bring.mockResolvedValue({ ...change(7, ...WHOLE.files), conflicts: [] });
+    claude.red[change(7).tree] = ['lint'];
+    claude.gives({ stays: true });
+    await send();
+    await until('at work');
+    await waitFor(() => {
+      expect(step('solve')).toBe('running');
+    });
+    await opened.runs.pause({ run: id() });
+    await held('paused');
+    await back();
+    await waitFor(() => {
+      expect(run()).toMatchObject({ wentBack: 'on the new base', now: { is: 'at work' } });
+    });
+    await opened.runs.pause({ run: id() });
+    await held('paused');
+    expect(run()).not.toHaveProperty('back');
+    expect(run()?.asked?.map(({ text }) => text)).toEqual([WISH]);
+  });
+
   it('deletes the session of the request', async () => {
     claude.gives({ stays: true });
     await ask();
@@ -384,6 +416,7 @@ describe('the way back to how it was', () => {
     expect(made.box.issues.bring).toHaveBeenLastCalledWith(id(), CAME, WHOLE.tree);
     expect(run()).toMatchObject({ commit: SECOND, unsent: WISH });
     expect(run()?.pull?.body).toContain('Made-up words');
+    expect(run()).not.toHaveProperty('back');
     // Nobody has pressed.
     expect(kept()).not.toHaveProperty('out.yes');
   });

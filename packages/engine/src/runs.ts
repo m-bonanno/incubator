@@ -1527,7 +1527,9 @@ export async function createRuns(options: {
         if (isMoved) refuseStart(run.repository, 'short');
         const at = lastWanted(run.asked);
         const before = run.asked?.slice(0, at) ?? [];
-        const words = [run.asked?.[at]?.text, run.unsent].filter((one) => one !== undefined);
+        // Those after it, for which nothing was done, go away with it.
+        const cut = run.asked?.slice(at).map(({ text }) => text) ?? [];
+        const words = [...cut, ...(run.unsent === undefined ? [] : [run.unsent])];
         // The files here are of another base: its own are to be put back, whatever GitHub says.
         const steps = isMoved
           ? read.steps.map((step) =>

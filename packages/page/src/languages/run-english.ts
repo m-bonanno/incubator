@@ -197,9 +197,14 @@ export const runEnglish = {
       'Claude has not begun what you asked for yet. If you go back to how it was nothing is lost: you find the work that you had read already, and your words in the field.',
     backAsk: 'Go back to how it was…',
     backAskText: 'It takes away only what Claude did for this request.',
+    /** When nothing was changed for the last one. */
+    backAskEarlier:
+      'It takes away what Claude did for the last request that has changed something.',
     backTitle: 'Go back to how it was?',
     backSure:
       'What Claude did for your last request is deleted from this computer, and cannot be brought back. You find the work of before, and your words in the field. On GitHub nothing changes.',
+    backSureEarlier:
+      'What Claude did for the last request that has changed something is deleted from this computer, and cannot be brought back. You find the work of before, and your words in the field. On GitHub nothing changes.',
     /** After `backText` or `backSure`, when it is known. */
     backMoved:
       'Meanwhile others have changed the repository: I first put it on that as it is now and do all the checks again, so it is not ready at once.',

@@ -551,5 +551,5 @@ These are recommended answers, which the owner has still to see:
 
 342. **Who does it is a new session of Claude, and not the one that made the change**: that one has files without what the second reading put right, so it would work on something that the owner has not read.
 343. **One can go back to how it was also when the request went well**, until the work is sent, and not only when it did not work out.
-344. **It is one step back, to before the last request.** What that request made is lost, and the page says so before the press. The words come back in the field.
+344. **It is one step back, to before the last request.** What that request made is lost, and the page says so before the press. The words come back in the field. Where nothing was changed for the last request, the step is to before the last one that changed something, and the words of both come back.
 345. **The requests have no limit of number.** The page shows the last one, and the others with how the work was done.

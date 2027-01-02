@@ -91,7 +91,7 @@ export function Answered({
           </Button>
         </Stack>
       )}
-      {is === 'changed' && run.back && <AskBack back={run.back} onAct={onAct} />}
+      {run.back && <AskBack back={run.back} isOfEarlier={is === 'unchanged'} onAct={onAct} />}
       {is === 'changed' && (
         <>
           <ChangedFiles files={request.files ?? []} title={say.asked.lines} {...since} />
@@ -107,14 +107,18 @@ export function Answered({
 /** What was done for the request is lost: it asks first. */
 function AskBack({
   back,
+  isOfEarlier,
   onAct,
 }: {
   readonly back: NonNullable<RunState['back']>;
+  /** For the last one nothing was changed: it is one before it that goes away. */
+  readonly isOfEarlier: boolean;
   readonly onAct: OnAct;
 }) {
   const { run } = useWords();
   const { asked: say } = run;
   const [asking, setAsking] = useState(false);
+  const sure = isOfEarlier ? say.backSureEarlier : say.backSure;
   return (
     <Stack rowGap="s" hAlign="start">
       <Button
@@ -126,11 +130,11 @@ function AskBack({
         {say.backAsk}
       </Button>
       <Text size="s" tone="muted" maxWidth="72ch" render={<p />}>
-        {say.backAskText}
+        {isOfEarlier ? say.backAskEarlier : say.backAskText}
       </Text>
       <Sure
         title={say.backTitle}
-        text={back === 'as it was' ? say.backSure : `${say.backSure} ${say.backMoved}`}
+        text={back === 'as it was' ? sure : `${sure} ${say.backMoved}`}
         act={say.back}
         open={asking}
         onOpen={setAsking}
@@ -140,11 +144,13 @@ function AskBack({
   );
 }
 
-/** Where nothing of it is ready yet. */
+/** Where it is not ready. What was done already for the request is not taken away without asking. */
 export function WayBack({ run, onAct }: { readonly run: RunState; readonly onAct: OnAct }) {
   const { run: say } = useWords();
   const { now, back } = run;
   if (!back || now.is === 'ready') return null;
+  const is = requestOf(run)?.is;
+  if (is !== 'going') return <AskBack {...{ back, onAct }} isOfEarlier={is === 'unchanged'} />;
   const isTwice = now.is === 'held' && now.trouble.why === 'failed twice';
   const words = [
     ...(isTwice ? [say.asked.resumeTwo] : []),

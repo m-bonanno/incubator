@@ -82,11 +82,38 @@ describe('what was asked for', () => {
   });
 
   it('is said when nothing was changed for it, with a way to make it an idea', () => {
-    const { text } = page(READY, { ...ready, asked: [NO], back: 'as it was' });
+    const { text } = page(READY, { ...ready, asked: [NO] });
     expect(text).toMatch(
       /Claude non ha cambiato niente .*IT IS ANOTHER WORK Apri come nuova idea…/,
     );
     expect(text).not.toMatch(/Torna a com'era|da quando l'hai letta/);
+  });
+
+  it('can still be taken back when a later one has changed nothing', () => {
+    const { text } = page(READY, { ...ready, asked: [DONE, NO], back: 'as it was' });
+    expect(text).toMatch(
+      /Apri come nuova idea… Torna a com'era… .*l'ultima richiesta che ha cambiato qualcosa/,
+    );
+  });
+
+  it('is not taken back without asking once it is done', () => {
+    const trouble = { why: 'failed twice', of: 'still in conflict' } as const;
+    const { text } = page({ is: 'held', trouble }, { asked: [DONE], back: 'on the new base' });
+    expect(text).toContain("Torna a com'era…");
+    expect(text).not.toContain('senza questa modifica');
+  });
+
+  it('is not said to have failed when it is its text that did', () => {
+    const trouble = { why: 'failed twice', of: 'other title' } as const;
+    const steps: RunStep[] = [
+      ...[{ what: 'asked', is: 'green' } as const, { what: 'review', is: 'green' } as const],
+      { what: 'text', is: 'green' },
+    ];
+    const now = { is: 'held', trouble } as const;
+    const { text } = page(now, { asked: [WISH], back: 'as it was', steps });
+    expect(text).toContain('un titolo che non segue la regola');
+    expect(text).not.toContain('due volte a fare quello che hai chiesto');
+    expect(text).toContain('Se riprendi, fa altri due tentativi da qui.');
   });
 
   it('has those of before with how it was done', () => {

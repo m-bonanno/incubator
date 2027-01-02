@@ -70,7 +70,7 @@ export function runState(words: Words, run: Run): string {
 export function runTrouble(
   words: Words,
   trouble: RunTrouble,
-  its: Pick<RunState, 'ofPull' | 'asked' | 'wentBack'> = {},
+  its: Pick<RunState, 'ofPull' | 'asked' | 'wentBack'> & Partial<Pick<RunState, 'steps'>> = {},
 ): string {
   const { run } = words;
   const { ofPull } = its;
@@ -96,7 +96,11 @@ export function runTrouble(
     case 'other now':
       return run.otherNow[trouble.than];
     case 'failed twice':
-      if (requestOf(its)?.is === 'going') return run.asked.held;
+      if (requestOf(its)?.is === 'going') {
+        // What was asked for is done once it is read again: then something else did not work out.
+        const isDone = its.steps?.some(({ what, is }) => what === 'review' && is !== 'waiting');
+        return isDone ? run.failedTwice[trouble.of] : run.asked.held;
+      }
       return `${run.failedTwice[trouble.of]} ${run.failedNext}`;
     case 'other account':
       return run.otherAccount(visible(trouble.account));
