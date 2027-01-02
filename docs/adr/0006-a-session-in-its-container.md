@@ -9,11 +9,11 @@ A session runs in a `wslc` container (ADR 0002). Left open were: how sessions ar
 
 ## Decision
 
-**One container for each run of a session**, from an image that the program builds on the person's computer. `packages/engine/container/` holds all that goes in it, and `box.ts` is the one place that starts `wslc`.
+**One container for each run of a session**, from an image that the program builds on the person's computer. `packages/engine/container/` holds all that goes in it, and `wslc` is started only by `wslc.ts` and, for the window of the sign-in, by `box.ts`.
 
 ### The image
 
-Node, git, Claude Code, the Agent SDK and agent-toolkit, each from its author and at a fixed version, and the program that leads the session. Its name has the sum of these files, so a change in any of them gives another image. It takes about half a minute and 930 MB on the computer it was made on. Nothing of it can be changed by a session.
+Node, git, Claude Code, the Agent SDK and agent-toolkit, each from its author, and the program that leads the session. The versions are fixed, but for git and the other packages of Debian, and for what the Agent SDK itself needs. Its name has the sum of these files, so a change in any of them gives another image. It takes about half a minute and 930 MB on the computer it was made on. Nothing of it can be changed by a session.
 
 ### The network
 
@@ -24,12 +24,12 @@ Node, git, Claude Code, the Agent SDK and agent-toolkit, each from its author an
 
 ### What is kept, and where
 
-| Volume                             | What it holds                                                              | Until when                                |
-| ---------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------- |
-| `monster-oven-sign-in`             | Claude Code's own credential, where Claude Code puts it                    | The person signs out, or deletes it       |
-| `monster-oven-<mark>-<session id>` | The files of the repository, only to be read, and what was said, to resume | The program is told to forget the session |
+| Volume                             | What it holds                                                                        | Until when                                |
+| ---------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------- |
+| `monster-oven-sign-in`             | Claude Code's own credential and the keys of the device, where Claude Code puts them | The person signs out, or deletes it       |
+| `monster-oven-<mark>-<session id>` | The files of the repository, only to be read, and what was said, to resume           | The program is told to forget the session |
 
-**The volume of the sign-in is emptied at each start of all but the credential**: settings, hooks, skills and transcripts that a session could leave there for the next one. What was said stays in the volume of its session. The credential is never read, copied or moved by the program.
+**The volume of the sign-in is emptied at each start of all but these two files**: settings, hooks, skills and transcripts that a session could leave there for the next one. What was said stays in the volume of its session. The credential is never read, copied or moved by the program.
 
 **So one session works at a time, for now.** Claude Code renews its credential by writing a new file beside the old one, under a lock in the same folder. Two containers with a folder each could renew it twice, and lose it. More places need a sign-in each, which comes with the queue.
 
@@ -63,7 +63,7 @@ It is the first use of a session ([issue 32](https://github.com/m-bonanno/monste
 
 More than one app can be open on a computer, each with its own folder of data: one to work, and one to try a change. **An app sees and takes away only what is its own.** So every container and volume that it makes has a mark of its folder in its name, and the containers in their label too. The mark is the first twelve signs of a SHA-256 of the folder's path, the same that gives the folder its one lead ([ADR 0005](./0005-the-journal.md)): it does not show the path. It is made in one place, `createBox`.
 
-- **The image and the sign-in have no mark**: they are one for the computer. Each app still empties the sign-in's volume of all but the credential when it starts a container with it, as before. Two apps with a turn of Claude at the same time were not tried.
+- **The image and the sign-in have no mark**: they are one for the computer. Each app still empties the sign-in's volume of all but its two files when it starts a container with it, as before. Two apps with a turn of Claude at the same time were not tried.
 - **A folder of data that is moved has another mark.** What was made before stays on the disk, and the app does not find it.
 - **What was made before there was a mark is left alone**, since nobody can say whose it is. The app does not find the session of an idea, or the copies of a work, of that time any more.
 

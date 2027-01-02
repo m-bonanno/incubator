@@ -428,6 +428,14 @@ The owner's own words, in [issue 92](https://github.com/m-bonanno/monster-oven/i
 260. **The tests of the app and the app that a session tries wait for each other by themselves, in the order they came.** Recommended over a script that each session has to remember: the place in the row is held by the system, so one that is killed leaves it.
 261. **An app that a session has opened to try closes after ten minutes with no act.** Recommended, since a forgotten one would keep all the others waiting.
 
+## What is defended, 1 January 2027
+
+Recommended answers of [issue 88](https://github.com/m-bonanno/monster-oven/issues/88), taken while the owner was away. They have still to see them.
+
+265. **The page on what is defended is `docs/development/what-is-defended.md`.** `SECURITY.md` stays for who reports a problem, and the two are linked.
+266. **Nothing is built against a program with the owner's own account, or an administrator of the computer.** So what the app keeps in its folder is not encrypted.
+267. **Nothing is built for many users or for the internet**, until the phone comes ([issue 24](https://github.com/m-bonanno/monster-oven/issues/24)).
+
 ## The first steps, 2 January 2027
 
 Recommended answers for [issue 107](https://github.com/m-bonanno/monster-oven/issues/107), which the owner has still to see.

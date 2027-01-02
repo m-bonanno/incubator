@@ -1,7 +1,7 @@
 # ADR 0001 — A program on the computer that starts Claude Code
 
 - **Date**: 30 December 2026
-- **Status**: accepted by the owner. The program on 30 December 2026 ("la cosa più solida scegli"); how it starts Claude Code, after the trial of 31 December 2026 below. Where a session runs is still open
+- **Status**: accepted by the owner. The program on 30 December 2026 ("la cosa più solida scegli"); how it starts Claude Code, after the trial of 31 December 2026 below. Where a session runs: [ADR 0002](./0002-a-closed-environment-on-windows.md)
 
 ## Context
 

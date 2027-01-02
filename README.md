@@ -34,6 +34,7 @@ It runs on your computer, with the Claude Code and the GitHub sign-in you alread
 | [ADR 0008](./docs/adr/0008-an-issue-done-by-claude.md)            | How Claude does an issue, and how it is checked           |
 | [ADR 0009](./docs/adr/0009-the-text-of-an-issue.md)               | How the text of an issue is read and drawn                |
 | [ADR 0010](./docs/adr/0010-a-change-goes-to-github.md)            | How a change goes to GitHub, once and only once           |
+| [What is defended](./docs/development/what-is-defended.md)        | From whom, what stops them, and what is left open         |
 | [How we work](./docs/development/git-flow.md)                     | Branches, reviews, releases                               |
 
 ## Develop

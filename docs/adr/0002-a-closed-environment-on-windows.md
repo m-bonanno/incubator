@@ -48,7 +48,7 @@ On 31 December 2026, throwaway and outside the repository. A new distribution `m
 
 ## What stays exposed
 
-The closed environment is not a vacuum. Even so:
+As the trial left it. [ADR 0006](./0006-a-session-in-its-container.md) has closed since the second point, with a door by name, and the fourth, with a volume for each session. What is exposed today: [`what-is-defended.md`](../development/what-is-defended.md).
 
 - **The session can read its own Claude credential**, in the volume. It must, to work. Nothing hides a credential from the code it signs in for.
 - **It has a network, so it can send data out.** This is limited by a default-deny egress with an allowed list of addresses, set inside the container with `NET_ADMIN` and `iptables`: in the trial, with only the resolver and `api.anthropic.com` allowed, `api.anthropic.com` connected and `example.com` and `github.com` were refused. **Left to settle**: the list here was by address, and the hosts Claude needs ([network requirements](https://code.claude.com/docs/en/network-config)) sit behind changing CDN addresses, so a real deployment needs a list by name, like the reference [dev container](https://code.claude.com/docs/en/devcontainer)'s firewall. A full session was not run end to end behind the locked-down list.
