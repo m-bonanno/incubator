@@ -1,5 +1,5 @@
 import type { PrivateIn, RunNow, RunState } from '@monster-oven/core';
-import { ButtonLink, Chip, Stack, Text, Title } from '@viraui/react';
+import { ButtonLink, Stack, Text, Title } from '@viraui/react';
 import { TriangleAlert } from 'lucide-react';
 import type { RunAct } from './ask.ts';
 import { CardList } from './card-list.tsx';
@@ -7,6 +7,7 @@ import { Card } from './cards.tsx';
 import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
 import { sendingWaits } from './run-words.ts';
+import { HowChip } from './signs.tsx';
 import { Acts } from './trial-page.tsx';
 import type { Problem } from './words.ts';
 
@@ -146,8 +147,6 @@ export function IsOpened({
   );
 }
 
-const MOST = 5;
-
 /** Those that GitHub has, and that its list does not have yet: the next read brings their checks. */
 export function JustOpened({
   runs,
@@ -166,7 +165,6 @@ export function JustOpened({
   return (
     <CardList
       title={say.justOpened}
-      most={MOST}
       groups={[{ id: 0, name: undefined, open: { total: list.length, list } }]}
       card={({ of, whole }) => (
         <Card
@@ -175,7 +173,7 @@ export function JustOpened({
           line={[repositoryOf(of.run), nameOfPull(of.now)].filter(Boolean).join(', ')}
           above={
             <Stack direction="row">
-              <Chip variant="secondary">{pull.unknownYet}</Chip>
+              <HowChip how="still">{pull.unknownYet}</HowChip>
             </Stack>
           }
           below={say.justOpenedText}

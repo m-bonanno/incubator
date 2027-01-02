@@ -1,62 +1,8 @@
-import type { Change, RepositoryState } from '@monster-oven/core';
-import { Button, Chip, Stack, Surface, Text, Title } from '@viraui/react';
+import type { Change } from '@monster-oven/core';
+import { Chip, Stack, Surface, Text, Title } from '@viraui/react';
 import { Lock } from 'lucide-react';
-import { useId } from 'react';
 import { changedWords } from './changed-words.ts';
 import { useWords } from './languages/speak.tsx';
-
-/** Above the stations, for one repository. */
-export function RulesHeld({
-  name,
-  repository,
-  onProfile,
-}: {
-  /** Not there when only one is shown. */
-  readonly name: string | undefined;
-  readonly repository: RepositoryState;
-  readonly onProfile: (repository: RepositoryState) => void;
-}) {
-  const { changed } = useWords();
-  const titleId = useId();
-  return (
-    <Surface
-      border="all"
-      color={1}
-      radius="l"
-      hPadding="m"
-      vPadding="m"
-      render={<section aria-labelledby={titleId} />}
-    >
-      <Stack
-        direction="row"
-        columnGap="l"
-        rowGap="m"
-        hAlign="space-between"
-        vAlign="safe center"
-        wrap
-      >
-        <Stack rowGap="s">
-          <Stack direction="row" columnGap="s" vAlign="safe center">
-            <Lock size={20} aria-hidden="true" />
-            <Title size="5" render={<h2 id={titleId} />}>
-              {name === undefined ? changed.toConfirm : changed.toConfirmOf(name)}
-            </Title>
-          </Stack>
-          <Text size="s" tone="muted" lineHeight="m" render={<p />}>
-            {changed.held(repository.changes?.length ?? 0)}
-          </Text>
-        </Stack>
-        <Button
-          onClick={() => {
-            onProfile(repository);
-          }}
-        >
-          {changed.see}
-        </Button>
-      </Stack>
-    </Surface>
-  );
-}
 
 /** What was confirmed and what GitHub says now, one card for each rule. */
 export function BeforeAndNow({ changes }: { readonly changes: readonly Change[] }) {

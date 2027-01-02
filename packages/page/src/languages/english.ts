@@ -14,6 +14,7 @@ import type {
 } from '@monster-oven/core';
 import type { StationName } from '../stations.ts';
 import { formatsOf, upperFirst } from './formats.ts';
+import { glanceEnglish } from './glance-english.ts';
 import { ideaEnglish } from './idea-english.ts';
 import { mergeEnglish } from './merge-english.ts';
 import { nextEnglish } from './next-english.ts';
@@ -52,11 +53,10 @@ export const english = {
     noProfiles:
       'The saved profiles cannot be read, so you do not see your repositories and you cannot add any. I left the file where it is. If you have a copy of it, put it back in its place: this page goes on by itself. Otherwise take the file away and add the repositories again: the order of “Next” starts again from nothing too.',
     fileIs: (path: string) => `The file is ${path}`,
-    look: (many: number) => `${String(many)} to look at`,
     open: (issues: number, pulls: number) =>
       upperFirst(`${none(issues, 'issue')}, ${none(pulls, 'PR')}`),
-    readToday: (at: number) => `Read at ${time(at)}`,
-    readOn: (at: number) => `Read on ${day(at)} at ${time(at)}`,
+    readToday: (at: number) => `Updated at ${time(at)}`,
+    readOn: (at: number) => `Updated on ${day(at)} at ${time(at)}`,
     actionsFor: (name: string) => `Actions for ${name}`,
     profile: 'See the profile',
     takeOff: 'Remove',
@@ -109,7 +109,7 @@ export const english = {
     allForYou: (station: string) => `The open PRs are all in “${station}”`,
     closedBy: (many: number, names: string) =>
       `${many === 1 ? 'There is already an open PR that closes it' : 'There are already open PRs that close it'}: ${names}`,
-    rest: (many: number) => `Show the other ${String(many)}`,
+    rest: (many: number) => `Show the other ${many === 1 ? 'one' : number(many)}`,
     newest: (here: number, total: number, repository?: string) => {
       const words =
         here === 0
@@ -132,7 +132,7 @@ export const english = {
     whenRed:
       'When one is red, open it on GitHub: there you see what the check printed, and can run it again, put it right or close it. For now Monster Oven does not put it right by itself.',
     whenConflict:
-      'No check starts on a PR in conflict, so there is nothing to wait for. If I opened it from here, Claude can solve it: on its card there is the button.',
+      'No check starts on a PR in conflict, so there is nothing to wait for. If I opened it from here, Claude can solve it: the button is in “Your turn”.',
     whenNotStarted:
       'When a check has not started after a few minutes, look at why on GitHub: it may never start by itself.',
     /** What is still missing when its checks are over. */
@@ -150,8 +150,9 @@ export const english = {
       'your ok, with no approval':
         'The approval of another person is missing on GitHub. If the rules allow it, you can merge it all the same',
     } satisfies Each<Exclude<WaitsFor, 'your ok' | 'its state'>>,
-    green: 'Green',
-    red: 'Red',
+    green: 'Checks passed',
+    red: (many: number): string => (many > 1 ? `${number(many)} checks failed` : 'A check failed'),
+    running: 'Checks going on',
     waiting: 'Waiting',
     noCheck: 'No required check',
     unknown: 'Not known',
@@ -455,7 +456,6 @@ export const english = {
     chip: 'To confirm again',
     mark: 'rules to confirm again',
     toConfirm: 'Rules to confirm again',
-    toConfirmOf: (name: string) => `${name}: rules to confirm again`,
     held: (many: number) =>
       `${many === 1 ? '1 rule has' : `${String(many)} rules have`} changed on GitHub. Until you confirm, nothing new starts here and nothing is merged.`,
     see: 'See what changed',
@@ -495,6 +495,7 @@ export const english = {
     setAside: 'Set aside',
   } satisfies Each<Exclude<JournalState, 'usable'> | 'setAside'>,
 
+  glance: glanceEnglish,
   idea: ideaEnglish,
   merge: mergeEnglish,
   next: nextEnglish,

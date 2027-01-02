@@ -1,17 +1,11 @@
-import {
-  isToConfirm,
-  type IssueRef,
-  type RepositoryState,
-  type RunState,
-  type State,
-} from '@monster-oven/core';
+import { type IssueRef, type RepositoryState, type RunState, type State } from '@monster-oven/core';
 import { Stack, Text } from '@viraui/react';
 import { useEffect, useRef, useState } from 'react';
-import { RulesHeld } from './changed-rules.tsx';
 import { Floor } from './floor.tsx';
 import { Heading, type Remove } from './heading.tsx';
-import type { Issue, IssueActs } from './issue-lists.tsx';
+import { glanceOf, lookOfIdea } from './glance.ts';
 import { IdeaList } from './idea-list.tsx';
+import type { IssueActs } from './issue-lists.tsx';
 import { JournalNotice, type JournalAct } from './journal-notice.tsx';
 import { NoRepository } from './no-repository.tsx';
 import { useWords } from './languages/speak.tsx';
@@ -22,7 +16,9 @@ import { newsOf } from './releases.ts';
 import { namesOf, shownOf } from './shown-repositories.ts';
 import { Sidebar, TopBar } from './sidebar.tsx';
 import { solvingOf } from './stop-words.ts';
+import { toStartOf, type Issue } from './to-start.ts';
 import { TrialNotice } from './trial-notice.tsx';
+import { YourTurn } from './your-turn.tsx';
 
 export interface FactoryProps {
   readonly state: State | undefined;
@@ -116,27 +112,68 @@ export function Factory(props: FactoryProps) {
   const [one] = shown.repositories;
   const onCards = shown.all ? names : undefined;
   // One whose repository was taken off is shown anyway: it can still be thrown away.
-  const ids = new Set(shown.repositories.map(({ id }) => id));
-  const ideas = state?.ideas.filter(
-    ({ repository }) => ids.has(repository) || !names.has(repository),
-  );
-  const runs = (state?.runs ?? []).filter(
-    ({ repository }) => ids.has(repository) || !names.has(repository),
-  );
+  const partsOf = (repositories: readonly RepositoryState[]) => {
+    const ids = new Set(repositories.map(({ id }) => id));
+    const isHere = ({ repository }: { readonly repository: number }) =>
+      ids.has(repository) || !names.has(repository);
+    return {
+      repositories,
+      ideas: (state?.ideas ?? []).filter(isHere),
+      runs: (state?.runs ?? []).filter(isHere),
+    };
+  };
+  const parts = partsOf(shown.repositories);
+  const { ideas, runs } = parts;
   const backTo = typeof back === 'object' ? back : undefined;
   const ofPull = backTo && 'pull' in backTo ? backTo.pull : undefined;
   const ofGone = ofPull && came === 'to none';
   const ofIssue = backTo && !('pull' in backTo) ? backTo : undefined;
+  const comesFrom = ofIssue && 'run' in ofIssue ? ofIssue.run : undefined;
+  const glance = state && glanceOf({ state, ...parts });
+  const toStart = state && toStartOf(shown.repositories, state);
+  /** As many as the box says when that one is chosen. */
+  const yoursIn = (id: number | undefined) => {
+    const its = id === undefined ? all : all.filter((other) => other.id === id);
+    return state ? glanceOf({ state, ...partsOf(its) }).turns.length : 0;
+  };
+  // The others wait for the person, or go on: they are at the top.
+  const otherIdeas = ideas.filter((idea) => {
+    const { how, turn } = lookOfIdea(idea);
+    return !turn && how !== 'going';
+  });
   const running = {
     runs,
     isKnown: state?.unreadableRun === undefined,
     repositoryOf: (run: RunState) => names.get(run.repository) ?? run.name,
-    focused: ofIssue && 'run' in ofIssue ? ofIssue.run : undefined,
+    focused: comesFrom,
     onOpen: props.onRun,
   };
   const { trial } = state ?? {};
-  const tried = trial && (trial.is !== 'over' || trial.at !== props.trialSeen) ? trial : undefined;
+  // One that runs is told with all that goes on.
+  const tried = trial?.is === 'over' && trial.at !== props.trialSeen ? trial : undefined;
   const addProps = { add, addFocused: back === 'add', onAdd };
+  const yourTurn = glance && (
+    <YourTurn
+      glance={glance}
+      names={onCards}
+      nameOfTrial={(trial && names.get(trial.repository)) ?? '?'}
+      wide={wide}
+      canStart={(toStart?.many ?? 0) > 0}
+      focused={{
+        ...(came === 'now' && { run: comesFrom, pull: ofPull }),
+        trial: back === 'trial',
+      }}
+      onRun={props.onRun}
+      onPull={props.onPull}
+      onIdea={props.onIdea}
+      onRules={onProfile}
+      onTrial={() => {
+        if (trial) props.onTrial(trial.repository);
+      }}
+    />
+  );
+  const { runs: atWork = [], ideas: ofIdeas = [] } = glance?.meanwhile ?? {};
+  const isBusy = (glance?.turns.length ?? 0) + atWork.length + ofIdeas.length > 0;
 
   const Bar = wide ? Sidebar : TopBar;
   return (
@@ -144,6 +181,7 @@ export function Factory(props: FactoryProps) {
       <Bar
         repositories={all}
         names={names}
+        yoursIn={yoursIn}
         chosen={shown.all ? undefined : one?.id}
         onChoose={onChoose}
         {...addProps}
@@ -185,18 +223,21 @@ export function Factory(props: FactoryProps) {
           </Stack>
         )}
         {known && !one && <NoRepository wide={wide} {...addProps} />}
+        {/* What is left of a repository that was taken off. */}
+        {!one && isBusy && yourTurn}
         {!one && runs.length > 0 && <RunList {...running} />}
-        {!one && <IdeaList ideas={ideas ?? []} names={onCards} onOpen={props.onIdea} />}
-        {known && one && (
+        {!one && <IdeaList ideas={otherIdeas} names={onCards} onOpen={props.onIdea} />}
+        {known && one && glance && toStart && (
           <>
             <Heading
               repositories={shown.repositories}
               all={shown.all}
               names={names}
+              hasTurns={glance.turns.length > 0}
               next={state.next}
               ideas={state.ideas}
               // The notice that the person came from can be gone.
-              focused={back === one.id || (back === 'trial' && !tried)}
+              focused={back === one.id || (back === 'trial' && !tried && !glance.meanwhile.trial)}
               ideaFocused={back === 'idea'}
               titleFocused={back === 'added' || ofGone === true}
               onIdea={props.onNewIdea}
@@ -208,14 +249,7 @@ export function Factory(props: FactoryProps) {
                 return problem;
               }}
             />
-            {shown.repositories.filter(isToConfirm).map((repository) => (
-              <RulesHeld
-                key={repository.id}
-                name={onCards?.get(repository.id)}
-                repository={repository}
-                onProfile={onProfile}
-              />
-            ))}
+            {yourTurn}
             <Notices state={state} repositories={shown.repositories} names={onCards} />
             {tried && (
               <TrialNotice
@@ -241,20 +275,21 @@ export function Factory(props: FactoryProps) {
                 />
               );
             })}
-            <IdeaList ideas={ideas ?? []} names={onCards} onOpen={props.onIdea} />
+            <IdeaList ideas={otherIdeas} names={onCards} onOpen={props.onIdea} />
             <Floor
               repositories={shown.repositories}
               names={onCards}
               wide={wide}
+              stations={glance.stations}
               running={running}
               merging={{
                 ...{ merges: state.merges, focused: came === 'now' ? ofPull : undefined },
-                ...{ onOpen: props.onPull, onRules: onProfile },
+                onOpen: props.onPull,
                 solvingOf: (pull) => solvingOf(state, pull),
               }}
               waiting={{
                 ...props.issues,
-                order: state,
+                ...{ order: state, toStart },
                 focused: ofIssue && !('run' in ofIssue) ? ofIssue : undefined,
                 put: props.put,
               }}

@@ -104,13 +104,15 @@ describe('the time that a step took', () => {
 });
 
 describe('English', () => {
-  const { page, cards, form } = english;
+  const { page, cards, form, glance } = english;
 
   it('has the right words for none, one and many', () => {
     expect(page.open(0, 0)).toBe('No open issues, no open PRs');
     expect(page.open(1, 1)).toBe('1 open issue, 1 open PR');
     expect(page.open(1118, 2)).toBe('1,118 open issues, 2 open PRs');
-    expect(page.look(1)).toBe('1 to look at');
+    expect(glance.title(1)).toBe('Your turn: 1 thing');
+    expect(glance.title(2)).toBe('Your turn: 2 things');
+    expect(cards.rest(1)).toBe('Show the other one');
     expect(form.seeChecks(1)).toBe('See the check');
     expect(form.seeChecks(3)).toBe('See the 3 checks');
   });
@@ -130,8 +132,8 @@ describe('English', () => {
   });
 
   it('writes the time in 24 hours, and the month in letters', () => {
-    expect(page.readToday(AT)).toBe('Read at 14:32');
-    expect(page.readOn(YESTERDAY)).toBe('Read on 30 Dec at 09:05');
+    expect(page.readToday(AT)).toBe('Updated at 14:32');
+    expect(page.readOn(YESTERDAY)).toBe('Updated on 30 Dec at 09:05');
     expect(english.limitOver(AT)).toMatch(/ from 14:32\.$/);
     expect(english.limitOver()).toMatch(/ later\.$/);
     expect(english.problemLimit(AT)).toMatch(/ from 14:32\.$/);

@@ -20,6 +20,10 @@ export const textOf = (html: string): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
+/** The words of the box at the top of the first page. */
+export const turnsOf = (html: string): string =>
+  textOf(/<section aria-label="(?:Tocca a te|Your turn)".*?<\/section>/s.exec(html)?.[0] ?? '');
+
 /** In Italian unless it is asked otherwise: its words are the ones that the owner approved. */
 export function shown(
   element: ReactElement,

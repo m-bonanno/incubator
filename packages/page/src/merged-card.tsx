@@ -1,19 +1,16 @@
-import { isBeta, type MergedPull, type RepositoryState } from '@monster-oven/core';
-import { Button, ButtonLink, Chip, Stack, type ChipProps } from '@viraui/react';
-import { TriangleAlert } from 'lucide-react';
+import { isBeta } from '@monster-oven/core';
+import { Button, ButtonLink, Stack } from '@viraui/react';
 import { Card, pullLine, pullName, type CardProps } from './cards.tsx';
+import { lookOfMerged, type Merged } from './glance.ts';
 import type { Words } from './languages/english.ts';
 import { useWords } from './languages/speak.tsx';
-import { expectedOf, isLate, makesBetas, replacedBy, shortOf } from './releases.ts';
-
-export type Merged = MergedPull & { readonly in: RepositoryState };
+import { expectedOf, isLate, replacedBy, shortOf } from './releases.ts';
+import { Chips, HowChip, YoursChip } from './signs.tsx';
 
 interface Said {
   readonly label: string;
   readonly why: string;
-  readonly chip: NonNullable<ChipProps['variant']>;
   readonly see?: string;
-  readonly isBad?: boolean;
 }
 
 export function mergedWords(words: Words, pull: Merged): Said {
@@ -26,49 +23,43 @@ export function mergedWords(words: Words, pull: Merged): Said {
       return {
         label: isBeta(version.name) ? say.beta : say.version,
         why: hadFailed ? `${say.hadFailed}. ${isIn}` : isIn,
-        chip: 'green',
       };
     }
     case 'at work': {
       const expected = expectedOf(repository, pull);
       const then = expected === 'by hand' || expected === 'never' ? [] : [say.comesOut[expected]];
       return {
-        ...{ label: say.atWork, chip: 'secondary', see: say.seeAtWork },
+        ...{ label: say.atWork, see: say.seeAtWork },
         why: [say.startedAt(release.since), ...then].join('. '),
       };
     }
     case 'failed':
       return {
-        label: release.version
-          ? say.half
-          : makesBetas(repository)
-            ? say.betaFailed
-            : say.versionFailed,
+        label: release.version ? say.half : say.failed,
         why: say.failedText(release.at),
-        ...{ chip: 'red', see: say.seeFailed, isBad: true },
+        see: say.seeFailed,
       };
     case 'cancelled': {
       const newer = replacedBy(repository, pull);
-      if (!newer) return { label: say.cancelled, why: say.cancelledText, chip: 'secondary' };
+      if (!newer) return { label: say.cancelled, why: say.cancelledText };
       const isFailed = newer.release.is === 'failed';
       return {
         label: say.replaced,
         why: isFailed ? say.replacedFailed(newer.number) : say.replacedText(newer.number),
-        chip: 'secondary',
       };
     }
     case 'not started':
       return isLate(pull, Date.now())
-        ? { label: say.late, why: say.lateText(at), chip: 'yellow' }
-        : { label: say.waiting, why: say.waitingText(at), chip: 'secondary' };
+        ? { label: say.late, why: say.lateText(at) }
+        : { label: say.waiting, why: say.waitingText(at) };
     case 'nothing':
-      return { label: say.merged, why: say.nothing, chip: 'secondary' };
+      return { label: say.merged, why: say.nothing };
     case 'never':
-      return { label: say.merged, why: say.never, chip: 'secondary' };
+      return { label: say.merged, why: say.never };
     case 'by hand':
-      return { label: say.toRelease, why: say.toReleaseText, chip: 'yellow' };
+      return { label: say.toRelease, why: say.toReleaseText };
     case 'not known':
-      return { label: say.notKnown, why: say.notKnownText, chip: 'secondary' };
+      return { label: say.notKnown, why: say.notKnownText };
   }
 }
 
@@ -81,7 +72,8 @@ export function MergedCard({
 }: CardProps<Merged> & { readonly focused: boolean; readonly onOpen: () => void }) {
   const words = useWords();
   const { merge: all } = words;
-  const { label, why, chip, see, isBad } = mergedWords(words, of);
+  const { how, turn } = lookOfMerged(of);
+  const { label, why, see } = mergedWords(words, of);
   const name = pullName(of.number);
   const isByHand = of.release.is === 'by hand';
   return (
@@ -91,13 +83,13 @@ export function MergedCard({
       line={pullLine(words, repository, of)}
       below={why}
       above={
-        <Stack direction="row">
-          <Chip variant={chip} {...(isBad && { addon: <TriangleAlert /> })}>
-            {label}
-          </Chip>
-        </Stack>
+        <Chips>
+          {turn && <YoursChip>{words.glance.yours}</YoursChip>}
+          <HowChip how={how}>{label}</HowChip>
+        </Chips>
       }
       act={
+        !turn &&
         (see !== undefined || isByHand) && (
           <Stack direction="row">
             {see !== undefined ? (

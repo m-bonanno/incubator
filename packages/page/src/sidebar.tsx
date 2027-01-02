@@ -1,7 +1,6 @@
 import { isToConfirm, type RepositoryState } from '@monster-oven/core';
 import {
   Button,
-  Chip,
   Grid,
   IconButton,
   Select,
@@ -17,11 +16,13 @@ import logo from '../../../docs/brand/logo.svg';
 import { LanguageMenu } from './language-menu.tsx';
 import type { Words } from './languages/english.ts';
 import { useWords } from './languages/speak.tsx';
-import { countsOf } from './shown-repositories.ts';
+import { YoursChip } from './signs.tsx';
 
 export interface SidebarProps {
   readonly repositories: readonly RepositoryState[];
   readonly names: ReadonlyMap<number, string>;
+  /** How many things wait for the person, there or in all of them. */
+  readonly yoursIn: (id: number | undefined) => number;
   /** Undefined is all of them. */
   readonly chosen: number | undefined;
   readonly onChoose: (id: number | undefined) => void;
@@ -33,23 +34,23 @@ export interface SidebarProps {
 interface Row {
   readonly id: number | undefined;
   readonly name: string;
-  readonly look: number;
+  readonly yours: number;
   readonly unreadable: boolean;
   readonly toConfirm: boolean;
 }
 
-function rowsOf({ page }: Words, { repositories, names }: SidebarProps): readonly Row[] {
+function rowsOf({ page }: Words, { repositories, names, yoursIn }: SidebarProps): readonly Row[] {
   const rows = repositories.map((one) => ({
     id: one.id,
     name: names.get(one.id) ?? one.name,
-    look: countsOf([one]).look ?? 0,
+    yours: yoursIn(one.id),
     unreadable: one.failure !== undefined,
     toConfirm: isToConfirm(one),
   }));
   const all = {
     id: undefined,
     name: page.all,
-    look: countsOf(repositories).look ?? 0,
+    yours: yoursIn(undefined),
     unreadable: false,
     toConfirm: false,
   };
@@ -63,7 +64,7 @@ const Logo = () => (
 );
 
 function Choice({
-  row: { id, name, look, unreadable, toConfirm },
+  row: { id, name, yours, unreadable, toConfirm },
   current,
   onChoose,
 }: {
@@ -71,7 +72,7 @@ function Choice({
   readonly current: boolean;
   readonly onChoose: SidebarProps['onChoose'];
 }) {
-  const { page, changed } = useWords();
+  const { page, changed, glance: say } = useWords();
   return (
     <Surface
       radius="m"
@@ -115,11 +116,13 @@ function Choice({
             <SROnly>, {changed.mark}</SROnly>
           </>
         )}
-        {look > 0 && (
-          <Chip variant="red">
-            <span aria-hidden="true">{look}</span>
-            <SROnly>, {page.look(look)}</SROnly>
-          </Chip>
+        {yours > 0 && (
+          <>
+            <span aria-hidden="true">
+              <YoursChip>{String(yours)}</YoursChip>
+            </span>
+            <SROnly>, {say.title(yours)}</SROnly>
+          </>
         )}
       </Stack>
     </Surface>
@@ -186,11 +189,13 @@ const ALL = 'all';
 export function TopBar(props: SidebarProps) {
   const { chosen, onChoose, onAdd, add, addFocused } = props;
   const words = useWords();
-  const { page, changed } = words;
+  const { page, changed, glance: say } = words;
   const rows = rowsOf(words, props);
   const valueOf = (id: number | undefined) => (id === undefined ? ALL : String(id));
-  const textOf = ({ name, look, toConfirm }: Row) =>
-    [name, ...(toConfirm ? [changed.mark] : []), ...(look > 0 ? [page.look(look)] : [])].join(', ');
+  const textOf = ({ name, yours, toConfirm }: Row) =>
+    [name, ...(toConfirm ? [changed.mark] : []), ...(yours > 0 ? [say.title(yours)] : [])].join(
+      ', ',
+    );
   return (
     <Surface
       color={1}

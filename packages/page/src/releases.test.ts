@@ -125,10 +125,11 @@ describe('the news of a repository', () => {
   const number = (list: readonly MergedPull[], seen: readonly string[] = []) =>
     newsOf(shop(list), AT, new Set(seen))?.number;
 
-  it('is the last release that is at work, failed, or just out', () => {
-    for (const release of [atWork, failed, out('v1.0.0')]) {
-      expect(number([merged(9, nothing), merged(8, release), merged(7, failed)])).toBe(8);
-    }
+  it('is the last release when it is just out, and not one at work or failed', () => {
+    const after = (release: ReleaseState) =>
+      number([merged(9, nothing), merged(8, release), merged(7, out('v0.9.0'))]);
+    expect(after(out('v1.0.0'))).toBe(8);
+    for (const release of [atWork, failed]) expect(after(release)).toBeUndefined();
   });
 
   it('is none for a version that the person has seen, or that is half a day old', () => {

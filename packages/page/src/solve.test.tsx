@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Factory } from './factory.tsx';
 import { added, AT, NOTHING, open, pull } from './fixtures/open.ts';
 import { runIn } from './fixtures/run.ts';
-import { shown } from './fixtures/shown.tsx';
+import { shown, turnsOf } from './fixtures/shown.tsx';
 import { PullPage } from './pull-page.tsx';
 import { RunPage } from './run-page.tsx';
 import { solvingOf, type Solving } from './stop-words.ts';
@@ -27,9 +27,9 @@ const runOf = (now: RunNow, more: Partial<RunState> = {}) =>
 const opened = { is: 'opened', number: PULL, url: 'https://github.com/x' } as const;
 
 describe('a pull request in conflict, in its station', () => {
-  const checks = (told: Partial<State>, change: Partial<OpenPull> = { conflict: 'yes' }) => {
+  const page = (told: Partial<State>, change: Partial<OpenPull> = { conflict: 'yes' }) => {
     const repositories = [added(1, 'acme/shop', { open: open([], [pull(PULL, change)]) })];
-    const { text } = shown(
+    const { html, text } = shown(
       <Factory
         {...{ state: { ...NOTHING, repositories, ...told }, wide: true, chosen: undefined }}
         {...{ onChoose: vi.fn(), onAdd: vi.fn(), onProfile: vi.fn(), onChecks: vi.fn() }}
@@ -38,29 +38,36 @@ describe('a pull request in conflict, in its station', () => {
         issues={{ onRead: vi.fn(), onStart: vi.fn(), onMove: vi.fn(), onTriage: vi.fn() }}
       />,
     );
-    return text.split('Le modifiche proposte (PR)')[1] ?? '';
+    return { turns: turnsOf(html), checks: text.split('Le modifiche proposte (PR)')[1] ?? '' };
   };
 
   it('has the way to have Claude solve it, when this program has opened it', () => {
-    expect(checks({ toSolve: [REF] })).toContain('Falla risolvere a Claude…');
+    const { turns, checks } = page({ toSolve: [REF] });
+    expect(turns).toMatch(
+      /Claude può metterle insieme PR 62, nei «Controlli» Falla risolvere a Claude…/,
+    );
+    expect(checks).toContain('1 per te Tocca a te In conflitto');
+    expect(checks).not.toContain('Falla risolvere');
   });
 
   it('has none when it is of somebody else, or is not in conflict any more', () => {
-    expect(checks({})).not.toContain('Falla risolvere a Claude…');
+    expect(page({}).turns).not.toContain('Falla risolvere a Claude…');
     const red = { is: 'red', failed: [] } as const;
-    expect(checks({ toSolve: [REF] }, { state: red })).not.toContain('Falla risolvere');
+    expect(page({ toSolve: [REF] }, { state: red }).turns).not.toContain('Falla risolvere');
   });
 
   it('says that Claude is at work on it', () => {
-    const text = checks({ runs: [runOf({ is: 'at work' })] });
-    expect(text).toMatch(/In conflitto.*Claude ci sta lavorando/);
-    expect(text).not.toContain('Falla risolvere a Claude…');
+    const { turns, checks } = page({ runs: [runOf({ is: 'at work' })] });
+    expect(checks).toMatch(/In conflitto.*Claude ci sta lavorando/);
+    expect(checks).not.toMatch(/per te|non va|in corso/);
+    expect(turns).toMatch(/Intanto In corso .* Apri/);
+    expect(turns).not.toContain('Falla risolvere a Claude…');
   });
 
   it('does not call it in conflict once it was updated, until it is read again', () => {
-    const text = checks({ runs: [runOf(opened)] });
-    expect(text).toMatch(/Non si sa ancora.*L'ho appena aggiornata/);
-    expect(text).not.toMatch(/PR appena aperte|In conflitto/);
+    const { checks } = page({ runs: [runOf(opened)] });
+    expect(checks).toMatch(/Non si sa ancora.*L'ho appena aggiornata/);
+    expect(checks).not.toMatch(/PR appena aperte|In conflitto/);
   });
 });
 

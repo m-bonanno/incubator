@@ -1,5 +1,6 @@
 import type { Words } from './english.ts';
 import { formatsOf, upperFirst } from './formats.ts';
+import { glanceItalian } from './glance-italian.ts';
 import { ideaItalian } from './idea-italian.ts';
 import { mergeItalian } from './merge-italian.ts';
 import { nextItalian } from './next-italian.ts';
@@ -33,13 +34,12 @@ export const italian: Words = {
     noProfiles:
       "I profili salvati non si possono leggere, quindi non vedi i tuoi repository e non puoi aggiungerne. Ho lasciato il file dov'è. Se ne hai una copia, rimettila al suo posto: questa pagina riparte da sola. Altrimenti togli il file e aggiungi di nuovo i repository: anche l'ordine di «Prossime» riparte da zero.",
     fileIs: (path) => `Il file è ${path}`,
-    look: (many) => `${String(many)} da guardare`,
     open: (issues, pulls) =>
       upperFirst(
         `${howMany(issues, 'issue aperta', 'issue aperte')}, ${howMany(pulls, 'PR aperta', 'PR aperte')}`,
       ),
-    readToday: (at) => `Letto alle ${time(at)}`,
-    readOn: (at) => `Letto il ${day(at)} alle ${time(at)}`,
+    readToday: (at) => `Aggiornato alle ${time(at)}`,
+    readOn: (at) => `Aggiornato il ${day(at)} alle ${time(at)}`,
     actionsFor: (name) => `Azioni per ${name}`,
     profile: 'Vedi il profilo',
     takeOff: 'Togli',
@@ -87,7 +87,7 @@ export const italian: Words = {
     allForYou: (station) => `Le PR aperte sono tutte in «${station}»`,
     closedBy: (many, names) =>
       `${many === 1 ? "C'è già una PR aperta che la chiude" : 'Ci sono già delle PR aperte che la chiudono'}: ${names}`,
-    rest: (many) => `Mostra le altre ${String(many)}`,
+    rest: (many) => (many === 1 ? "Mostra l'altra" : `Mostra le altre ${number(many)}`),
     newest: (here, total, repository) => {
       const words =
         here === 0
@@ -110,7 +110,7 @@ export const italian: Words = {
     whenRed:
       'Se una è rossa, aprila su GitHub: lì vedi cosa ha stampato il controllo, e puoi farlo ripartire, correggerla o chiuderla. Per ora Monster Oven non la corregge da solo.',
     whenConflict:
-      "Su una PR in conflitto non parte nessun controllo, quindi non c'è niente da aspettare. Se l'ho aperta da qui, la può risolvere Claude: il pulsante è sulla sua scheda.",
+      "Su una PR in conflitto non parte nessun controllo, quindi non c'è niente da aspettare. Se l'ho aperta da qui, la può risolvere Claude: il pulsante è in «Tocca a te».",
     whenNotStarted:
       'Se un controllo non parte entro qualche minuto, guarda perché su GitHub: da solo potrebbe non partire mai.',
     waits: {
@@ -127,8 +127,9 @@ export const italian: Words = {
       'your ok, with no approval':
         "Su GitHub manca l'approvazione di un'altra persona. Se le regole lo permettono, puoi unirla lo stesso",
     },
-    green: 'Verde',
-    red: 'Rossa',
+    green: 'Controlli passati',
+    red: (many) => (many > 1 ? `${number(many)} controlli falliti` : 'Un controllo è fallito'),
+    running: 'Controlli in corso',
     waiting: 'In attesa',
     noCheck: 'Nessun controllo richiesto',
     unknown: 'Non si sa',
@@ -414,7 +415,6 @@ export const italian: Words = {
     chip: 'Da riconfermare',
     mark: 'regole da riconfermare',
     toConfirm: 'Regole da riconfermare',
-    toConfirmOf: (name) => `${name}: regole da riconfermare`,
     held: (many) =>
       `Su GitHub ${many === 1 ? 'è cambiata 1 regola' : `sono cambiate ${String(many)} regole`}. Finché non confermi, qui non parte niente di nuovo e niente si unisce.`,
     see: 'Leggi cosa è cambiato',
@@ -453,6 +453,7 @@ export const italian: Words = {
   },
 
   idea: ideaItalian,
+  glance: glanceItalian,
   merge: mergeItalian,
   next: nextItalian,
   run: runItalian,

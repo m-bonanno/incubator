@@ -1,5 +1,4 @@
 import {
-  isForYou,
   isListed,
   isSameIssue,
   type IssueRef,
@@ -9,17 +8,19 @@ import {
 import { Grid, Stack, Surface, Text, Title } from '@viraui/react';
 import { Fragment, type ReactNode } from 'react';
 import { CardList } from './card-list.tsx';
-import { PullCard, type Pull } from './cards.tsx';
+import { PullCard } from './cards.tsx';
 import { Back, Diamond, Forward } from './drawn.tsx';
+import { isAtYourOk, mergedIn, pullsIn, type Glance, type Merged, type Pull } from './glance.ts';
 import { IssueLists, type Waiting } from './issue-lists.tsx';
 import { useWords } from './languages/speak.tsx';
-import { MergedCard, type Merged } from './merged-card.tsx';
+import { MergedCard } from './merged-card.tsx';
 import { doesWords } from './open-words.ts';
 import { RunList, type Running } from './run-card.tsx';
 import { JustOpened } from './run-out.tsx';
-import { byAttention, pullsOf } from './shown-repositories.ts';
+import { byAttention } from './shown-repositories.ts';
+import { Chips, CountChips, HowChip, tintOf } from './signs.tsx';
 import type { Solving } from './stop-words.ts';
-import { NOT_THERE, STATIONS, YOUR_OK, type StationName } from './stations.ts';
+import { NOT_THERE, placeOf, STATIONS, type StationName } from './stations.ts';
 
 export interface FloorProps {
   readonly repositories: readonly RepositoryState[];
@@ -29,6 +30,7 @@ export interface FloorProps {
   /** The issues of these repositories that Claude does. */
   readonly running: Running;
   readonly merging: Merging;
+  readonly stations: Glance['stations'];
 }
 
 /** The pull requests, from the yes of the person on. */
@@ -38,20 +40,21 @@ export interface Merging {
   readonly focused: IssueRef | undefined;
   readonly solvingOf: (pull: IssueRef) => Solving;
   readonly onOpen: (pull: IssueRef) => void;
-  readonly onRules: (repository: RepositoryState) => void;
 }
-
-const MOST_PULLS = 5;
 
 const attention = (list: readonly Pull[]) => byAttention(list, (pull) => pull);
 const newest = (list: readonly Merged[]) => list.toSorted((a, b) => b.at - a.at);
 
 const refOf = (pull: Pull | Merged): IssueRef => ({ repository: pull.in.id, number: pull.number });
 
-function MergedList({ repositories, names, merging }: Omit<FloorProps, 'waiting' | 'running'>) {
+function MergedList({
+  repositories,
+  names,
+  merging,
+}: Omit<FloorProps, 'waiting' | 'running' | 'stations'>) {
   const { page, empty, merge } = useWords();
   const groups = repositories.map((one) => {
-    const list = (one.merged ?? []).map((pull): Merged => ({ ...pull, in: one }));
+    const list = mergedIn(one);
     return { id: one.id, name: names?.get(one.id), open: { list, total: list.length } };
   });
   if (!groups.some(({ open }) => open.total > 0)) {
@@ -64,7 +67,6 @@ function MergedList({ repositories, names, merging }: Omit<FloorProps, 'waiting'
   return (
     <CardList
       title={merge.merged.title}
-      most={MOST_PULLS}
       groups={groups}
       order={newest}
       card={(card) => (
@@ -80,9 +82,6 @@ function MergedList({ repositories, names, merging }: Omit<FloorProps, 'waiting'
   );
 }
 
-const isUnderWay = (merge: MergeState | undefined) =>
-  merge !== undefined && merge.is !== 'not merged';
-
 function Station({
   name,
   repositories,
@@ -90,7 +89,7 @@ function Station({
   waiting,
   running,
   merging,
-}: FloorProps & { readonly name: StationName }) {
+}: Omit<FloorProps, 'stations'> & { readonly name: StationName }) {
   const { page, cards, pull, empty, station } = useWords();
   if (name === 'issues') {
     return <IssueLists repositories={repositories} names={names} waiting={waiting} />;
@@ -113,15 +112,7 @@ function Station({
     const { id, open } = one;
     if (!open) return [];
     const { list, total } = open.pulls;
-    const here = pullsOf(one)
-      .map((pull): Pull => {
-        const merge = merging.merges.find((its) =>
-          isSameIssue(its, { repository: id, number: pull.number }),
-        );
-        return { ...pull, in: one, merge };
-      })
-      // One that is being merged stays where the yes was given.
-      .filter(({ waits, merge }) => (isForYou(waits) || isUnderWay(merge)) === forYou);
+    const here = pullsIn(merging.merges, one).filter((pull) => isAtYourOk(pull) === forYou);
     // Those that were not read are told once, among the checks.
     const rest = forYou ? 0 : total - list.length;
     return [{ id, name: names?.get(id), open: { list: here, total: here.length + rest } }];
@@ -143,20 +134,15 @@ function Station({
       {opened}
       <CardList
         title={forYou ? cards.forYou : cards.pulls}
-        most={MOST_PULLS}
         groups={groups}
         order={attention}
         card={(card) => (
           <PullCard
             {...card}
-            forYou={forYou}
             solving={merging.solvingOf(refOf(card.of))}
             focused={merging.focused !== undefined && isSameIssue(refOf(card.of), merging.focused)}
             onRead={() => {
               merging.onOpen(refOf(card.of));
-            }}
-            onRules={() => {
-              merging.onRules(card.of.in);
             }}
           />
         )}
@@ -235,26 +221,53 @@ function Drawn({
   );
 }
 
-export function Floor({ wide, ...shown }: FloorProps & { readonly wide: boolean }) {
+/** What is there, before its cards. Of the issues only how many there are to start. */
+function Counted({
+  name,
+  stations,
+  many = 0,
+}: {
+  readonly name: StationName;
+  readonly stations: FloorProps['stations'];
+  readonly many: number | undefined;
+}) {
+  const { glance: say } = useWords();
+  if (name === 'preparation') return null;
+  if (name !== 'issues') return <CountChips counts={stations[name]} />;
+  return (
+    many > 0 && (
+      <Chips>
+        <HowChip how="still">{say.still(many)}</HowChip>
+      </Chips>
+    )
+  );
+}
+
+export function Floor({
+  wide,
+  stations,
+  ...shown
+}: FloorProps & {
+  readonly wide: boolean;
+}) {
   const words = useWords();
   const boxes = STATIONS.map((name) => {
+    const isCounted = name !== 'issues' && name !== 'preparation';
     const box = (
       <Surface
-        color={1}
+        color={isCounted ? tintOf(stations[name]) : 1}
         border="all"
         radius="l"
         hPadding="m"
         vPadding="m"
-        render={
-          <li id={name === 'your ok' ? YOUR_OK : undefined} aria-label={words.station[name]} />
-        }
+        render={<Stack render={<li id={placeOf(name)} aria-label={words.station[name]} />} />}
       />
     );
     const [column, row] = PLACES[name];
     const content = (
       <Stack rowGap="m">
         <Stack direction="row" columnGap="s" vAlign="safe center">
-          {name === 'your ok' && <Diamond />}
+          {name === 'your ok' && <Diamond isEmpty={stations[name].yours === 0} />}
           <Stack rowGap="s">
             <Title size="5" render={<h2 />}>
               {words.station[name]}
@@ -264,6 +277,7 @@ export function Floor({ wide, ...shown }: FloorProps & { readonly wide: boolean 
             </Text>
           </Stack>
         </Stack>
+        <Counted name={name} stations={stations} many={shown.waiting.toStart.many} />
         <Station name={name} {...shown} />
       </Stack>
     );

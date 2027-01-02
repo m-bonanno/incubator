@@ -224,8 +224,7 @@ export const mergeItalian: MergeWords = {
     merged: 'Unita',
     nothing: 'Finita: non ne è uscita nessuna versione',
     never: 'Finita: qui non escono versioni',
-    betaFailed: 'Beta non uscita',
-    versionFailed: 'Versione non uscita',
+    failed: 'Rilascio fallito',
     half: 'Rilascio fallito a metà',
     failedText: (at) => `È unita, ma il rilascio è fallito ${when(at)}`,
     seeFailed: 'Vedi che cosa fare',
@@ -320,21 +319,12 @@ export const mergeItalian: MergeWords = {
   },
 
   news: {
-    yourOk: (many) => `${number(many)} PR ${many === 1 ? 'aspetta' : 'aspettano'} il tuo OK`,
-    atWork: (repository) => `Il rilascio di ${repository} è in corso`,
-    brings: (pull, title) => `Porta la PR ${String(pull)}, «${title}»`,
     betaOut: (version, repository) => `È uscita la beta ${version} di ${repository}`,
     versionOut: (version, repository) => `È uscita la versione ${version} di ${repository}`,
-    toTry: (pull, title) => `È da provare, e porta la PR ${String(pull)}, «${title}».`,
     forAll: (pull, title) => `È per tutti, e porta la PR ${String(pull)}, «${title}».`,
-    stays: (all) => `Per tutti resta la ${all}.`,
+    toTry: (title) =>
+      `Di nuovo c'è «${title}». Per provarla aprila su GitHub: quello che c'è da scaricare è lì.`,
+    betaStays: (all) => `Chi non prova le beta resta sulla ${all}.`,
     seeOut: 'Vedi che cosa è uscito',
-    betaNotOut: (repository) => `La beta di ${repository} non è uscita`,
-    versionNotOut: (repository) => `La versione di ${repository} non è uscita`,
-    half: (repository) => `Il rilascio di ${repository} è fallito a metà`,
-    isInHalf: (pull, title, version) =>
-      `La PR ${String(pull)}, «${title}», è nella ${version}, ma può mancare qualcosa.`,
-    notIn: (pull, title) =>
-      `La PR ${String(pull)}, «${title}», è unita ma non è ancora in nessuna versione.`,
   },
 };

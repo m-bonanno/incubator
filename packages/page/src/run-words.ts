@@ -35,6 +35,13 @@ export function runTitle({ run }: Words, { now, ofPull }: Run): string {
   return ofPull && now.is === 'opened' ? run.ofPull.opened : run.is[now.is];
 }
 
+/** The same on its card, where it is one of many. */
+export function runState(words: Words, run: Run): string {
+  const { glance: say } = words;
+  if (run.now.is === 'question') return say.asks;
+  return run.now.is === 'ready' ? say.finished : runTitle(words, run);
+}
+
 /** Why it does not go on, and what the person can do. */
 export function runTrouble(words: Words, trouble: RunTrouble, ofPull?: RunState['ofPull']): string {
   const { run } = words;

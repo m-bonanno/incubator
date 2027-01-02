@@ -5,10 +5,15 @@ import { Stack, Text } from '@viraui/react';
 const FORWARD = 'var(--global-foreground)';
 const BACK = 'var(--global-muted)';
 
-export function Diamond() {
+/** Full, it waits for the person. Empty, nothing does. */
+export function Diamond({ isEmpty = false }: { readonly isEmpty?: boolean }) {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 1 23 12 12 23 1 12Z" fill="var(--global-primary)" />
+      {isEmpty ? (
+        <path d="M12 3 21 12 12 21 3 12Z" fill="none" stroke={BACK} strokeWidth="2" />
+      ) : (
+        <path d="M12 1 23 12 12 23 1 12Z" fill="currentColor" />
+      )}
     </svg>
   );
 }

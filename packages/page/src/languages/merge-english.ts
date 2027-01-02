@@ -210,7 +210,7 @@ export const mergeEnglish = {
     late: 'Release not started',
     lateText: (at: number) =>
       `Merged ${when(at)}, but GitHub shows no release that started from it`,
-    atWork: 'Release at work',
+    atWork: 'Release going on',
     startedAt: (at: number) => `Started ${when(at)}`,
     comesOut: {
       beta: 'Usually a beta comes out of it',
@@ -233,8 +233,7 @@ export const mergeEnglish = {
     merged: 'Merged',
     nothing: 'Over: no version came out of it',
     never: 'Over: no versions come out here',
-    betaFailed: 'Beta not out',
-    versionFailed: 'Version not out',
+    failed: 'Release failed',
     half: 'Release failed half way',
     failedText: (at: number) => `It is merged, but the release failed ${when(at)}`,
     seeFailed: 'See what to do',
@@ -329,25 +328,15 @@ export const mergeEnglish = {
   },
 
   news: {
-    yourOk: (many: number) => `${number(many)} ${many === 1 ? 'PR waits' : 'PRs wait'} for your OK`,
-    atWork: (repository: string) => `The release of ${repository} is at work`,
-    brings: (pull: number, title: string) => `It brings PR ${String(pull)}, “${title}”`,
     betaOut: (version: string, repository: string) => `The beta ${version} of ${repository} is out`,
     versionOut: (version: string, repository: string) =>
       `Version ${version} of ${repository} is out`,
-    toTry: (pull: number, title: string) =>
-      `It is to be tried, and brings PR ${String(pull)}, “${title}”.`,
     forAll: (pull: number, title: string) =>
       `It is for everybody, and brings PR ${String(pull)}, “${title}”.`,
-    stays: (all: string) => `For everybody it stays ${all}.`,
+    toTry: (title: string) =>
+      `New in it: “${title}”. To try it open it on GitHub: what there is to download is there.`,
+    betaStays: (all: string) => `Who does not try betas stays on ${all}.`,
     seeOut: 'See what came out',
-    betaNotOut: (repository: string) => `The beta of ${repository} is not out`,
-    versionNotOut: (repository: string) => `The version of ${repository} is not out`,
-    half: (repository: string) => `The release of ${repository} failed half way`,
-    isInHalf: (pull: number, title: string, version: string) =>
-      `PR ${String(pull)}, “${title}”, is in ${version}, but something can be missing.`,
-    notIn: (pull: number, title: string) =>
-      `PR ${String(pull)}, “${title}”, is merged but is in no version yet.`,
   },
 };
 
