@@ -1,10 +1,11 @@
-import { rm, writeFile } from 'node:fs/promises';
+import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Page } from 'playwright-core';
 import { afterEach, expect, it } from 'vitest';
 import { cleanUp, electronPath, newFolder, openApp, runCommand, SHELL } from './open-app.ts';
 import { leftAfter } from './processes.ts';
+import { prepareClaude } from './stand-in/make.ts';
 
 const ROOT = join(SHELL, '../..');
 const READY = 'Aggiungi il primo repository';
@@ -16,6 +17,8 @@ const shows = (page: Page, text: string) => page.getByText(text).waitFor({ timeo
 
 it('starts with the command of the README, once, and ends when its window is closed', async () => {
   const folder = await newFolder();
+  const container = await newFolder();
+  await prepareClaude(container, folder, []);
   const start = () =>
     runCommand('npm', ['start', '--', `"--user-data-dir=${folder}"`, '--remote-debugging-port=0'], {
       cwd: ROOT,
@@ -37,6 +40,10 @@ it('starts with the command of the README, once, and ends when its window is clo
   const page = browser.contexts()[0]?.pages()[0];
   if (!page) throw new Error('No page');
   await shows(page, READY_IN_ENGLISH);
+
+  await expect
+    .poll(() => readFile(join(container, 'calls.jsonl'), 'utf8').catch(() => 'not the stand-in'))
+    .toContain('"list"');
 
   const second = start();
   expect(await second.exit).toBe(0);
