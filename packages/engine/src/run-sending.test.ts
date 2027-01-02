@@ -545,8 +545,12 @@ describe('a stop while a request is on its way', () => {
   it('does not say that one had left while GitHub was only being read', async () => {
     const answers = Promise.withResolvers<undefined>();
     const isRead = Promise.withResolvers<undefined>();
+    let times = 0;
     late = async ({ name }) => {
       if (name !== 'compare') return;
+      times += 1;
+      // The first is of the press itself, before anything is to be sent.
+      if (times === 1) return;
       isRead.resolve(undefined);
       await answers.promise;
     };

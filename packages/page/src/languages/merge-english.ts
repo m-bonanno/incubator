@@ -129,7 +129,8 @@ export const mergeEnglish = {
     red: 'A check is not green any more',
     redText: (names: string) =>
       `Not passed: ${names}. It cannot be merged until it is green again: you find it in “Checks”.`,
-    repair: 'If Claude wrote it, ask its session to repair it.',
+    repair:
+      'On GitHub you see what the check printed, and can run it again. For now I cannot have Claude repair it from here.',
     seeWhy: 'See why on GitHub',
     waiting: 'The checks are not over',
     waitingText: (why: string) => `${why}. When they are green it comes back in “Your OK”.`,
@@ -139,7 +140,7 @@ export const mergeEnglish = {
     otherStateText: 'Its checks are not green any more, or it cannot be merged like this.',
     conflict: 'It is in conflict with another change',
     conflictText: (branch: string) =>
-      `They touch the same parts. The other one is already in “${branch}”, and GitHub does not know which to keep. If Claude wrote this one, ask its session: “update the branch with ${branch} and solve the conflicts”.`,
+      `They touch the same parts. The other one is already in “${branch}”, and GitHub does not know which to keep. Until it is solved no check starts on it. For now I cannot have Claude solve it from here.`,
     update: 'It has to be updated first',
     updateText: (branch: string) =>
       `Another change went into ${branch} meanwhile, and GitHub wants them tried together. Open the PR and press “Update branch”: the checks start again, then come back here for your OK.`,

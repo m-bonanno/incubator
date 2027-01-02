@@ -1,4 +1,4 @@
-import { readFileSync, writeSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
 import type { RunNow } from '@monster-oven/core';
 import { createBox } from '../box.ts';
@@ -7,13 +7,14 @@ import { openNextFile } from '../next-file.ts';
 import { openRunFile } from '../run-file.ts';
 import { createRuns } from '../runs.ts';
 import { createWork } from '../work.ts';
-import { issueReply, repository } from './made-up-github.ts';
+import { baseReplies, issueReply, repository, SHA } from './made-up-github.ts';
 import { pretendAsk } from './pretend-ask.ts';
 
 // Has an issue done by a made-up Claude, and stops for good at the step that it is told, to be
 // killed there. Each step is before something that stays: what it asks of the containers, and the
 // writing. Started again it goes on as a person would: with one press. With `then` the steps are
 // those of a pause or a stop, and of what the person does next. A pause is at what Claude is told.
+// With `moves` they begin when the base is seen to have moved, and with `press` the person sends it.
 const [dataDir = '', step = '', then = '', heard = ''] = process.argv.slice(2);
 
 const say = (line: string) => writeSync(1, `${line}\n`);
@@ -40,7 +41,17 @@ const stepping = <T extends object>(one: T, ...names: readonly (keyof T)[]): T =
 const real = createBox({ env: {}, cwd: dataDir, program: process.execPath });
 const issues = stepping(
   real.issues,
-  ...(['copy', 'keep', 'packages', 'keepPackages', 'check', 'read', 'put', 'only'] as const),
+  ...([
+    'copy',
+    'keep',
+    'packages',
+    'keepPackages',
+    'check',
+    'read',
+    'put',
+    'only',
+    'bring',
+  ] as const),
 );
 const end = (session: string) =>
   real.end(session).catch((error: unknown) => {
@@ -48,7 +59,21 @@ const end = (session: string) =>
     throw error;
   });
 const box = stepping({ ...real, issues, end }, 'fill', 'end');
-const ask = pretendAsk({ ...repository({ id: 7 }), ...issueReply(7, 12) });
+const first = { ...repository({ id: 7 }), ...issueReply(7, 12) };
+const LATER = 'b'.repeat(40);
+const later = {
+  ...{ ...first, ...baseReplies(7, 'main', SHA, LATER) },
+  'repositories/7/branches/main': { body: { commit: { sha: LATER } } },
+};
+/** It is there once the base has moved, for the programs that are started after this one too. */
+const moved = join(dataDir, 'moved');
+const ask: ReturnType<typeof pretendAsk> = (call) => {
+  if (then === 'moves' && call.name === 'compare') {
+    writeFileSync(moved, '');
+    counts = true;
+  }
+  return pretendAsk(existsSync(moved) ? later : first)(call);
+};
 const gh = { ask, fetch: () => Promise.resolve(Buffer.from('x')), close: () => undefined };
 const work = createWork({ dataDir, gh, box, language: () => 'en', quietMs: 50, log: say });
 const { journal } = work;
@@ -129,7 +154,16 @@ if (then.startsWith('/')) {
   counts = true;
   await runs.pause({ run: await until('at work') });
   await runs.again({ run: await until('held') });
-} else if (then !== '') {
+} else if (then === 'press') {
+  await toReady();
+  await untilClean();
+  writeFileSync(moved, '');
+  counts = true;
+  await runs.send({ run: await until('ready'), notPrivate: false, account: 'made-up-person' });
+  // Its files are not proven here: that is why it stops.
+  await until('held');
+  say(`steps: ${String(steps - again)}`);
+} else if (then !== '' && then !== 'moves') {
   await toReady();
   await untilClean();
   counts = true;

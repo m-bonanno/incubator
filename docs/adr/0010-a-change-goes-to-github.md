@@ -19,6 +19,15 @@ GitHub's archive, from which the copy came, can leave files out and write in oth
 
 **What GitHub cannot be told stops too.** Its call for a commit takes a name and the bytes, and no mode: so no link and no program, neither new nor there before. The files of the rules are refused again here (`isProtected`).
 
+### When the base has moved
+
+**At the press the program asks GitHub whether the base has other commits since the work began.** Then nothing is sent yet: the change is put on the base as it is now, and all is seen again there ([ADR 0008](./0008-an-issue-done-by-claude.md)).
+
+- **With the lines that the person has read, and no others, the same press goes on** and sends it. What is around them can be another: the base has changed it.
+- **If a line is another, or if Claude had to solve something, it waits for a new press**, and the page says so. It does after a pause, a stop or a kill too.
+- **The base can move again while the checks run.** The change is put on it once more. The second time that this happens the work stops and says it, and a press tries again.
+- **Once a part of it is on GitHub it stays on the commit that it has there.** The same is true of a base that moves after the last look, in the seconds of the three acts.
+
 ### What is private
 
 The title, the text, the name of the branch, the names of the new files and the lines that are new are searched, with the search of the ideas. What was there already is not: it is public, or not ours to say. If something is found nothing leaves. The page shows it, with its place, and the person can say that it is not private. That is a yes to what they were shown: if the next look finds something else, they are asked again.
@@ -27,11 +36,11 @@ The title, the text, the name of the branch, the names of the new files and the 
 
 They follow one yes of the person, `send change`, which has in the journal the fingerprint of the files, the commit, the base, the branch, the title, the text and the account. Each waits for the one before.
 
-| Act                 | Call                                             | It is there when                                                                         |
-| ------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `create branch`     | `POST /git/refs`, at the commit of the beginning | The branch has that commit, or ours after it                                             |
-| `create commit`     | `createCommitOnBranch`, with `expectedHeadOid`   | The last commit has that one parent, and changes exactly our files, by their fingerprint |
-| `open pull request` | `POST /pulls`                                    | The branch has a pull request, closed ones too                                           |
+| Act                 | Call                                           | It is there when                                                                         |
+| ------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `create branch`     | `POST /git/refs`, at the commit that it is on  | The branch has that commit, or ours after it                                             |
+| `create commit`     | `createCommitOnBranch`, with `expectedHeadOid` | The last commit has that one parent, and changes exactly our files, by their fingerprint |
+| `open pull request` | `POST /pulls`                                  | The branch has a pull request, closed ones too                                           |
 
 - **The name of the branch ends with the id of the work.** So what has that name is the program's, or nobody's. It is kept from the first try: a change of the profile does not make a second one. Only when GitHub has refused it, and it is not there, the next try has another, and the page shows it before the press. Git takes no `docs/…` where there is a branch `docs`, so the folder becomes a part of the name, or comes back.
 - **Before each act the world is asked**, and so after each answer, also a good one. What is there is not made again. With anything else in the branch it stops, and writes over nothing. When what it had made is gone, it says so, and can make it again. GitHub refuses a branch that is there already, and a commit on a branch that has moved.
@@ -81,7 +90,7 @@ With the real one, in a trial repository, with the three acts of this program an
 ## Consequences
 
 - **A file that is a program cannot be changed by a small issue.** It stops at the end of the work, when Claude has done it already.
-- The pull request begins from the commit of the beginning. If the base has moved on and they conflict, GitHub says it, and the card says "in conflict".
+- A base that moves once the pull request is there can still put it in conflict. The card says so, and for now nothing can be done about it from the app: that is the second part of [issue 129](https://github.com/m-bonanno/monster-oven/issues/129).
 - The account on the page is the one of the last read of GitHub, at most about a minute old. With none read yet there is no button.
 - Between the last look and the write there are still some tenths of a second.
 - A work that was sent in part and then thrown away leaves its branch on GitHub.

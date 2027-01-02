@@ -24,6 +24,10 @@ export interface RunStep {
     | 'change'
     /** A check of the repository, with the change. */
     | 'after'
+    /** The change is put on the base as it is now, when that has moved. */
+    | 'base'
+    /** Another session of Claude solves what the two have changed both. */
+    | 'solve'
     /** Another session of Claude looks for what is wrong, and puts it right. */
     | 'review'
     /** The same as `fails`, when the review has changed the tests. */
@@ -52,7 +56,11 @@ export type Missed =
   /** The turn ended, and what it was for was not given. */
   | 'nothing given'
   /** The title is not as the repository wants it. */
-  | 'other title';
+  | 'other title'
+  /** The marks of a conflict are still in the files. */
+  | 'still in conflict'
+  /** With a conflict that was solved it is more than a small change. */
+  | 'too large now';
 
 /** What was fixed when an issue began: with another one, what was done is not what is asked. */
 export type WhatItRestsOn =
@@ -77,6 +85,10 @@ export type RunTrouble =
         | 'paused'
         /** The review left something for which the change should not be merged. */
         | 'serious'
+        /** The base has all of it already. */
+        | 'already there'
+        /** It was put on the base twice, and each time the base moved meanwhile. */
+        | 'base moves'
         /** The program was closed, or killed. */
         | 'interrupted'
         | 'to confirm'
@@ -97,8 +109,9 @@ export type RunTrouble =
 
 /** Whether to take it up again can help. */
 export const canGoOn = (trouble: RunTrouble): boolean =>
-  !['change too large', 'other now', 'cannot send', 'not ours'].includes(trouble.why) &&
-  !(trouble.why === 'gave up' && trouble.gaveUp.why !== 'blocked');
+  !['change too large', 'other now', 'cannot send', 'not ours', 'already there'].includes(
+    trouble.why,
+  ) && !(trouble.why === 'gave up' && trouble.gaveUp.why !== 'blocked');
 
 export type RunNow =
   /** The steps say at what. */

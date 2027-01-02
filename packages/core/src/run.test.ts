@@ -47,6 +47,8 @@ it.each<[boolean, RunTrouble]>([
   [false, { why: 'gave up', gaveUp: { why: 'no test', words: 'made-up' } }],
   [false, { why: 'gave up', gaveUp: { why: 'larger', words: 'made-up' } }],
   [false, { why: 'change too large' }],
+  [false, { why: 'already there' }],
+  [true, { why: 'base moves' }],
 ])('can go on: %s, after %o', (can, trouble) => {
   expect(canGoOn(trouble)).toBe(can);
 });

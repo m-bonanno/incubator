@@ -393,7 +393,7 @@ Recommended answers of [issue 77](https://github.com/m-bonanno/monster-oven/issu
 245. **A pull request opens when the owner presses, never by itself.** Recommended: what is public cannot be called back, and the owner reads the change first. The button says what goes, and under which branch.
 246. **How a repository calls its branches and its pull requests is asked once, in its profile**: with a type before, such as `fix:`, or freely. One answer for both. It is proposed from the titles of the last pull requests. Without it an issue does not start.
 247. **The pull request is ready at once, not a draft.** Recommended: the checks were green here, and nothing is merged without the owner.
-248. **It starts from the commit from which the work began**, also when the base has moved on. Recommended over bringing it up to date: that would be a change that nobody has checked. GitHub says if they conflict.
+248. **It starts from the commit from which the work began**, also when the base has moved on. Recommended over bringing it up to date: that would be a change that nobody has checked. GitHub says if they conflict. That answer is replaced: decisions 294 to 299 hold now.
 249. **It is one commit, with the title of the pull request.** The branch ends with eight letters and numbers of the work's id, so that nobody else has one of that name.
 250. **When something private is found nothing leaves, and the owner can say that it is not private**, as for the ideas. The place of each is shown.
 251. **A file that is a program, or a link, does not go, and neither does one that GitHub's archive has written in.** The work stops, and names it. Recommended over sending it in another way: GitHub's call cannot say what such a file is.
@@ -452,3 +452,17 @@ The next two are recommended answers, which the owner has still to see.
 
 292. **What goes to GitHub stays in the language of the repository**: the issues, and the text of the pull request. So the review says twice what it left and what it did not try: once for the person, and once for the pull request.
 293. **A question that is on the page already stays in the language in which it was asked** when another is chosen. The next one is in the new language. Recommended over asking it again, which would use the plan and could change the question.
+
+## A change and a base that has moved, 2 January 2027
+
+Seen in the first whole runs: issue 16 of the trial repository was begun while issue 11 was at work, and its pull request was in conflict as it opened ([issue 129](https://github.com/m-bonanno/monster-oven/issues/129)). The owner said "Sì, subito" to it, and then: "Voglio che i merge conflict li risolva claude eh".
+
+294. **Claude solves the conflicts.** The person only presses, and answers when Claude asks which of two behaviours to keep. No page tells them to solve one by hand, or on GitHub.
+
+These are recommended answers, which the owner has still to see. With the one above they take the place of decision 248.
+
+295. **Before the pull request opens, a change is put on the base as it is now, and its tests and all the checks run again there.** Recommended over opening it as it is: its checks had passed on files that are not there any more.
+296. **When nothing is in conflict no Claude is used, only the checks.** If they are red on the new base, it is as a conflict.
+297. **After a conflict the change is read again by another Claude**, as after the first writing.
+298. **The same press opens the pull request when the lines that change are those that the person has read.** If Claude had to solve something the work stops, shows it, and waits for another press.
+299. **If the base moves again meanwhile it is tried once more, and then it is said.** What was done is kept each time, and a press tries again.

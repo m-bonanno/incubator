@@ -100,8 +100,8 @@ describe('an issue that is done', () => {
     await until('ready');
     expect(steps()).toEqual([
       ...['copy green', 'packages green', 'lint green', 'test green', 'test green', 'fails green'],
-      ...['change green', 'lint green', 'test green', 'review green', 'fails again not run'],
-      ...['lint green', 'test green', 'text green'],
+      ...['change green', 'lint green', 'test green', 'base not run', 'solve not run'],
+      ...['review green', 'fails again not run', 'lint green', 'test green', 'text green'],
     ]);
     expect(run()).toMatchObject({
       ...{ ...ISSUE, title: 'Made-up issue', name: 'acme/made-up-shop', base: 'main' },
@@ -526,7 +526,9 @@ describe('a pause', () => {
     claude.gives({ does: TEST }, { does: WHOLE });
     await again();
     await until('ready');
-    expect(steps()?.filter((step) => !step.endsWith(' green'))).toEqual(['fails again not run']);
+    expect(steps()?.filter((step) => !step.endsWith(' green'))).toEqual([
+      ...['base not run', 'solve not run', 'fails again not run'],
+    ]);
   });
 
   it('is a pause also among the packages', async () => {

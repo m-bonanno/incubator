@@ -469,6 +469,17 @@ export function mineOf(...all: readonly MadeUp[]): Reply {
 /** The commit at the end of every branch. */
 export const SHA = 'a'.repeat(40);
 
+/** A branch that has had these commits, one after the other, and how it is to each of them. */
+export function baseReplies(id: number, name: string, ...commits: readonly string[]): Replies {
+  const at = `repositories/${String(id)}`;
+  const last = commits.at(-1);
+  const replies = commits.map((one) => [
+    `${at}/compare/${one}...${encodeURIComponent(`refs/heads/${name}`)}?per_page=1&page=2`,
+    { body: { status: one === last ? 'identical' : 'ahead' } },
+  ]);
+  return Object.fromEntries(replies) as Replies;
+}
+
 function branchReplies(one: MadeUp, name: string, branch: Branch): Replies {
   const { id, ways = ['squash', 'merge'], tags = 0, releases = 0 } = one;
   const at = `repositories/${String(id)}`;
@@ -478,6 +489,7 @@ function branchReplies(one: MadeUp, name: string, branch: Branch): Replies {
     [`${at}/branches/${encoded}`]: {
       body: { name, protected: true, protection: branch.own ?? off, commit: { sha: SHA } },
     },
+    ...baseReplies(id, name, SHA),
     [`${at}/branches/${encoded}/protection`]: branch.classic ?? NO_PROTECTION,
     [`${at}/rules/branches/${encoded}?per_page=100&page=1`]:
       'body' in rules ? rules : { body: rules },

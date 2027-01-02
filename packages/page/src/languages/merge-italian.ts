@@ -125,7 +125,8 @@ export const mergeItalian: MergeWords = {
     red: 'Un controllo non è più verde',
     redText: (names) =>
       `Non passati: ${names}. Finché non torna verde non si può unire: la trovi in «Controlli».`,
-    repair: "Se l'ha scritta Claude, chiedi alla sua sessione di ripararlo.",
+    repair:
+      'Su GitHub vedi cosa ha stampato il controllo, e puoi farlo ripartire. Per ora da qui non posso farlo riparare a Claude.',
     seeWhy: 'Vedi perché su GitHub',
     waiting: 'I controlli non sono finiti',
     waitingText: (why) => `${why}. Quando sono verdi torna in «Il tuo OK».`,
@@ -135,7 +136,7 @@ export const mergeItalian: MergeWords = {
     otherStateText: 'I suoi controlli non sono più verdi, o così non si può unire.',
     conflict: "È in conflitto con un'altra modifica",
     conflictText: (branch) =>
-      `Toccano le stesse parti. L'altra è già in «${branch}», e GitHub non sa quale tenere. Se questa l'ha scritta Claude, chiedi alla sua sessione: «aggiorna il ramo con ${branch} e risolvi i conflitti».`,
+      `Toccano le stesse parti. L'altra è già in «${branch}», e GitHub non sa quale tenere. Finché non è risolto, lì non parte nessun controllo. Per ora da qui non posso farlo risolvere a Claude.`,
     update: 'Prima va aggiornata',
     updateText: (branch) =>
       `Intanto in ${branch} è entrata un'altra modifica, e GitHub vuole che siano provate insieme. Apri la PR e premi «Update branch»: i controlli ripartono, poi torna qui per il tuo OK.`,
