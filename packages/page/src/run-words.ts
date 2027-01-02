@@ -33,6 +33,10 @@ export function runTitle({ run }: Words, { now, ofPull }: Run): string {
   return ofPull && now.is === 'opened' ? run.ofPull.opened : run.is[now.is];
 }
 
+/** At work, and no step runs: before the first, or after one. */
+const between = ({ run }: Words, steps: readonly RunStep[]): string =>
+  steps.every(({ is }) => is === 'waiting') ? run.begins : run.looks;
+
 /** What is moving is the title. Of one that has stopped, what does not pass. */
 export function runHeading(words: Words, its: RunState): string {
   const { run } = words;
@@ -41,7 +45,7 @@ export function runHeading(words: Words, its: RunState): string {
   if (now.is === 'at work' || now.is === 'sending') {
     const step = steps.find(({ is }) => is === 'running');
     if (step) return runStepName(words, step);
-    return now.is === 'sending' ? run.is.sending : run.looks;
+    return now.is === 'sending' ? run.is.sending : between(words, steps);
   }
   if (now.is === 'held' && now.trouble.why === 'failed twice' && now.trouble.of === 'checks red') {
     const red = steps.flatMap(({ name, is }) => (name !== undefined && is === 'red' ? [name] : []));
@@ -110,7 +114,7 @@ export function runLine(words: Words, { now, steps, ofPull }: RunState): string 
   if (now.is === 'sending' && now.waits) return sendingWaits(words, now.waits);
   if (now.is !== 'at work' && now.is !== 'sending') return undefined;
   const step = steps.find(({ is }) => is === 'running');
-  if (!step) return now.is === 'sending' ? run.sendingText : run.looks;
+  if (!step) return now.is === 'sending' ? run.sendingText : between(words, steps);
   const name = runStepName(words, step);
   return step.ms === undefined ? name : `${name}, ${trial.took(step.ms)}`;
 }

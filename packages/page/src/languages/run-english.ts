@@ -120,6 +120,7 @@ export const runEnglish = {
   } satisfies Each<RunNow['is']>,
   /** In place of `held`, when it was the person. */
   paused: 'Paused',
+  begins: 'I am getting the work ready',
   looks: 'I am looking at what Claude changed',
   since: (time: string) => `For ${time}. How long is left is not known.`,
   /** `all` is the time in which something of it ran. */

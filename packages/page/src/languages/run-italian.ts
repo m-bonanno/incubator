@@ -90,6 +90,7 @@ export const runItalian: RunWords = {
     stopped: "L'hai fermata",
   },
   paused: 'In pausa',
+  begins: 'Preparo il lavoro',
   looks: 'Guardo cosa ha cambiato Claude',
   since: (time) => `Da ${time}. Quanto manca non si sa.`,
   sinceInAll: (time, all) =>

@@ -283,7 +283,16 @@ describe('the page of the issue that Claude does', () => {
     expect(text).toContain('Da 1 min e 5 s. Quanto manca non si sa.');
     expect(text).toContain("Questo è il secondo, e l'ultimo.");
     expect(text).not.toContain('In tutto');
-    const looks = page(runIn({ is: 'at work' }, { spent: 9_000 })).text;
+    const held = page(
+      runIn({ is: 'held', trouble: { why: 'paused' } }, { steps, again: true }),
+    ).text;
+    expect(held).not.toContain("Questo è il secondo, e l'ultimo.");
+    const begins = page(
+      runIn({ is: 'at work' }, { steps: [{ what: 'copy', is: 'waiting' }] }),
+    ).text;
+    expect(begins).toContain('In corso Preparo il lavoro Puoi uscire');
+    const done: RunStep[] = [{ what: 'test', is: 'green', ms: 9_000 }];
+    const looks = page(runIn({ is: 'at work' }, { steps: done, spent: 9_000 })).text;
     expect(looks).toContain('In corso Guardo cosa ha cambiato Claude Puoi uscire');
     const waits = page(runIn({ is: 'waiting' }, { steps: [{ what: 'test', is: 'waiting' }] })).text;
     expect(waits).toContain('Aspetta il suo turno Claude sta facendo altro.');

@@ -57,6 +57,10 @@ const QUESTION = {
 };
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const PARTS = [
+  ...['Il punto di partenza', 'Scrivere il test', 'La modifica', 'La seconda lettura'],
+  'La descrizione',
+];
 const heading = (page: Page, name: string) =>
   page.getByRole('heading', { name, exact: true }).waitFor({ timeout: 40_000 });
 /** Whatever it is at: where it waits for the person or goes on. */
@@ -115,33 +119,32 @@ async function close(app: OpenedApp): Promise<void> {
 it('does a short issue, from its button to the lines that changed', async () => {
   const { app, page, userData, claude, containers, volumes } = await prepared([TEST, CHANGE]);
   await start(page, true);
-  await heading(page, 'Pronta da leggere');
-  const steps = await page
-    .getByRole('region', { name: 'I passi' })
-    .getByRole('listitem')
-    .allInnerTexts();
+  await heading(page, 'Leggila, poi decidi');
+  await page.getByRole('button', { name: /^Tutti i passi a posto, in .* senza contare/ }).click();
+  const parts = page.getByRole('region', { name: 'I passi' });
+  for (const name of PARTS) {
+    await parts.getByRole('button', { name: new RegExp(`^${name} .* A posto$`) }).click();
+  }
+  const steps = await parts.getByRole('listitem').getByRole('listitem').allInnerTexts();
   expect(steps.map((one) => one.replaceAll(/\s+/g, ' ').trim())).toEqual([
     expect.stringMatching(/^Copia dei file .* Fatto$/),
     expect.stringMatching(/^Pacchetti da npm .* Fatto$/),
-    expect.stringMatching(/^lint, senza cambiare niente .* Verde$/),
-    expect.stringMatching(/^test, senza cambiare niente .* Verde$/),
+    expect.stringMatching(/^Controllo «lint» .* Verde$/),
+    expect.stringMatching(/^Controllo «test» .* Verde$/),
     expect.stringMatching(/^Claude scrive il test .* Fatto$/),
     expect.stringMatching(/^Vedo il test fallire .* Fatto$/),
     expect.stringMatching(/^Claude scrive la modifica .* Fatto$/),
-    expect.stringMatching(/^lint, con la modifica .* Verde$/),
-    expect.stringMatching(/^test, con la modifica .* Verde$/),
-    "Metto la modifica sul repository com'è adesso Non serviva",
-    'Claude risolve il conflitto Non serviva',
+    expect.stringMatching(/^Controllo «lint» .* Verde$/),
+    expect.stringMatching(/^Controllo «test» .* Verde$/),
     expect.stringMatching(/^Un altro Claude rilegge la modifica .* Fatto$/),
-    'Vedo fallire di nuovo i test senza la modifica Non serviva',
-    expect.stringMatching(/^lint, alla fine .* Verde$/),
-    expect.stringMatching(/^test, alla fine .* Verde$/),
+    expect.stringMatching(/^Controllo «lint» .* Verde$/),
+    expect.stringMatching(/^Controllo «test» .* Verde$/),
     expect.stringMatching(/^Claude scrive il testo della pull request .* Fatto$/),
   ]);
-  await page.getByText('Non ha trovato niente da correggere.').waitFor();
-  const text = page.getByRole('region', { name: 'Il testo della pull request' });
+  await page.getByText('Niente da correggere.').waitFor();
+  const text = page.getByRole('region', { name: 'Che cosa cambia' });
   expect(await text.innerText()).toMatch(
-    /fix: made-up title\s+Made-up words of the change\.[^]*## How it was tried[^]*Closes #100/,
+    /fix: made-up title\s+Made-up words of the change\.[^]*\nHow it was tried[^]*Closes #100/,
   );
   expect(await claude.heardByOthers()).toEqual([
     { does: 'review', text: '/self-review autoaccept base change' },
@@ -168,7 +171,7 @@ it('does a short issue, from its button to the lines that changed', async () => 
 
   const again = await pageOf(await openApp({ github: shop(), userData }));
   await open(again).click();
-  await heading(again, 'Pronta da leggere');
+  await heading(again, 'Leggila, poi decidi');
   expect(await claude.heard()).toHaveLength(2);
   await button(again, 'Butta il lavoro…').click();
   await button(again, 'Butta').click();
@@ -188,13 +191,13 @@ it('stops at something serious that the review has left, until the person decide
     ...{ red, others: { review } },
   });
   await start(page);
-  await page.getByText('La rilettura ha trovato una cosa grave').waitFor({ timeout: 40_000 });
+  await page.getByText('La seconda lettura ha trovato una cosa grave').waitFor({ timeout: 40_000 });
   await page.getByText('It never opens').waitFor();
   await page.getByText('Made-up <i>reason</i>').first().waitFor();
   await button(page, 'Falla correggere').click();
   await page.getByText('It opens by itself').waitFor({ timeout: 40_000 });
   await button(page, 'Vai avanti lo stesso').click();
-  await heading(page, 'Pronta da leggere');
+  await heading(page, 'Leggila, poi decidi');
   await page.getByText('Left as it is, src/door.ts:1: It opens by itself').waitFor();
   expect((await claude.heardByOthers()).map(({ does }) => does)).toEqual([
     ...['review', 'review', 'text'],
@@ -214,7 +217,7 @@ it('asks the person, and goes on with the same session from the answer', async (
   await open(page).click();
   await page.getByRole('radio', { name: 'To the right' }).click();
   await button(page, 'Manda la risposta').click();
-  await heading(page, 'Pronta da leggere');
+  await heading(page, 'Leggila, poi decidi');
   const heard = await claude.heard();
   expect(heard).toHaveLength(3);
   expect(heard[1]).toContain('To the right');
@@ -226,7 +229,8 @@ it('can be paused, and killed, and goes on only when the person says so', async 
     ...['nothing ever', 'nothing ever', TEST, CHANGE],
   ] as Gives[]);
   await start(page);
-  await page.getByText('Adesso: Claude scrive il test').waitFor({ timeout: 40_000 });
+  await heading(page, 'Claude scrive il test');
+  await page.getByText(/^Da .* Quanto manca non si sa\.$/).waitFor();
   await expect.poll(claude.heard).toHaveLength(1);
   await button(page, 'Metti in pausa').click();
   await page.getByText("L'hai messa in pausa").waitFor({ timeout: 20_000 });
@@ -242,7 +246,7 @@ it('can be paused, and killed, and goes on only when the person says so', async 
   await expect.poll(containers, { timeout: 20_000 }).toEqual([]);
   expect(await claude.heard()).toHaveLength(2);
   await button(again, 'Riprendi').click();
-  await heading(again, 'Pronta da leggere');
+  await heading(again, 'Leggila, poi decidi');
   expect(await claude.heard()).toHaveLength(4);
 });
 
@@ -269,17 +273,17 @@ it('can be stopped: its issue goes back, its work stays, and the person says whe
   expect(await inList(page, 'Fermate, con il lavoro rimasto qui')).toEqual([TITLE]);
   await markAgain();
   await button(page, "Riprendi da dov'era").click();
-  await heading(page, 'Pronta da leggere');
+  await heading(page, 'Leggila, poi decidi');
   expect(await claude.heard()).toHaveLength(3);
   await expect.poll(volumes, { timeout: 20_000 }).toEqual(kept);
 
-  await button(page, 'Ferma').click();
+  await button(page, 'Mettila da parte').click();
   await heading(page, "L'hai fermata");
   await button(page, 'Indietro').click();
   await markAgain();
   await button(page, 'Ricomincia da capo…').click();
   await button(page, 'Cancella e ricomincia').click();
-  await heading(page, 'Pronta da leggere');
+  await heading(page, 'Leggila, poi decidi');
   expect(await claude.heard()).toHaveLength(5);
   await expect.poll(volumes, { timeout: 20_000 }).toHaveLength(2);
   for (const one of kept) expect(await volumes()).not.toContain(one);

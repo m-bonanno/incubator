@@ -518,3 +518,18 @@ These are recommended answers for what the drawings do not cover, which the owne
 323. **Rules to confirm again are there once for each repository**, and not once for each of its pull requests.
 324. **The number beside a repository is the one of its "Your turn"**, with the diamond, in place of the red count of what was broken. What is broken and not for the person, such as a pull request where the account cannot write, is not in it: it is the first card of its station, which is red and counts it.
 325. **When something could not be read, the page never says that nothing is up to the person**: it says so only of what it could read.
+
+The third part is the page of an issue at work and that of the finished work. The designer chose, under the same sentence:
+
+326. **On the page of a work the title is what moves now, with its time.** Pause and stop are under it, before everything else. How long is left is said to be unknown.
+327. **The steps are in five parts**, the same that are said before a start, and a sixth once it goes to GitHub. What goes on or broke is open, what went well is closed. A step that was not needed is not shown.
+328. **Of a work that broke, the title is what does not pass**, and the page says that the project has not changed.
+329. **The finished work is read first, and sent at the bottom.** In this order: what changes, what the second reading left, what it put right behind a button, what was not tried, the files, how it was done. Then the question, with what is to know first. At the top there is only the way down to it.
+330. **"Put it aside" is the name of a stop for a work that does not go on.** With "Throw the work away" it is beside the finished work, under "Do you not want it?".
+
+These are recommended answers for what the drawings do not cover, which the owner has still to see:
+
+331. **The program counts for how long a work ran**, in one number more in its file. Only the time in which a step of it ran: what waited for an answer or for a place, was paused, or passed while the program was closed is not in it, and the page says so. Where that is not known it is left out: of a work that an older version began, and after a kill in the middle of a step.
+332. **The time of a part is there only when each of its steps was done once.** Of one that is done again only the last time is known, and the sum would be too little.
+333. **What the program does not know is not on the page**: which pull request went in meanwhile, the first of two tries with its checks, how many things were not tried.
+334. **The text of the pull request is shown as GitHub draws it**, and not with its marks. What GitHub would hide, such as a comment, is shown all the same: it would go out.

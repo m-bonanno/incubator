@@ -75,7 +75,7 @@ function OnePart({
   }
   const color = is === 'running' ? TINTS.going : is === 'failed' ? TINTS.broken : 2;
   return (
-    <Surface border="all" color={color} radius="m" render={<li />}>
+    <Surface border="all" color={color} radius="m" render={<Stack render={<li />} />}>
       <Disclosure
         open={open}
         onOpenChange={(now) => {
@@ -90,14 +90,14 @@ function OnePart({
             {about}
             <Stack rowGap="m" hPadding={[0, 0]} render={<ul />}>
               {steps.map((step) => (
-                <li key={`${step.what} ${step.name ?? ''}`}>
+                <Stack key={`${step.what} ${step.name ?? ''}`} render={<li />}>
                   <OneStep
                     name={runStepName(words, step)}
                     isCheck={CHECKS.includes(step.what)}
                     step={step}
                     noPrint={say.noPrint}
                   />
-                </li>
+                </Stack>
               ))}
             </Stack>
           </Stack>

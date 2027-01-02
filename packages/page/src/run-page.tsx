@@ -54,6 +54,7 @@ function Since({ run: { steps, spent } }: Pick<NowProps, 'run'>) {
 function AtWork({ run }: Pick<NowProps, 'run'>) {
   const { run: say } = useWords();
   const { now, again } = run;
+  const goesOn = now.is === 'at work' || now.is === 'waiting';
   return (
     <>
       {now.is === 'at work' && <Since run={run} />}
@@ -62,12 +63,12 @@ function AtWork({ run }: Pick<NowProps, 'run'>) {
           {say.waitsLong}
         </Text>
       )}
-      {again && (
+      {again && goesOn && (
         <Text maxWidth="72ch" render={<p />}>
           {say.again}
         </Text>
       )}
-      {(now.is === 'at work' || now.is === 'waiting') && (
+      {goesOn && (
         <Text maxWidth="72ch" render={<p />}>
           {say.goesOn}
         </Text>

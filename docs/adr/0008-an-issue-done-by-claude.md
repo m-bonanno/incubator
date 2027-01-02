@@ -92,7 +92,9 @@ A pause, a limit of the plan, a sign-out or a kill leave everything where it is:
 
 A stop is written in `run.json` before the issue moves: if the program is killed between the two, the next start brings it to its end.
 
-`run.json` has the text of the issue that was read, the steps with their times, and the lines that changed, which the page shows. It has the last message that was sent to Claude, with the person's answer if it was one. Of what Claude said it has a question, a reason to stop, what the review found and the text of the pull request. What a check printed is on no disk. It is deleted with the work.
+`run.json` has the text of the issue that was read, the steps with their times, for how long the whole ran, and the lines that changed, which the page shows. It has the last message that was sent to Claude, with the person's answer if it was one. Of what Claude said it has a question, a reason to stop, what the review found and the text of the pull request. What a check printed is on no disk. It is deleted with the work.
+
+**For how long it ran is counted only while a step runs.** The program that is closed writes it, with the work as interrupted. One that is killed cannot: the next start finds a work that was going on, and from then on that time is not known.
 
 **When `run.json` cannot be read, nothing is deleted**, since nobody knows which work the volumes are of. If the person takes the file away, the next start deletes the volumes of both copies, because nobody could reach them any more. The page says so before.
 
