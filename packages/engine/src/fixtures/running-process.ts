@@ -18,6 +18,8 @@ const [dataDir = '', step = '', then = '', heard = ''] = process.argv.slice(2);
 
 const say = (line: string) => writeSync(1, `${line}\n`);
 let steps = 0;
+/** What was asked again because it had failed is no step of its own. */
+let again = 0;
 let counts = then === '';
 function stepHere(what: string): void {
   if (!counts) return;
@@ -40,11 +42,25 @@ const issues = stepping(
   real.issues,
   ...(['copy', 'keep', 'packages', 'keepPackages', 'check', 'read', 'put', 'only'] as const),
 );
-const box = stepping({ ...real, issues }, 'fill', 'end');
+const end = (session: string) =>
+  real.end(session).catch((error: unknown) => {
+    if (counts) again += 1;
+    throw error;
+  });
+const box = stepping({ ...real, issues, end }, 'fill', 'end');
 const ask = pretendAsk({ ...repository({ id: 7 }), ...issueReply(7, 12) });
 const gh = { ask, fetch: () => Promise.resolve(Buffer.from('x')), close: () => undefined };
 const work = createWork({ dataDir, gh, box, quietMs: 50, log: say });
-const { journal, sessions } = work;
+const { journal } = work;
+const forgotten = new Set<string>();
+const sessions: typeof work.sessions = {
+  ...work.sessions,
+  forget(thing) {
+    if (counts && forgotten.has(thing.session)) again += 1;
+    forgotten.add(thing.session);
+    return work.sessions.forget(thing);
+  },
+};
 const order = await openNextFile(dataDir);
 const nextFile = then === '' ? order : stepping(order, 'write');
 const next = await createNext({ gh, file: nextFile, journal });
@@ -56,7 +72,7 @@ const shop = {
 };
 const runs = await createRuns({
   file: stepping(file, 'write'),
-  ...{ gh, next, ...work, box: box.issues, againMs: 50, own: [], trial: () => undefined },
+  ...{ gh, next, ...work, sessions, box: box.issues, againMs: 50, own: [], trial: () => undefined },
   repositories: {
     idsOf: () => ({ id: 7, nodeId: 'R_7' }),
     state: () => ({ repositories: [shop] }) as never,
@@ -124,5 +140,5 @@ if (then.startsWith('/')) {
 }
 await toReady();
 await untilClean();
-say(`steps: ${String(steps)}`);
+say(`steps: ${String(steps - again)}`);
 setInterval(() => undefined, 1_000);
