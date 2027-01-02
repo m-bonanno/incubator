@@ -10,6 +10,7 @@ import {
   isNamed,
   isTooLarge,
   isToConfirm,
+  SEND_STEPS,
   whyNotStart,
   type Asked,
   type ChangedFile,
@@ -29,10 +30,12 @@ import {
   type WhyNotGoOn,
   type Written,
 } from '@monster-oven/core';
-import type { Given } from '../container/copies.ts';
+import type { Brought, Given } from '../container/copies.ts';
 import type { Acts } from './acts.ts';
 import { copyBase, Trouble } from './base-copy.ts';
-import type { Gh } from './gh.ts';
+import { baseSince } from './base-since.ts';
+import { GhFailure, type Gh } from './gh.ts';
+import { failureOf } from './issues.ts';
 import type { Journal } from './journal.ts';
 import { perform, shownStep, type Live } from './live-step.ts';
 import type { Next } from './next.ts';
@@ -43,6 +46,7 @@ import {
   GO_ON,
   interruptedWords,
   missedReview,
+  missedSolving,
   missedWords,
   planName,
   planOf,
@@ -150,15 +154,20 @@ const stepsOf = (checks: readonly string[]): Live<RunStep>[] => [
   { what: 'fails', is: 'waiting' },
   { what: 'change', is: 'waiting' },
   ...checks.map((name) => ({ what: 'after', name, is: 'waiting' }) as const),
+  { what: 'base', is: 'waiting' },
+  { what: 'solve', is: 'waiting' },
   { what: 'review', is: 'waiting' },
   { what: 'fails again', is: 'waiting' },
   ...checks.map((name) => ({ what: 'last', name, is: 'waiting' }) as const),
   { what: 'text', is: 'waiting' },
 ];
 
-type ClaudeStep = 'test' | 'change' | 'review' | 'text';
+type ClaudeStep = 'test' | 'change' | 'solve' | 'review' | 'text';
 const CODE_JOB = { does: 'issue', model: RUN_MODEL, skill: RUN_SKILL } as const;
-const JOBS = { test: CODE_JOB, change: CODE_JOB, review: REVIEW_JOB, text: TEXT_JOB } as const;
+const JOBS = {
+  ...{ test: CODE_JOB, change: CODE_JOB, solve: CODE_JOB },
+  ...{ review: REVIEW_JOB, text: TEXT_JOB },
+} as const;
 /** What begins each of them. */
 const firstOf = (run: KeptRun, what: ClaudeStep): string => {
   if (what === 'review') return reviewCommand();
@@ -171,10 +180,28 @@ const sessionOf = ({ id, session = id }: KeptRun) => session;
 const BEGINS = 24;
 const newSession = (id: string) => `${id.slice(0, BEGINS)}${randomBytes(6).toString('hex')}`;
 /** A session of its own, which knows nothing of those before it. */
-const afresh = (run: KeptRun, at: 'review' | 'text'): Patch => ({
+const afresh = (run: KeptRun, at: 'solve' | 'review' | 'text'): Patch => ({
   ...{ at, session: newSession(run.id), filled: false, begun: false },
   ...{ told: false, missed: 0, cut: undefined, owed: firstOf(run, at) },
 });
+
+/** To Claude, for what does not go together with the base: all that comes after is done again. */
+const toSolve = (run: KeptRun, conflicts: readonly string[]): Patch => ({
+  ...afresh(run, 'solve'),
+  ...{ conflicts, review: undefined, accepted: undefined, pull: undefined, press: undefined },
+  ...(run.out && { out: { ...run.out, found: [] } }),
+});
+
+/** The lines that change, without those around them, which the base can have changed. */
+const changedLines = (files: readonly ChangedFile[]) =>
+  JSON.stringify(
+    files.map(({ path, is, added, removed, lines = '' }) => [
+      ...[path, is, added, removed],
+      lines.split('\n').filter((line) => /^[+-]/.test(line)),
+    ]),
+  );
+/** With what was there before, git puts seven of each. */
+const MARKS = /^\+(?:<{7} |\|{7} |>{7} )/m;
 
 /** One that was ready before there was a review goes on to it, when the person wants it. */
 function asNow(run: KeptRun): KeptRun {
@@ -182,8 +209,10 @@ function asNow(run: KeptRun): KeptRun {
     ({ what, name }: RunStep) =>
     (one: RunStep) =>
       one.what === what && one.name === name;
-  const more = stepsOf(run.checks).filter((step) => !run.steps.some(has(step)));
-  const whole = { ...run, steps: [...run.steps, ...more] };
+  const all = stepsOf(run.checks);
+  const others = run.steps.filter((step) => !all.some(has(step)));
+  const steps = [...all.map((step) => run.steps.find(has(step)) ?? step), ...others];
+  const whole = { ...run, steps };
   return run.at === 'ready' && !run.pull ? patched(whole, afresh(run, 'review')) : whole;
 }
 
@@ -350,8 +379,24 @@ export async function createRuns(options: {
     ...{ sendings: options.sendings, own: options.own },
     runs: {
       ...{ all: () => kept.runs, stepsOf: (id) => liveOf(id).steps, inTurn, note, missing },
+      async bring(run, press) {
+        refuseStart(run.repository, 'short');
+        const steps = liveOf(run.id).steps.filter(
+          ({ what }) => !SEND_STEPS.some((one) => one === what),
+        );
+        await save(withRun(run.id, { at: 'base', press, trouble: undefined, missed: 0 }));
+        liveOf(run.id).steps = steps;
+        waits(run.id, 'base');
+        goOn(run.id);
+      },
+      // The press was heard, whatever came of it.
       change: ({ id }, { steps, ...patch }) =>
-        save(withRun(id, { ...patch, ...(steps && { steps: steps.map(keptStep) }) })),
+        save(
+          withRun(id, {
+            ...{ ...patch, press: undefined },
+            ...(steps && { steps: steps.map(keptStep) }),
+          }),
+        ),
       forget: (id) =>
         inTurn(async () => {
           const run = runOf(id);
@@ -381,6 +426,16 @@ export async function createRuns(options: {
       });
     });
   });
+
+  /** Those that are done again say nothing of before. */
+  function waits(id: string, ...these: readonly RunStep['what'][]): void {
+    for (const step of liveOf(id).steps) {
+      if (!these.includes(step.what)) continue;
+      step.is = 'waiting';
+      delete step.ms;
+      delete step.printed;
+    }
+  }
 
   const stepOf = (id: string, what: RunStep['what'], name?: string): Live<RunStep> => {
     const step = liveOf(id).steps.find((one) => one.what === what && one.name === name);
@@ -527,7 +582,11 @@ export async function createRuns(options: {
     live.printed = '';
     const said = { owed: undefined, told: false };
     // What it gave is good, however its turn ended.
-    if (gaveUp) return { ...said, owed: GO_ON, trouble: { why: 'gave up', gaveUp } };
+    if (gaveUp) {
+      // A conflict is Claude's to solve: it can always be asked again.
+      const why = what === 'solve' ? 'blocked' : gaveUp.why;
+      return { ...said, owed: GO_ON, trouble: { why: 'gave up', gaveUp: { ...gaveUp, why } } };
+    }
     if (asked) {
       if (!signal.aborted) step.is = 'waiting';
       return { ...said, question: { ...asked, id: randomUUID() } };
@@ -554,13 +613,15 @@ export async function createRuns(options: {
 
   /** What a session of its own finds beside the repository. */
   function givenTo(run: KeptRun, what: ClaudeStep): Given {
-    const { number, tree, review } = run;
-    if (what === 'test' || what === 'change') {
-      const tests = run.checks.filter(isTestCheck);
-      return { plan: [{ name: planName(number), text: planOf({ ...run, tests }) }] };
+    const { number, title, body, checks, tree, review, conflicts = [] } = run;
+    const change = tree !== undefined && { tree };
+    if (what === 'test' || what === 'change' || what === 'solve') {
+      const isSolving = what === 'solve';
+      const words = { title, body, checks, tests: checks.filter(isTestCheck) };
+      const text = planOf({ ...words, ...(isSolving && { conflicts }) });
+      return { plan: [{ name: planName(number), text }], ...(isSolving && change) };
     }
-    const plan = [ticketOf(run), ...(review ? [reviewFile(number, review)] : [])];
-    return { plan, ...(tree !== undefined && { tree }) };
+    return { plan: [ticketOf(run), ...(review ? [reviewFile(number, review)] : [])], ...change };
   }
 
   /** Of the text all is known, but whether the repository would take its title. */
@@ -574,7 +635,8 @@ export async function createRuns(options: {
   /** What was not good goes back to Claude once. The second time the person sees it. */
   function missed(run: KeptRun, of: Missed, names: readonly string[], said = ''): Patch {
     liveOf(run.id).printed = said;
-    const words = run.at === 'review' ? missedReview : missedWords;
+    const isMoved = run.at === 'solve' || run.at === 'moved';
+    const words = run.at === 'review' ? missedReview : isMoved ? missedSolving : missedWords;
     const again = { owed: words(of, names), told: false };
     return run.missed === 0
       ? { ...again, missed: 1 }
@@ -617,12 +679,7 @@ export async function createRuns(options: {
     stop: AbortController,
     what: 'after' | 'last',
   ): Promise<Patch | undefined> {
-    for (const name of run.checks) {
-      const step = stepOf(run.id, what, name);
-      step.is = 'waiting';
-      delete step.ms;
-      delete step.printed;
-    }
+    waits(run.id, what);
     const red = await check(what, run, stop);
     if (stop.signal.aborted) return {};
     return red.names.length > 0 ? missed(run, 'checks red', red.names, red.printed) : undefined;
@@ -630,7 +687,7 @@ export async function createRuns(options: {
 
   /** The change as the review left it. All is seen again: nothing of before is believed of it. */
   async function lookAgain(run: KeptRun, { stop }: Drive): Promise<Patch> {
-    const { id, review, accepted, tests } = run;
+    const { id, review, accepted } = run;
     const { tree, files } = await box.read(id, sessionOf(run));
     const trouble = unfit(files);
     if (trouble?.why === 'change too large' && !run.cut) {
@@ -640,19 +697,118 @@ export async function createRuns(options: {
     const seen = { files, tree };
     if (seriousIn(review).length > 0 && !accepted) return { ...seen, trouble: { why: 'serious' } };
 
+    const done = await proved({ ...run, files, tree }, stop);
+    return { ...seen, ...(done.is === 'seen' ? afresh(run, 'text') : {}), ...done.patch };
+  }
+
+  /** The tests of a change are seen to fail without the rest of it, and all the checks to pass. */
+  async function proved(
+    run: KeptRun,
+    stop: AbortController,
+  ): Promise<{ readonly is: 'seen' | 'not seen'; readonly patch: Patch }> {
+    const { id, files, tree = '', tests } = run;
     const own = pathsOf(files.filter(({ path }) => isTestFile(path)));
     const now = await box.only(id, tree, own);
-    const step = stepOf(id, 'fails again');
-    delete step.ms;
-    if (now === tests) step.is = 'not run';
+    waits(id, 'fails again');
+    if (now === tests) stepOf(id, 'fails again').is = 'not run';
     else {
       await box.put(id, now);
       const wrong = await failing(run, stop, 'fails again');
-      if (wrong) return { ...seen, ...wrong };
+      if (wrong) return { is: 'not seen', patch: wrong };
     }
     await box.put(id, tree);
     const wrong = await passing(run, stop, 'last');
-    return { ...seen, ...(wrong ?? { tests: now, ...afresh(run, 'text') }) };
+    return wrong ? { is: 'not seen', patch: wrong } : { is: 'seen', patch: { tests: now } };
+  }
+
+  /** Puts the change on the base as it is now, when that has moved. */
+  async function onBase(run: KeptRun, now: Drive): Promise<Patch> {
+    const { id, repository, base, commit, tree, copied, pull, press } = run;
+    const { signal } = now.stop;
+    const following: Patch = pull ? { at: 'ready' } : afresh(run, 'review');
+    // One that an older version has begun can be without.
+    if (commit === undefined || tree === undefined || copied === undefined) return following;
+    const since = await baseSince(gh, { repository, base, commit }).catch((error: unknown) => {
+      if (!(error instanceof GhFailure)) throw error;
+      throw new Trouble({ why: 'github', failure: failureOf(error) });
+    });
+    if (typeof since !== 'string') return { trouble: since };
+    // One that was stopped on its way has the files of another already.
+    const isAsItCame = ['waiting', 'not run'].includes(stepOf(id, 'base').is);
+    if (since === 'same' && isAsItCame) {
+      for (const what of ['base', 'solve'] as const) {
+        const step = stepOf(id, what);
+        if (step.is === 'waiting') step.is = 'not run';
+      }
+      return following;
+    }
+    if (isStopped(now)) return {};
+
+    let last = commit;
+    let kept = copied;
+    let brought: Brought | undefined;
+    await perform(stepOf(id, 'base'), { signal }, async () => {
+      const held = await copyBase({
+        ...{ gh, box, id, repository, base, signal },
+        onCommit: (one) => (last = one),
+      });
+      if (held.is !== 'green') return held;
+      kept = await box.keep(id);
+      const packages = await box.packages(id, signal);
+      if (packages.is !== 'green') return packages;
+      await box.keepPackages(id);
+      brought = await box.bring(id, copied, tree);
+      return held;
+    });
+    if (isStopped(now)) return {};
+    if (!brought) return { trouble: { why: 'no packages' } };
+    // A base that is red by itself is not the fault of the change.
+    waits(id, 'before');
+    const { names } = await check('before', run, now.stop);
+    if (isStopped(now)) return {};
+    if (names.length > 0) return { trouble: { why: 'not green before', names } };
+
+    const { files, conflicts } = brought;
+    const moved = { commit: last, copied: kept, tree: brought.tree };
+    if (conflicts.length > 0) {
+      waits(id, 'solve', 'after', 'review', 'fails again', 'last', 'text');
+      return { ...moved, ...toSolve(run, conflicts) };
+    }
+    if (files.length === 0) return { trouble: { why: 'already there' } };
+    const trouble = unfit(files);
+    if (trouble) return { files, trouble };
+    stepOf(id, 'solve').is = 'not run';
+    if (!pull) return { ...moved, files, ...following };
+    // The yes was to what the person has read.
+    const isAsRead = changedLines(files) === changedLines(run.files);
+    return { ...moved, files, at: 'moved', missed: 0, press: isAsRead ? press : undefined };
+  }
+
+  /** All is seen again on the new base. What is not as it was is Claude's to put right. */
+  async function onMoved(run: KeptRun, { stop }: Drive): Promise<Patch> {
+    const { is, patch } = await proved(run, stop);
+    if (is === 'seen') return { ...patch, at: 'ready' };
+    if (patch.owed === undefined) return patch;
+    waits(run.id, 'solve', 'after', 'review', 'text');
+    const solve = toSolve(run, []);
+    return { ...solve, owed: `${firstOf(run, 'solve')}\n\n${patch.owed}` };
+  }
+
+  /** What Claude made of the two. It goes on as any other change. */
+  async function lookSolved(run: KeptRun, { stop }: Drive): Promise<Patch> {
+    const { id } = run;
+    const { tree, files } = await box.read(id, sessionOf(run));
+    const trouble = unfit(files);
+    if (trouble?.why === 'change too large') {
+      return { files, ...missed(run, 'too large now', []) };
+    }
+    if (trouble) return { files, trouble };
+    if (files.length === 0) return { files, ...missed(run, 'nothing changed', []) };
+    const marked = pathsOf(files.filter(({ lines = '' }) => MARKS.test(lines)));
+    if (marked.length > 0) return { files, ...missed(run, 'still in conflict', marked) };
+    await box.put(id, tree);
+    const wrong = await passing(run, stop, 'after');
+    return { files, ...(wrong ?? { tree, conflicts: undefined, ...afresh(run, 'review') }) };
   }
 
   /** Looks at what Claude did, and tries it on the copy that Claude does not reach. */
@@ -672,7 +828,7 @@ export async function createRuns(options: {
 
     if (what === 'change') {
       const wrong = await passing(run, stop, 'after');
-      return { files, ...(wrong ?? { tree, ...afresh(run, 'review') }) };
+      return { files, ...(wrong ?? { tree, at: 'base', missed: 0 }) };
     }
     const wrong = await failing(run, stop, 'fails');
     if (wrong) return { files, ...wrong };
@@ -683,14 +839,15 @@ export async function createRuns(options: {
   /** What is there when it stops, for the person to see. */
   async function seen(run: KeptRun): Promise<Patch> {
     const { id, repository, filled, tests, at } = run;
-    if (!filled) return {};
+    // On a new base they are read when the change is on it.
+    if (!filled || at === 'base' || at === 'moved') return {};
     const session = sessionOf(run);
     try {
       await sessions.end({ repository, session });
       await box.end(id);
       // Who writes the text changes nothing.
       if (at === 'text') return {};
-      const locked = at === 'review' ? [] : [tests];
+      const locked = at === 'review' || at === 'solve' ? [] : [tests];
       return { files: (await box.read(id, session, ...locked)).files };
     } catch {
       return {};
@@ -703,8 +860,11 @@ export async function createRuns(options: {
     if (run.at === 'test' || run.at === 'change') {
       return run.owed === undefined ? look(run, now, run.at) : claude(run, now, run.at);
     }
+    if (run.at === 'base') return onBase(run, now);
+    if (run.at === 'moved') return onMoved(run, now);
+    if (run.at === 'solve' && run.owed === undefined) return lookSolved(run, now);
     if (run.at === 'review' && run.owed === undefined) return lookAgain(run, now);
-    if (run.at === 'review' || run.at === 'text') return claude(run, now, run.at);
+    if (run.at !== 'before' && run.at !== 'ready') return claude(run, now, run.at);
     return before(run, now);
   }
 
@@ -753,6 +913,11 @@ export async function createRuns(options: {
     drive = now;
     void work(now).finally(() => {
       drive = undefined;
+      const { at, press, trouble, stopped } = runOf(id) ?? {};
+      if (at === 'ready' && press && !trouble && !stopped && !isClosed()) {
+        // Why it does not go is on its page.
+        void sending.send({ run: id, ...press }).catch(() => undefined);
+      }
       const [following, ...others] = waiting;
       waiting = others;
       if (following !== undefined && !isClosed()) goOn(following);
@@ -782,7 +947,8 @@ export async function createRuns(options: {
   /** What its person wants back: more attempts, and its files as they have to be. */
   const resumed = (run: KeptRun): Patch => ({
     ...owedTo(run),
-    ...{ trouble: undefined, missed: 0, cut: undefined, names: namesOf(run) },
+    // After a stop the person is asked again before it goes to GitHub.
+    ...{ trouble: undefined, missed: 0, cut: undefined, names: namesOf(run), press: undefined },
   });
 
   /** One of before this was asked has none. */

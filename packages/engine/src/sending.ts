@@ -12,6 +12,7 @@ import {
   type SendStep,
 } from '@monster-oven/core';
 import type { ActKind, Did } from './acts.ts';
+import { baseSince } from './base-since.ts';
 import * as calls from './calls.ts';
 import { GhFailure, type Answer, type Gh } from './gh.ts';
 import { nodeOf } from './graphql.ts';
@@ -372,14 +373,8 @@ export function sendKinds({ gh, box, sendings }: SendOptions): readonly ActKind<
       return { why: 'other now', than: 'text' };
     }
     // What was taken out of the base would come back with the commit of the beginning.
-    const { status, body } = await gh.ask(
-      calls.compare(repository.id, commit, `refs/heads/${base}`),
-    );
-    const { status: is } = (body ?? {}) as { status?: unknown };
-    if (status === 200 && (is === 'identical' || is === 'ahead')) return undefined;
-    if (status === 404) return { why: 'other now', than: 'base gone' };
-    if (is !== 'behind' && is !== 'diverged') throw new GhFailure('unexpected');
-    return { why: 'other now', than: 'history' };
+    const since = await baseSince(gh, { repository: repository.id, base, commit });
+    return typeof since === 'string' ? undefined : since;
   }
 
   interface Step {

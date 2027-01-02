@@ -93,10 +93,14 @@ export const runItalian: RunWords = {
   stoppedList: 'Fermate, con il lavoro rimasto qui',
   readyText:
     "Ho visto il test fallire senza la modifica. Un altro Claude l'ha riletta, e dopo ho visto passare il test e tutti i controlli. Ora leggi cosa è cambiato, cosa è stato trovato e il testo.",
+  movedText:
+    "Intanto altri hanno cambiato il repository: la modifica ora è su com'è adesso, e lì i controlli sono passati. Può avere righe diverse da quelle che avevi letto, quindi aspetta che tu prema.",
+  solvedText:
+    'Altri avevano cambiato le stesse parti del repository, e Claude ha messo insieme le due cose. Quindi la modifica può non essere più quella che avevi letto.',
 
   send: 'Apri la pull request',
   sendText: (branch, account) =>
-    `Con l'account di GitHub «${account}», su GitHub vanno il ramo ${branch}, un commit con questi file e la pull request: li legge chiunque veda il repository. Niente si unisce senza di te. Quando la pull request è nell'elenco, le copie su questo computer si cancellano.`,
+    `Con l'account di GitHub «${account}», su GitHub vanno il ramo ${branch}, un commit con questi file e la pull request: li legge chiunque veda il repository. Niente si unisce senza di te. Quando la pull request è nell'elenco, le copie su questo computer si cancellano. Se intanto altri hanno cambiato il repository, prima ci metto sopra la modifica e faccio girare di nuovo tutti i controlli.`,
   noAccount:
     'Non so ancora con quale account di GitHub partirebbe. Lo leggo entro un minuto, e poi qui trovi il pulsante.',
   privateText:
@@ -137,7 +141,9 @@ export const runItalian: RunWords = {
     fails: 'Vedo il test fallire',
     change: 'Claude scrive la modifica',
     review: 'Un altro Claude rilegge la modifica',
-    'fails again': 'Vedo fallire i test cambiati dalla rilettura',
+    base: "Metto la modifica sul repository com'è adesso",
+    solve: 'Claude risolve il conflitto',
+    'fails again': 'Vedo fallire di nuovo i test senza la modifica',
     text: 'Claude scrive il testo della pull request',
     branch: 'Creo il ramo su GitHub',
     commit: 'Ci metto la modifica, in un commit',
@@ -219,6 +225,10 @@ export const runItalian: RunWords = {
     'issue closed':
       "L'issue su GitHub è chiusa, o non c'è più, quindi non è andato altro. Se è ancora da fare riaprila, poi riprendi.",
     'not listed': 'Il suo repository non è più in Monster Oven. Aggiungilo di nuovo, poi riprendi.',
+    'already there':
+      "Intanto nel repository è arrivato tutto quello che faceva questa modifica, quindi non c'è niente da mandare. Butta il lavoro, e chiudi l'issue se è fatta.",
+    'base moves':
+      "Due volte ho messo la modifica sul repository com'era, e ogni volta altri l'hanno cambiato mentre facevo girare i controlli. Su GitHub non è andato niente. Riprendi per riprovare.",
     'change too large':
       "La modifica è più grande di un'issue piccola: più di 10 file o di 400 righe. Leggila, poi buttala e rendi l'issue più piccola.",
   },
@@ -229,7 +239,7 @@ export const runItalian: RunWords = {
   limitUntil: (until) =>
     `Il tuo piano Claude ha raggiunto il limite. Quello che era fatto è rimasto: puoi riprendere dalle ${time(until)} del ${day(until)}.`,
   notGreenBefore: (names) =>
-    `Non erano verdi già prima di ogni modifica: ${names}. Quindi a Claude non ho chiesto niente. Sistema il repository, poi riprendi.`,
+    `Non sono verdi sul repository com'è, senza questa modifica: ${names}. Sistemali lì, poi riprendi.`,
   protectedFiles: (files) =>
     `Claude ha cambiato file che non deve toccare: ${files}. Questa modifica non la usa nessuno. Riprendi per farli rimettere a posto, oppure buttala.`,
   notTextFiles: (files) =>
@@ -254,6 +264,9 @@ export const runItalian: RunWords = {
       'Due volte, con la modifica, un controllo non era verde. Qui sotto vedi quale, e cosa ha stampato.',
     'nothing given':
       'Claude ha detto due volte di avere finito, e non ha dato quello che gli avevo chiesto.',
+    'still in conflict': "Due volte Claude ha lasciato una parte del conflitto com'era.",
+    'too large now':
+      "Due volte, con il conflitto risolto, la modifica era più grande di un'issue piccola: più di 10 file o di 400 righe.",
     'other title':
       'Due volte Claude ha scritto un titolo che non segue la regola di questo repository.',
   },
@@ -263,7 +276,8 @@ export const runItalian: RunWords = {
       'Claude dice che questa issue non può avere un test. Senza, non posso vedere che è fatta: buttala, e falla a mano.',
     larger:
       "Claude dice che questa non è un'issue piccola. Buttala, e mettila in «Prossime» come completa.",
-    blocked: 'Claude non è riuscito ad andare avanti. Quando hai sistemato, riprendi.',
+    blocked:
+      'Claude non è riuscito ad andare avanti. Qui sotto dice perché. Riprendi per farlo riprovare.',
   },
 
   environment: {

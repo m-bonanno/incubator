@@ -59,6 +59,18 @@ function world(says: object = {}) {
       (linesOf(join(folder, 'calls.jsonl')) as { args: string[] }[]).filter(
         ({ args }) => args.at(-1) === 'hand' && args.includes(`${volume}:/mine`),
       ).length,
+    /** From which the work is now. */
+    commit: () => {
+      const kept = JSON.parse(readFileSync(join(dataDir, 'run.json'), 'utf8')) as {
+        runs: { commit?: string }[];
+      };
+      return kept.runs[0]?.commit;
+    },
+    /** How many times the files were asked for, which is the first thing to send them. */
+    weighed: () =>
+      (linesOf(join(folder, 'calls.jsonl')) as { args: string[] }[]).filter(
+        ({ args }) => args.at(-2) === 'outgoing',
+      ).length,
     decided: () =>
       linesOf(join(dataDir, 'journal.jsonl')).filter((line) =>
         JSON.stringify(line).includes('"start issue"'),
@@ -74,7 +86,7 @@ const fillsOf = (one: World) =>
   Object.fromEntries(one.heard().map(({ of }) => [of, one.filled(of)]));
 
 /** What is asked of the containers, and the writing: each is a place to be killed before. */
-const STEPS = 51;
+const STEPS = 52;
 
 describe.concurrent('an issue', () => {
   it('has as many steps as are killed here', async () => {
@@ -115,16 +127,75 @@ describe.concurrent('an issue', () => {
 
 const isReady = (line: string) => line === READY;
 
+const files = ['src/seed.test.ts', 'src/seed.ts'].map((path) => ({
+  ...{ path, is: 'changed', added: 1, removed: 0, lines: '@@ -1 +1,2 @@\n+x' },
+}));
+const MARKED = '5'.repeat(40);
+/** A base that moved while Claude was at work, with a conflict. */
+const CONFLICT = {
+  trees: { ...trees, [MARKED]: { tree: MARKED, files } },
+  trial: {
+    only: { prints: FIXED_TESTS },
+    bring: { prints: JSON.stringify({ tree: MARKED, files, conflicts: ['src/seed.ts'] }) },
+  },
+};
+/** One that moved while the person was reading, with none. */
+const NONE = {
+  trial: {
+    only: { prints: FIXED_TESTS },
+    bring: { prints: JSON.stringify({ tree: '3'.repeat(40), files, conflicts: [] }) },
+  },
+};
+
+describe.concurrent.each([
+  ['moves', 45, 24, CONFLICT, [...COMMANDS.slice(0, 2), `${PLAN} 1.3`, ...COMMANDS.slice(2)]],
+  ['press', 13, 13, NONE, COMMANDS],
+] as const)('a base that has moved: %s', (then, many, own, says, commands) => {
+  it('has as many steps as are killed here', async () => {
+    const one = world(says);
+    const engine = one.start('', then);
+    expect(await engine.said((line) => line.startsWith('steps: '))).toBe(`steps: ${String(many)}`);
+    expect(given(one)).toEqual(commands);
+    await engine.kill();
+  });
+
+  it.each(Array.from({ length: own }, (_, at) => at + 1))(
+    'is killed at step %i: the change is on the new base, and nothing is done twice or sent',
+    async (step) => {
+      const one = world(says);
+      const engine = one.start(String(step), then);
+      const where = await engine.said((line) => line.startsWith('stopped '));
+      await engine.kill();
+      const fills = fillsOf(one);
+      const weighed = one.weighed();
+
+      const next = one.start();
+      await next.said(isReady);
+      expect(given(one), where).toEqual(commands);
+      expect(fillsOf(one), where).toMatchObject(fills);
+      // A press that was not written yet was not heard: the change is as it was, and can be sent.
+      expect(one.commit(), where).toBe((then === 'press' && step === 1 ? 'a' : 'b').repeat(40));
+      // After a kill the person is asked again.
+      expect(one.weighed(), where).toBe(weighed);
+      await waitFor(() => {
+        expect(one.there('containers'), where).toEqual([]);
+        expect(one.there('volumes'), where).toHaveLength(2);
+      });
+      await next.kill();
+    },
+  );
+});
+
 /**
  * What the person does, how many steps it has with what follows it, and how many of them are its
  * own: the others of a new beginning are those of above.
  */
 describe.concurrent.each([
-  ['/execute-plan-tasks /work/plan/12.PLAN.md 1.2', 37, 12, { stays: 'issue' }],
+  ['/execute-plan-tasks /work/plan/12.PLAN.md 1.2', 38, 12, { stays: 'issue' }],
   ['/self-review', 26, 10, { stays: 'review' }],
   ['/handover', 10, 10, { stays: 'text' }],
   ['there', 5, 5, {}],
-  ['zero', 57, 10, {}],
+  ['zero', 58, 10, {}],
 ] as const)('a work that is stopped or paused, then: %s', (then, many, own, says) => {
   it('has as many steps as are killed here', async () => {
     const one = world(says);

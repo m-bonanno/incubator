@@ -17,6 +17,10 @@ How to work:
 - Task 1.1 changes only files of tests: those with \`.test.\` or \`.spec.\` in their name, or in a folder
   named \`test\`, \`tests\`, \`__tests__\`, \`e2e\`, \`fixtures\`, \`__fixtures__\` or \`__snapshots__\`.
 - Task 1.2 leaves the files that task 1.1 wrote as they are. The program puts them back.
+- Task 1.3 is there only when the repository has changed meanwhile. Your folder is then a git with two
+  branches: \`base\`, the repository as it is now, and \`change\`, the same with this change put on it.
+  Here you may change any file that the change or the conflict touches, tests too. Undo nothing of
+  what others have done: what is in \`git diff base\` at the end is what the change does.
 - Never change \`.github\`, \`.claude\`, \`CLAUDE.md\`, \`AGENTS.md\`, git hooks, \`package.json\`, a lockfile or
   \`.npmrc\`. If the issue needs it, give up and say which file.
 - Change as little as the issue needs: at most ten files and four hundred lines.

@@ -162,8 +162,16 @@ function Station({
           {pull.whenRed}
         </Text>
       )}
+      {groups.some(({ open }) => open.list.some(({ conflict }) => conflict === 'yes')) && (
+        <Text size="xs" lineHeight="m">
+          {pull.whenConflict}
+        </Text>
+      )}
       {groups.some(({ open }) =>
-        open.list.some(({ state }) => state?.is === 'waiting' && state.notStarted.length > 0),
+        open.list.some(
+          ({ state, conflict }) =>
+            conflict !== 'yes' && state?.is === 'waiting' && state.notStarted.length > 0,
+        ),
       ) && (
         <Text size="xs" lineHeight="m">
           {pull.whenNotStarted}

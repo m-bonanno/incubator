@@ -133,6 +133,9 @@ function Now(props: NowProps) {
   const words = useWords();
   const { run: say } = words;
   const [problem, setProblem] = useState<Problem>();
+  const isDone = (step: 'base' | 'solve') =>
+    run.steps.some(({ what, is }) => what === step && is === 'green');
+  const isMoved = isDone('base') || isDone('solve');
   if (now.is === 'question') {
     const { question } = now;
     return (
@@ -158,6 +161,11 @@ function Now(props: NowProps) {
       {now.is === 'ready' && (
         <Text maxWidth="72ch" render={<p />}>
           {say.readyText}
+        </Text>
+      )}
+      {now.is === 'ready' && isMoved && (
+        <Text maxWidth="72ch" render={<p />}>
+          {isDone('solve') ? say.solvedText : say.movedText}
         </Text>
       )}
       {now.is === 'ready' && run.out && <Send out={run.out} onAct={onAct} />}

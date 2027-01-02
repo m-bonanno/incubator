@@ -123,10 +123,16 @@ export const runEnglish = {
   stoppedList: 'Stopped, with their work kept',
   readyText:
     'I saw the test fail without the change. Another Claude read the change again, and after that I saw the test and all the checks pass. Now read what changed, what was found and the text.',
+  /** When nothing was in conflict. */
+  movedText:
+    'Meanwhile others have changed the repository: the change is now on it as it is today, and the checks passed there. It may have other lines than those you had read, so it waits for your press.',
+  /** When Claude had to solve a conflict. */
+  solvedText:
+    'Others had changed the same parts of the repository, and Claude has put the two together. So the change may not be the one that you had read.',
 
   send: 'Open the pull request',
   sendText: (branch: string, account: string) =>
-    `With the GitHub account “${account}”, the branch ${branch}, one commit with these files and the pull request go to GitHub: whoever sees the repository reads them. Nothing is merged without you. Once the pull request is in the list, the copies on this computer are deleted.`,
+    `With the GitHub account “${account}”, the branch ${branch}, one commit with these files and the pull request go to GitHub: whoever sees the repository reads them. Nothing is merged without you. Once the pull request is in the list, the copies on this computer are deleted. If others have changed the repository meanwhile, first I put the change on it and run all the checks again.`,
   noAccount:
     'I do not know yet which GitHub account it would go out with. I read it within a minute, and then the button is here.',
   privateText: 'I sent nothing. Whoever sees the repository reads what goes to GitHub. You decide.',
@@ -164,8 +170,10 @@ export const runEnglish = {
     test: 'Claude writes the test',
     fails: 'I see the test fail',
     change: 'Claude writes the change',
+    base: 'I put the change on the repository as it is now',
+    solve: 'Claude solves the conflict',
     review: 'Another Claude reads the change again',
-    'fails again': 'I see the tests that the review changed fail',
+    'fails again': 'I see the tests fail again without the change',
     text: 'Claude writes the text of the pull request',
     branch: 'I create the branch on GitHub',
     commit: 'I put the change in it, as one commit',
@@ -248,6 +256,10 @@ export const runEnglish = {
     'issue closed':
       'The issue is closed on GitHub, or is no longer there, so nothing more went. If it is still to be done open it again, then resume.',
     'not listed': 'Its repository is no longer in Monster Oven. Add it again, then resume.',
+    'already there':
+      'Meanwhile the repository got all that this change did, so there is nothing to send. Throw the work away, and close the issue if it is done.',
+    'base moves':
+      'Twice I put the change on the repository as it was, and each time others changed it while I ran the checks. Nothing went to GitHub. Resume to try again.',
     'change too large':
       'The change is larger than a small issue: more than 10 files or 400 lines. Read it, then throw it away and make the issue smaller.',
   } satisfies Each<Said>,
@@ -257,7 +269,7 @@ export const runEnglish = {
   limitUntil: (until: number) =>
     `Your Claude plan has reached its limit. What was done is kept: you can resume from ${time(until)} of ${day(until)}.`,
   notGreenBefore: (names: string) =>
-    `Not green before any change: ${names}. So nothing was asked of Claude. Put it right in the repository, then resume.`,
+    `Not green on the repository as it is, without this change: ${names}. Put it right there, then resume.`,
   protectedFiles: (files: string) =>
     `Claude changed files that it must not touch: ${files}. Nobody uses this change. Resume to have them put right, or throw it away.`,
   notTextFiles: (files: string) =>
@@ -281,6 +293,9 @@ export const runEnglish = {
       'Twice, with the change, a check was not green. See below which one and what it printed.',
     'nothing given':
       'Claude said twice that it had finished, and had not given me what I asked for.',
+    'still in conflict': 'Twice Claude has left a part of the conflict as it was.',
+    'too large now':
+      'Twice, with the conflict solved, the change was larger than a small issue: more than 10 files or 400 lines.',
     'other title': 'Twice Claude wrote a title that does not follow the rule of this repository.',
   } satisfies Each<Missed>,
   failedNext: 'Resume for two more tries, or throw it away.',
@@ -289,7 +304,7 @@ export const runEnglish = {
       'Claude says that this issue cannot have a test. Without one I cannot see that it is done: throw it away, and do it by hand.',
     larger:
       'Claude says that this is not a small issue. Throw it away, and put it in “Next” as a full one.',
-    blocked: 'Claude could not go on. When you have put it right, resume.',
+    blocked: 'Claude could not go on. Below it says why. Resume to have it try again.',
   } satisfies Each<GaveUp['why']>,
 
   /** What is missing before Claude can begin. */

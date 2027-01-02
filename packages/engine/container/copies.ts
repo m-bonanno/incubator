@@ -31,6 +31,12 @@ const AUTHOR = Object.fromEntries(
 const split = (out: string) => out.split('\0').filter((part) => part !== '');
 const joined = (names: readonly string[]) => names.map((name) => `${name}\0`).join('');
 
+/** A change on a base that has moved. Where there is a conflict its file has both, with marks. */
+export interface Brought extends ReadChange {
+  /** The files in which the two have touched the same. */
+  readonly conflicts: readonly string[];
+}
+
 /** What a session of an issue finds in its copy. */
 export interface Given {
   /** Its planning home, beside the repository. */
@@ -192,16 +198,36 @@ export function createCopies({
   return {
     /**
      * Keeps the files as they came, and gives git's name for all of them. Before the packages, and
-     * before any code of theirs runs.
+     * before any code of theirs runs. Those of before, of a base that has moved, stay by their name.
      */
     keep(): string {
-      rmSync(base, { recursive: true, force: true });
-      mkdirSync(base, { mode: 0o700 });
-      git(['init', '-q', '--template=']);
+      // It is written last: without it the one before was cut, or there is none.
+      if (!existsSync(join(base, 'refs/tags/base'))) {
+        rmSync(base, { recursive: true, force: true });
+        mkdirSync(base, { mode: 0o700 });
+        git(['init', '-q', '--template=']);
+      }
+      // Of one that was killed while it wrote.
+      rmSync(join(base, 'refs/tags/base.lock'), { force: true });
       git(['add', '-A', '-f']);
       const tree = git(['write-tree']).trim();
       git(['update-ref', 'refs/tags/base', tree]);
       return tree;
+    },
+
+    /** Puts `tree`, which was made on the files of `from`, on those that are kept now. */
+    bring(from: string, tree: string): Brought {
+      const commit = (of: string, ...after: string[]) =>
+        git(['commit-tree', `${of}^{tree}`, '-m', 'x', ...after]).trim();
+      const before = commit(from);
+      const sides = ['base', tree].map((one) => commit(one, '-p', before));
+      // With what was there before between the two sides.
+      const merge = ['-c', 'merge.conflictStyle=diff3', 'merge-tree', '--write-tree'];
+      const out = git([...merge, '-z', '--name-only', '--no-messages', ...sides], {
+        alsoOne: true,
+      });
+      const [both = '', ...conflicts] = split(out);
+      return { tree: both, files: filesOf('base', both), conflicts };
     },
 
     /** Keeps the packages, once they are there and before any code of theirs runs. */
@@ -293,7 +319,7 @@ export function createCopies({
 
 /* v8 ignore start -- in the container: `container/issue.real.ts` proves it. */
 if (import.meta.main) {
-  const [, , what = '', one] = process.argv;
+  const [, , what = '', one, two = ''] = process.argv;
   const copies = createCopies({
     ...{ base: '/work/base', packages: '/work/packages', checked: '/work/repository' },
   });
@@ -306,6 +332,7 @@ if (import.meta.main) {
     own('/work/repository');
   }
   if (what === 'read') process.stdout.write(JSON.stringify(copies.read(mine, one)));
+  if (what === 'bring') process.stdout.write(JSON.stringify(copies.bring(one ?? '', two)));
   if (what === 'outgoing') process.stdout.write(JSON.stringify(copies.outgoing(one ?? '')));
   if (what === 'only') {
     const names = JSON.parse(readFileSync(0, 'utf8')) as string[];

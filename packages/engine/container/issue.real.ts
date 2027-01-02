@@ -36,7 +36,7 @@ const asSession = (session: string, ...command: string[]) =>
 const asClaude = (...command: string[]) => asSession(ISSUE, ...command);
 const shell = (script: string) => asClaude('sh', '-c', script);
 
-async function archive(settings?: string): Promise<Buffer> {
+async function archive(settings?: string, add = 'a - b'): Promise<Buffer> {
   const folder = join(real.folder, 'made-up-issue');
   await mkdir(join(folder, 'src'), { recursive: true });
   const dependencies = { ms: '2.1.3' };
@@ -65,7 +65,7 @@ async function archive(settings?: string): Promise<Buffer> {
   await writeFile(join(folder, 'package-lock.json'), JSON.stringify({ ...lock, packages }));
   await writeFile(join(folder, '.gitignore'), 'dist/\n');
   await writeFile(join(folder, '.gitattributes'), '*.js filter=evil diff=evil\n');
-  await writeFile(join(folder, 'src/add.js'), 'export const add = (a, b) => a - b;\n');
+  await writeFile(join(folder, 'src/add.js'), `export const add = (a, b) => ${add};\n`);
   await cp(join(FIXTURES, 'roads.mjs'), join(folder, 'roads.mjs'));
   if (settings !== undefined) await writeFile(join(folder, '.npmrc'), settings);
   const args = ['-czf', 'issue.tgz', 'made-up-issue'];
@@ -216,6 +216,42 @@ describe('what Claude did', () => {
       ['src/link', 'new', true],
     ]);
   });
+});
+
+it('puts a change on a base that has moved, with both where the two have touched the same', async () => {
+  const moving = id(10);
+  const fromGitHub = async (add?: string) => {
+    expect(await box.copy(moving, await archive(undefined, add), on())).toBe('copied');
+    const name = await box.keep(moving);
+    expect(await box.packages(moving, on())).toMatchObject({ is: 'green' });
+    await box.keepPackages(moving);
+    return name;
+  };
+  const came = await fromGitHub();
+  expect(await real.box.fill(moving, { issue: moving, plan: [PLAN] })).toBe(true);
+  const inSession = (session: string, script: string) => asSession(session, 'sh', '-c', script);
+  await inSession(moving, `sed -i "s/a - b/a + b/" src/add.js && echo "${TEST}" > src/add.test.js`);
+  const { tree } = await box.read(moving, moving);
+  // A check leaves its files where those of the new base come.
+  await box.put(moving, tree);
+  expect(await box.check(moving, 'spoil', on())).toMatchObject({ is: 'green' });
+
+  expect(await fromGitHub('a * b')).not.toBe(came);
+  const both = await box.bring(moving, came, tree);
+  expect(both.conflicts).toEqual(['src/add.js']);
+  // What was left by the check is nobody's.
+  expect(both.files.map(({ path }) => path)).toEqual(['src/add.js', 'src/add.test.js']);
+
+  const solver = id(11);
+  expect(await real.box.fill(solver, { issue: moving, plan: [PLAN], tree: both.tree })).toBe(true);
+  expect(await inSession(solver, 'cat src/add.js && git diff --name-only base')).toMatch(
+    /^<{7} \w+\n.*a \* b;\n\|{7} \w+\n.*a - b;\n={7}\n.*a \+ b;\n>{7} \w+\nsrc\/add\.js\nsrc\/add\.test\.js\n$/,
+  );
+  await inSession(solver, 'echo "export const add = (a, b) => b + a;" > src/add.js');
+  const solved = await box.read(moving, solver);
+  expect(solved.files[0]?.lines).toContain('-export const add = (a, b) => a * b;');
+  await box.put(moving, solved.tree);
+  expect(await box.check(moving, 'test', on())).toMatchObject({ is: 'green' });
 });
 
 it('gives each run of the checks its packages as installed, whatever the one before did', async () => {

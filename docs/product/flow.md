@@ -133,6 +133,8 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 | A release is cancelled by a newer one             | Nothing: that is normal                                                                                                                                                                                     |
 | Something breaks after a merge                    | One issue, to be triaged, however often it repeats                                                                                                                                                          |
 
+Today a change is put on its base as it is now before its PR is opened, and Claude solves what is in conflict. A PR that is open already does not go back to Work yet ([issue 129](https://github.com/m-bonanno/monster-oven/issues/129)).
+
 Today an issue that changes once the work has begun stops it, and the owner reads the new text in "to triage": the work is then begun again.
 
 **Two sources of truth.** GitHub says what happened. A journal on the computer, written before each act, says what was meant: the size, the yeses and their commit, that a question is open and of which session, the attempts. It never holds a text: the question and its answer stay in the session, and the text of an issue that waits in "next" is in a file of its own, with its size and its place. They enter the journal with the first act that follows them. How it is made: [ADR 0005](../adr/0005-the-journal.md).
