@@ -1,16 +1,24 @@
-import { isForYou, type OpenPull, type RepositoryState } from '@monster-oven/core';
+import {
+  isForYou,
+  isListed,
+  isSameIssue,
+  type IssueRef,
+  type MergeState,
+  type RepositoryState,
+} from '@monster-oven/core';
 import { Grid, Stack, Surface, Text, Title } from '@viraui/react';
 import { Fragment, type ReactNode } from 'react';
 import { CardList } from './card-list.tsx';
-import { PullCard } from './cards.tsx';
+import { PullCard, type Pull } from './cards.tsx';
 import { Back, Diamond, Forward } from './drawn.tsx';
 import { IssueLists, type Waiting } from './issue-lists.tsx';
 import { useWords } from './languages/speak.tsx';
+import { MergedCard, type Merged } from './merged-card.tsx';
 import { doesWords } from './open-words.ts';
 import { RunList, type Running } from './run-card.tsx';
 import { JustOpened } from './run-out.tsx';
-import { byAttention } from './shown-repositories.ts';
-import { NOT_THERE, STATIONS, type StationName } from './stations.ts';
+import { byAttention, pullsOf } from './shown-repositories.ts';
+import { NOT_THERE, STATIONS, YOUR_OK, type StationName } from './stations.ts';
 
 export interface FloorProps {
   readonly repositories: readonly RepositoryState[];
@@ -19,11 +27,59 @@ export interface FloorProps {
   readonly waiting: Waiting;
   /** The issues of these repositories that Claude does. */
   readonly running: Running;
+  readonly merging: Merging;
+}
+
+/** The pull requests, from the yes of the person on. */
+export interface Merging {
+  readonly merges: readonly MergeState[];
+  /** The one that the person comes back from. */
+  readonly focused: IssueRef | undefined;
+  readonly onOpen: (pull: IssueRef) => void;
+  readonly onRules: (repository: RepositoryState) => void;
 }
 
 const MOST_PULLS = 5;
 
-const attention = (list: readonly OpenPull[]) => byAttention(list, (pull) => pull);
+const attention = (list: readonly Pull[]) => byAttention(list, (pull) => pull);
+const newest = (list: readonly Merged[]) => list.toSorted((a, b) => b.at - a.at);
+
+const refOf = (pull: Pull | Merged): IssueRef => ({ repository: pull.in.id, number: pull.number });
+
+function MergedList({ repositories, names, merging }: Omit<FloorProps, 'waiting' | 'running'>) {
+  const { page, empty, merge } = useWords();
+  const groups = repositories.map((one) => {
+    const list = (one.merged ?? []).map((pull): Merged => ({ ...pull, in: one }));
+    return { id: one.id, name: names?.get(one.id), open: { list, total: list.length } };
+  });
+  if (!groups.some(({ open }) => open.total > 0)) {
+    return (
+      <Text size="s" tone="muted" lineHeight="m">
+        {repositories.every(({ merged }) => merged) ? empty.merged : page.notRead}
+      </Text>
+    );
+  }
+  return (
+    <CardList
+      title={merge.merged.title}
+      most={MOST_PULLS}
+      groups={groups}
+      order={newest}
+      card={(card) => (
+        <MergedCard
+          {...card}
+          focused={merging.focused !== undefined && isSameIssue(refOf(card.of), merging.focused)}
+          onOpen={() => {
+            merging.onOpen(refOf(card.of));
+          }}
+        />
+      )}
+    />
+  );
+}
+
+const isUnderWay = (merge: MergeState | undefined) =>
+  merge !== undefined && merge.is !== 'not merged';
 
 function Station({
   name,
@@ -31,29 +87,38 @@ function Station({
   names,
   waiting,
   running,
+  merging,
 }: FloorProps & { readonly name: StationName }) {
   const { page, cards, pull, empty, station } = useWords();
   if (name === 'issues') {
     return <IssueLists repositories={repositories} names={names} waiting={waiting} />;
   }
   if (name === 'work') return <RunList {...running} />;
+  if (name === 'merged') return <MergedList {...{ repositories, names, merging }} />;
   const forYou = name === 'your ok';
-  // In the list of GitHub it has its own card.
+  // Once GitHub gives it, it has its own card.
   const justOpened = running.runs.filter(
     ({ now, repository }) =>
       name === 'checks' &&
       now.is === 'opened' &&
-      !repositories
-        .find(({ id }) => id === repository)
-        ?.open?.pulls.list.some(({ number }) => number === now.number),
+      !repositories.some((one) => one.id === repository && isListed(one, now.number)),
   );
   const opened = justOpened.length > 0 && (
     <JustOpened runs={justOpened} repositoryOf={({ repository }) => names?.get(repository)} />
   );
-  const groups = (NOT_THERE.has(name) ? [] : repositories).flatMap(({ id, open }) => {
+  const groups = (NOT_THERE.has(name) ? [] : repositories).flatMap((one) => {
+    const { id, open } = one;
     if (!open) return [];
     const { list, total } = open.pulls;
-    const here = list.filter(({ waits }) => isForYou(waits) === forYou);
+    const here = pullsOf(one)
+      .map((pull): Pull => {
+        const merge = merging.merges.find((its) =>
+          isSameIssue(its, { repository: id, number: pull.number }),
+        );
+        return { ...pull, in: one, merge };
+      })
+      // One that is being merged stays where the yes was given.
+      .filter(({ waits, merge }) => (isForYou(waits) || isUnderWay(merge)) === forYou);
     // Those that were not read are told once, among the checks.
     const rest = forYou ? 0 : total - list.length;
     return [{ id, name: names?.get(id), open: { list: here, total: here.length + rest } }];
@@ -78,7 +143,19 @@ function Station({
         most={MOST_PULLS}
         groups={groups}
         order={attention}
-        card={(card) => <PullCard {...card} forYou={forYou} />}
+        card={(card) => (
+          <PullCard
+            {...card}
+            forYou={forYou}
+            focused={merging.focused !== undefined && isSameIssue(refOf(card.of), merging.focused)}
+            onRead={() => {
+              merging.onOpen(refOf(card.of));
+            }}
+            onRules={() => {
+              merging.onRules(card.of.in);
+            }}
+          />
+        )}
       />
       {groups.some(({ open }) => open.list.some(({ state }) => state?.is === 'red')) && (
         <Text size="xs" lineHeight="m">
@@ -90,11 +167,6 @@ function Station({
       ) && (
         <Text size="xs" lineHeight="m">
           {pull.whenNotStarted}
-        </Text>
-      )}
-      {forYou && (
-        <Text size="xs" lineHeight="m">
-          {pull.mergeThere}
         </Text>
       )}
       {groups.some(({ open }) => open.list.some(({ state }) => state)) && (
@@ -161,7 +233,9 @@ export function Floor({ wide, ...shown }: FloorProps & { readonly wide: boolean 
         radius="l"
         hPadding="m"
         vPadding="m"
-        render={<li aria-label={words.station[name]} />}
+        render={
+          <li id={name === 'your ok' ? YOUR_OK : undefined} aria-label={words.station[name]} />
+        }
       />
     );
     const [column, row] = PLACES[name];

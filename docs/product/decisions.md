@@ -369,7 +369,7 @@ Recommended answers of [issue 77](https://github.com/m-bonanno/monster-oven/issu
 200. **A PR is in "Your OK" when its checks are green and nothing is missing but the person.** So is one with no required check, which the page says. Any other stays in Checks, and says what it waits for.
 201. **A PR that misses the approval of someone else is in "Your OK" only when the person is an administrator of the repository**, with what is missing beside it. GitHub does not tell who may go past its rules, so the page says "if the rules allow it", and never that the merge will pass.
 202. **A PR that waits for an approval which the person can give is in "Your OK".** The person's own PR is not: nobody approves their own.
-203. **Until the app can merge ([issue 18](https://github.com/m-bonanno/monster-oven/issues/18)), the card in "Your OK" has a link to GitHub**, and no button that looks like a merge.
+203. **Until the app can merge ([issue 18](https://github.com/m-bonanno/monster-oven/issues/18)), the card in "Your OK" has a link to GitHub**, and no button that looks like a merge. Since [issue 92](https://github.com/m-bonanno/monster-oven/issues/92) it can: see 270.
 204. **A station that is not built says "Questa parte non c'è ancora"**, on the first page too. "Nothing here" is only for one that was read and is empty.
 205. **A value of a confirmed profile says "Confermato".** One that is not confirmed yet says "Proposto", in place of "Supposto", or "Scegli tu".
 206. **A rule of GitHub that is not handled is told in plain words, with GitHub's name for it beside.** One that is not known says so, and still gives the name.
@@ -401,6 +401,25 @@ Recommended answers of [issue 77](https://github.com/m-bonanno/monster-oven/issu
 253. **The program deletes nothing on GitHub**, not even its own branch when what follows it was refused. The page says that it is there.
 254. **For a red pull request the page says what to do on GitHub**: see what the check printed, run it again, put it right or close it. To send it back to Claude is another issue.
 255. **The page names the GitHub account with which it goes out, and the press holds for that one alone.** Recommended: whoever has two accounts would else find out from the pull request. If `gh` is signed in to another one when the moment comes, it stops and says to which.
+
+## The merge from the app, 1 January 2027
+
+The owner's own words, in [issue 92](https://github.com/m-bonanno/monster-oven/issues/92): "voglio arrivare al punto che la pr è verde la mergio da Monster oven e mi parte la catena di rilascio beta". They also said yes to real merges by the app, in one repository made for the trial.
+
+**What follows are the recommended answers, not the owner's words.** They have still to see them, and can change each one. How it is done: [ADR 0004](../adr/0004-github-through-gh.md) and [ADR 0005](../adr/0005-the-journal.md).
+
+270. **The button on a card never merges: it opens the page of the PR, and the button in that page does.** The page says what the PR contains, its commit, its checks, what was skipped, and what usually comes out. It takes the place of decision 203.
+271. **The yes goes to GitHub with the commit that was read**, so that GitHub itself refuses any other. Everything is asked again just before, and what is not known is not merged.
+272. **A PR of the person, where only the approval of somebody else is missing, is merged past that rule**, when GitHub says that the account may. The page says so before the press, and the button too. With a required check that is red, missing or not known, GitHub is never asked to go past a rule. Nor when the PR has to be updated first, nor when the repository has other rules that the program cannot check, as a conversation to be resolved: then it is merged on GitHub, and the page says so.
+273. **Where the account may not go past it, the PR waits for another person**, and has no button.
+274. **One press is one request.** A yes that was cut, because the program was closed or GitHub did not answer, is never repeated by itself: GitHub is asked what became of it, and if nothing was merged the person says yes again.
+275. **One merge at a time, in all the repositories.** Simpler than one for each, and a merge takes seconds. One that GitHub tells nothing of holds back only its own repository, until the person takes it off.
+276. **A change is out when a tag holds its commit**, not when its own release is green. So one whose release failed is out with the next version that succeeds, and one whose release ended with no version is "merged", and nothing more. One whose release failed after its tag was pushed is said to have failed half way.
+277. **What comes out is said before only as what usually happens**, and only where the repository uses semantic-release and something has come out of that branch before. Elsewhere the page says that it is not known.
+278. **The last ten merged PRs of each repository are shown.** The first page tells at its top of a release that is at work or that failed, and for twelve hours of a version that is out, until its page is opened.
+279. **A release that has not started an hour after the merge is not waited for any more.** The page says that GitHub shows none. Until then it is waited for.
+280. **The page does not restart a release that failed.** It has the link to do it on GitHub, and a button that opens "New idea" with the address of what failed.
+281. **The yes is also for one GitHub account**, and the page names it. When `gh` is signed in as somebody else at the press, nothing is merged, and the page says so.
 
 ## Trying the app as a person, 1 January 2027
 

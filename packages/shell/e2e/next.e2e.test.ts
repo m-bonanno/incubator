@@ -96,10 +96,10 @@ const press = async (page: Page, ...keys: string[]) => {
   for (const key of keys) await page.keyboard.press(key);
 };
 
-/** A menu is there before it has the focus, and until then a key goes to its button, and closes it. */
-async function openMenu(page: Page): Promise<void> {
+/** A menu or a list is there before it has the focus: until then a key goes to its button, and is lost. */
+async function openMenu(page: Page, its: 'menuitem' | 'option' = 'menuitem'): Promise<void> {
   await press(page, 'Enter');
-  await expect.poll(() => page.evaluate(() => document.activeElement?.role)).toBe('menuitem');
+  await expect.poll(() => page.evaluate(() => document.activeElement?.role)).toBe(its);
 }
 
 /** With the mouse: the first test is the one that proves the keyboard. */
@@ -150,8 +150,7 @@ it('chooses what comes next, its size and its order, by keyboard alone', async (
     if (await page.evaluate(() => document.activeElement?.role === 'combobox')) break;
     await press(page, 'Tab');
   }
-  await press(page, 'Enter');
-  await page.getByRole('option').first().waitFor();
+  await openMenu(page, 'option');
   await press(page, 'ArrowUp', 'Enter');
   await expect.poll(() => place.innerText()).toBe('1. Prima di tutte le altre');
   await tabTo(page, 'Metti in «Prossime»');

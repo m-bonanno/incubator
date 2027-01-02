@@ -125,7 +125,7 @@ export const runEnglish = {
 
   send: 'Open the pull request',
   sendText: (branch: string, account: string) =>
-    `With the account ${account}, the branch ${branch}, one commit with these files and the pull request go to GitHub: whoever sees the repository reads them. Nothing is merged without you. Once the pull request is in the list, the copies on this computer are deleted.`,
+    `With the GitHub account “${account}”, the branch ${branch}, one commit with these files and the pull request go to GitHub: whoever sees the repository reads them. Nothing is merged without you. Once the pull request is in the list, the copies on this computer are deleted.`,
   noAccount:
     'I do not know yet which GitHub account it would go out with. I read it within a minute, and then the button is here.',
   privateText: 'I sent nothing. Whoever sees the repository reads what goes to GitHub. You decide.',
@@ -251,7 +251,7 @@ export const runEnglish = {
       'The change is larger than a small issue: more than 10 files or 400 lines. Read it, then throw it away and make the issue smaller.',
   } satisfies Each<Said>,
   otherAccount: (account: string) =>
-    `gh is now signed in to GitHub as ${account}, and not as the account that you had read here. So nothing more went. If that is right, resume. If not, change account with gh auth switch.`,
+    `gh is now signed in with the GitHub account “${account}”, and not with the one that you had read here. So nothing more went. If that is right, resume. If not, change account with gh auth switch.`,
   limit: 'Your Claude plan has reached its limit. What was done is kept: resume later.',
   limitUntil: (until: number) =>
     `Your Claude plan has reached its limit. What was done is kept: you can resume from ${time(until)} of ${day(until)}.`,

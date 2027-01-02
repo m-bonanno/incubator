@@ -85,6 +85,7 @@ describe('how many are open', () => {
       issues: 119,
       pulls: 2,
       look: 1,
+      yours: 1,
       readAt: AT - 1,
       notRead: [3],
     });

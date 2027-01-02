@@ -95,9 +95,9 @@ export const runItalian: RunWords = {
 
   send: 'Apri la pull request',
   sendText: (branch, account) =>
-    `Con l'account ${account}, su GitHub vanno il ramo ${branch}, un commit con questi file e la pull request: li legge chiunque veda il repository. Niente si unisce senza di te. Quando la pull request è nell'elenco, le copie su questo computer si cancellano.`,
+    `Con l'account di GitHub «${account}», su GitHub vanno il ramo ${branch}, un commit con questi file e la pull request: li legge chiunque veda il repository. Niente si unisce senza di te. Quando la pull request è nell'elenco, le copie su questo computer si cancellano.`,
   noAccount:
-    'Non so ancora con quale account GitHub partirebbe. Lo leggo entro un minuto, e poi qui trovi il pulsante.',
+    'Non so ancora con quale account di GitHub partirebbe. Lo leggo entro un minuto, e poi qui trovi il pulsante.',
   privateText:
     'Non ho mandato niente. Quello che va su GitHub lo legge chiunque veda il repository. Decidi tu.',
   privateIn: {
@@ -222,7 +222,7 @@ export const runItalian: RunWords = {
       "La modifica è più grande di un'issue piccola: più di 10 file o di 400 righe. Leggila, poi buttala e rendi l'issue più piccola.",
   },
   otherAccount: (account) =>
-    `Adesso gh è collegato a GitHub come ${account}, e non con l'account che avevi letto qui. Quindi non è andato altro. Se va bene così, riprendi. Se no, cambia account con gh auth switch.`,
+    `Adesso gh è collegato con l'account di GitHub «${account}», e non con quello che avevi letto qui. Quindi non è andato altro. Se va bene così, riprendi. Se no, cambia account con gh auth switch.`,
   limit:
     'Il tuo piano Claude ha raggiunto il limite. Quello che era fatto è rimasto: riprendi più tardi.',
   limitUntil: (until) =>

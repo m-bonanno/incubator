@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import {
   changesBetween,
+  isToConfirm,
   pullState,
+  releaseOf,
   requiredOf,
   settled,
   supposeNames,
@@ -12,17 +14,23 @@ import {
   type Choices,
   type Facts,
   type Looked,
+  type MergedPull,
   type Offered,
   type Open,
+  type OpenPull,
+  type PullToRead,
   type Profile,
   type Refused,
   type RepositoryState,
   type State,
+  type ToPress,
 } from '@monster-oven/core';
 import type { Gh } from './gh.ts';
 import type { Watch } from './next.ts';
 import type { Kept, ProfilesFile } from './profiles-file.ts';
 import { bothOf } from './rate.ts';
+import { createReadMerged, holds, type ReadMerged } from './read-merged.ts';
+import { readPull, type OnePull, type ReadPull } from './read-open.ts';
 import { readMine, type Mine } from './read-mine.ts';
 import { readBranches, readProfile, readSeen, type Ids } from './read-profile.ts';
 import { createReading, type Known } from './reading.ts';
@@ -42,6 +50,16 @@ export interface Confirmed {
   readonly choices: Choices;
 }
 
+/** One pull request and the rules of its repository, as GitHub has them now. */
+export interface PullNow {
+  readonly pull: OpenPull & PullToRead & Pick<OnePull, 'commit' | 'headline' | 'account'>;
+  readonly press: ToPress;
+  readonly profile: Profile;
+  readonly facts: Facts;
+  /** The names of the checks that count. */
+  readonly required: readonly string[];
+}
+
 export interface Repositories {
   /** From now on what is open in each is read, over and over, until the stop. */
   start(): void;
@@ -50,6 +68,10 @@ export interface Repositories {
   state(): Pick<State, 'repositories' | 'unreadable' | 'failure' | 'restsUntil'>;
   /** How GitHub is asked about one that was added. */
   idsOf(id: number): Ids;
+  /** Asked of GitHub now, and not what was read before. */
+  pullNow(id: number, number: number): Promise<PullNow>;
+  /** What is open in it is read again, without waiting for its turn. */
+  readSoon(id: number): void;
   /** Looks again at a file that could not be read. */
   refresh(): Promise<void>;
   mine(): Promise<{ readonly repositories: readonly Offered[]; readonly whole: boolean }>;
@@ -68,6 +90,9 @@ interface Seen {
   /** Its place among all the reads of rules. */
   readonly turn: number;
 }
+interface Latest extends Pick<Seen, 'facts' | 'turn'> {
+  readonly mayGoRound: boolean | undefined;
+}
 
 /** Worked out each time, not kept: once GitHub goes back, nothing is left to take away. */
 function changesOf({ profile, now }: Kept): Pick<RepositoryState, 'changes'> {
@@ -76,24 +101,45 @@ function changesOf({ profile, now }: Kept): Pick<RepositoryState, 'changes'> {
 }
 
 /** The state of a pull request is worked out here, not kept: it follows the profile. */
-function openOf(
-  { issues, pulls, readAt, account: signedIn }: NonNullable<Known['open']>,
+function pullsOf(
   { profile, now }: { readonly profile: Profile; readonly now?: Facts },
-): Open {
+  mayGoRound: boolean | undefined,
+) {
   const required = requiredOf(profile, now);
-  const { account } = now ?? profile.facts;
-  const list = pulls.list.map(({ checks, merge, review, ...pull }) => {
+  const facts = now ?? profile.facts;
+  return <T extends ReadPull>({ checks, merge, review, ...pull }: T) => {
     const known = {
       ...pull,
       ...(pull.base === profile.choices.base ? { state: pullState(required, checks) } : {}),
     };
-    return { ...known, waits: waitsFor({ ...known, merge, review }, account) };
-  });
-  return {
-    ...{ readAt, issues, pulls: { total: pulls.total, list } },
-    ...(signedIn === undefined ? {} : { account: signedIn }),
+    return { ...known, waits: waitsFor({ ...known, merge, review }, facts, mayGoRound) };
   };
 }
+
+function openOf(
+  { issues, pulls, readAt, account }: NonNullable<Known['open']>,
+  one: Parameters<typeof pullsOf>[0],
+  mayGoRound: boolean | undefined,
+): Open {
+  const list = pulls.list.map(pullsOf(one, mayGoRound));
+  return {
+    ...{ readAt, issues, pulls: { total: pulls.total, list } },
+    ...(account === undefined ? {} : { account }),
+  };
+}
+
+/** What became of each follows from the workflow that the person chose. */
+const mergedOf = (
+  list: readonly ReadMerged[],
+  { choices: { release } }: Profile,
+): readonly MergedPull[] =>
+  list.map(({ version, tagCommitAt, runs, whole, versionKnown, commit: _, ...pull }) => ({
+    ...pull,
+    release: releaseOf(release, {
+      ...{ version, tagCommitAt, whole, versionKnown },
+      run: runs.find(({ path }) => release.how === 'by itself' && path === release.workflow),
+    }),
+  }));
 
 /** More than a person can have open: the oldest is forgotten, and has to be looked at again. */
 const MOST_SEEN = 50;
@@ -109,9 +155,10 @@ export async function createRepositories(options: {
   let choosable: ReadonlyMap<number, Mine> = new Map();
   const seen = new Map<string, Seen>();
   /** What GitHub said last of the base that was confirmed, as it said it. */
-  const latest = new Map<number, Pick<Seen, 'facts' | 'turn'>>();
+  const latest = new Map<number, Latest>();
   let turns = 0;
 
+  const readMerged = createReadMerged(gh);
   const reading = createReading(
     gh,
     () => kept,
@@ -121,14 +168,15 @@ export async function createRepositories(options: {
       const first = await readProfile(gh, one, one.profile.choices.base);
       const { base } = first.facts;
       if (base.is !== 'renamed') {
-        await noteRules(one, { facts: first.facts, turn });
+        await noteRules(one, { ...first, turn });
         return first.spent;
       }
       const renamed = await readProfile(gh, one, base.to);
-      await noteRules(one, { facts: { ...renamed.facts, base }, turn });
+      await noteRules(one, { ...renamed, facts: { ...renamed.facts, base }, turn });
       return bothOf(first.spent, renamed.spent);
     },
     watch,
+    (one) => readMerged(one, one.profile.choices.base),
   );
 
   let last: Promise<unknown> = Promise.resolve();
@@ -145,8 +193,12 @@ export async function createRepositories(options: {
   }
 
   /** In the file too, so that the next start knows it with no network. */
-  const noteRules = ({ id, profile }: Kept, said: Pick<Seen, 'facts' | 'turn'>) =>
+  const noteRules = (
+    { id, profile }: Kept,
+    { facts, mayGoRound, turn }: Omit<Latest, 'mayGoRound'> & Partial<Latest>,
+  ) =>
     inTurn(async () => {
+      const said = { facts, mayGoRound, turn };
       const one = added(id);
       // What was asked before a confirm says nothing of what was confirmed.
       if (one?.profile !== profile || said.turn < (latest.get(id)?.turn ?? 0)) return;
@@ -186,16 +238,16 @@ export async function createRepositories(options: {
   const added = (id: number) => kept.find((one) => one.id === id);
 
   async function read(ids: { readonly id: number; readonly nodeId: string }, base: string) {
-    const [{ name, facts }, { titles, names, apps }] = await Promise.all([
+    const [{ name, facts, mayGoRound }, { titles, names, apps }] = await Promise.all([
       readProfile(gh, ids, base),
       readSeen(gh, ids, base),
     ]);
-    return { name, facts, titles, names, apps };
+    return { name, facts, mayGoRound, titles, names, apps };
   }
 
   function stateOf(one: Kept): RepositoryState {
     const { id, name, profile, ownChecks } = one;
-    const { open, failure, rulesNotRead } = reading.of(id);
+    const { open, merged, versions, failure, rulesNotRead } = reading.of(id);
     return {
       id,
       name: open?.name ?? name,
@@ -203,7 +255,9 @@ export async function createRepositories(options: {
       ...(ownChecks ? { ownChecks } : {}),
       ...changesOf(one),
       ...(rulesNotRead ? { rulesNotRead } : {}),
-      ...(open ? { open: openOf(open, one) } : {}),
+      ...(open ? { open: openOf(open, one, latest.get(id)?.mayGoRound) } : {}),
+      ...(merged ? { merged: mergedOf(merged, profile) } : {}),
+      ...(versions ? { versions } : {}),
       ...(failure ? { failure } : {}),
     };
   }
@@ -230,6 +284,40 @@ export async function createRepositories(options: {
       const one = added(id);
       if (!one) throw new Refusal('not listed');
       return one;
+    },
+
+    async pullNow(id, number) {
+      const before = added(id);
+      if (!before) throw new Refusal('not listed');
+      turns += 1;
+      const turn = turns;
+      const [rules, pull] = await Promise.all([
+        readProfile(gh, before, before.profile.choices.base),
+        readPull(gh, before, number),
+      ]);
+      await noteRules(before, { ...rules, turn });
+      const one = added(id);
+      if (one?.profile !== before.profile) throw new Refusal('look again');
+      const { is, ...known } = pullsOf(one, rules.mayGoRound)(pull);
+      const { commit, base, account } = known;
+      const facts = one.now ?? one.profile.facts;
+      const { upToDate } = facts;
+      // GitHub says only that it is blocked, and going round the approval goes round this too.
+      const canBeBehind =
+        known.waits === 'your ok, with no approval' && !(upToDate.told && !upToDate.value);
+      const isBehind = canBeBehind && !(await holds(gh, id, `refs/heads/${base}`, commit));
+      const waits = isBehind ? 'an update' : known.waits;
+      return {
+        pull: { ...known, waits },
+        press: { is, commit, account, waits, isToConfirm: isToConfirm(changesOf(one)) },
+        profile: one.profile,
+        facts,
+        required: requiredOf(one.profile, one.now).list.map(({ name }) => name),
+      };
+    },
+
+    readSoon: (id) => {
+      reading.readSoon(id);
     },
 
     refresh: () =>
@@ -265,10 +353,14 @@ export async function createRepositories(options: {
       const turn = turns;
       const [first, branches] = await Promise.all([read(ids, asked), readBranches(gh, ids)]);
       const to = first.facts.base.is === 'renamed' ? first.facts.base.to : undefined;
-      const { name, facts, titles, names, apps } = to === undefined ? first : await read(ids, to);
+      const { name, facts, mayGoRound, titles, names, apps } =
+        to === undefined ? first : await read(ids, to);
       // It is a read of the rules like any other, and what the person sees agrees with the mark.
       if (before && asked === confirmed) {
-        await noteRules(before, { facts: { ...facts, base: first.facts.base }, turn });
+        await noteRules(before, {
+          facts: { ...facts, base: first.facts.base },
+          ...{ mayGoRound, turn },
+        });
       }
       const after = added(id);
       if (before && !after) throw new Refusal('look again');

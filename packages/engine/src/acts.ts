@@ -115,6 +115,8 @@ export function createActs(options: {
   const underWay = new Map<string, string>();
   /** Since when an act can no longer have been asked for again. */
   const quietSince = new Map<string, number>();
+  /** Those that the world said to be still running, the last time that it was asked. */
+  const runs = new Set<string>();
   const forOwner = new Set<string>();
   /** How many times more it was asked for, while a decision is being looked at. */
   const lookedAt = new Map<string, number>();
@@ -138,8 +140,8 @@ export function createActs(options: {
     timers.clear();
   }
 
-  function* pauses(): Generator<number, never> {
-    for (let ms = AGAIN_MS.first; ; ms = Math.min(ms * 2, AGAIN_MS.most)) yield ms;
+  function* pauses(first: number): Generator<number, never> {
+    for (let ms = first; ; ms = Math.min(ms * 2, AGAIN_MS.most)) yield ms;
   }
 
   /** What nobody waits for. Its error could hold a text. */
@@ -172,6 +174,7 @@ export function createActs(options: {
     const begin = beginOf(act);
     if (!begin || !write({ entry: 'end', act, ...end })) return false;
     quietSince.delete(act);
+    runs.delete(act);
     forOwner.delete(act);
     if (begin.for !== undefined) lookAtDecision(begin.for);
     lookAtWaiting(thingKey(begin.on));
@@ -181,7 +184,8 @@ export function createActs(options: {
   async function settle(begin: Begin, kind: ActKind<unknown>): Promise<void> {
     const mine = round;
     const { act } = begin;
-    const unreachable = pauses();
+    const unreachable = pauses(AGAIN_MS.first);
+    const running = pauses(RUNNING_MS);
     if (!quietSince.has(act)) quietSince.set(act, clock());
     for (;;) {
       const asked = clock();
@@ -191,13 +195,15 @@ export function createActs(options: {
       if (answer === 'unreachable') {
         await pause(unreachable.next().value);
       } else if (answer === 'running') {
-        quietSince.set(act, clock());
-        await pause(RUNNING_MS);
+        runs.add(act);
+        await pause(running.next().value);
       } else if (answer !== 'cannot tell' && answer.happened) {
         const { found } = answer;
         finish(act, { outcome: 'done', by: 'world', ...(found && { found }) });
         return;
       } else {
+        // It can have ended just before this answer.
+        if (runs.delete(act)) quietSince.set(act, asked);
         const left = quietMs - (asked - (quietSince.get(act) ?? asked));
         if (left > 0) {
           await pause(Math.ceil(left));
@@ -257,7 +263,7 @@ export function createActs(options: {
     const before = lookedAt.get(pair);
     lookedAt.set(pair, (before ?? 0) + 1);
     if (before !== undefined) return;
-    const unreachable = pauses();
+    const unreachable = pauses(AGAIN_MS.first);
     while (isOwed(id, kind.name)) {
       const look = lookedAt.get(pair);
       const acts = journal.memory().actsFor(id);

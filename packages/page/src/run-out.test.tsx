@@ -1,7 +1,7 @@
 import type { PrivateIn, RunNow, RunState, RunTrouble, State } from '@monster-oven/core';
 import { describe, expect, it, vi } from 'vitest';
 import { Factory } from './factory.tsx';
-import { added, issue, NOTHING, open, pull } from './fixtures/open.ts';
+import { added, issue, merged, NOTHING, open, pull } from './fixtures/open.ts';
 import { runIn } from './fixtures/run.ts';
 import { shown } from './fixtures/shown.tsx';
 import { RunPage } from './run-page.tsx';
@@ -24,7 +24,7 @@ describe('a change that is ready to go', () => {
     const { text } = page({ is: 'ready' }, out());
     expect(text).toContain(' Apri la pull request ');
     expect(text).toContain(
-      `Con l'account ${account}, su GitHub vanno il ramo ${BRANCH}, un commit con questi file e la pull request`,
+      `Con l'account di GitHub «${account}», su GitHub vanno il ramo ${BRANCH}, un commit con questi file e la pull request`,
     );
     // It is not Claude who sends it.
     expect(text).not.toContain('Accedi a Claude');
@@ -37,7 +37,7 @@ describe('a change that is ready to go', () => {
 
   it('has no such button while it is not known with which account it goes', () => {
     const { text } = page({ is: 'ready' }, { pull: PULL, out: { branch: BRANCH, found: [] } });
-    expect(text).toContain('Non so ancora con quale account GitHub partirebbe');
+    expect(text).toContain('Non so ancora con quale account di GitHub partirebbe');
     expect(text).not.toContain(' Apri la pull request ');
   });
 
@@ -99,7 +99,7 @@ describe('a change that goes out', () => {
     [{ why: 'not ours' }, 'Non ci scrivo sopra', false],
     [{ why: 'branch gone' }, 'rifaccio quello che manca', true],
     [{ why: 'issue closed' }, "L'issue su GitHub è chiusa", true],
-    [{ why: 'other account', account: 'x\u202e' }, 'come x⟨U+202E⟩, e non', true],
+    [{ why: 'other account', account: 'x\u202e' }, 'account di GitHub «x⟨U+202E⟩», e non', true],
     [{ why: 'other now', than: 'history' }, 'riporterebbe quello che ne è stato tolto', false],
     [{ why: 'other now', than: 'base gone' }, 'non trovo più il ramo di base', false],
     [{ why: 'cannot send', of: 'mode', files: ['run.sh'] }, 'collegamenti: run.sh.', false],
@@ -138,7 +138,7 @@ describe('the stations', () => {
         {...{ state: { ...NOTHING, ...told }, wide: true, chosen }}
         {...{ onChoose: vi.fn(), onAdd: vi.fn(), onProfile: vi.fn(), onChecks: vi.fn() }}
         {...{ onRemove: vi.fn(), onJournal: vi.fn(), onNewIdea: vi.fn(), onIdea: vi.fn() }}
-        {...{ onRun: vi.fn(), onTrial: vi.fn() }}
+        {...{ onRun: vi.fn(), onTrial: vi.fn(), onPull: vi.fn(), seen: new Set<string>() }}
         issues={{ onRead: vi.fn(), onStart: vi.fn(), onMove: vi.fn(), onTriage: vi.fn() }}
       />,
     );
@@ -165,6 +165,14 @@ describe('the stations', () => {
     const { checks } = factory({ repositories: [shop], runs: [opened] });
     expect(checks.match(/PULL TITLE/g)).toHaveLength(1);
     expect(checks).not.toContain("GitHub l'ha appena ricevuta");
+  });
+
+  it('do not have it among the checks when it was merged already', () => {
+    const one = merged(300, { is: 'not known' }, { title: 'PULL TITLE' });
+    const shop = added(1, 'acme/shop', { open: open([]), merged: [one] });
+    const { checks } = factory({ repositories: [shop], runs: [opened] });
+    expect(checks).not.toContain("GitHub l'ha appena ricevuta");
+    expect(checks.match(/PULL TITLE/g)).toHaveLength(1);
   });
 
   it('say what to do with a red one, once and only then', () => {

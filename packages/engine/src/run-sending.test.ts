@@ -667,6 +667,16 @@ describe('a pull request that is there', () => {
     });
   });
 
+  it('leaves as soon as it is among those that were merged', async () => {
+    await send();
+    await until('opened');
+    const open = { ...READ, readAt: Date.now() };
+    opened.has({ open, merged: [{ number: 300 }] });
+    await waitFor(() => {
+      expect(run()).toBeUndefined();
+    });
+  });
+
   it('is followed again by a program that starts', async () => {
     await send();
     await until('opened');

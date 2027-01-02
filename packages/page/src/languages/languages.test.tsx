@@ -2,6 +2,13 @@ import {
   LANGUAGES,
   type IdeaNow,
   type IdeaTrouble,
+  type MergedPull,
+  type MergeState,
+  type MergeTrouble,
+  type PullLook,
+  type PullState,
+  type ReleaseState,
+  type RepositoryState,
   type RunNow,
   type RunState,
   type State,
@@ -17,6 +24,7 @@ import {
   AT,
   issue,
   marked as waiting,
+  merged,
   NOTHING as EMPTY,
   open,
   pull,
@@ -29,6 +37,8 @@ import { IdeaPage } from '../idea-page.tsx';
 import { IssuePage } from '../issue-page.tsx';
 import { NewIdea } from '../new-idea.tsx';
 import { ProfileForm } from '../profile-form.tsx';
+import { PullPage } from '../pull-page.tsx';
+import { ReleasePage } from '../release-page.tsx';
 import { RunPage } from '../run-page.tsx';
 import { StartPage } from '../start-page.tsx';
 import { Stopped } from '../stopped.tsx';
@@ -99,8 +109,7 @@ describe('English', () => {
     expect(page.open(0, 0)).toBe('No open issues, no open PRs');
     expect(page.open(1, 1)).toBe('1 open issue, 1 open PR');
     expect(page.open(1118, 2)).toBe('1,118 open issues, 2 open PRs');
-    expect(page.lookOfPulls(1)).toBe('1 PR to look at');
-    expect(page.lookOfPulls(2)).toBe('2 PRs to look at');
+    expect(page.look(1)).toBe('1 to look at');
     expect(form.seeChecks(1)).toBe('See the check');
     expect(form.seeChecks(3)).toBe('See the 3 checks');
   });
@@ -172,9 +181,12 @@ const factory = (told: Partial<State> | undefined, wide: boolean) => (
     onNewIdea={NOTHING}
     onIdea={NOTHING}
     onRun={NOTHING}
+    onPull={NOTHING}
+    seen={new Set()}
     issues={{ onRead: NOTHING, onStart: NOTHING, onMove: NOTHING, onTriage: NOTHING }}
   />
 );
+const GREEN: PullState = { is: 'green', skipped: ['OTHER'] };
 const now = looked();
 const changes = [
   { point: 'account', before: 'administrator', after: 'write' },
@@ -377,6 +389,115 @@ describe('every word of a page is of its language', () => {
     ];
     const words = pages.flatMap(strangers).filter((word) => word !== word.toUpperCase());
     expect(words).toEqual([]);
+  });
+
+  describe('from the yes to a pull request to the version that holds it', () => {
+    const version = { name: '1.0.0-beta.1', url: 'https://made.up', at: AT };
+    const releases: readonly ReleaseState[] = [
+      { is: 'out', version },
+      { is: 'out', version: { ...version, name: '1.0.0' } },
+      { is: 'out', version, hadFailed: true },
+      { is: 'at work', url: 'https://made.up', since: AT },
+      { is: 'failed', url: 'https://made.up', at: AT },
+      { is: 'failed', url: 'https://made.up', at: AT, version },
+      { is: 'cancelled', url: 'https://made.up' },
+      { is: 'nothing', url: 'https://made.up' },
+      ...(['not started', 'by hand', 'never', 'not known'] as const).map((is) => ({ is })),
+    ];
+    const list = releases.map((release, at) => merged(20 - at, release, { title: 'TITLE' }));
+    const shop = added(1, 'acme/shop', { open: open([], [pull(1, { title: 'TITLE' })]) });
+    const merge = { repository: 1, number: 1, commit: 'made-up' } as const;
+    const troubles: readonly MergeTrouble[] = [
+      ...([
+        ...['other commit', 'its state', 'an update', 'closed', 'merged already', 'to confirm'],
+        ...[
+          'not told',
+          'its author',
+          'a change',
+          'your approval',
+          'another approval',
+          'GitHub',
+          'other rules',
+        ],
+        ...[
+          'an answer of GitHub',
+          'who can write',
+          'refused',
+          'cut',
+          'unexpected',
+          'another account',
+        ],
+      ].map((why) => ({ why })) as MergeTrouble[]),
+      { why: 'refused', said: 'SAID' },
+      { why: 'github', failure: { kind: 'no network' } },
+    ];
+    const look = (change: Partial<PullLook> = {}): PullLook => ({
+      pull: { ...pull(1, { title: 'TITLE', state: GREEN }), commit: 'COMMIT' },
+      toRead: { body: '', files: 2, changedAt: AT, closing: [{ number: 3, title: 'TITLE' }] },
+      ...{
+        required: ['NAME', 'OTHER'],
+        round: true,
+        comesOut: 'beta',
+        account: 'ACCOUNT',
+        ...change,
+      },
+    });
+    const page = (change?: Partial<PullLook>, trouble?: MergeTrouble, other?: string) => (
+      <PullPage
+        {...{ repository: shop, name: 'shop', number: 1, told: { value: look(change) } }}
+        {...{ trouble, other }}
+        {...{ onMerge: NOTHING, onAgain: NOTHING, onRules: NOTHING, onBack: NOTHING }}
+      />
+    );
+    const release = (
+      repository: RepositoryState,
+      one: MergedPull | undefined,
+      asked?: MergeState,
+    ) => (
+      <ReleasePage
+        {...{ repository, name: 'shop', pull: one ?? pull(1, { title: 'TITLE' }), merged: one }}
+        {...{ merge: asked, onIdea: NOTHING, onBack: NOTHING }}
+      />
+    );
+    const onlyKnown = (pages: readonly ReactElement[]) => {
+      const known = ['Monster', 'Oven', 'TITLE', 'shop', 'acme/shop', 'PR', 'beta'];
+      const found = pages.flatMap(strangers);
+      expect(found).toContain('TITLE');
+      expect(found.filter((word) => !known.includes(word))).toEqual([]);
+    };
+
+    it.each(list.map((one) => [one.release.is, one] as const))('a release: %s', (_, one) => {
+      const byItself = { how: 'by itself', workflow: 'FILE' } as const;
+      const choices = { ...shop.profile.choices, release: byItself };
+      const its = { ...shop, profile: { ...shop.profile, choices }, merged: [one] };
+      onlyKnown([release(its, one), factory({ repositories: [its] }, true)]);
+    });
+
+    it('a merge at work', () => {
+      onlyKnown([
+        release(shop, undefined, { ...merge, is: 'merging', since: AT }),
+        release(shop, undefined, { ...merge, is: 'merging', unanswered: { kind: 'no network' } }),
+        factory({ repositories: [shop], merges: [{ ...merge, is: 'merging', since: AT }] }, true),
+      ]);
+    });
+
+    it.each(troubles.map((trouble) => [trouble.why, trouble] as const))(
+      'a stop: %s',
+      (_, trouble) => {
+        const stopped = { ...merge, is: 'not merged', trouble } as const;
+        onlyKnown([factory({ repositories: [shop], merges: [stopped] }, true), page({}, trouble)]);
+      },
+    );
+
+    it('the page that is read before the yes', () => {
+      onlyKnown([
+        ...(['beta', 'version', 'nothing', 'not known', 'by hand', 'never'] as const).map(
+          (comesOut) => page({ comesOut, round: false, required: [] }),
+        ),
+        page(),
+        page({}, undefined, 'PR 2'),
+      ]);
+    });
   });
 
   it('before an issue starts, and while Claude does it', () => {

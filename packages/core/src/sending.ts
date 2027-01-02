@@ -1,4 +1,5 @@
 import type { PrivateFound } from './private-data.ts';
+import type { RepositoryState } from './state.ts';
 
 /** What the program does on GitHub with a change that is ready, in this order. */
 export const SEND_STEPS = ['branch', 'commit', 'pull'] as const;
@@ -47,3 +48,7 @@ export interface Opened {
   readonly number: number;
   readonly url: string;
 }
+
+/** Whether what was read of GitHub has it, open or merged: then it has a card of its own. */
+export const isListed = ({ open, merged }: RepositoryState, number: number): boolean =>
+  [...(open?.pulls.list ?? []), ...(merged ?? [])].some((one) => one.number === number);
