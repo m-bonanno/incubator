@@ -1,4 +1,4 @@
-import type { Closed, Ended, FromLead, Id, Thing } from '@monster-oven/core';
+import type { Closed, Ended, FromLead, Id, Language, Thing } from '@monster-oven/core';
 import type { ActKind, Acts } from './acts.ts';
 import type { Box, Boxed, Files, Led } from './box.ts';
 
@@ -156,9 +156,11 @@ export function createSessions(options: {
   readonly box: Box;
   readonly kinds: SessionKinds;
   readonly acts: Acts;
+  /** The one of the app, in which Claude speaks to the person. Asked at each turn. */
+  readonly language: () => Language;
   readonly limits?: typeof LIMITS;
 }): Sessions {
-  const { box, kinds, acts, limits = LIMITS } = options;
+  const { box, kinds, acts, language, limits = LIMITS } = options;
   let environment: Closed = 'not known';
   let stopped = false;
   let looking: Promise<void> | undefined;
@@ -296,7 +298,9 @@ export function createSessions(options: {
       const { how, until } = said;
       over.resolve({ how, ...(until === undefined ? {} : { until }) });
     };
-    one.led.tell({ do: 'say', text: turn.text });
+    // The text of a pull request is for GitHub, in the language of the repository.
+    const spoken = turn.does === 'text' ? {} : { language: language() };
+    one.led.tell({ do: 'say', text: turn.text, ...spoken });
     const turned = await over.promise;
     clearTimeout(late);
     one.hear = () => undefined;

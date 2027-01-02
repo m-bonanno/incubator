@@ -1,4 +1,5 @@
 import type { Ended, FromLead, ToLead } from '@monster-oven/core';
+import { spokenIn } from './language.ts';
 
 /** What is read of the messages of the Agent SDK. */
 export interface Message {
@@ -105,7 +106,8 @@ export function createLead(options: {
   return {
     hear(what) {
       if (what.do === 'say') {
-        waiting.push(what.text);
+        const { text, language } = what;
+        waiting.push(language ? spokenIn(text, language) : text);
         wake();
       } else if (!run) void begin(what);
     },

@@ -31,7 +31,7 @@ async function ask(call: Call): Promise<Answer> {
 
 const gh = { ask, fetch: () => Promise.reject(new Error('made up')), close: () => undefined };
 const box = createBox({ env: {}, cwd: dataDir, program: 'made-up-and-not-there' });
-const work = createWork({ dataDir, gh, box, quietMs: 50 });
+const work = createWork({ dataDir, gh, box, language: () => 'en', quietMs: 50 });
 const folder = openIdeasFolder(dataDir);
 const ideas = await createIdeas({
   folder: {

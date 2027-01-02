@@ -50,7 +50,7 @@ const end = (session: string) =>
 const box = stepping({ ...real, issues, end }, 'fill', 'end');
 const ask = pretendAsk({ ...repository({ id: 7 }), ...issueReply(7, 12) });
 const gh = { ask, fetch: () => Promise.resolve(Buffer.from('x')), close: () => undefined };
-const work = createWork({ dataDir, gh, box, quietMs: 50, log: say });
+const work = createWork({ dataDir, gh, box, language: () => 'en', quietMs: 50, log: say });
 const { journal } = work;
 const forgotten = new Set<string>();
 const sessions: typeof work.sessions = {

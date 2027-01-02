@@ -111,6 +111,8 @@ export async function prepareClaude(
   /** All that was said to Claude, but to the sessions of the review and of the text. */
   readonly heard: () => Promise<string[]>;
   readonly heardByOthers: () => Promise<{ readonly does: string; readonly text: string }[]>;
+  /** The language that each turn was told to speak to the person in, or `none`. */
+  readonly languages: () => Promise<string[]>;
   /** Can be called while the app runs. */
   readonly says: (next: Closed) => Promise<void>;
 }> {
@@ -137,9 +139,11 @@ export async function prepareClaude(
   await writeFile(join(folder, 'gives.json'), JSON.stringify(gives));
   await writeFile(join(folder, 'heard.jsonl'), '');
   await writeFile(join(folder, 'others.jsonl'), '');
+  await writeFile(join(folder, 'languages.jsonl'), '');
   return {
     says: write,
     heard: () => linesOf('heard.jsonl') as Promise<string[]>,
+    languages: () => linesOf('languages.jsonl') as Promise<string[]>,
     heardByOthers: () =>
       linesOf('others.jsonl') as ReturnType<
         Awaited<ReturnType<typeof prepareClaude>>['heardByOthers']

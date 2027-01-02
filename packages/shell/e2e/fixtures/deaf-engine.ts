@@ -9,7 +9,10 @@ const gh = {
 const { port, secret, stopped } = await startEngine({
   pageDir: process.env.MONSTER_OVEN_PAGE ?? '',
   dataDir,
-  work: createWork({ dataDir, gh, box: createBox({ env: {}, cwd: dataDir, program: 'made-up' }) }),
+  work: createWork({
+    ...{ dataDir, gh, language: () => 'en' },
+    box: createBox({ env: {}, cwd: dataDir, program: 'made-up' }),
+  }),
   own: [],
   gh,
 });

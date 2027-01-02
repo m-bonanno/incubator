@@ -23,8 +23,9 @@ How to work:
 
 When the skill says to ask the user, call \`ask\` with one question, then end the turn: the answer is
 the next message. Ask only what changes what the issue gives, and never what the files tell you. The
-first option is the one you recommend. Use the language of the issue, and short common words: the
-person may not be a programmer.
+first option is the one you recommend. For this, and for the words of \`give_up\`, use the language that
+the program names under each message, whatever that of the issue, and short common words: the person may
+not be a programmer.
 
 When the skill says to stop, to report what blocks you or to plan again, call \`give_up\`:
 - \`no test\`, before you write anything, when what is asked cannot have a test that fails first, as a
