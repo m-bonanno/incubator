@@ -553,3 +553,8 @@ These are recommended answers, which the owner has still to see:
 343. **One can go back to how it was also when the request went well**, until the work is sent, and not only when it did not work out.
 344. **It is one step back, to before the last request.** What that request made is lost, and the page says so before the press. The words come back in the field. Where nothing was changed for the last request, the step is to before the last one that changed something, and the words of both come back.
 345. **The requests have no limit of number.** The page shows the last one, and the others with how the work was done.
+
+After two real works went to GitHub ([issue 145](https://github.com/m-bonanno/monster-oven/issues/145)), these are recommended answers, which the owner has still to see. Numbers 338 to 345 are those of [issue 142](https://github.com/m-bonanno/monster-oven/issues/142):
+
+346. **The page of a work that went out stays until the person leaves it**, as it was when the pull request was opened, with its number and its lines. Recommended over going to the page of the pull request by itself: nobody is taken away from what they are reading. "Back" leads to the card of the pull request.
+347. **The page says "that you had read" only to who had pressed to send the work before.** Only then it is known that there was something to read.

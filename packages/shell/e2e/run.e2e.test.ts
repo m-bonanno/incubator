@@ -402,5 +402,8 @@ it('is whole by keyboard in a narrow window, with long words', async () => {
   expect(await fits()).toBe(true);
   await button(page, 'Butta il lavoro…').press('Enter');
   await button(page, 'Butta').press('Enter');
-  await button(page, `Leggi, poi inizia: ${TITLE}`).waitFor();
+  const issue = button(page, `Leggi, poi inizia: ${TITLE}`);
+  await issue.waitFor();
+  // Its issue waits again, and the person is at it.
+  await expect.poll(() => issue.evaluate((one) => one === document.activeElement)).toBe(true);
 });

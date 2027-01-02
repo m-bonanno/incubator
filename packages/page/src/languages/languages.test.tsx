@@ -71,8 +71,8 @@ function leavesOf(value: unknown, path = ''): [path: string, words: string][] {
 describe('the languages', () => {
   it.each(LANGUAGES)('call a station by its name also in a sentence: %s', (language) => {
     const { run, station } = WORDS[language];
-    expect(run.openedText).toContain(station.checks);
-    expect(run.openedText).toContain(station['your ok']);
+    expect(run.openedText(300)).toContain(station.checks);
+    expect(run.openedText(300)).toContain(station['your ok']);
   });
 
   it('say each thing, with no word left empty', () => {

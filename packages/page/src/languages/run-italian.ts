@@ -123,10 +123,10 @@ export const runItalian: RunWords = {
   readyText:
     'Claude ha finito, e ho visto passare tutti i controlli. In fondo decidi se mandarla su GitHub.',
   toSending: "Vai all'invio",
-  movedText:
-    "Intanto altri hanno cambiato il repository: la modifica ora è su com'è adesso, e lì i controlli sono passati. Può avere righe diverse da quelle che avevi letto, quindi aspetta il tuo sì.",
-  solvedText:
-    'Altri avevano cambiato le stesse parti del repository, e Claude ha messo insieme le due cose. Quindi la modifica può non essere più quella che avevi letto.',
+  movedText: (wasRead) =>
+    `Intanto altri hanno cambiato il repository: la modifica ora è su com'è adesso, e lì i controlli sono passati.${wasRead ? ' Può avere righe diverse da quelle che avevi letto, quindi aspetta il tuo sì.' : ''}`,
+  solvedText: (wasRead) =>
+    `Altri avevano cambiato le stesse parti del repository, e Claude ha messo insieme le due cose.${wasRead ? ' Quindi la modifica può non essere più quella che avevi letto.' : ''}`,
 
   asked: {
     field: 'Vuoi cambiare qualcosa prima?',
@@ -216,8 +216,8 @@ export const runItalian: RunWords = {
     'Guardo ancora una volta che sia tutto come quando ho provato i controlli, poi la mando.',
   sendingWaits:
     'Una richiesta era già partita. Continuo a chiedere da solo se è arrivata: così niente nasce due volte.',
-  openedText:
-    'È su GitHub, che ora fa girare i suoi controlli. Tra circa un minuto la trovi nei «Controlli», e quando sono verdi in «Il tuo OK».',
+  openedText: (pull) =>
+    `È la PR ${String(pull)} su GitHub, che fa girare i suoi controlli. La trovi nei «Controlli» appena la leggo da lì, di solito entro un minuto, e quando sono verdi in «Il tuo OK».`,
   justOpened: 'PR appena aperte',
   justOpenedText: "GitHub l'ha appena ricevuta. I suoi controlli li leggo tra circa un minuto.",
   cannotSend: {
@@ -368,8 +368,8 @@ export const runItalian: RunWords = {
     atWork: 'Il suo conflitto è nel «Lavoro»: lì vedi come va.',
     justUpdated: "L'ho appena aggiornata. I suoi controlli li leggo tra circa un minuto.",
     opened: 'La sua pull request è aggiornata',
-    openedText:
-      'Ora GitHub fa girare i suoi controlli. Tra circa un minuto la trovi nei «Controlli», e quando sono verdi in «Il tuo OK». Prima che la unisci, la sua pagina dice che cosa ha tenuto Claude.',
+    openedText: (pull) =>
+      `È la PR ${String(pull)} su GitHub, che fa girare i suoi controlli. La trovi nei «Controlli» appena la leggo da lì, di solito entro un minuto, e quando sono verdi in «Il tuo OK». Prima che la unisci, la sua pagina dice che cosa ha tenuto Claude.`,
     readyText:
       "La modifica è sul repository com'è adesso, e lì ho visto passare tutti i controlli. Su GitHub non è ancora andato niente.",
     sendTitle: 'Aggiorni la pull request?',

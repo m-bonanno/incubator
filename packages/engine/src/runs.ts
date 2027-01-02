@@ -557,6 +557,7 @@ export async function createRuns(options: {
           withRun(run.id, {
             at: 'base',
             press,
+            wasRead: true,
             trouble: undefined,
             missed: 0,
             wentBack: undefined,
@@ -1394,6 +1395,7 @@ export async function createRuns(options: {
       ...(run.onto && { ofPull: true as const }),
       ...(solved && { solved }),
       ...(run.isOld && { isOld: true as const }),
+      ...(run.wasRead && { wasRead: true as const }),
       ...(spent !== undefined && { spent }),
       ...(run.review && { review: run.review }),
       ...(run.pull && { pull: run.pull }),

@@ -219,6 +219,8 @@ export interface RunState extends OpenIssue, IssueRef {
   readonly wentBack?: Back;
   /** What the person is writing of a change, and has not asked for. */
   readonly unsent?: string;
+  /** It was ready before, and the person had sent it: now it can be another. */
+  readonly wasRead?: true;
   /** Claude was at work after that look: what it changed since is not known. */
   readonly isOld?: true;
   /**
