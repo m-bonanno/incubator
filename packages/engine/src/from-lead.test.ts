@@ -72,11 +72,14 @@ const wrote = (more: object = {}) => ({
 });
 
 it('hears what a review found and the text of a pull request', () => {
-  const good = [reviewed(), reviewed(finding), wrote()];
+  const both = reviewed({ ...finding, inPull: 'Made up' });
+  const all = { ...both, review: { ...both.review, notTriedInPull: '' } };
+  const good = [reviewed(), reviewed(finding), all, wrote()];
   const bad = [
     reviewed({ ...finding, is: 'made up' }),
     reviewed({ ...finding, serious: 'no' }),
     reviewed({ ...finding, what: 'x'.repeat(10_000) }),
+    reviewed({ ...finding, inPull: 'x'.repeat(10_000) }),
     reviewed(...Array<object>(31).fill(finding)),
     wrote({ title: '' }),
     wrote({ title: 'x'.repeat(201) }),

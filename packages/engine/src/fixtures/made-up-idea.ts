@@ -71,7 +71,14 @@ export async function openIdeas(options: {
     repositories: options.unreadable === undefined ? (options.repositories ?? [made7]) : [],
     ...(options.unreadable === undefined ? {} : { unreadable: options.unreadable }),
   };
-  const work = createWork({ dataDir, gh, box: made.box, quietMs, log: () => undefined });
+  const work = createWork({
+    dataDir,
+    gh,
+    box: made.box,
+    language: () => 'en',
+    quietMs,
+    log: () => undefined,
+  });
   const { journal, acts, sessions } = work;
   const ideas = await createIdeas({
     ...{ folder, gh, own, ...work },

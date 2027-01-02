@@ -34,7 +34,14 @@ export async function openRuns(options: {
     repositories: [listed(options.has)],
     trial: undefined,
   };
-  const work = createWork({ dataDir, gh, box: made.box, quietMs: 30, log: () => undefined });
+  const work = createWork({
+    dataDir,
+    gh,
+    box: made.box,
+    language: () => 'en',
+    quietMs: 30,
+    log: () => undefined,
+  });
   const { journal, acts, sessions } = work;
   const next = await createNext({ gh, file: await openNextFile(dataDir), journal });
   await next.only([7]);

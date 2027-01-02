@@ -49,6 +49,7 @@ Two issues of one repository, one after the other, often touch the same files. S
 
 - **Each has a git of its own**, made by the program with two commits, `base` and `change`, because both skills compare two branches. It has no history of the repository, no remote and no name of a person. The program reads the files and never that git.
 - **What the review says is shown, and never believed.** It gives a list: where, what, whether it is serious, whether it is put right or left, and why. That something is put right is what it says; that the checks pass is what the program saw.
+- **It is in the language of the app, and the pull request in that of the repository.** So what it left, and what it did not look at, it says in both. The program gives back a review with one of them missing.
 - **If the review makes the change too large, it goes back to it once**, because what was there before had passed. That is apart from the one time that it goes back for anything else.
 - **Something serious that is left stops the work.** The person has it corrected, in the same session, or goes on all the same. Going on is for that review alone: if it runs again, its new findings stop the work again.
 - **It looks at what the program only shows**: a test that was there and is weaker or gone, a setting of a check that changed, a change that does more than the issue.

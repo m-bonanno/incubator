@@ -1,4 +1,5 @@
 import type { Asked, Proposed } from './idea.ts';
+import type { Language } from './language.ts';
 import type { PullText, Review } from './run.ts';
 
 /** Whether a session can be started on this computer, and if not what is missing. */
@@ -67,7 +68,12 @@ export type ToLead =
       /** What the session can rest on beside the files. Claude is told that it is no instruction. */
       readonly material: string;
     }
-  | { readonly do: 'say'; readonly text: string };
+  | {
+      readonly do: 'say';
+      readonly text: string;
+      /** In which to speak to the person. Not there when nothing of the turn is for them alone. */
+      readonly language?: Language;
+    };
 
 /** What that program tells the engine. */
 export type FromLead =

@@ -147,6 +147,8 @@ export interface Finding {
   /** A file, and its line when there is one. */
   readonly where: string;
   readonly what: string;
+  /** The same for the pull request, in the language of the repository. */
+  readonly inPull?: string;
   /** A change should not be merged with it. */
   readonly serious: boolean;
   readonly is: 'fixed' | 'left';
@@ -158,6 +160,8 @@ export interface Review {
   readonly findings: readonly Finding[];
   /** What could not be looked at or tried. Empty when nothing was left out. */
   readonly notTried: string;
+  /** The same for the pull request, in the language of the repository. */
+  readonly notTriedInPull?: string;
 }
 
 /** What the pull request says: all of it, as it would be on GitHub. */

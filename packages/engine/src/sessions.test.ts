@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Ended } from '@monster-oven/core';
+import type { Ended, Language } from '@monster-oven/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createActs, type Acts } from './acts.ts';
 import { id } from './fixtures/entries.ts';
@@ -15,6 +15,7 @@ let made: ReturnType<typeof pretendBox>;
 let journal: Journal;
 let acts: Acts;
 let sessions: Sessions;
+let language: Language;
 
 const files = () => Promise.resolve(Buffer.from('made-up'));
 const turn = (n: number, more: Partial<Turn> = {}): Turn => ({
@@ -41,7 +42,7 @@ async function open(limits: Partial<typeof LIMITS> = {}): Promise<void> {
     quietMs: 20,
     log: () => undefined,
   });
-  sessions = createSessions({ box: made.box, kinds, acts, limits: all });
+  sessions = createSessions({ box: made.box, kinds, acts, limits: all, language: () => language });
   await journal.start();
 }
 
@@ -54,6 +55,7 @@ async function close(): Promise<void> {
 beforeEach(async () => {
   dataDir = mkdtempSync(join(tmpdir(), 'monster-oven-sessions-'));
   made = pretendBox();
+  language = 'en';
   await open();
 });
 afterEach(async () => {
@@ -209,9 +211,23 @@ describe('a turn of a session', () => {
         },
         material: 'made-up issues',
       },
-      { do: 'say', text: 'made-up words' },
-      { do: 'say', text: 'more' },
+      { do: 'say', text: 'made-up words', language: 'en' },
+      { do: 'say', text: 'more', language: 'en' },
     ]);
+  });
+
+  it('says the language that is chosen when Claude is ready, and none for what goes to GitHub', async () => {
+    const onReady = () => {
+      language = 'it';
+      return Promise.resolve();
+    };
+    await sessions.turn(turn(1, { files, onReady }));
+    language = 'en';
+    await sessions.turn(turn(1, { text: 'more' }));
+    await sessions.turn(turn(2, { files, does: 'review' }));
+    await sessions.turn(turn(3, { files, does: 'text' }));
+    const said = made.runs.flatMap(({ told }) => told.filter((one) => one.do === 'say'));
+    expect(said.map((one) => one.language)).toEqual(['it', 'en', 'en', undefined]);
   });
 
   it('tells each passage, so that none is done twice', async () => {

@@ -75,7 +75,7 @@ const ask: ReturnType<typeof pretendAsk> = (call) => {
   return pretendAsk(existsSync(moved) ? later : first)(call);
 };
 const gh = { ask, fetch: () => Promise.resolve(Buffer.from('x')), close: () => undefined };
-const work = createWork({ dataDir, gh, box, quietMs: 50, log: say });
+const work = createWork({ dataDir, gh, box, language: () => 'en', quietMs: 50, log: say });
 const { journal } = work;
 const forgotten = new Set<string>();
 const sessions: typeof work.sessions = {
