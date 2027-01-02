@@ -117,6 +117,8 @@ Also seen: closing the window of the sign-in ends its container and leaves its v
 
 **The interview was tried in two halves**, which no one has seen together yet. With the Claude Code installed on Windows, a made-up repository and a made-up idea: the same program, tools and words led it from the idea to the issues, once with Opus and twice with Haiku. It asked one question at a time with the recommended answer first, in the language of the idea, as it was then; it found the issue that was there already; it took a change asked in words; and it was refused a file outside the folder. In the container: all but Claude's own turn.
 
+**The language was tried with Opus**, outside the container and without the real tools, with the same words of the program (issue 127): an idea and a repository in Italian, and the app in English. It asked in English, quoted the words of the product in Italian, asked the next question in Italian once the language was changed, and in the end gave the idea a name in English and the issue in Italian. The review in two languages was not tried with Claude.
+
 **Not seen:** a whole turn with Claude inside this container, since it needs the sign-in that only the person can do; Claude Code renewing its credential there; the plan's limit.
 
 ## Consequences
