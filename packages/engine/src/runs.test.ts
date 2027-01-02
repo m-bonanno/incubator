@@ -1058,6 +1058,118 @@ describe('what is thrown away', () => {
   });
 });
 
+describe('the time of a work', () => {
+  const pass = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const inFile = () =>
+    JSON.parse(readFileSync(join(dataDir, 'run.json'), 'utf8')) as { runs: { spent?: number }[] };
+  const reopen = async () => {
+    await opened.close();
+    await waitFor(() => {
+      expect(opened.runs.isAtWork()).toBe(false);
+    });
+    made = pretendBox();
+    claude = pretendWork(made);
+    opened = await openRuns({ dataDir, made, gh });
+    await opened.sessions.look();
+  };
+  /** At the test, for so long, and nothing ends it. */
+  const atTest = async (ms: number) => {
+    claude.gives({ does: TEST, stays: true });
+    await begin();
+    await waitFor(() => {
+      expect(claude.heard).toHaveLength(1);
+    });
+    await pass(ms);
+  };
+
+  it('has that of a step each time that it was done', async () => {
+    const real = made.box.issues.check.getMockImplementation();
+    made.box.issues.check.mockImplementation(async (...of) => {
+      await pass(30);
+      return real?.(...of) ?? Promise.reject(new Error('no check'));
+    });
+    // The first change is not good: the checks of after it run twice.
+    claude.red['3'.repeat(40)] = ['test'];
+    const wrong = { ...WHOLE, tree: '3'.repeat(40) };
+    claude.gives({ does: TEST }, { does: wrong }, { does: WHOLE });
+    await begin();
+    await until('ready');
+    const shown = (run()?.steps ?? []).reduce((all, { ms = 0 }) => all + ms, 0);
+    expect(run()?.spent).toBeGreaterThanOrEqual(shown + 50);
+    expect(inFile().runs[0]?.spent).toBe(run()?.spent);
+  });
+
+  it('goes on while something runs', async () => {
+    await atTest(0);
+    const before = run()?.spent ?? NaN;
+    await pass(40);
+    expect(run()?.spent).toBeGreaterThanOrEqual(before + 30);
+  });
+
+  it('is not that of a pause, nor that in which the program was closed', async () => {
+    await atTest(60);
+    await opened.runs.pause({ run: id() });
+    await held('paused');
+    const { spent = NaN } = run() ?? {};
+    expect(spent).toBeGreaterThanOrEqual(50);
+    await pass(40);
+    expect(run()?.spent).toBe(spent);
+    await reopen();
+    expect(run()?.spent).toBe(spent);
+  });
+
+  it('is not that in which a question waits', async () => {
+    claude.gives({ says: [{ is: 'asked', asked }] });
+    await begin();
+    await until('question');
+    const { spent } = run() ?? {};
+    expect(spent).toBeTypeOf('number');
+    await pass(40);
+    expect(run()?.spent).toBe(spent);
+  });
+
+  it('has that of before the program was closed in the middle of a step', async () => {
+    await atTest(60);
+    await reopen();
+    await held('interrupted');
+    const { spent = NaN } = run() ?? {};
+    expect(spent).toBeGreaterThanOrEqual(50);
+    claude.gives({ does: TEST }, { does: WHOLE });
+    await again();
+    await until('ready');
+    expect(run()?.spent).toBeGreaterThanOrEqual(spent);
+  });
+
+  it('is not known once the program was killed in the middle of a step', async () => {
+    await atTest(0);
+    const left = readFileSync(join(dataDir, 'run.json'));
+    await opened.close();
+    writeFileSync(join(dataDir, 'run.json'), left);
+    await reopen();
+    await held('interrupted');
+    expect(run()).not.toHaveProperty('spent');
+    claude.gives({ does: TEST }, { does: WHOLE });
+    await again();
+    await until('ready');
+    expect(run()).not.toHaveProperty('spent');
+  });
+
+  it('is not known of one that an older version has begun', async () => {
+    await atTest(0);
+    await opened.runs.pause({ run: id() });
+    await held('paused');
+    const content = inFile();
+    delete content.runs[0]?.spent;
+    await opened.close();
+    writeFileSync(join(dataDir, 'run.json'), JSON.stringify(content));
+    await reopen();
+    claude.gives({ does: TEST }, { does: WHOLE });
+    await again();
+    await until('ready');
+    expect(run()).not.toHaveProperty('spent');
+  });
+});
+
 describe('the next start of the program', () => {
   const ISSUE_LEFT = '00000000-0000-4000-8000-000000000007';
 

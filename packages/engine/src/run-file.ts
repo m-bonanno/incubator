@@ -61,6 +61,8 @@ export interface KeptRun extends OpenIssue, IssueRef {
   readonly files: readonly ChangedFile[];
   /** Claude was at work after they were read. */
   readonly isOld?: true;
+  /** In ms, for how long its steps ran. None of one that was begun before this was counted. */
+  readonly spent?: number;
   readonly review?: Review;
   /** The person goes on with what the review left. */
   readonly accepted?: true;
@@ -166,6 +168,7 @@ const isRun = fields(
     ...{ stopped: oneOf('leaving', 'kept'), isOld: flag, accepted: flag, cut: flag },
     ...{ names: oneOf('conventional', 'free'), session: uuid, review: isReview },
     ...{ pull: fields({ title: text, body: text }), out: isOut, conflicts: names },
+    spent: (value) => value === 0 || time(value),
     ...{ apart: list(fields({ path: text, inBase: flag })) },
     ...{ solution: text, solved: areSolved, onto: fields({ branch: text, head: isTree }) },
     press: fields({
