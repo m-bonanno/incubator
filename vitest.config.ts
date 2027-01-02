@@ -1,7 +1,10 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 /** A second is its own limit: the real app on a slow computer takes longer to write on the disk. */
 const patient = { poll: { timeout: 10_000 } };
+
+/** A work whose program is killed at each of its steps. */
+const KILLED = 'packages/engine/src/runs-killed*.test.ts';
 
 export default defineConfig({
   test: {
@@ -10,9 +13,14 @@ export default defineConfig({
         test: {
           name: 'unit',
           include: ['packages/*/{src,container}/**/*.test.{ts,tsx}', 'scripts/**/*.test.mjs'],
+          exclude: [...configDefaults.exclude, KILLED],
           // Its components import their CSS, which Node alone cannot load.
           server: { deps: { inline: [/@viraui/] } },
         },
+      },
+      {
+        // Apart from the others, which they would slow down: they take minutes, and many processes.
+        test: { name: 'killed', include: [KILLED] },
       },
       {
         test: {
