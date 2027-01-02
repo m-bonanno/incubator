@@ -90,6 +90,12 @@ export function createInterview(tell: (what: FromLead) => void) {
       return answer('The person will read it. End the turn now, with no other words.');
     },
 
+    /** It can say it again: the last one holds. */
+    solve(words: string): Answer {
+      tell({ is: 'solved', words });
+      return answer('The program has it. When the task is done, end the turn.');
+    },
+
     review(review: Review): Answer {
       if (isGiven) return refused(ONCE);
       const { findings, notTried, notTriedInPull = '' } = review;

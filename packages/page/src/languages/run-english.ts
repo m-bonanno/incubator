@@ -155,12 +155,15 @@ export const runEnglish = {
       `I cannot send files that are programs or links: ${files}. Nothing went to GitHub. Do this issue by hand, or throw it away.`,
     rewritten: (files: string) =>
       `GitHub has these files otherwise than it gave them to me: ${files}. To send them would undo something, so nothing went. Do this issue by hand, or throw it away.`,
+    unfit: (files: string) =>
+      `For now I cannot give this pull request to Claude: it changes files of the rules, of the packages or that are not text: ${files}. Nothing went to GitHub. Throw this work away: the pull request stays as it is.`,
   },
   notTaken: {
     branch:
       'GitHub did not take the branch, so nothing went. Below is the name that it has at the next try.',
     commit: 'GitHub did not take the commit. The branch is already there, without the change.',
     pull: 'GitHub did not take the pull request. The branch with the change is already there.',
+    update: 'GitHub did not take the update, so the pull request is as it was.',
   } satisfies Each<SendStep>,
   gitHubSays: (words: string) => `It says: “${words}”.`,
   notTakenNext: 'When you have put it right, resume: what is there already is not made twice.',
@@ -178,6 +181,7 @@ export const runEnglish = {
     branch: 'I create the branch on GitHub',
     commit: 'I put the change in it, as one commit',
     pull: 'I open the pull request',
+    update: 'I update the pull request, with one commit more',
   } satisfies Each<Exclude<RunStep['what'], 'copy' | 'packages' | 'before' | 'after' | 'last'>>,
   checkBefore: (name: string) => `${name}, with nothing changed`,
   checkAfter: (name: string) => `${name}, with the change`,
@@ -260,9 +264,59 @@ export const runEnglish = {
       'Meanwhile the repository got all that this change did, so there is nothing to send. Throw the work away, and close the issue if it is done.',
     'base moves':
       'Twice I put the change on the repository as it was, and each time others changed it while I ran the checks. Nothing went to GitHub. Resume to try again.',
+    'branch moved':
+      'Somebody has put something else in this pull request, and I do not write over it. Resume: I begin again from what is there now.',
+    'pull closed':
+      'The pull request is no longer open on GitHub: it was merged or closed. So nothing went. Throw this work away.',
+    'no conflict':
+      'The pull request is no longer in conflict, so there is nothing to solve. Throw this work away: on GitHub it stays as it is.',
     'change too large':
       'The change is larger than a small issue: more than 10 files or 400 lines. Read it, then throw it away and make the issue smaller.',
   } satisfies Each<Said>,
+  /** For a pull request that is open already, in place of those of an issue. */
+  ofPull: {
+    /** Its way to the page before the merge, and the press. */
+    toSolve: 'Have Claude solve it…',
+    solve: 'Have Claude solve it',
+    solveText: (account: string) =>
+      `Claude puts the two changes together on this computer, and asks you when it cannot know what to keep. Another Claude reads it again, and I run all the checks. Then I update this same PR, with the GitHub account “${account}”: whoever sees the repository reads it. Nothing is merged without you.`,
+    uses: 'It uses your Claude plan. You can pause it at any time.',
+    cannotSolve:
+      'For now I can give Claude only the PRs that I have opened from here, into the base branch of the repository.',
+    atWork: 'Claude is at work on it: you find it in “Work”.',
+    justUpdated: 'I have just updated it. I read its checks in about a minute.',
+    opened: 'Its pull request is updated',
+    openedText:
+      'GitHub now runs its checks. In about a minute you find it in “Checks”, and once they are green in “Your OK”. Before you merge it, its page says what Claude has kept.',
+    readyText:
+      'The change is on the repository as it is now, and I saw all the checks pass there. Nothing went to GitHub yet.',
+    send: 'Update the pull request',
+    notPrivate: 'It is not private: update the pull request',
+    sendText: (branch: string, account: string) =>
+      `With the GitHub account “${account}”, one commit more goes into the branch ${branch}, after those that are there: whoever sees the repository reads it. Nothing is merged without you.`,
+    pauseOnly: 'Pause leaves the place to another issue, and keeps what was done.',
+    thrown: 'The pull request stays open on GitHub, as it is.',
+    alreadyThere:
+      'Meanwhile the repository got all that this change did, so there is nothing to update. Throw this work away, and close the pull request on GitHub if you do not need it.',
+    tooLarge:
+      'With the conflict solved, the change is larger than a small issue: more than 10 files or 400 lines. Nothing went to GitHub. Throw this work away: the pull request stays as it is.',
+    mode: (files: string) =>
+      `I cannot send files that are programs or links: ${files}. Nothing went to GitHub. Throw this work away: the pull request stays as it is.`,
+    rewritten: (files: string) =>
+      `GitHub has these files otherwise than it gave them to me: ${files}. To send them would undo something, so nothing went. Throw this work away: the pull request stays as it is.`,
+    otherNow:
+      'What this pull request goes into is no longer as it was when I began, so what was done can be wrong. Nothing went to GitHub. Throw this work away, and begin again if it is still in conflict.',
+  },
+  /** What Claude did of a conflict, in its words. */
+  solved: 'How Claude solved the conflict',
+  solvedBy: 'These are the words of Claude, which put the two changes together.',
+  solvedIn: (files: string) => `Conflict in: ${files}`,
+  /** What the program has seen, and not Claude’s word. */
+  solvedApart:
+    'In these files I could not put the two versions side by side: see whether they ended as you want.',
+  staysThere: 'still there',
+  goneNow: 'no longer there',
+  solvedChecks: 'No file was in conflict, but the checks were not green with the two together',
   otherAccount: (account: string) =>
     `gh is now signed in with the GitHub account “${account}”, and not with the one that you had read here. So nothing more went. If that is right, resume. If not, change account with gh auth switch.`,
   limit: 'Your Claude plan has reached its limit. What was done is kept: resume later.',

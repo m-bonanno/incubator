@@ -2,6 +2,7 @@ import type { Failure } from './failure.ts';
 import type { IssueRef } from './next.ts';
 import type { Way } from './profile.ts';
 import type { ComesOut } from './release.ts';
+import type { Updated } from './sending.ts';
 import type { OpenPull } from './state.ts';
 import type { WaitsFor } from './waits.ts';
 
@@ -82,6 +83,8 @@ export interface PullLook {
   readonly comesOut: ComesOut;
   /** Not there when it can be merged. */
   readonly whyNot?: WhyNotMerge;
+  /** When it was put on its base again after the person had read it. */
+  readonly updated?: Updated;
 }
 
 export type MergeTrouble =

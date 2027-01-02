@@ -1,4 +1,12 @@
-import type { Failure, MergeTrouble, OpenPull, PullState } from '@monster-oven/core';
+import {
+  isSameIssue,
+  type Failure,
+  type IssueRef,
+  type MergeTrouble,
+  type OpenPull,
+  type PullState,
+  type State,
+} from '@monster-oven/core';
 import type { Words } from './languages/english.ts';
 import { stateWords } from './open-words.ts';
 import { problem as problemWords } from './words.ts';
@@ -7,8 +15,17 @@ import { problem as problemWords } from './words.ts';
 export interface Stop {
   readonly title: string;
   readonly lines: readonly string[];
-  readonly button?: { readonly label: string; readonly does: 'again' | 'rules' };
+  readonly button?: { readonly label: string; readonly does: 'again' | 'rules' | 'solve' };
   readonly link?: { readonly label: string; readonly href: string };
+}
+
+/** Whether Claude can solve the conflict of a pull request, or what has become of it. */
+export type Solving = 'can' | 'cannot' | 'at work' | 'just updated';
+
+export function solvingOf({ runs, toSolve }: Pick<State, 'runs' | 'toSolve'>, pull: IssueRef) {
+  const run = runs.find((one) => one.ofPull && isSameIssue(one, pull));
+  if (run) return run.now.is === 'opened' ? 'just updated' : 'at work';
+  return toSolve.some((one) => isSameIssue(one, pull)) ? 'can' : 'cannot';
 }
 
 interface Of {
@@ -18,6 +35,9 @@ interface Of {
   readonly base: string;
   /** As it is now. Not there when it is not in the list any more. */
   readonly pull?: Pick<OpenPull, 'conflict' | 'state'> | undefined;
+  readonly solving?: Solving;
+  /** With which an update goes out. */
+  readonly account?: string | undefined;
 }
 
 const namesOf = (state: Extract<PullState, { is: 'red' }>) =>
@@ -28,16 +48,28 @@ const noAnswer = ({ merge: { stop: say } }: Words): Stop => ({
   button: { label: say.again, does: 'again' },
 });
 
-function stateStop(words: Words, { url, base, pull }: Of): Stop {
-  const { stop: say, seeGitHub } = words.merge;
-  const again = { label: say.checksAgain, does: 'again' } as const;
-  const { conflict, state } = pull ?? {};
-  if (conflict === 'yes') {
+function conflictStop({ merge, run }: Words, { url, base, solving, account }: Of): Stop {
+  const { stop: say, seeGitHub } = merge;
+  const { ofPull } = run;
+  const title = say.conflict;
+  const line = say.conflictText(base);
+  const link = { label: seeGitHub, href: url };
+  if (solving === 'can' && account !== undefined) {
     return {
-      ...{ title: say.conflict, lines: [say.conflictText(base)] },
-      link: { label: seeGitHub, href: url },
+      ...{ title, lines: [line, ofPull.solveText(account), ofPull.uses] },
+      button: { label: ofPull.solve, does: 'solve' },
     };
   }
+  if (solving === 'at work') return { title, lines: [line, ofPull.atWork] };
+  return { title, lines: solving === 'cannot' ? [line, ofPull.cannotSolve] : [line], link };
+}
+
+function stateStop(words: Words, of: Of): Stop {
+  const { url, pull } = of;
+  const { stop: say } = words.merge;
+  const again = { label: say.checksAgain, does: 'again' } as const;
+  const { conflict, state } = pull ?? {};
+  if (conflict === 'yes') return conflictStop(words, of);
   const why = state && stateWords(words.pull, state).why;
   switch (state?.is) {
     case 'red':

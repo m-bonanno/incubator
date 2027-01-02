@@ -2,9 +2,9 @@ import { isSameIssue, type IssueRef, type RunNow, type RunState } from '@monster
 import { Button, Chip, Stack, Text, Title, type ChipProps } from '@viraui/react';
 import { useEffect, useRef } from 'react';
 import { CardList } from './card-list.tsx';
-import { Card, nameOf } from './cards.tsx';
+import { Card } from './cards.tsx';
 import { useWords } from './languages/speak.tsx';
-import { runLine, runTitle } from './run-words.ts';
+import { runLine, runName, runTitle } from './run-words.ts';
 
 const VARIANTS = {
   'at work': 'secondary',
@@ -56,11 +56,11 @@ function RunCard({
     <Card
       of={run}
       whole={whole}
-      line={nameOf(name, run.number)}
+      line={runName(name, run)}
       above={
         // Nothing that moves, as in the trials: it took a third of a processor.
         <Stack direction="row">
-          <Chip variant={VARIANTS[is]}>{runTitle(words, run.now)}</Chip>
+          <Chip variant={VARIANTS[is]}>{runTitle(words, run)}</Chip>
         </Stack>
       }
       below={runLine(words, run)}

@@ -86,5 +86,7 @@ export type FromLead =
   | { readonly is: 'gave up'; readonly gaveUp: GaveUp }
   | { readonly is: 'reviewed'; readonly review: Review }
   | { readonly is: 'wrote'; readonly written: Written }
+  /** What it kept of the two sides of a conflict, for the person. */
+  | { readonly is: 'solved'; readonly words: string }
   /** `until`, for a limit: when it ends, in milliseconds. */
   | { readonly is: 'ended'; readonly how: Ended; readonly until?: number };

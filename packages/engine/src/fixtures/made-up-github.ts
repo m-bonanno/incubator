@@ -248,6 +248,7 @@ function pullNode(one: MadeUp, pull: MadeUpPull, number: number) {
     isDraft: pull.draft ?? false,
     mergeable,
     baseRefName: pull.base ?? one.defaultBranch ?? 'main',
+    headRefName: `${String(number)}-made-up`,
     mergeStateStatus: pull.mergeState ?? MERGE_STATES[mergeable],
     reviewDecision: pull.review ?? null,
     viewerDidAuthor: pull.mine ?? false,

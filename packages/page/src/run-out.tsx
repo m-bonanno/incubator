@@ -77,19 +77,22 @@ function Found({ found }: { readonly found: readonly PrivateIn[] }) {
 export function Send({
   out: { branch, found, account },
   again = false,
+  ofPull,
   onAct,
 }: {
   readonly out: NonNullable<RunState['out']>;
   /** It did not go the last time. */
   readonly again?: boolean;
+  readonly ofPull?: RunState['ofPull'];
   readonly onAct: (act: RunAct) => Promise<Problem | undefined>;
 }) {
-  const { run: say, idea } = useWords();
+  const { run, idea } = useWords();
+  const say = ofPull ? run.ofPull : run;
   const isPrivate = found.length > 0;
   if (account === undefined) {
     return (
       <Text maxWidth="72ch" render={<p role="status" />}>
-        {say.noAccount}
+        {run.noAccount}
       </Text>
     );
   }
@@ -124,8 +127,15 @@ export function Sending({ now }: { readonly now: Extract<RunNow, { is: 'sending'
   );
 }
 
-export function IsOpened({ now }: { readonly now: Opened }) {
-  const { run: say } = useWords();
+export function IsOpened({
+  now,
+  ofPull,
+}: {
+  readonly now: Opened;
+  readonly ofPull: RunState['ofPull'];
+}) {
+  const { run } = useWords();
+  const say = ofPull ? run.ofPull : run;
   return (
     <>
       <Text maxWidth="72ch" render={<p role="status" />}>

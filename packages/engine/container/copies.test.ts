@@ -264,6 +264,14 @@ describe('a base that has moved', () => {
     expect(read(checked, 'src/a.test.ts')).toBe('new\n');
   });
 
+  it('names one that both have renamed as the two have it, and not as it was', () => {
+    rmSync(join(mine, 'src/a.ts'));
+    write(mine, { 'src/ours.ts': 'one\ntwo\nthree\n' });
+    const { tree } = copies.read(mine);
+    moves({ 'src/theirs.ts': 'one\ntwo\nthree\n' });
+    expect(copies.bring(kept, tree).conflicts).toEqual(['src/ours.ts', 'src/theirs.ts']);
+  });
+
   it('names one that the base has deleted', () => {
     const tree = changeTo('one\n2\nthree\n');
     moves({});

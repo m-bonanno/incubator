@@ -61,6 +61,18 @@ it('hears why Claude gives an issue up, with few words', () => {
   ]);
 });
 
+it('hears what Claude kept of a conflict, with few words', () => {
+  const said = { is: 'solved', words: 'Made up' };
+  const others = [
+    { ...said, words: 'x'.repeat(10_000) },
+    { ...said, words: ' ' },
+    { ...said, more: 1 },
+  ];
+  expect(heard([said, ...others].map((one) => `${JSON.stringify(one)}\n`).join(''))).toEqual([
+    said,
+  ]);
+});
+
 const finding = { where: 'a.ts:1', what: 'Made up', serious: true, is: 'left', why: 'Made up' };
 const reviewed = (...findings: object[]) => ({
   is: 'reviewed',

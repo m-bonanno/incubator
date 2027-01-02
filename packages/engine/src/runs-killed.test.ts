@@ -71,9 +71,9 @@ function world(says: object = {}) {
       (linesOf(join(folder, 'calls.jsonl')) as { args: string[] }[]).filter(
         ({ args }) => args.at(-2) === 'outgoing',
       ).length,
-    decided: () =>
+    decided: (kind = 'start issue') =>
       linesOf(join(dataDir, 'journal.jsonl')).filter((line) =>
-        JSON.stringify(line).includes('"start issue"'),
+        JSON.stringify(line).includes(`"${kind}"`),
       ).length,
   };
 }
@@ -181,6 +181,51 @@ describe.concurrent.each([
         expect(one.there('containers'), where).toEqual([]);
         expect(one.there('volumes'), where).toHaveLength(2);
       });
+      await next.kill();
+    },
+  );
+});
+
+const TO_UPDATE = 43;
+/** Git's name for no files at all: those of the branch are the same as GitHub says, none. */
+const NOTHING = { outgoing: { base: '4b825dc642cb6eb9a060e54bf8d69288fbee4904', objects: {} } };
+const OPEN = { ...CONFLICT, ...NOTHING };
+// Its files are not proven here: that is why it stops, once all of it was done.
+const isAtItsEnd = (line: string) => line === 'held: unexpected';
+
+describe.concurrent('a pull request in conflict', () => {
+  const commands = [`/execute-plan-tasks /work/plan/300.PLAN.md 1.3`, '/self-review'];
+
+  it('has as many steps as are killed here', async () => {
+    const one = world(OPEN);
+    const engine = one.start('', 'solve');
+    expect(await engine.said((line) => line.startsWith('steps: '))).toBe(
+      `steps: ${String(TO_UPDATE)}`,
+    );
+    expect(engine.lines.some(isAtItsEnd)).toBe(true);
+    expect(given(one)).toEqual(commands);
+    await engine.kill();
+  });
+
+  it.each(Array.from({ length: TO_UPDATE }, (_, at) => at + 1))(
+    'is killed at step %i, and goes on with nothing lost or done twice',
+    async (step) => {
+      const one = world(OPEN);
+      const engine = one.start(String(step), 'solve');
+      const where = await engine.said((line) => line.startsWith('stopped '));
+      await engine.kill();
+      const fills = fillsOf(one);
+
+      const next = one.start('', 'solve');
+      await next.said(isAtItsEnd);
+      expect(given(one), where).toEqual(commands);
+      expect(fillsOf(one), where).toMatchObject(fills);
+      expect(one.commit(), where).toBe('b'.repeat(40));
+      await waitFor(() => {
+        expect(one.there('containers'), where).toEqual([]);
+        expect(one.there('volumes'), where).toHaveLength(1);
+      });
+      expect(one.decided('solve pull'), where).toBeLessThanOrEqual(step === 1 ? 2 : 1);
       await next.kill();
     },
   );

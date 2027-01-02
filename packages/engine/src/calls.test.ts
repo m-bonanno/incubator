@@ -24,6 +24,8 @@ const every = (text: string): Call[] => [
   calls.folder(7, text),
   calls.compare(7, text, text),
   calls.commit(7, text),
+  calls.bareCommit(7, text),
+  calls.begun(7, text, text),
   calls.sent(text, text),
   calls.pull(text, 7),
   calls.pullEnd(7, 8),
@@ -37,6 +39,10 @@ const writing = (text: string): Call[] => [
   calls.createBranch(7, text, text),
   calls.createCommit({ branch: text, after: text, title: text, files: [] }),
   calls.openPull(7, { title: text, body: text, head: text, base: text }),
+  calls.createBlob(7, Buffer.from(text)),
+  calls.createTree(7, text, [{ path: text, blob: text }]),
+  calls.createMerge(7, { message: text, tree: text, parents: [text] }),
+  calls.moveBranch(7, text, text),
   calls.mergePull(7, 8, { commit: text, way: 'squash', round: false }),
 ];
 
@@ -77,7 +83,7 @@ describe('the closed list of calls', () => {
   });
 
   it.each(NAMES)(
-    'writes these five and nothing else, with nothing of %s as an argument',
+    'writes these nine and nothing else, with nothing of %s as an argument',
     (text) => {
       const post = (path: string) => [
         ...['api', '--include', '--hostname', 'github.com'],
@@ -89,6 +95,15 @@ describe('the closed list of calls', () => {
         ['create branch', post('git/refs')],
         ['create commit', graphql],
         ['open pull', post('pulls')],
+        ['create blob', post('git/blobs')],
+        ['create tree', post('git/trees')],
+        ['create merge', post('git/commits')],
+        [
+          'move branch',
+          post(`git/refs/heads/${text.split('/').map(encodeURIComponent).join('/')}`).map((arg) =>
+            arg === 'POST' ? 'PATCH' : arg,
+          ),
+        ],
         [
           'merge pull',
           [...post('pulls/8/merge-async')].map((arg) => (arg === 'POST' ? 'PUT' : arg)),
@@ -128,6 +143,24 @@ describe('the closed list of calls', () => {
     const what = { title: 'fix: made up', body: 'Closes #7', head: 'fix/made-up', base: 'main' };
     const { input = '' } = calls.openPull(7, { ...what, draft: true } as typeof what);
     expect(JSON.parse(input)).toEqual(what);
+  });
+
+  it('moves a branch without ever forcing it', () => {
+    const { args, input = '' } = calls.moveBranch(7, 'fix/made-up', 'abc');
+    expect(args.at(-1)).toBe('repositories/7/git/refs/heads/fix/made-up');
+    expect(JSON.parse(input)).toEqual({ sha: 'abc', force: false });
+  });
+
+  it('makes files on those that are there, and takes away only the ones that are named', () => {
+    const files = [{ path: 'a.ts', blob: 'abc' }, { path: 'b.ts' }];
+    const { input = '' } = calls.createTree(7, 'def', files);
+    expect(JSON.parse(input)).toEqual({
+      base_tree: 'def',
+      tree: [
+        { path: 'a.ts', mode: '100644', type: 'blob', sha: 'abc' },
+        { path: 'b.ts', mode: '100644', type: 'blob', sha: null },
+      ],
+    });
   });
 
   it('merges only the commit that it is given, and goes round a rule only when it is told', () => {

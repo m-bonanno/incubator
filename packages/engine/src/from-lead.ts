@@ -75,6 +75,7 @@ const SHAPES: readonly ((value: unknown) => boolean)[] = [
       language: oneOf('it', 'en', 'other'),
     }),
   }),
+  fields({ is: oneOf('solved'), words: textOf(1, LIMITS.why) }),
   fields({ is: oneOf('ended'), how: oneOf(...HOW) }, { until: time }),
 ];
 const isSaid = ((value) => SHAPES.some((shape) => shape(value))) as Shape<FromLead>;

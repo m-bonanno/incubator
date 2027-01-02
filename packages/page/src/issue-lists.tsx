@@ -137,7 +137,8 @@ export function IssueLists({
       .filter((issue) => ![...own, ...changed].some((one) => isSameIssue(one, issue)));
     // GitHub gives the newest alone, and a changed one can be older.
     const list = [...changed, ...others];
-    const worked = inWork.filter(({ repository }) => repository === id);
+    // The number of a pull request is not one of the issues.
+    const worked = inWork.filter(({ repository, ofPull }) => repository === id && !ofPull);
     const taken = new Set([...pulled, ...[...own, ...worked].map(({ number }) => number)]);
     const total = Math.max((open?.issues.total ?? 0) - taken.size, list.length);
     return [{ id, name: names?.get(id), open: { total, list } }];

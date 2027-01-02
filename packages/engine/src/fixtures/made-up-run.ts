@@ -64,6 +64,7 @@ export async function openRuns(options: {
     repositories: {
       state: () => ({ repositories: now.repositories, mine: [] }) as never,
       idsOf: (id) => ({ id, nodeId: `R_${String(id)}` }),
+      readSoon: () => undefined,
     },
     trial: () => now.trial,
   });
@@ -106,6 +107,8 @@ export const WROTE: FromLead = {
   is: 'wrote',
   written: { title: 'fix: made-up title', body: 'Made-up words', language: 'en' },
 };
+/** What who solves a conflict says of it. */
+export const KEPT: FromLead = { is: 'solved', words: 'Made up: both are kept' };
 /** What a review says of one thing. */
 export const found = (more: Partial<Finding> = {}): Finding => ({
   ...{ where: 'src/seed.ts:3', what: 'Made-up fault', serious: false, is: 'fixed' },

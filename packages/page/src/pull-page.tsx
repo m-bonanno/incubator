@@ -1,22 +1,27 @@
 import {
   isSameIssue,
+  type Closed,
   type MergeState,
   type MergeTrouble,
   type PullLook,
   type RepositoryState,
+  type Updated,
   type Way,
 } from '@monster-oven/core';
 import { Button, ButtonLink, Chip, Disclosure, Stack, Surface, Text, Title } from '@viraui/react';
 import { Lock } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Answer } from './ask.ts';
+import type { Answer, EnvironmentAct } from './ask.ts';
 import { PULL_CHIPS, pullLine, pullName } from './cards.tsx';
+import { Environment } from './environment.tsx';
 import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
 import { stateWords } from './open-words.ts';
 import { ReleasePage } from './release-page.tsx';
 import { forAllOf, lastFailed, otherMerge, shortOf } from './releases.ts';
-import { stopOf, type Stop } from './stop-words.ts';
+import { Part, Said, SolvedWords } from './review-found.tsx';
+import { stopOf, type Solving, type Stop } from './stop-words.ts';
+import { Acts } from './trial-page.tsx';
 import { WholePage } from './whole-page.tsx';
 import { fileOf, problem as wordsOf, type Problem } from './words.ts';
 import { Written } from './written.tsx';
@@ -39,6 +44,12 @@ export interface PullPageProps {
   readonly trouble?: MergeTrouble | undefined;
   /** Another one that is being merged now. */
   readonly other?: string | undefined;
+  /** What can be done of its conflict, when it is in one. */
+  readonly solving: Solving;
+  readonly environment: Closed;
+  readonly onEnvironment: (act: EnvironmentAct) => void;
+  /** Undefined when Claude begins. `account`: that the page has shown. */
+  readonly onSolve: (account: string) => Promise<Problem | undefined>;
   /** Undefined when it was asked for, and the state says so. */
   readonly onMerge: (look: PullLook) => Promise<Problem | undefined>;
   readonly onAgain: () => void;
@@ -104,6 +115,33 @@ function Contains({ look, had }: { readonly look: PullLook; readonly had: boolea
         </ButtonLink>
       </Stack>
     </Stack>
+  );
+}
+
+/** What the person has not read: it was done after their last yes. */
+function UpdatedAfter({
+  updated: { at, solved, left },
+  base,
+}: {
+  readonly updated: Updated;
+  readonly base: string;
+}) {
+  const { before: say } = useWords().merge;
+  return (
+    <>
+      <Part title={say.updated}>
+        <Line>{say.updatedText(at, base)}</Line>
+        {solved.length === 0 && <Line>{say.noneSolved}</Line>}
+      </Part>
+      {solved.length > 0 && <SolvedWords solved={solved} />}
+      {left.length > 0 && (
+        <Part title={say.left}>
+          {left.map((one, at) => (
+            <Said key={String(at)}>{one}</Said>
+          ))}
+        </Part>
+      )}
+    </>
   );
 }
 
@@ -307,13 +345,30 @@ function Yes({
   );
 }
 
+/** The press that has Claude solve it, or what is missing first. */
+function Solve({
+  label,
+  environment,
+  onEnvironment,
+  onSolve,
+}: Pick<PullPageProps, 'environment' | 'onEnvironment'> & {
+  readonly label: string;
+  readonly onSolve: () => Promise<Problem | undefined>;
+}) {
+  const { run } = useWords();
+  if (environment === 'ready') return <Acts act={label} onAct={onSolve} />;
+  return <Environment environment={environment} words={run.environment} onAct={onEnvironment} />;
+}
+
 function Stopped({
   stop: { title, lines, button, link },
   isMerged = false,
+  solve,
   onAgain,
   onRules,
 }: Pick<PullPageProps, 'onAgain' | 'onRules'> & {
   readonly stop: Stop;
+  readonly solve?: (label: string) => ReactNode;
   readonly isMerged?: boolean;
 }) {
   const { stop: say } = useWords().merge;
@@ -335,7 +390,8 @@ function Stopped({
       {lines.map((line) => (
         <Line key={line}>{visible(line)}</Line>
       ))}
-      {(button ?? link) && (
+      {button?.does === 'solve' && solve?.(button.label)}
+      {button?.does !== 'solve' && (button ?? link) && (
         <Stack direction="row" columnGap="s" rowGap="s" wrap>
           {button && (
             <Button onClick={button.does === 'rules' ? onRules : onAgain}>{button.label}</Button>
@@ -359,6 +415,7 @@ function Stopped({
 /** A pull request as it is now, to be read before the yes: and why there is none to give. */
 export function PullPage(props: PullPageProps) {
   const { repository, name, number, told, trouble, other, onAgain, onRules, onBack } = props;
+  const { solving, environment, onEnvironment, onSolve } = props;
   const words = useWords();
   const { merge: say, page } = words;
   const listed = repository.open?.pulls.list.find((one) => one.number === number);
@@ -372,6 +429,7 @@ export function PullPage(props: PullPageProps) {
     stopOf(words, why, {
       ...{ url, repository: name, base: pull?.base ?? repository.profile.choices.base },
       pull: trouble ? listed : look?.pull,
+      ...{ solving, account: look?.account },
     });
   const wait = other !== undefined && {
     title: say.stop.oneAtATime,
@@ -381,7 +439,19 @@ export function PullPage(props: PullPageProps) {
   function beside() {
     if (stop) {
       const isMerged = why.why === 'merged already';
-      return <Stopped stop={stop} isMerged={isMerged} onAgain={onAgain} onRules={onRules} />;
+      return (
+        <Stopped
+          {...{ stop, isMerged, onAgain, onRules }}
+          solve={(label) =>
+            look && (
+              <Solve
+                {...{ label, environment, onEnvironment }}
+                onSolve={() => onSolve(look.account)}
+              />
+            )
+          }
+        />
+      );
     }
     if (!look) return undefined;
     if (wait) return <Stopped stop={wait} isMerged onAgain={onAgain} onRules={onRules} />;
@@ -409,6 +479,7 @@ export function PullPage(props: PullPageProps) {
       )}
       {look && (
         <Stack rowGap="l">
+          {look.updated && <UpdatedAfter updated={look.updated} base={look.pull.base} />}
           <Contains look={look} had={trouble !== undefined} />
           <Checks look={look} />
         </Stack>

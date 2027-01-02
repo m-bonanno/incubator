@@ -18,6 +18,7 @@ import { doesWords } from './open-words.ts';
 import { RunList, type Running } from './run-card.tsx';
 import { JustOpened } from './run-out.tsx';
 import { byAttention, pullsOf } from './shown-repositories.ts';
+import type { Solving } from './stop-words.ts';
 import { NOT_THERE, STATIONS, YOUR_OK, type StationName } from './stations.ts';
 
 export interface FloorProps {
@@ -35,6 +36,7 @@ export interface Merging {
   readonly merges: readonly MergeState[];
   /** The one that the person comes back from. */
   readonly focused: IssueRef | undefined;
+  readonly solvingOf: (pull: IssueRef) => Solving;
   readonly onOpen: (pull: IssueRef) => void;
   readonly onRules: (repository: RepositoryState) => void;
 }
@@ -98,8 +100,9 @@ function Station({
   const forYou = name === 'your ok';
   // Once GitHub gives it, it has its own card.
   const justOpened = running.runs.filter(
-    ({ now, repository }) =>
+    ({ now, repository, ofPull }) =>
       name === 'checks' &&
+      !ofPull &&
       now.is === 'opened' &&
       !repositories.some((one) => one.id === repository && isListed(one, now.number)),
   );
@@ -147,6 +150,7 @@ function Station({
           <PullCard
             {...card}
             forYou={forYou}
+            solving={merging.solvingOf(refOf(card.of))}
             focused={merging.focused !== undefined && isSameIssue(refOf(card.of), merging.focused)}
             onRead={() => {
               merging.onOpen(refOf(card.of));

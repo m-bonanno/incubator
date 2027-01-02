@@ -41,6 +41,7 @@ import { PullPage } from '../pull-page.tsx';
 import { ReleasePage } from '../release-page.tsx';
 import { RunPage } from '../run-page.tsx';
 import { StartPage } from '../start-page.tsx';
+import type { Solving } from '../stop-words.ts';
 import { Stopped } from '../stopped.tsx';
 import { TrialNotice } from '../trial-notice.tsx';
 import { TrialPage, type TrialPageProps } from '../trial-page.tsx';
@@ -455,10 +456,16 @@ describe('every word of a page is of its language', () => {
         ...change,
       },
     });
-    const page = (change?: Partial<PullLook>, trouble?: MergeTrouble, other?: string) => (
+    const page = (
+      change?: Partial<PullLook>,
+      trouble?: MergeTrouble,
+      other?: string,
+      solving: Solving = 'can',
+    ) => (
       <PullPage
         {...{ repository: shop, name: 'shop', number: 1, told: { value: look(change) } }}
-        {...{ trouble, other }}
+        {...{ trouble, other, solving, environment: 'ready' }}
+        {...{ onEnvironment: NOTHING, onSolve: NOTHING }}
         {...{ onMerge: NOTHING, onAgain: NOTHING, onRules: NOTHING, onBack: NOTHING }}
       />
     );
@@ -501,6 +508,22 @@ describe('every word of a page is of its language', () => {
         onlyKnown([factory({ repositories: [shop], merges: [stopped] }, true), page({}, trouble)]);
       },
     );
+
+    it.each(['can', 'cannot', 'at work'] as const)('one in conflict: %s', (solving) => {
+      const clash = { ...pull(1, { title: 'TITLE', conflict: 'yes' }), commit: 'COMMIT' };
+      onlyKnown([page({ pull: clash, whyNot: 'its state' }, undefined, undefined, solving)]);
+    });
+
+    it('one that was updated after it was opened', () => {
+      const solved = [
+        { files: ['FILE'], words: 'TEXT' },
+        { files: [], words: 'TEXT' },
+      ];
+      const at = AT;
+      const pages = [page({ updated: { at, solved, left: ['TEXT'] } })];
+      pages.push(page({ updated: { at, solved: [], left: [] } }));
+      expect(new Set(pages.flatMap(strangers))).toEqual(new Set([...strangers(page()), 'TEXT']));
+    });
 
     it('the page that is read before the yes', () => {
       onlyKnown([

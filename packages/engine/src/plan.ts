@@ -22,15 +22,35 @@ export const quoted = (text: string) =>
 export const named = (checks: readonly string[]): string =>
   checks.map((name) => `\`npm run ${name}\``).join(', ');
 
+interface Unmarked {
+  readonly path: string;
+  /** As the repository is now. */
+  readonly inBase: boolean;
+}
+
 /** The step and the task of who solves a conflict. `conflicts` are the files that have both. */
-function solving(conflicts: readonly string[], checks: readonly string[]) {
+function solving(
+  conflicts: readonly string[],
+  apart: readonly Unmarked[],
+  checks: readonly string[],
+) {
+  const listed = (names: readonly string[]) => names.map((name) => `\`${name}\``).join(', ');
+  const unmarked = ([true, false] as const).flatMap((has) => {
+    const names = apart.filter(({ inBase }) => inBase === has).map(({ path }) => path);
+    if (names.length === 0) return [];
+    return has
+      ? ` No mark is in ${listed(names)}: you find there what the repository has now, and this change had taken it away or made it another.`
+      : ` No mark is in ${listed(names)}: you find there what this change had made of it, and the repository has it no more.`;
+  });
+  const decide =
+    unmarked.length > 0 ? ' For each of these decide whether it stays, and say so at the end.' : '';
   const where =
     conflicts.length === 0
       ? 'Git has put the two together, but the checks are not green.'
-      : `The two have touched the same in: ${conflicts.map((name) => `\`${name}\``).join(', ')}. Between \`<<<<<<<\` and \`|||||||\` is the repository as it is now, then what was there before, and after \`=======\` is this change. A file with no such marks was deleted on one side.`;
+      : `The two have touched the same in: ${listed(conflicts)}. Between \`<<<<<<<\` and \`|||||||\` is the repository as it is now, then what was there before, and after \`=======\` is this change.${unmarked.join('')}${decide}`;
   return {
     step: `
-3. Steps 1 and 2 are done. Since then the repository has got other changes: the branch \`base\` has it as it is now, and the files here are that with this change put on it. ${where} Put the change right on the repository as it is now: keep what the others have done and what the issue asks. Change nothing else. If only one of two behaviours can stay, never choose by yourself which of them goes: ask. If it cannot be done, give up with \`blocked\`.`,
+3. Steps 1 and 2 are done. Since then the repository has got other changes: the branch \`base\` has it as it is now, and the files here are that with this change put on it. ${where} Put the change right on the repository as it is now: keep what the others have done and what the issue asks. Change nothing else. If only one of two behaviours can stay, never choose by yourself which of them goes: ask. If it cannot be done, give up with \`blocked\`. When all is done, say with \`give_solution\` what you kept of each.`,
     task: `- [ ] **1.3 Put the change on the repository as it is now** — step 3
   - *Done when* no mark of a conflict is left, and ${named(checks)} pass
 `,
@@ -44,6 +64,8 @@ export function planOf({
   checks,
   tests,
   conflicts,
+  apart = [],
+  isPull = false,
 }: {
   readonly title: string;
   readonly body: string;
@@ -52,14 +74,18 @@ export function planOf({
   readonly tests: readonly string[];
   /** For who solves them. */
   readonly conflicts?: readonly string[];
+  /** Those of them that have no marks. */
+  readonly apart?: readonly Unmarked[];
+  /** The title and the text are those of a pull request. */
+  readonly isPull?: boolean;
 }): string {
-  const more = conflicts && solving(conflicts, checks);
+  const more = conflicts && solving(conflicts, apart, checks);
   const box = more ? '[x]' : '[ ]';
   return `# One small issue
 
 ## Summary
 
-What is wanted is this issue, as it was written:
+What is wanted is ${isPull ? 'what this pull request does, as it was told' : 'this issue, as it was written'}:
 
 ${quoted(`${title}\n\n${body}`)}
 
@@ -135,6 +161,8 @@ export function missedSolving(missed: Missed, names: readonly string[]): string 
       return 'The program looked at the files, and nothing of the change is left: they are as the repository is now. Put the change on it, or call `give_up`.';
     case 'test passes':
       return 'The program ran the tests of the change on the repository as it is now, without the rest of the change, and none was seen to fail. Make them ask for what is not there yet. If all that the issue asks is there already, call `give_up`.';
+    case 'nothing given':
+      return 'The person has to know what you kept of each side, and was not told. Say it with `give_solution`.';
     case 'checks red':
       return `The program ran the checks on its own copy, with the change on the repository as it is now, and these are not green: ${names.join(', ')}. Without the change they are. Find out why, and put it right.`;
     default:

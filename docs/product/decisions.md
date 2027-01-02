@@ -475,3 +475,14 @@ Recommended answers for [issue 130](https://github.com/m-bonanno/monster-oven/is
 301. **When that pull request is closed without a merge, the issue is to triage again**, also if it was in "next": it does not go back there by itself.
 302. **Who wants it all the same says so once, when they put it in "next"**: the page names what is open, and the button says "all the same". Another pull request, opened after, takes it out again.
 303. **An issue that Claude is at work on stays where it is** when somebody else opens a pull request for it. Recommended over stopping it: the person decides.
+
+## A pull request that comes in conflict later, 2 January 2027
+
+Recommended answers for the second part of [issue 129](https://github.com/m-bonanno/monster-oven/issues/129), which the owner has still to see.
+
+304. **A pull request that comes in conflict later is solved with one press, and updated with no other.** Recommended over another press before it goes: nothing is merged without the owner, who reads it again then.
+305. **Its page says, before the merge, that it was updated after the owner had opened it**, what Claude kept of the two sides, and what the second reading left.
+306. **Only the pull requests that Monster Oven has opened.** Recommended: in another one there is the work of somebody, who may be at it now. Its card says so, and does not say to solve it by hand.
+307. **The update is one commit more, and never a history written again.** If somebody else has put a commit there meanwhile, nothing is written: the page says it, and a press begins again from what is there.
+308. **Such a work can be paused or thrown away, and not stopped.** Thrown away, the pull request stays as it is.
+309. **A file in which the two versions cannot be seen side by side is named on the page**, with whether it is still there. A pull request with a file that is not text, is of the rules, or is a program or a link is not given to Claude at all, and the page says which.
