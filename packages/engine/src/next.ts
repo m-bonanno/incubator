@@ -131,9 +131,9 @@ export async function createNext(options: {
       };
       const open = next.filter(isThere);
       const others = open.flatMap((one) => {
-        const { repository, number, nodeId, url } = one;
+        const { repository, number, nodeId, url, size } = one;
         const other = otherOf(one);
-        return other ? [{ repository, number, nodeId, title: other.title, url }] : [];
+        return other ? [{ repository, number, nodeId, title: other.title, url, size }] : [];
       });
       return {
         ...rest,
@@ -173,8 +173,9 @@ export async function createNext(options: {
       next: kept.next.map(({ repository, number, title, url, size }) => ({
         ...{ repository, number, title, url, size },
       })),
-      changedIssues: kept.changed.map(({ repository, number, title, url }) => ({
-        ...{ repository, number, title, url },
+      // Never lower than what the person chose, also when it is not known any more.
+      changedIssues: kept.changed.map(({ repository, number, title, url, size = 'full' }) => ({
+        ...{ repository, number, title, url, size },
       })),
       ...(unreadable === undefined ? {} : { unreadableNext: unreadable }),
     }),

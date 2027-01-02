@@ -84,13 +84,17 @@ async function prepared(gives: readonly Gives[], says: Closed = { red }) {
 }
 
 /** From its card to its page, by way of the checks that nobody has confirmed yet. */
-async function start(page: Page): Promise<void> {
+async function start(page: Page, tries = false): Promise<void> {
   await button(page, `Inizia «${TITLE}»`).click();
   await page.getByText('Nessuno ha ancora confermato quali controlli').waitFor();
   await button(page, 'Vedi i suoi controlli').click();
   await button(page, 'Conferma').click();
   await heading(page, 'Da provare');
-  await button(page, 'Indietro').click();
+  if (tries) {
+    await button(page, 'Prova i controlli').click();
+    await heading(page, 'Tutti verdi');
+  }
+  await button(page, tries ? "Torna all'issue" : 'Indietro').click();
   await button(page, 'Inizia').click();
 }
 
@@ -102,7 +106,7 @@ async function close(app: OpenedApp): Promise<void> {
 
 it('does a short issue, from its button to the lines that changed', async () => {
   const { app, page, userData, claude, containers, volumes } = await prepared([TEST, CHANGE]);
-  await start(page);
+  await start(page, true);
   await heading(page, 'Pronta da leggere');
   const steps = await page
     .getByRole('region', { name: 'I passi' })

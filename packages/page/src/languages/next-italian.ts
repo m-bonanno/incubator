@@ -28,6 +28,7 @@ export const nextItalian: NextWords = {
   sentBack: (title) => `«${title}» è di nuovo in «Da valutare».`,
 
   size: { full: 'Completa', short: 'Breve' },
+  fullWaits: "Completa: aspetta la Preparazione, che non c'è ancora",
   sizeText: {
     full: 'Prima Claude scrive cosa fare e come, e tu lo approvi. Poi il lavoro.',
     short:
@@ -47,7 +48,7 @@ export const nextItalian: NextWords = {
   choice: 'La tua scelta',
   sizeLabel: 'Misura',
   alwaysFull:
-    "Sempre completa, perché non l'hai scritta tu. Un'issue la può scrivere chiunque, quindi prima del lavoro vedi il piano.",
+    "Sempre completa, perché non l'hai scritta tu. Un'issue la può scrivere chiunque, quindi prima del lavoro vedi il piano. Per ora aspetta: la Preparazione non c'è ancora.",
   placeLabel: 'Posto',
   first: '1. Prima di tutte le altre',
   after: (place, name) => `${String(place)}. Dopo ${name}`,

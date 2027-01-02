@@ -112,7 +112,7 @@ export const runItalian: RunWords = {
   sendingWaits:
     'Una richiesta era già partita. Continuo a chiedere da solo se è arrivata: così niente nasce due volte.',
   openedText:
-    'È su GitHub, che ora fa girare i suoi controlli. Tra circa un minuto la trovi nei «Controlli», e quando sono verdi in «Il tuo ok».',
+    'È su GitHub, che ora fa girare i suoi controlli. Tra circa un minuto la trovi nei «Controlli», e quando sono verdi in «Il tuo OK».',
   justOpened: 'PR appena aperte',
   justOpenedText: "GitHub l'ha appena ricevuta. I suoi controlli li leggo tra circa un minuto.",
   cannotSend: {

@@ -26,6 +26,7 @@ import type { Issue } from './issue-lists.tsx';
 import { useWords } from './languages/speak.tsx';
 import { Named } from './named.tsx';
 import { before, keyOf, visible } from './next-order.ts';
+import { closedByWords } from './open-words.ts';
 import { WholePage } from './whole-page.tsx';
 import { Written } from './written.tsx';
 import { problem as wordsOf, type Problem } from './words.ts';
@@ -41,7 +42,11 @@ interface IssuePageProps {
   readonly told: Answer<IssueToRead> | undefined;
   /** All those that wait, of any repository. */
   readonly next: readonly NextIssue[];
+  /** Those that left it because their text changed. */
+  readonly changed: readonly NextIssue[];
   readonly names: ReadonlyMap<number, string>;
+  /** The open PRs that close it already. */
+  readonly closedBy: readonly number[];
   /** Undefined when it was done. */
   readonly onChoose: (what: Choice & { readonly seen: string }) => Promise<Problem | undefined>;
   readonly onAgain: () => void;
@@ -49,18 +54,25 @@ interface IssuePageProps {
 }
 
 const FIRST = 'first';
+/** The only one that can start until Preparation is there (issue 15). */
+const AT_FIRST: Size = 'short';
 
 function Chosen({
   read,
   next,
+  changed,
   names,
+  closedBy,
   onChoose,
-}: Pick<IssuePageProps, 'next' | 'names' | 'onChoose'> & { readonly read: IssueToRead }) {
+}: Pick<IssuePageProps, 'next' | 'changed' | 'names' | 'closedBy' | 'onChoose'> & {
+  readonly read: IssueToRead;
+}) {
   const words = useWords();
   const { next: say } = words;
   const marked = next.find((one) => isSameIssue(one, read));
   const others = next.filter((one) => one !== marked);
-  const [size, setSize] = useState<Size>(marked?.size ?? 'full');
+  const was = marked ?? changed.find((one) => isSameIssue(one, read));
+  const [size, setSize] = useState<Size>(was?.size ?? AT_FIRST);
   const [picked, setPicked] = useState<string>();
   const [problem, setProblem] = useState<Problem>();
   const [sending, setSending] = useState(false);
@@ -76,6 +88,8 @@ function Chosen({
     })),
   ];
 
+  const closed = closedByWords(words, closedBy);
+
   async function choose() {
     setSending(true);
     setProblem(await onChoose({ seen: read.seen, size: sizeOf(size, read.mine), after }));
@@ -88,6 +102,11 @@ function Chosen({
         <Title size="5" render={<h2 />}>
           {say.choice}
         </Title>
+        {closed !== undefined && (
+          <Text lineHeight="m" render={<p role="status" />}>
+            {closed}.
+          </Text>
+        )}
         {read.mine ? (
           <Field.Root>
             <Fieldset
@@ -99,7 +118,7 @@ function Chosen({
                   key={one}
                   vPadding="s"
                   value={one}
-                  label={say.size[one]}
+                  label={one === 'full' ? say.fullWaits : say.size[one]}
                   description={say.sizeText[one]}
                 />
               ))}
@@ -136,18 +155,17 @@ function Chosen({
             {marked ? say.save : say.put}
           </Button>
         </Stack>
-        {[say.keeps, say.nothingStarts].map((line) => (
-          <Text key={line} size="s" tone="muted" lineHeight="m" render={<p />}>
-            {line}
-          </Text>
-        ))}
+        <Text size="s" tone="muted" lineHeight="m" render={<p />}>
+          {say.keeps}
+        </Text>
       </Stack>
     </Surface>
   );
 }
 
 /** An issue as it is on GitHub, to be read before it is put among those that come next. */
-export function IssuePage({ issue, told, next, names, onChoose, onAgain, onBack }: IssuePageProps) {
+export function IssuePage(props: IssuePageProps) {
+  const { issue, told, names, onAgain, onBack } = props;
   const words = useWords();
   const { next: say, page } = words;
   const name = nameOf(names.get(issue.repository), issue.number);
@@ -170,9 +188,7 @@ export function IssuePage({ issue, told, next, names, onChoose, onAgain, onBack 
           {say.onGitHub}
         </ButtonLink>
       }
-      beside={
-        read && <Chosen key={read.seen} read={read} next={next} names={names} onChoose={onChoose} />
-      }
+      beside={read && <Chosen key={read.seen} {...props} read={read} />}
       onBack={onBack}
     >
       {!told && <Text render={<p role="status" />}>{say.reading}</Text>}

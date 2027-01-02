@@ -249,6 +249,25 @@ describe('an issue that changes on GitHub while it waits', () => {
     expect([order(), changed()]).toEqual([[2], [1]]);
   });
 
+  it('has the size that the person chose, also at the next start', async () => {
+    await mark(1);
+    await mark(2, {}, 'short');
+    await told(as(1, 'Another text'), as(2, 'Another text'));
+    for (const one of [next, await open()])
+      expect(one.state().changedIssues).toMatchObject([
+        { ...ref(1), size: 'full' },
+        { ...ref(2), size: 'short' },
+      ]);
+  });
+
+  it('is full when its size was not kept: an older file has none', async () => {
+    const { title, url } = { title: 'Made-up issue', url: 'https://github.com/acme/shop/issues/1' };
+    const old = { ...ref(1), nodeId: 'I_7_1', title, url };
+    await writeFile(path(), JSON.stringify({ ...NO_ORDER, changed: [old] }));
+    next = await open();
+    expect(next.state().changedIssues).toEqual([{ ...ref(1), title, url, size: 'full' }]);
+  });
+
   it('has the title that it has now, however many times it changes, also at the next start', async () => {
     await mark(1);
     for (const title of ['Another title', 'The last title']) await told(as(1, 'Any text', title));

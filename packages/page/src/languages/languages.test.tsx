@@ -68,6 +68,12 @@ function leavesOf(value: unknown, path = ''): [path: string, words: string][] {
 }
 
 describe('the languages', () => {
+  it.each(LANGUAGES)('call a station by its name also in a sentence: %s', (language) => {
+    const { run, station } = WORDS[language];
+    expect(run.openedText).toContain(station.checks);
+    expect(run.openedText).toContain(station['your ok']);
+  });
+
   it('say each thing, with no word left empty', () => {
     for (const language of LANGUAGES)
       for (const [path, words] of leavesOf(WORDS[language])) expect(words, path).toMatch(/\S/);
@@ -218,7 +224,7 @@ describe('every word of a page is of its language', () => {
             {
               repositories: some,
               next: [waiting(5, { title: 'TITLE' }), waiting(4, { title: 'TITLE', size: 'short' })],
-              changedIssues: [{ repository: 1, ...issue(3, 'TITLE') }],
+              changedIssues: [waiting(3, { title: 'TITLE' })],
             },
             wide,
           ),
@@ -338,6 +344,8 @@ describe('every word of a page is of its language', () => {
         issue={here}
         told={told}
         next={[waiting(4, { title: 'TITLE' })]}
+        changed={[]}
+        closedBy={[6]}
         names={new Map([[1, 'NAME']])}
         onChoose={NOTHING}
         onAgain={NOTHING}

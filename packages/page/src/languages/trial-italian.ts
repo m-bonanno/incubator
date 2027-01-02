@@ -44,6 +44,7 @@ export const trialItalian: TrialWords = {
   ready: 'Da provare',
   readyText: (names) => `Girano questi, uno dopo l'altro: ${names}.`,
   try: 'Prova i controlli',
+  toIssue: "Torna all'issue",
   again: 'Prova di nuovo',
   change: 'Cambia i controlli',
   stop: 'Ferma',
