@@ -9,7 +9,9 @@ import {
   change,
   changed,
   ISSUE,
+  found,
   KEPT,
+  reviewed,
   onGitHub,
   openRuns,
   pretendWork,
@@ -368,6 +370,28 @@ describe('the press that sends', () => {
     expect(claude.others.text.heard).toHaveLength(2);
     expect(made.box.issues.outgoing).not.toHaveBeenCalled();
     expect(run()?.out?.branch).toBeTruthy();
+  });
+
+  it('keeps with each conflict what the review after it put right', async () => {
+    await ready();
+    made.box.issues.bring.mockResolvedValue(brought(MARKED, 'src/seed.ts'));
+    const words = (is: string) => ({
+      files: ['src/seed.ts'],
+      words: 'Made up: both are kept',
+      fixed: [is],
+    });
+    for (const [times, what] of ['First', 'Second'].entries()) {
+      claude.gives({ does: SOLVED, says: [KEPT] });
+      claude.reviews({ says: [reviewed(found({ what }), found({ is: 'left', what: 'Left' }))] });
+      if (times === 0) baseAt(FIRST, SECOND);
+      else baseAt(SECOND, THIRD);
+      await send();
+      await waitFor(() => {
+        expect(run()?.solved).toHaveLength(times + 1);
+        expect(run()?.now.is).toBe('ready');
+      });
+    }
+    expect(run()?.solved).toEqual([words('First'), words('Second')]);
   });
 
   it('has Claude put right what is red only with the two together', async () => {

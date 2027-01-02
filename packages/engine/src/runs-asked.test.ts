@@ -389,6 +389,25 @@ describe('the way back to how it was', () => {
   });
 });
 
+it('keeps what was put right in the words on a conflict, when a change is asked after it', async () => {
+  gh.says({
+    ...{ ...onGitHub(), ...baseReplies(7, 'main', FIRST, SECOND) },
+    'repositories/7/branches/main': { body: { commit: { sha: SECOND } } },
+  });
+  const conflicts = [WHOLE.files[0]?.path ?? ''];
+  made.box.issues.bring.mockResolvedValueOnce({ ...change(7, ...WHOLE.files), conflicts });
+  claude.gives({ does: change(8, ...WHOLE.files), says: [KEPT] });
+  claude.reviews(...['First', 'Second'].map((what) => ({ says: [reviewed(found({ what }))] })));
+  await send();
+  await waitFor(() => {
+    expect(run()).toMatchObject({ now: { is: 'ready' }, solved: [{ fixed: ['First'] }] });
+  });
+  claude.gives({ does: DARKER, says: [answered()] });
+  await ask();
+  await until('ready');
+  expect(run()?.solved).toMatchObject([{ fixed: ['First', 'Second'] }]);
+});
+
 describe('a request that waits for its turn', () => {
   it('can be taken back before Claude begins, with nothing lost', async () => {
     const before = workOf();

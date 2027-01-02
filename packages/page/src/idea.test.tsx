@@ -158,7 +158,8 @@ describe('what is missing before Claude can be asked', () => {
   it.each<[Closed, RegExp, string[]]>([
     ['not known', /Controllo se Claude è pronto/, []],
     ['no containers', /wsl --update.*Su Linux per ora/, ['Ricontrolla']],
-    ['not prepared', /Si prepara una volta/, ["Prepara l'ambiente"]],
+    ['not prepared', /Dopo un aggiornamento .* può servire rifarlo/, ["Prepara l'ambiente"]],
+    ['made for another', /per un'altra versione .* ne serve uno nuovo/, ["Prepara l'ambiente"]],
     ['preparing', /Preparo l'ambiente/, []],
     ['preparing failed', /non si è potuto preparare/, ["Prepara l'ambiente"]],
     ['signed out', /si apre una finestra/, ['Accedi a Claude']],

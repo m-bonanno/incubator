@@ -28,7 +28,7 @@ export interface Wslc {
 export const words = (parts: readonly Buffer[]) =>
   Buffer.concat(parts).toString().replaceAll('\0', '');
 
-const jsonLines = <T>(out: string) =>
+export const jsonLines = <T>(out: string) =>
   out.split(/\r?\n/).flatMap((line) => (line.startsWith('{') ? [JSON.parse(line) as T] : []));
 
 /** The one place that starts `wslc`, but for the window of the sign-in. */

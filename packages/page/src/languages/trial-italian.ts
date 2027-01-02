@@ -113,7 +113,7 @@ export const trialItalian: TrialWords = {
       'no containers':
         "I controlli girano in un ambiente chiuso, fatto con WSL, una parte di Windows. Qui manca o è vecchia. In un terminale esegui wsl --update, o wsl --install se non c'è. Poi ricontrolla. Su Linux per ora non si possono provare.",
       'not prepared':
-        'I controlli girano in un ambiente chiuso su questo computer. Si prepara una volta: ci vogliono qualche minuto e circa 1 GB di disco.',
+        'I controlli girano in un ambiente chiuso su questo computer. Per prepararlo ci vogliono qualche minuto e circa 1 GB di disco. Dopo un aggiornamento di Monster Oven può servire rifarlo.',
     },
   },
 };

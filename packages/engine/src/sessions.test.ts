@@ -67,6 +67,10 @@ describe('the closed environment', () => {
   it.each([
     ['no containers', () => made.box.canRun.mockResolvedValue(false)],
     ['not prepared', () => (made.settings.prepared = false)],
+    [
+      'made for another',
+      () => Object.assign(made.settings, { prepared: false, wasPrepared: true }),
+    ],
     ['signed out', () => (made.settings.signedIn = false)],
     ['ready', () => undefined],
     ['unexpected', () => made.box.isPrepared.mockRejectedValue(new Error('made-up'))],

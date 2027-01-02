@@ -26,6 +26,8 @@ const runOf = (now: RunNow, more: Partial<RunState> = {}) =>
   runIn(now, { number: PULL, ofPull: true, pull: TEXT, ...more });
 const opened = { is: 'opened', number: PULL, url: 'https://github.com/x' } as const;
 
+const SINCE = 'Queste parole sono di prima della seconda lettura, che poi ha messo a posto:';
+
 describe('a pull request in conflict, in its station', () => {
   const page = (told: Partial<State>, change: Partial<OpenPull> = { conflict: 'yes' }) => {
     const repositories = [added(1, 'acme/shop', { open: open([], [pull(PULL, change)]) })];
@@ -145,6 +147,17 @@ describe('its page', () => {
     expect(text.indexOf('KEPT')).toBeLessThan(text.indexOf('Che cosa contiene'));
   });
 
+  it('says that the words are from before the second reading, and what it put right since', () => {
+    const fixed = ['FIRST FAULT', 'SECOND <b>FAULT</b>'];
+    const solved = [{ files: ['a.ts'], words: 'KEPT', fixed }];
+    expect(page('cannot', { updated: { at: AT, solved, left: [] } }, {})).toContain(
+      `KEPT ${SINCE} FIRST FAULT SECOND <b>FAULT</b>`,
+    );
+    // With nothing put right there is nothing to add.
+    const plain = { at: AT, solved: [{ files: ['a.ts'], words: 'KEPT' }], left: [] };
+    expect(page('cannot', { updated: plain }, {})).not.toContain(SINCE);
+  });
+
   it('says that no Claude touched it when nothing was in conflict', () => {
     const text = page('cannot', { updated: { at: AT, solved: [], left: [] } }, {});
     expect(text).toContain("Claude non l'ha toccata");
@@ -191,6 +204,14 @@ describe('the work on it', () => {
     const text = page({ is: 'at work' }, { solved: [{ files: ['a.ts'], words: 'KEPT' }] });
     expect(text).toMatch(/Come Claude ha risolto il conflitto .* Conflitto in: a\.ts KEPT/);
   });
+
+  it.each<RunNow>([{ is: 'at work' }, { is: 'ready' }, opened])(
+    'says what the second reading put right after those words: %j',
+    (now) => {
+      const solved = [{ files: ['a.ts'], words: 'KEPT', fixed: ['FAULT'] }];
+      expect(page(now, { solved })).toContain(`KEPT ${SINCE} FAULT`);
+    },
+  );
 
   it('says which files had no marks, and whether each is still there', () => {
     const apart = [

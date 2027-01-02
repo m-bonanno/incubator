@@ -433,6 +433,7 @@ export const runEnglish = {
   /** What Claude did of a conflict, in its words. */
   solved: 'How Claude solved the conflict',
   solvedBy: 'These are the words of Claude, which put the two changes together.',
+  solvedBefore: 'These words are from before the second reading, which then put this right:',
   solvedIn: (files: string) => `Conflict in: ${files}`,
   /** What the program has seen, and not Claude’s word. */
   solvedApart:

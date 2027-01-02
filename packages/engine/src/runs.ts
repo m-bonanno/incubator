@@ -280,11 +280,19 @@ const restored = (work: Work, before: readonly Work[]): Patch => ({
 const lastWanted = (asked: readonly KeptRequest[] = []): number =>
   asked.findLastIndex(({ files }) => files?.length !== 0);
 
+/** How the conflicts were solved, and what the reviews after the last one put right. */
+function solvedOf({ solved, review }: KeptRun): KeptRun['solved'] {
+  const now = review?.findings.filter(({ is }) => is === 'fixed').map(({ what }) => what) ?? [];
+  const last = solved?.at(-1);
+  const fixed = [...(last?.fixed ?? []), ...now];
+  return last && fixed.length > 0 ? [...(solved ?? []).slice(0, -1), { ...last, fixed }] : solved;
+}
+
 /** To Claude, for what does not go together with the base: all that comes after is done again. */
 const toSolve = (run: KeptRun, { conflicts, files }: Omit<Brought, 'tree'>): Patch => ({
   ...afresh(run, 'solve'),
   ...{ conflicts, apart: apartOf(conflicts, files) },
-  ...{ review: undefined, accepted: undefined, solution: undefined },
+  ...{ solved: solvedOf(run), review: undefined, accepted: undefined, solution: undefined },
   // That one has its text already, and the press was for this.
   ...(run.onto ? {} : { pull: undefined, press: undefined }),
   ...(run.out && { out: { ...run.out, found: [] } }),
@@ -484,14 +492,15 @@ export async function createRuns(options: {
   };
 
   /** What the person reads before they merge it. */
-  function updateOf({ repository, number, onto, out, solved = [], review }: KeptRun) {
+  function updateOf(run: KeptRun) {
+    const { repository, number, onto, out, review } = run;
     if (!onto || !out?.opened) return undefined;
     // The person may not have read what came of it the last time.
     const before = kept.updated?.find((one) => isSameIssue(one, { repository, number }));
     const left = review
       ? review.findings.filter(({ is }) => is === 'left').map(({ what }) => what)
       : (before?.left ?? []);
-    const all = [...(before?.solved ?? []), ...solved];
+    const all = [...(before?.solved ?? []), ...(solvedOf(run) ?? [])];
     return { repository, number, at: out.opened.at, solved: all, left } satisfies KeptUpdate;
   }
   /** What is not known to be over stays. */
@@ -1369,6 +1378,7 @@ export async function createRuns(options: {
     const { id, repository, number, title, url, name, base, commit } = run;
     const spent = spentOf(liveOf(id));
     const back = backOf(run);
+    const solved = solvedOf(run);
     return {
       ...{ id, repository, number, title, url, name, base },
       ...(commit === undefined ? {} : { commit }),
@@ -1382,7 +1392,7 @@ export async function createRuns(options: {
       ...(run.wentBack && { wentBack: run.wentBack }),
       ...(run.unsent !== undefined && { unsent: run.unsent }),
       ...(run.onto && { ofPull: true as const }),
-      ...(run.solved && { solved: run.solved }),
+      ...(solved && { solved }),
       ...(run.isOld && { isOld: true as const }),
       ...(spent !== undefined && { spent }),
       ...(run.review && { review: run.review }),
@@ -1500,6 +1510,8 @@ export async function createRuns(options: {
           before: [workOf(run), ...(run.before ?? []).slice(0, 1)],
           ...{ unsent: undefined, wentBack: undefined, answer: undefined, press: undefined },
           ...{ review: undefined, accepted: undefined, pull: undefined, out: undefined },
+          // What that review put right is still not in the words on a conflict.
+          solved: solvedOf(run),
         });
         liveOf(id).steps = steps.map((step) => ({ ...step }));
         goOn(id);

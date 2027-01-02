@@ -185,7 +185,9 @@ export function createSessions(options: {
 
   async function lookNow(): Promise<Closed> {
     if (!(await box.canRun())) return 'no containers';
-    if (!(await box.isPrepared())) return 'not prepared';
+    if (!(await box.isPrepared())) {
+      return (await box.wasPrepared()) ? 'made for another' : 'not prepared';
+    }
     return (await box.isSignedIn()) ? 'ready' : 'signed out';
   }
 

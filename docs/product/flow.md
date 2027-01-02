@@ -118,6 +118,7 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 - **When it breaks**, the title is what does not pass, and the part where it happened is open.
 - **When it is finished**, all that there is to read comes first, and the question whether to send it to GitHub is at the bottom, with what the second reading left and whether something was not tried.
 - **Under that question there is a field for a change**, in the owner's own words. Claude changes it, all that has to be done again is done again, and the owner reads what it answered and what has changed since, before all the rest. They can go back to how it was before the last request. Nothing goes to GitHub without a new yes ([ADR 0008](../adr/0008-an-issue-done-by-claude.md#a-change-that-the-person-asks-for)).
+- **How Claude solved a conflict is in its own words, from before the second reading.** When that put something right, the page says so under them, and what it was. The same is on the page before the merge.
 - One place in the code puts the steps in their parts ([`run-parts.ts`](../../packages/page/src/run-parts.ts)).
 
 ## Several repositories

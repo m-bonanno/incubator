@@ -534,16 +534,22 @@ These are recommended answers for what the drawings do not cover, which the owne
 333. **What the program does not know is not on the page**: which pull request went in meanwhile, the first of two tries with its checks, how many things were not tried.
 334. **The text of the pull request is shown as GitHub draws it**, and not with its marks. What GitHub would hide, such as a comment, is shown all the same: it would go out.
 
+The first real update of a pull request in conflict ([issue 143](https://github.com/m-bonanno/monster-oven/issues/143)) gave these recommended answers, which the owner has still to see:
+
+335. **Claude's words on a solved conflict stay as they are**, and under them the page says that they are from before the second reading, with what that put right. Recommended over having Claude write them again: that is a step more for each conflict, and the words of the second reading are there already.
+336. **While something is in "Your turn", the page does not say to start with an issue.** That Claude is not at work is still said.
+337. **A closed environment that is there for another version is a state of its own**, and the page says why it asks to make it again. The old one is not deleted: another Monster Oven on the same computer can be using it.
+
 The fourth part is a change asked for on a finished work ([issue 142](https://github.com/m-bonanno/monster-oven/issues/142)). The designer chose, under the same sentence:
 
-335. **A finished work can be asked to be otherwise before it goes to GitHub**, in one field under the question whether to send it. Claude changes it, the checks and the second reading are done again, and the owner reads it again. Nothing goes to GitHub without a new yes.
-336. **While something is written there and not asked for, the work cannot be sent**: it would go without it. The page says so, with a button that deletes the text.
-337. **What was asked, what Claude answers and what has changed since come first**, and then all the work again. The page never says that it is done as it was asked: nobody has verified that.
-338. **When Claude changes nothing it says why**, and the request can be opened as a new idea.
+338. **A finished work can be asked to be otherwise before it goes to GitHub**, in one field under the question whether to send it. Claude changes it, the checks and the second reading are done again, and the owner reads it again. Nothing goes to GitHub without a new yes.
+339. **While something is written there and not asked for, the work cannot be sent**: it would go without it. The page says so, with a button that deletes the text.
+340. **What was asked, what Claude answers and what has changed since come first**, and then all the work again. The page never says that it is done as it was asked: nobody has verified that.
+341. **When Claude changes nothing it says why**, and the request can be opened as a new idea.
 
 These are recommended answers, which the owner has still to see:
 
-339. **Who does it is a new session of Claude, and not the one that made the change**: that one has files without what the second reading put right, so it would work on something that the owner has not read.
-340. **One can go back to how it was also when the request went well**, until the work is sent, and not only when it did not work out.
-341. **It is one step back, to before the last request.** What that request made is lost, and the page says so before the press. The words come back in the field.
-342. **The requests have no limit of number.** The page shows the last one, and the others with how the work was done.
+342. **Who does it is a new session of Claude, and not the one that made the change**: that one has files without what the second reading put right, so it would work on something that the owner has not read.
+343. **One can go back to how it was also when the request went well**, until the work is sent, and not only when it did not work out.
+344. **It is one step back, to before the last request.** What that request made is lost, and the page says so before the press. The words come back in the field.
+345. **The requests have no limit of number.** The page shows the last one, and the others with how the work was done.

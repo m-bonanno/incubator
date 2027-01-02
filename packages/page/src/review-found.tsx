@@ -108,7 +108,7 @@ export function SolvedWords({ solved }: { readonly solved: readonly Solved[] }) 
   const { run: say } = useWords();
   return (
     <Part title={say.solved} by={say.solvedBy}>
-      {solved.map(({ files, words, apart = [] }, at) => (
+      {solved.map(({ files, words, apart = [], fixed = [] }, at) => (
         <Stack key={String(at)} rowGap="s">
           <Text size="s" weight="semibold" render={<h3 />}>
             {files.length > 0 ? say.solvedIn(visible(files.join(', '))) : say.solvedChecks}
@@ -123,6 +123,16 @@ export function SolvedWords({ solved }: { readonly solved: readonly Solved[] }) 
                 )
                 .join(', ')}
             </Text>
+          )}
+          {fixed.length > 0 && (
+            <>
+              <Text size="s" maxWidth="72ch" render={<p />}>
+                {say.solvedBefore}
+              </Text>
+              {fixed.map((one, at) => (
+                <Said key={String(at)}>{one}</Said>
+              ))}
+            </>
           )}
         </Stack>
       ))}

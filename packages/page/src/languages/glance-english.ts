@@ -9,7 +9,7 @@ type WithCards = Exclude<StationName, 'issues' | 'preparation'>;
 export const glanceEnglish = {
   yours: 'Your turn',
   forYou: (many: number) => `${number(many)} for you`,
-  going: (many: number) => `${number(many)} going on`,
+  going: (many: number) => `${number(many)} under way`,
   well: (many: number) => `${number(many)} went well`,
   /** What is broken, and is not for the person. */
   broken: (many: number) => `${number(many)} went wrong`,
@@ -52,7 +52,7 @@ export const glanceEnglish = {
   finished: 'Finished',
 
   meanwhile: 'Meanwhile',
-  atWork: 'Going on',
+  atWork: 'Under way',
   checksGoing: (many: number) =>
     many === 1 ? '1 PR in the checks' : `${number(many)} PRs in the checks`,
   mergesGoing: (many: number) =>

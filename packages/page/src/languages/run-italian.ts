@@ -391,6 +391,7 @@ export const runItalian: RunWords = {
   },
   solved: 'Come Claude ha risolto il conflitto',
   solvedBy: 'Sono parole di Claude, che ha messo insieme le due modifiche.',
+  solvedBefore: 'Queste parole sono di prima della seconda lettura, che poi ha messo a posto:',
   solvedIn: (files) => `Conflitto in: ${files}`,
   solvedApart:
     "In questi file non ho potuto mettere le due versioni una accanto all'altra: guarda se sono finiti come vuoi.",

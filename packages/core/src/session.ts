@@ -9,6 +9,8 @@ export type Closed =
   /** They come with WSL: it is not Windows, or WSL is not there, or is too old. */
   | 'no containers'
   | 'not prepared'
+  /** There is one, and this version of the program needs another. */
+  | 'made for another'
   | 'preparing'
   | 'preparing failed'
   | 'signed out'

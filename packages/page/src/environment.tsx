@@ -8,6 +8,7 @@ import { useWords } from './languages/speak.tsx';
 const ACTS: Readonly<Partial<Record<Closed, EnvironmentAct>>> = {
   'no containers': 'look',
   'not prepared': 'prepare',
+  'made for another': 'prepare',
   'preparing failed': 'prepare',
   'signed out': 'sign-in',
   unexpected: 'look',
