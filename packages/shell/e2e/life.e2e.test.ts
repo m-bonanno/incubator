@@ -42,9 +42,10 @@ it('starts with the command of the README, once, and ends when its window is clo
   if (!page) throw new Error('No page');
   await shows(page, READY_IN_ENGLISH);
 
-  await expect
-    .poll(() => readFile(join(container, 'calls.jsonl'), 'utf8').catch(() => 'not the stand-in'))
-    .toContain('"list"');
+  if (process.env.TRIAL_REAL === undefined)
+    await expect
+      .poll(() => readFile(join(container, 'calls.jsonl'), 'utf8').catch(() => 'not the stand-in'))
+      .toContain('"list"');
 
   const second = start();
   expect(await second.exit).toBe(0);

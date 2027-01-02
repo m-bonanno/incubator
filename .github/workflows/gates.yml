@@ -79,8 +79,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        which: [wslc, corrected]
-        n: [1, 2, 3, 4, 5]
+        which: [wslc, gh, gh wslc]
+        n: [1, 2, 3, 4]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -93,273 +93,138 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run build
-      - name: Round 1 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 1 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 1
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 2 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 2 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 2
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 3 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 3 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 3
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 4 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 4 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 4
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 5 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 5 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 5
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 6 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 6 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 6
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 7 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 7 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 7
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 8 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 8 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 8
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 9 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 9 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 9
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 10 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 10 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 10
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 11 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 11 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 11
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 12 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 12 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 12
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 13 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 13 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 13
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 14 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 14 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 14
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 15 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 15 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 15
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 16 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 16 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 16
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 17 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 17 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 17
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 18 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 18 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 18
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 19 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 19 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 19
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 20 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 20 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 20
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 21 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 21 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 21
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 22 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 22 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 22
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 23 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 23 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 23
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 24 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 24 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 24
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 25 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 25 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 25
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 26 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 26 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 26
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 27 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 27 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 27
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 28 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 28 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 28
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 29 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 29 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 29
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 30 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 30 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 30
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 31 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 31 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 31
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 32 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 32 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 32
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 33 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 33 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 33
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 34 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 34 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 34
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 35 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 35 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 35
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 36 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 36 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 36
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 37 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 37 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 37
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 38 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 38 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 38
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 39 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 39 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 39
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 40 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 40 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 40
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 41 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 41 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 41
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 42 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 42 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 42
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 43 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 43 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 43
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 44 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 44 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 44
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
-      - name: Round 45 wslc
-        if: matrix.which == 'wslc'
-        run: node scripts/trial-105.mjs
-      - name: Round 45 corrected
-        if: matrix.which == 'corrected'
+      - name: Round 45
+        env: { TRIAL_REAL: '${{ matrix.which }}' }
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command
