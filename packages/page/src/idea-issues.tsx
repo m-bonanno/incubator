@@ -42,7 +42,14 @@ function Issue({
   const { idea } = useWords();
   const { title, after, created } = issue;
   return (
-    <Surface border="all" color={2} radius="m" hPadding="m" vPadding="m" render={<li />}>
+    <Surface
+      border="all"
+      color={2}
+      radius="m"
+      hPadding="m"
+      vPadding="m"
+      render={<Stack render={<li />} />}
+    >
       <Stack rowGap="m">
         <Stack rowGap="s">
           <Title size="6" render={<h3 />}>
@@ -82,7 +89,7 @@ function Issues({
 }) {
   const { idea } = useWords();
   return (
-    <Stack rowGap="m" hPadding={[0, 0]} render={<ol aria-label={idea.issues} />}>
+    <Stack rowGap="m" hPadding={[0, 0]} render={<ul aria-label={idea.issues} />}>
       {proposal.issues.map((issue) => (
         <Issue
           key={issue.id}
@@ -172,7 +179,11 @@ export function ToRead({
         }
       >
         <Text maxWidth="72ch" render={<p />}>
-          {issues.length === 0 ? none : isPrivate ? idea.privateText : !begun && idea.toReadText}
+          {issues.length === 0
+            ? none
+            : isPrivate
+              ? idea.privateText
+              : !begun && idea.toReadText(left)}
         </Text>
       </Step>
       <Issues proposal={proposal} found={found} whole />
@@ -195,7 +206,7 @@ export function ToRead({
           )}
           {create(
             isPrivate ? 'secondary' : 'primary',
-            isPrivate ? idea.notPrivate : begun ? idea.createRest(left) : idea.create(left),
+            isPrivate ? idea.notPrivate(left) : begun ? idea.createRest(left) : idea.create(left),
           )}
         </Stack>
       )}
@@ -204,8 +215,8 @@ export function ToRead({
           <Separator />
           <OwnWords
             label={idea.change}
-            description={idea.changeText}
-            rows={2}
+            description={idea.changeText(left)}
+            rows={4}
             value={text}
             onValue={(next) => {
               setText(next);
@@ -227,7 +238,7 @@ export function ToRead({
                 )
               }
             >
-              {idea.askChange}
+              {idea.askChange(left)}
             </Button>
           </Stack>
         </>
@@ -246,10 +257,13 @@ export function Creating({
 }) {
   const words = useWords();
   const { idea } = words;
+  const many = proposal.issues.length;
   const waiting = waits && idea.creationWaits[waits.for];
   return (
     <Stack rowGap="l">
-      <Step title={waits ? idea.line.waitsGitHub : held ? idea.line.held : idea.line.creating}>
+      <Step
+        title={waits ? idea.line.waitsGitHub : held ? idea.line.held : idea.line.creating(many)}
+      >
         <Stack rowGap="s" render={<div role="status" />}>
           {waits?.for === 'github' && (
             <Text maxWidth="72ch" render={<p />}>
@@ -257,7 +271,7 @@ export function Creating({
             </Text>
           )}
           <Text maxWidth="72ch" render={<p />}>
-            {held ? idea.lastOne : (waiting ?? idea.creating)}
+            {held ? idea.lastOne : (waiting ?? idea.creating(many))}
           </Text>
         </Stack>
       </Step>
@@ -275,10 +289,11 @@ export function Created({
 }) {
   const { idea } = useWords();
   const [sending, setSending] = useState(false);
+  const many = proposal.issues.length;
   return (
     <Stack rowGap="l">
-      <Step title={idea.created(proposal.issues.length)}>
-        <Text render={<p role="status" />}>{idea.createdText}</Text>
+      <Step title={idea.created(many)}>
+        <Text render={<p role="status" />}>{idea.createdText(many)}</Text>
       </Step>
       <Issues proposal={proposal} whole={false} />
       <Existing existing={proposal.existing} />
@@ -295,7 +310,7 @@ export function Created({
           {idea.done}
         </Button>
         <Text tone="muted" render={<p />}>
-          {idea.doneText}
+          {idea.doneText(many)}
         </Text>
       </Stack>
     </Stack>

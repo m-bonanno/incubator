@@ -19,12 +19,25 @@ const OF_CHECKS: ReadonlySet<WhyNotStart> = new Set(['no checks', 'no test', 'al
 /** And with these it is the profile. */
 const OF_PROFILE: ReadonlySet<WhyNotStart> = new Set(['no names', 'to confirm']);
 
-/** What Claude can reach, and what is left after. */
-export function Limits() {
+/** Nothing starts until the person has read it once more. */
+const TO_READ_AGAIN: ReadonlySet<Problem['kind']> = new Set([
+  'has pull',
+  'text changed',
+  'read again',
+]);
+
+const PARTS = ['before', 'test', 'change', 'review', 'text'] as const;
+
+/** What Claude can reach, and, once it is at work, what is left after. */
+export function Limits({
+  of = ['reach', 'stays'],
+}: {
+  readonly of?: readonly ('reach' | 'stays')[];
+}) {
   const { run } = useWords();
   return (
     <Stack rowGap="l">
-      {(['reach', 'stays'] as const).map((one) => (
+      {of.map((one) => (
         <Stack key={one} rowGap="s">
           <Title size="6" render={<h2 />}>
             {run[one]}
@@ -42,10 +55,10 @@ export interface StartPageProps {
   readonly issue: NextIssue;
   /** Of its repository. */
   readonly name: string;
-  /** Those that the person has confirmed. */
-  readonly checks: readonly string[];
   /** Whether it still waits: its text can have changed. */
   readonly isNext: boolean;
+  /** The person has just read it: with their yes it is marked, and then it starts. */
+  readonly isRead?: boolean;
   readonly whyNot: WhyNotStart | undefined;
   /** The open PRs that close it already. One that still waits is wanted all the same. */
   readonly closedBy: readonly number[];
@@ -64,7 +77,7 @@ export interface StartPageProps {
 
 /** What starting an issue does, before the button that does it. */
 export function StartPage(props: StartPageProps) {
-  const { issue, name, checks, isNext, whyNot, environment, there, onBegin, onEnvironment } = props;
+  const { issue, name, whyNot, environment, there, onBegin, onEnvironment } = props;
   const words = useWords();
   const { run: say, next } = words;
   const [problem, setProblem] = useState<Problem>();
@@ -86,15 +99,14 @@ export function StartPage(props: StartPageProps) {
     </Button>
   );
   const closed = closedByWords(words, props.closedBy);
-  const hasPull = problem?.kind === 'has pull' || closed !== undefined;
+  const isOld = problem !== undefined && TO_READ_AGAIN.has(problem.kind);
+  const isNext = (props.isNext || props.isRead === true) && !isOld;
   const canBegin = isNext && whyNot === undefined && onGitHub !== 'asked';
-  const happens = [...(checks.length > 0 ? [say.before(checks.join(', '))] : [])];
-  happens.push(say.test, say.change, say.review, say.end);
   return (
     <WholePage
       title={visible(issue.title)}
       sentence={say.startSentence(nameOf(name, issue.number))}
-      beside={<Limits />}
+      beside={<Limits of={['reach']} />}
       actions={
         <ButtonLink variant="secondary" href={issue.url} target="_blank" rel="noreferrer">
           {next.onGitHub}
@@ -114,11 +126,16 @@ export function StartPage(props: StartPageProps) {
             </Text>
           ))
         ) : (
-          <Stack rowGap="m" maxWidth="72ch" render={<ol />}>
-            {happens.map((line) => (
-              <Text key={line} render={<li />}>
-                {line}
-              </Text>
+          <Stack rowGap="m" maxWidth="72ch" hPadding={[0, 0]} vPadding={[0, 'm']} render={<ol />}>
+            {PARTS.map((part) => (
+              <Stack key={part} rowGap="s" render={<li />}>
+                <Text weight="semibold" render={<h3 />}>
+                  {say.parts[part]}
+                </Text>
+                <Text tone="muted" render={<p />}>
+                  {say.partsText[part]}
+                </Text>
+              </Stack>
             ))}
           </Stack>
         )}
@@ -127,16 +144,13 @@ export function StartPage(props: StartPageProps) {
             {closed}.
           </Text>
         )}
-        <Text size="s" tone="muted" render={<p />}>
-          {say.uses}
-        </Text>
         {problem && (
           <Text maxWidth="72ch" render={<p role="alert" />}>
             {wordsOf(words, problem)}
           </Text>
         )}
         {!isNext && !problem && <Text render={<p role="status" />}>{say.gone}</Text>}
-        {!isNext && hasPull && (
+        {(isOld || (!isNext && closed !== undefined)) && (
           <Stack hAlign="start">
             <Button onClick={props.onRead}>{say.readAgain}</Button>
           </Stack>
@@ -160,6 +174,11 @@ export function StartPage(props: StartPageProps) {
           </Acts>
         )}
         {canBegin && cannot && <Stack hAlign="start">{fromZero}</Stack>}
+        {canBegin && (
+          <Text size="s" tone="muted" render={<p />}>
+            {say.uses}
+          </Text>
+        )}
         <Sure
           title={say.fromZeroTitle}
           text={say.fromZeroText}

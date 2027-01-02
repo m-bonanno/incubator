@@ -6,8 +6,15 @@ type Each<T extends string> = Readonly<Record<T, string>>;
 export const nextEnglish = {
   title: 'Next',
   triage: 'To triage',
-  nothingStarts:
-    'The short ones start with their button, one at a time. The full ones wait: Preparation is not there yet.',
+  chosen: 'Those you chose, in your order. Claude does one at a time, and none starts by itself.',
+  /** While Claude is at one. */
+  waitNow: (title: string) =>
+    `Those you chose, in your order. You start the next one when Claude has finished “${title}”, or if you pause it.`,
+  triageText: 'Read one: from there you start it, or put it in “Next”.',
+  triageBusy: 'Read one, and put it in “Next”.',
+  readStart: 'Read, then start',
+  /** While none can start. */
+  readChoose: 'Read, then choose',
   /** When one repository is shown, and issues of others are in the order too. */
   shared: (all: string) =>
     `There is one order for all the repositories. To see and change all of it, choose “${all}”.`,
@@ -16,29 +23,29 @@ export const nextEnglish = {
     many === 1
       ? 'Its issue leaves “Next”: if you add it again, you have to put it back yourself.'
       : `Its ${String(many)} issues leave “Next”: if you add it again, you have to put them back yourself.`,
-  none: 'None yet. Open the menu of an issue, read it, and put it here.',
+  none: 'None yet.',
+  chooseOne: 'None yet. Choose one below.',
   noneLeft: 'Nothing left to triage',
   unreadable:
     'The saved order cannot be read. I left the file where it is: put it right or remove it, then close and reopen Monster Oven.',
 
   /** The name of the menu of a card. */
   acts: (title: string) => `What to do with “${title}”`,
-  actsAt: (title: string, place: number) => `What to do with “${title}”, place ${String(place)}`,
-  read: 'Read it and put it in “Next”…',
-  change: 'Read it, change its size or place…',
+  change: 'Read it, change your choice…',
   up: 'Move up',
   down: 'Move down',
   toTriage: 'Send back to “To triage”',
-  place: (place: number) => `Place ${String(place)}`,
-  moved: (title: string, place: number) => `“${title}” is now at place ${String(place)}.`,
+  movedFirst: (title: string) => `“${title}” is now before all the others.`,
+  movedAfter: (title: string, other: string) => `“${title}” is now after “${other}”.`,
+  putDone: (title: string) => `“${title}” is in “Next”.`,
   sentBack: (title: string) => `“${title}” is in “To triage” again.`,
 
-  size: { full: 'Full', short: 'Short' } satisfies Each<Size>,
-  /** In place of its name where it is chosen, until Preparation is there. */
-  fullWaits: 'Full: it waits for Preparation, which is not there yet',
+  size: { full: 'With a plan', short: 'Short' } satisfies Each<Size>,
+  /** Until Preparation is there. */
+  fullWaits: 'It waits for Preparation, which is not there yet',
   sizeText: {
-    full: 'Claude first writes what to do and how, and you approve it. Then the work.',
-    short: 'For a small fix: it skips Preparation, and you start it with its button.',
+    full: 'First Claude writes a plan, and you approve it. This part is not there yet: for now it can only wait in “Next”.',
+    short: 'For a small correction, with no plan.',
   } satisfies Each<Size>,
   changed: 'Text changed',
   changedText: 'It was in “Next”, then its text changed on GitHub. Read it again.',
@@ -51,19 +58,22 @@ export const nextEnglish = {
   noText: 'It has no text, only its title.',
   comments: 'The comments are not here: you find them on GitHub.',
   onGitHub: 'Open on GitHub',
-  choice: 'Your choice',
-  sizeLabel: 'Size',
+  choice: 'What do you do with it?',
+  sizeLabel: 'How Claude does it',
   alwaysFull:
-    'Always full, because you did not write it. Anybody can write an issue, so you see the plan before the work. For now it waits: Preparation is not there yet.',
-  placeLabel: 'Place',
-  first: '1. Before all the others',
-  after: (place: number, name: string) => `${String(place)}. After ${name}`,
-  keeps:
-    'The text you read here is kept on this computer. If it changes on GitHub, the issue goes back to “To triage”.',
-  put: 'Put in “Next”',
+    'Always with a plan, because you did not write it. Anybody can write an issue, so you see the plan before the work. This part is not there yet: for now it can only wait in “Next”.',
+  startText: 'First I show you what happens. It starts only after another yes.',
+  oneAtWork: (title: string) =>
+    `Claude is doing “${title}”, and does one at a time. You start this one afterwards, from “Next”, or now if you pause the other.`,
+  orLater: 'Or later',
+  placeLabel: 'Place in “Next”',
+  first: 'Before all the others',
+  after: (title: string) => `After “${title}”`,
+  keeps: 'If the text changes on GitHub, I ask you to read it again.',
+  put: 'Put it in “Next”',
   /** After the open PRs that close it. */
-  twice: 'If you put it in “Next”, it can be done a second time.',
-  putAllTheSame: 'Put in “Next” all the same',
+  twice: 'If you go on, it can be done a second time.',
+  putAllTheSame: 'Put it in “Next” all the same',
   save: 'Save',
 };
 

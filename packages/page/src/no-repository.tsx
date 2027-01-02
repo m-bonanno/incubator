@@ -42,7 +42,7 @@ export function NoRepository({
         hPadding={[0, 0]}
         render={<ol aria-label={page.stations} />}
       >
-        {STATIONS.map((name, at) => (
+        {STATIONS.map((name) => (
           <Grid.Item
             key={name}
             render={
@@ -52,7 +52,7 @@ export function NoRepository({
                 radius="l"
                 hPadding="m"
                 vPadding="m"
-                render={<li />}
+                render={<Stack render={<li />} />}
               />
             }
           >
@@ -60,7 +60,7 @@ export function NoRepository({
               {name === 'your ok' && <Diamond />}
               <Stack rowGap="s">
                 <Text size="s" weight="semibold" lineHeight="m">
-                  {`${String(at + 1)}. ${station[name]}`}
+                  {station[name]}
                 </Text>
                 <Text size="xs" tone="muted" lineHeight="m">
                   {doesWords(words, name, [])}

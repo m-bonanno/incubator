@@ -56,6 +56,7 @@ First the change itself, from the first page, by mouse and then by keyboard alon
 - **GitHub away**: `github away`, `slow`, `refused`, in the middle of the act, then `back`. Claude
   signed out: `claude '{"signedIn":false}'`, then `claude '{}'`.
 - **A narrow window**: `size narrow`, with the longest texts and with a menu open.
+- **Both themes**: `theme light`, then `theme dark`, with a picture of each.
 - **Both languages**: each new word, in English and in Italian, by the app's own menu.
 
 A finding is done twice before it is believed. `log` has what the app and the page logged.

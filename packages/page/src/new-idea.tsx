@@ -1,4 +1,5 @@
 import {
+  isToConfirm,
   LONGEST_TEXT,
   type Closed,
   type NewIdea as IdeaDraft,
@@ -31,6 +32,7 @@ export function NewIdea({
   names,
   environment,
   draft,
+  asks,
   onDraft,
   onEnvironment,
   onBegin,
@@ -40,6 +42,8 @@ export function NewIdea({
   readonly names: ReadonlyMap<number, string>;
   readonly environment: Closed;
   readonly draft: IdeaDraft;
+  /** It was not opened from the repository that it is for. */
+  readonly asks: boolean;
   readonly onDraft: (draft: IdeaDraft) => void;
   readonly onEnvironment: (act: EnvironmentAct) => void;
   /** Undefined when it has begun. */
@@ -52,7 +56,11 @@ export function NewIdea({
   const [sending, setSending] = useState(false);
   const { repository, text } = draft;
   const reasonId = useId();
+  const one = repositories.find(({ id }) => id === repository);
+  // It can be taken off, in another window, while this page is open.
+  const isAsked = asks || !one;
   let missing: string | undefined;
+  if (one && isToConfirm(one)) missing = wordsOf(words, { kind: 'to confirm' });
   if (text.length > LONGEST_TEXT) missing = idea.missing.shorter;
   if (text.trim() === '') missing = idea.missing.text;
   if (repository === undefined) missing = idea.missing.repository;
@@ -65,19 +73,26 @@ export function NewIdea({
   }
 
   return (
-    <WholePage title={idea.new} sentence={idea.newSentence} onBack={onBack}>
+    <WholePage
+      title={isAsked ? idea.new : idea.newFor(names.get(one.id) ?? one.name)}
+      sentence={idea.newSentence}
+      onBack={onBack}
+    >
       <Stack rowGap="l">
         <Environment environment={environment} onAct={onEnvironment} />
-        <ChooseWhere
-          repositories={repositories}
-          names={names}
-          chosen={repository}
-          onChoose={(next) => {
-            onDraft({ ...draft, repository: next });
-          }}
-        />
+        {isAsked && (
+          <ChooseWhere
+            repositories={repositories}
+            names={names}
+            chosen={one?.id}
+            onChoose={(next) => {
+              onDraft({ ...draft, repository: next });
+            }}
+          />
+        )}
         <OwnWords
           label={idea.yours}
+          description={idea.yoursText}
           rows={7}
           value={text}
           onValue={(next) => {

@@ -92,7 +92,7 @@ async function prepared(body: string) {
   await page.getByRole('combobox', { name: 'Repository' }).fill('made-up-shop');
   await page.getByRole('option', { name: 'made-up-shop' }).click();
   await button(page, 'Conferma e aggiungi').click();
-  await button(page, `Cosa fare di «${TITLE}»`).waitFor();
+  await button(page, `Leggi, poi inizia: ${TITLE}`).waitFor();
   await first.closeWindow();
   await confirmChecks(userData);
   await writeFile(

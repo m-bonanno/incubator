@@ -3,36 +3,41 @@ import type { NextWords } from './next-english.ts';
 export const nextItalian: NextWords = {
   title: 'Prossime',
   triage: 'Da valutare',
-  nothingStarts:
-    "Le brevi partono con il loro bottone, una alla volta. Le complete aspettano: la Preparazione non c'è ancora.",
+  chosen:
+    'Quelle che hai scelto, nel tuo ordine. Claude ne fa una alla volta, e nessuna parte da sola.',
+  waitNow: (title) =>
+    `Quelle che hai scelto, nel tuo ordine. La prossima la inizi quando Claude ha finito «${title}», o se la metti in pausa.`,
+  triageText: 'Leggine una: da lì la inizi, o la metti in «Prossime».',
+  triageBusy: 'Leggine una, e mettila in «Prossime».',
+  readStart: 'Leggi, poi inizia',
+  readChoose: 'Leggi, poi scegli',
   shared: (all) =>
     `L'ordine è uno solo per tutti i repository. Per vederlo e cambiarlo intero, scegli «${all}».`,
   forgets: (many) =>
     many === 1
       ? 'La sua issue esce da «Prossime»: se lo aggiungi di nuovo, la devi rimettere tu.'
       : `Le sue ${String(many)} issue escono da «Prossime»: se lo aggiungi di nuovo, le devi rimettere tu.`,
-  none: "Ancora nessuna. Apri il menu di un'issue, leggila e mettila qui.",
+  none: 'Ancora nessuna.',
+  chooseOne: 'Ancora nessuna. Scegline una qui sotto.',
   noneLeft: 'Niente da valutare',
   unreadable:
     "L'ordine salvato non si può leggere. Ho lasciato il file dov'è: sistemalo o toglilo, poi chiudi e riapri Monster Oven.",
 
   acts: (title) => `Cosa fare di «${title}»`,
-  actsAt: (title, place) => `Cosa fare di «${title}», posto ${String(place)}`,
-  read: 'Leggi e metti in «Prossime»…',
-  change: 'Leggi, cambia misura o posto…',
+  change: 'Leggi, cambia la tua scelta…',
   up: 'Sposta su',
   down: 'Sposta giù',
   toTriage: 'Riporta in «Da valutare»',
-  place: (place) => `Posto ${String(place)}`,
-  moved: (title, place) => `«${title}» ora è al posto ${String(place)}.`,
+  movedFirst: (title) => `«${title}» ora è prima di tutte.`,
+  movedAfter: (title, other) => `«${title}» ora è dopo «${other}».`,
+  putDone: (title) => `«${title}» è in «Prossime».`,
   sentBack: (title) => `«${title}» è di nuovo in «Da valutare».`,
 
-  size: { full: 'Completa', short: 'Breve' },
-  fullWaits: "Completa: aspetta la Preparazione, che non c'è ancora",
+  size: { full: 'Con un piano', short: 'Breve' },
+  fullWaits: "Aspetta la Preparazione, che non c'è ancora",
   sizeText: {
-    full: 'Prima Claude scrive cosa fare e come, e tu lo approvi. Poi il lavoro.',
-    short:
-      'Per una correzione piccola: salta la Preparazione, e la fai partire con il suo bottone.',
+    full: "Prima Claude scrive un piano, e tu lo approvi. Questa parte non c'è ancora: per ora può solo aspettare in «Prossime».",
+    short: 'Per una correzione piccola, senza un piano.',
   },
   changed: 'Testo cambiato',
   changedText: 'Era in «Prossime», poi il suo testo è cambiato su GitHub. Rileggila.',
@@ -45,17 +50,20 @@ export const nextItalian: NextWords = {
   noText: 'Non ha un testo, solo il titolo.',
   comments: 'I commenti non sono qui: li trovi su GitHub.',
   onGitHub: 'Apri su GitHub',
-  choice: 'La tua scelta',
-  sizeLabel: 'Misura',
+  choice: 'Che cosa ne fai?',
+  sizeLabel: 'Come la fa Claude',
   alwaysFull:
-    "Sempre completa, perché non l'hai scritta tu. Un'issue la può scrivere chiunque, quindi prima del lavoro vedi il piano. Per ora aspetta: la Preparazione non c'è ancora.",
-  placeLabel: 'Posto',
-  first: '1. Prima di tutte le altre',
-  after: (place, name) => `${String(place)}. Dopo ${name}`,
-  keeps:
-    "Il testo che leggi qui resta salvato su questo computer. Se cambia su GitHub, l'issue torna in «Da valutare».",
+    "Sempre con un piano, perché non l'hai scritta tu. Un'issue la può scrivere chiunque, quindi prima del lavoro vedi il piano. Questa parte non c'è ancora: per ora può solo aspettare in «Prossime».",
+  startText: 'Prima ti mostro che cosa succede. Parte solo dopo un altro sì.',
+  oneAtWork: (title) =>
+    `Claude sta facendo «${title}», e ne fa una alla volta. Questa la inizi dopo, da «Prossime», o adesso se metti in pausa l'altra.`,
+  orLater: 'Oppure più tardi',
+  placeLabel: 'Posto in «Prossime»',
+  first: 'Prima di tutte',
+  after: (title) => `Dopo «${title}»`,
+  keeps: 'Se il testo cambia su GitHub, ti chiedo di rileggerlo.',
   put: 'Metti in «Prossime»',
-  twice: 'Se la metti in «Prossime», si può fare una seconda volta.',
+  twice: 'Se vai avanti, si può fare una seconda volta.',
   putAllTheSame: 'Metti lo stesso in «Prossime»',
   save: 'Salva',
 };

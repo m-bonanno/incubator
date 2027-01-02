@@ -214,7 +214,7 @@ const OPEN = `query open($id:ID!,$next:[ID!]!){${RATE} viewer{login}
   node(id:$id){... on Repository{
     databaseId nameWithOwner
     issues(states:OPEN,first:100,orderBy:{field:CREATED_AT,direction:DESC}){
-      totalCount nodes{number title url}}
+      totalCount nodes{number title url viewerDidAuthor}}
     pullRequests(states:OPEN,first:50,orderBy:{field:CREATED_AT,direction:DESC}){
       totalCount nodes{${PULL}}}}}
   nodes(ids:$next){... on Issue{id number title body state repository{databaseId}}}}`;

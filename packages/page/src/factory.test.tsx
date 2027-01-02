@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Factory } from './factory.tsx';
 import { ideaIn, question } from './fixtures/idea.ts';
 import { added, AT, issue, marked, NOTHING, open, pull } from './fixtures/open.ts';
+import { runIn } from './fixtures/run.ts';
 import { shown, textOf } from './fixtures/shown.tsx';
+import type { Issue } from './issue-lists.tsx';
 
 const NAMES = ['Issue', 'Preparazione', 'Lavoro', 'Controlli', 'Il tuo OK', 'Unite e rilasciate'];
 const CONTROLS = /<(button|a|input|select|textarea)[ >]/g;
@@ -23,11 +25,13 @@ function factory(
     wide = true,
     trialSeen,
     seen = new Set<string>(),
+    put,
   }: {
     readonly chosen?: number;
     readonly wide?: boolean;
     readonly trialSeen?: number;
     readonly seen?: ReadonlySet<string>;
+    readonly put?: Issue;
   } = {},
 ) {
   const state = told && { ...NOTHING, ...told };
@@ -49,6 +53,7 @@ function factory(
       onRun={vi.fn()}
       onPull={vi.fn()}
       seen={seen}
+      put={put}
       issues={{ onRead: vi.fn(), onStart: vi.fn(), onMove: vi.fn(), onTriage: vi.fn() }}
     />,
   );
@@ -124,14 +129,14 @@ describe('the factory with no repository', () => {
   });
 
   it('shows the six steps in their order, and claims nothing of them', () => {
-    const at = NAMES.map((name, index) => page.text.indexOf(`${String(index + 1)}. ${name}`));
+    const at = NAMES.map((name) => page.text.indexOf(` ${name} `));
     expect(at.every((place) => place > 0)).toBe(true);
     expect(at).toEqual(at.toSorted((a, b) => a - b));
-    expect(page.text).not.toMatch(/Niente qui|Nessun|Letto/);
+    expect(page.text).not.toMatch(/Niente qui|Nessun|Letto|\d/);
   });
 
   it('says which steps do not work yet, and what a PR is', () => {
-    const parts = page.text.split(/\d\. /).slice(1);
+    const parts = page.text.split(new RegExp(` (?:${NAMES.join('|')}) `)).slice(1);
     expect(parts.map((part) => part.includes("Questa parte non c'è ancora"))).toEqual([
       false,
       true,
@@ -208,7 +213,7 @@ describe('the stations', () => {
       NAMES.map((name) => name.split(' ')[0]),
     );
     expect(station(page, 'Issue')).toBe(
-      "Issue Quello che c'è da fare Prossime Ancora nessuna. Apri il menu di un'issue, leggila e mettila qui. Da valutare Fix <b>it</b> #25 Add it #24",
+      "Issue Quello che c'è da fare Prossime Ancora nessuna. Scegline una qui sotto. Da valutare Leggine una: da lì la inizi, o la metti in «Prossime». Fix <b>it</b> #25 Leggi, poi inizia Add it #24 Leggi, poi inizia",
     );
     expect(station(page, 'Il tuo OK')).toBe(
       'Il tuo OK Niente si unisce senza di te Verde Change 62 PR 62, di made-up-person Leggi, poi unisci ' +
@@ -250,7 +255,9 @@ describe('the stations', () => {
 
   it('name the repository of each card only when all are shown, and one does not hide another', () => {
     const page = factory({ repositories: [shop, site] });
-    expect(station(page, 'Issue')).toContain('Fix <b>it</b> shop #25 Draw it site #3 Add it');
+    expect(station(page, 'Issue')).toContain(
+      'Fix <b>it</b> shop #25 Leggi, poi inizia Draw it site #3 Leggi, poi inizia Add it',
+    );
     expect(station(page, 'Controlli')).toMatch(/In conflitto .*site, PR 9/);
     expect(station(page, 'Il tuo OK')).toMatch(/Verde .*shop, PR 62/);
     expect(station(factory({ repositories: [shop, site] }, { chosen: 1 }), 'Issue')).not.toMatch(
@@ -289,7 +296,9 @@ describe('the stations', () => {
     const changedIssues = [marked(23, { title: 'Changed' })];
     const page = factory({ repositories: [two, other], changedIssues });
     expect(station(page, 'Issue')).not.toMatch(/Add it|Changed/);
-    expect(station(page, 'Issue')).toMatch(/Fix <b>it<\/b> shop #25 Not this one site #24$/);
+    expect(station(page, 'Issue')).toMatch(
+      /Fix <b>it<\/b> shop #25 Leggi, poi inizia Not this one site #24 Leggi, poi inizia$/,
+    );
     expect(station(page, 'Il tuo OK')).toMatch(/shop, PR 62, [^,]*, chiude #24, #23/);
     // Still open on GitHub, and counted so.
     expect(page.text).toMatch(/3 issue aperte/);
@@ -322,7 +331,7 @@ describe('the stations', () => {
     const two = added(1, 'acme/shop', { open: open(read.issues.list, pulls) });
     const page = factory({ repositories: [two], next: [marked(25)] });
     expect(station(page, 'Issue')).toContain(
-      "Posto 1, #25 C'è già una PR aperta che la chiude: PR 62",
+      "#25 Aspetta la Preparazione, che non c'è ancora. C'è già una PR aperta che la chiude: PR 62",
     );
   });
 
@@ -380,17 +389,57 @@ describe('the issues that come next', () => {
   const SHARED =
     "L'ordine è uno solo per tutti i repository. Per vederlo e cambiarlo intero, scegli «Tutti».";
 
-  it('are first, with their place, and only the short one can start', () => {
+  it('are first, in their order with no number, and only the short one can start', () => {
     expect(station(factory(state), 'Issue')).toBe(
-      "Issue Quello che c'è da fare Prossime Le brevi partono con il loro bottone, una alla volta. Le complete aspettano: la Preparazione non c'è ancora. " +
-        'Breve Draw it Posto 1, site #3 Inizia… Completa Fix <b>it</b> Posto 2, shop #25 Da valutare Add it shop #24',
+      "Issue Quello che c'è da fare Prossime Quelle che hai scelto, nel tuo ordine. Claude ne fa una alla volta, e nessuna parte da sola. " +
+        "Breve Draw it site #3 Inizia… Con un piano Fix <b>it</b> shop #25 Aspetta la Preparazione, che non c'è ancora " +
+        'Da valutare Leggine una: da lì la inizi, o la metti in «Prossime». Add it shop #24 Leggi, poi inizia',
     );
   });
 
-  it('keep their place among all when one repository is shown', () => {
+  it('cannot start while Claude is at another, and say which one and what to do', () => {
+    const runs = [runIn({ is: 'at work' }, { number: 90, title: 'Water it' })];
+    const { html, ...page } = factory({ ...state, runs });
+    const text = station({ html, ...page }, 'Issue');
+    expect(text).toContain(
+      'Prossime Quelle che hai scelto, nel tuo ordine. La prossima la inizi quando Claude ha finito «Water it», o se la metti in pausa.',
+    );
+    expect(text).toContain('Da valutare Leggine una, e mettila in «Prossime». Add it');
+    expect(text).toContain('Leggi, poi scegli');
+    expect(html).toMatch(
+      /<button[^>]*aria-disabled="true"[^>]*aria-label="Inizia «Draw it»"|<button[^>]*aria-label="Inizia «Draw it»"[^>]*aria-disabled="true"/,
+    );
+    // A long title is cut: the list is narrow, and the work is there beside it.
+    const long = [runIn({ is: 'at work' }, { number: 90, title: 'Water '.repeat(20) })];
+    expect(station(factory({ ...state, runs: long }), 'Issue')).toContain(
+      `ha finito «${'Water '.repeat(10).trim()}…», o`,
+    );
+    // Those with a plan do not wait for it, but for Preparation.
+    const plans = factory({ ...state, runs, next: [marked(25, { title: 'Fix <b>it</b>' })] });
+    expect(station(plans, 'Issue')).not.toContain('Water it');
+    // One that waits for the person leaves the place.
+    const paused = [runIn({ is: 'ready' }, { number: 90 })];
+    expect(station(factory({ ...state, runs: paused }), 'Issue')).toContain('Leggi, poi inizia');
+  });
+
+  it('do not offer a start for one that somebody else wrote', () => {
+    const { number, title, url } = issue(24, 'Add it');
+    const theirs = { number, title, url };
+    const { text } = factory({ repositories: [added(1, 'acme/shop', { open: open([theirs]) })] });
+    expect(text).toContain('Da valutare Leggine una, e mettila in «Prossime». Add it');
+    expect(text).toContain('Leggi, poi scegli');
+  });
+
+  it('are said to be there when one was just put there', () => {
+    const put = { ...issue(25, 'Fix it'), repository: 1 };
+    expect(station(factory(state, { put }), 'Issue')).toContain('«Fix it» è in «Prossime».');
+    expect(station(factory(state), 'Issue')).not.toContain('è in «Prossime»');
+  });
+
+  it('say that the order is one for all when one repository is shown', () => {
     const text = station(factory(state, { chosen: 1 }), 'Issue');
-    expect(text).toContain('Posto 2, #25 Da valutare Add it #24');
-    // Or its place, and a step that is off, would have no reason.
+    expect(text).toMatch(/#25 Aspetta.*Da valutare.*Add it #24/);
+    // Or what it goes after when it is moved would have no reason.
     expect(text).toContain(SHARED);
     expect(station(factory(state), 'Issue')).not.toContain(SHARED);
     const alone = { repositories: [shop, site], next: ORDER.slice(1) };
@@ -398,11 +447,11 @@ describe('the issues that come next', () => {
     expect(text).not.toContain('Draw it');
   });
 
-  it('have a menu each, with its name and its place', () => {
+  it('have a menu each, and those to triage a button, by their name', () => {
     const { html } = factory(state);
-    for (const name of ['Draw it», posto 1', 'Add it»'])
-      expect(html).toContain(`aria-label="Cosa fare di «${name}"`);
-    expect(html.match(/aria-label="Cosa fare di/g)).toHaveLength(3);
+    for (const name of ['Cosa fare di «Draw it»', 'Leggi, poi inizia: Add it'])
+      expect(html).toContain(`aria-label="${name}"`);
+    expect(html.match(/aria-label="Cosa fare di/g)).toHaveLength(2);
   });
 
   it('leave "to triage" empty, and are there before GitHub is read', () => {
@@ -411,7 +460,7 @@ describe('the issues that come next', () => {
     const next = one ? [one] : [];
     expect(station(factory({ ...all, next }), 'Issue')).toMatch(/Da valutare Niente da valutare$/);
     const text = station(factory({ repositories: [added(1, 'acme/shop')], next }), 'Issue');
-    expect(text).toMatch(/Posto 1, #25 Da valutare Non ancora letto$/);
+    expect(text).toMatch(/#25 Aspetta[^.]* Da valutare Non ancora letto$/);
   });
 
   it('are taken from how many are left', () => {
@@ -419,7 +468,7 @@ describe('the issues that come next', () => {
     const many = open(list, [], { issues: { total: 118, list } });
     const repositories = [added(1, 'acme/shop', { open: many })];
     expect(station(factory({ repositories, next: ORDER.slice(1) }), 'Issue')).toMatch(
-      /Qui ci sono le 1 più nuove su 117$/,
+      /Qui c'è la più nuova su 117$/,
     );
   });
 
@@ -429,7 +478,7 @@ describe('the issues that come next', () => {
       'Issue',
     );
     expect(text).toMatch(
-      /Testo cambiato Add it #24 Era in «Prossime», poi il suo testo è cambiato su GitHub\. Rileggila\. Fix/,
+      /Testo cambiato Add it #24 Era in «Prossime», poi il suo testo è cambiato su GitHub\. Rileggila\. Leggi, poi inizia Fix/,
     );
     expect(text.match(/Testo cambiato/g)).toHaveLength(1);
   });

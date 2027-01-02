@@ -1,6 +1,7 @@
 import type {
   CheckAnswer,
   Newest,
+  ListedIssue,
   OpenIssue,
   OpenPull,
   PullChecks,
@@ -79,7 +80,7 @@ interface Listed<T> {
 interface OpenNode {
   readonly databaseId: number;
   readonly nameWithOwner: string;
-  readonly issues: Listed<OpenIssue>;
+  readonly issues: Listed<OpenIssue & { readonly viewerDidAuthor: boolean }>;
   readonly pullRequests: Listed<PullNode>;
 }
 
@@ -94,7 +95,7 @@ export interface ReadOpen {
   readonly name: string;
   /** Who `gh` is signed in to GitHub as. */
   readonly account?: string;
-  readonly issues: Newest<OpenIssue>;
+  readonly issues: Newest<ListedIssue>;
   readonly pulls: Newest<ReadPull>;
 }
 
@@ -272,7 +273,15 @@ export async function readOpen(
     answer: {
       name: node.nameWithOwner,
       ...(viewer ? { account: viewer.login } : {}),
-      issues: { total: issues.totalCount, list: issues.nodes.filter((one) => one !== null) },
+      issues: {
+        total: issues.totalCount,
+        list: issues.nodes
+          .filter((one) => one !== null)
+          .map(({ viewerDidAuthor, ...one }) => ({
+            ...one,
+            ...(viewerDidAuthor && { mine: true }),
+          })),
+      },
       pulls: { total: pullRequests.totalCount, list: pulls },
     },
     next: nextOf(id, next, nodes, errors, pulls),

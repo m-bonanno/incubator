@@ -166,7 +166,8 @@ export interface MadeUpPull {
 const MERGE_STATES = { MERGEABLE: 'CLEAN', CONFLICTING: 'DIRTY', UNKNOWN: 'UNKNOWN' } as const;
 
 export interface MadeUpOpen {
-  readonly issues?: readonly string[];
+  /** By their titles, written by the person who asks. */
+  readonly issues?: readonly (string | { readonly title: string; readonly mine: boolean })[];
   readonly totalIssues?: number;
   readonly pulls?: readonly MadeUpPull[];
   readonly totalPulls?: number;
@@ -410,9 +411,13 @@ function openReply(one: MadeUp): Reply {
           nameWithOwner: nameOf(one),
           issues: {
             totalCount: totalIssues ?? issues.length,
-            nodes: issues.map((title, at) => {
+            nodes: issues.map((one, at) => {
+              const { title, mine } = typeof one === 'string' ? { title: one, mine: true } : one;
               const number = 100 - at;
-              return { number, title, url: `${url}/issues/${String(number)}` };
+              return {
+                ...{ number, title, url: `${url}/issues/${String(number)}` },
+                viewerDidAuthor: mine,
+              };
             }),
           },
           pullRequests: {

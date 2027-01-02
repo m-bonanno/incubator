@@ -1,4 +1,5 @@
 import {
+  hasPlace,
   isSameIssue,
   isToConfirm,
   whyNotStart,
@@ -39,11 +40,12 @@ import {
 import { Factory, type FactoryProps } from './factory.tsx';
 import { IdeaPage } from './idea-page.tsx';
 import type { Issue } from './issue-lists.tsx';
-import { IssueReader } from './issue-page.tsx';
+import { IssueReader, type Choice } from './issue-page.tsx';
 import { createKeeper } from './keeper.ts';
 import { draftFor, NewIdea } from './new-idea.tsx';
 import { PullReader } from './pull-page.tsx';
 import { readState } from './read-state.ts';
+import { waitingIn } from './next-order.ts';
 import { newsKey } from './releases.ts';
 import { pullsThatClose } from './open-words.ts';
 import { RunReader } from './run-page.tsx';
@@ -57,13 +59,20 @@ const EVERY_MS = 2_000;
 type Back = NonNullable<FactoryProps['back']>;
 
 type Shown =
-  | { readonly page: 'stations'; readonly back?: Back }
+  | { readonly page: 'stations'; readonly back?: Back; readonly put?: Issue }
   | { readonly page: 'adding' }
   | { readonly page: 'profile'; readonly one: One; readonly from?: Shown }
   | { readonly page: 'checks'; readonly id: number; readonly from: Shown }
-  | { readonly page: 'new idea' }
+  /** `asks` for the repository, when it is not known where the person is. */
+  | { readonly page: 'new idea'; readonly asks: boolean }
   | { readonly page: 'issue'; readonly issue: Issue }
-  | { readonly page: 'start'; readonly issue: NextIssue }
+  /** With `choice` the person has just read it, and it is marked when they say yes. */
+  | {
+      readonly page: 'start';
+      readonly issue: NextIssue;
+      readonly choice?: Choice;
+      readonly from?: Shown;
+    }
   /** There is one work at the most for an issue. */
   | { readonly page: 'run'; readonly issue: IssueRef }
   | { readonly page: 'pull'; readonly pull: IssueRef }
@@ -130,9 +139,14 @@ export function App({ first }: { readonly first: State | undefined }) {
       text === undefined || before.text.includes(text)
         ? before
         : { ...before, text: [before.text, text].filter((one) => one !== '').join('\n\n') };
-    const next = draftFor(written, state?.repositories ?? [], repository ?? chosen);
-    setDraft(text === undefined || before.text !== '' ? next : { ...next, repository });
-    setShown({ page: 'new idea' });
+    const repositories = state?.repositories ?? [];
+    const only = repositories.length === 1 ? repositories[0]?.id : undefined;
+    const here = repository ?? chosen ?? only;
+    const next = draftFor(written, repositories, here);
+    const its = text === undefined || before.text !== '' ? next : { ...next, repository };
+    setDraft(its);
+    // What was begun for another repository is not turned over to this one in silence.
+    setShown({ page: 'new idea', asks: here === undefined || its.repository !== here });
   };
   const toStations = (back: 'idea' | { readonly run: IssueRef } | { readonly pull: IssueRef }) => {
     setShown({ page: 'stations', back });
@@ -146,6 +160,7 @@ export function App({ first }: { readonly first: State | undefined }) {
         names={namesOf(repositories)}
         environment={environment}
         draft={draft}
+        asks={shown.asks}
         onDraft={(next) => {
           setDraft(next);
           keeper.keep(next.id, next, keepNewIdea);
@@ -199,9 +214,13 @@ export function App({ first }: { readonly first: State | undefined }) {
     return (
       <IssueReader
         issue={issue}
-        next={state.next}
+        next={waitingIn(state.next, state.runs)}
         changed={state.changedIssues}
         names={namesOf(state.repositories)}
+        atWork={state.runs.find(({ now }) => hasPlace(now))?.title}
+        onStart={(one, choice) => {
+          setShown({ page: 'start', issue: one, choice, from: shown });
+        }}
         onLook={async () => {
           const answer = await readIssue(issue);
           // A text that changed has sent it back to triage.
@@ -212,7 +231,8 @@ export function App({ first }: { readonly first: State | undefined }) {
           const answer = await markIssue(what);
           await refresh();
           if ('problem' in answer) return answer.problem;
-          leaveIssue();
+          const isNew = !state.next.some((one) => isSameIssue(one, issue));
+          setShown({ page: 'stations', back: issue, ...(isNew && { put: issue }) });
           return undefined;
         }}
         onBack={leaveIssue}
@@ -273,21 +293,28 @@ export function App({ first }: { readonly first: State | undefined }) {
   }
 
   if (shown.page === 'start' && state) {
+    const { choice, from } = shown;
     const issue = state.next.find((one) => isSameIssue(one, shown.issue));
-    const { repository: id, size } = issue ?? shown.issue;
+    const { repository: id, size } = choice ? shown.issue : (issue ?? shown.issue);
     const repository = state.repositories.find((one) => one.id === id);
     return (
       <StartPage
         issue={issue ?? shown.issue}
         name={namesOf(state.repositories).get(id) ?? '?'}
-        checks={repository?.ownChecks ?? []}
         isNext={issue !== undefined}
+        isRead={choice !== undefined}
         whyNot={whyNotStart({ ...state, size, repository })}
         closedBy={pullsThatClose(state.repositories, shown.issue)}
         there={run}
         environment={state.environment}
-        onBegin={async (from) => {
-          const problem = await done(beginRun(shown.issue, from));
+        onBegin={async (way) => {
+          if (choice) {
+            const refused = await done(markIssue(choice));
+            if (refused) return refused;
+            // It is in "Next" from here on, also if it does not start.
+            setShown({ page: 'start', issue: shown.issue, ...(from && { from }) });
+          }
+          const problem = await done(beginRun(shown.issue, way));
           if (!problem) setShown({ page: 'run', issue: shown.issue });
           return problem;
         }}
@@ -302,7 +329,7 @@ export function App({ first }: { readonly first: State | undefined }) {
         }}
         onEnvironment={onEnvironment}
         onBack={() => {
-          setShown({ page: 'stations', back: shown.issue });
+          setShown(from ?? { page: 'stations', back: shown.issue });
         }}
       />
     );
@@ -381,6 +408,7 @@ export function App({ first }: { readonly first: State | undefined }) {
       }}
       // Also where the page of an idea goes when the idea is not there any more.
       back={shown.page === 'stations' ? shown.back : 'idea'}
+      put={shown.page === 'stations' ? shown.put : undefined}
       onNewIdea={() => {
         toNewIdea();
       }}

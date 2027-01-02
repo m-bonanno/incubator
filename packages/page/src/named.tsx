@@ -14,7 +14,8 @@ export function Named({
   const id = useId();
   const helpId = description === undefined ? undefined : `${id}-help`;
   return (
-    <Stack rowGap="s">
+    // Also in a large window a line is read whole.
+    <Stack rowGap="s" maxWidth="72ch">
       <Text size="s" weight="semibold" lineHeight="m" render={<span id={id} />}>
         {name}
       </Text>

@@ -5,6 +5,10 @@ import type { StationName } from './stations.ts';
 const listed = (names: readonly string[] = []) => names.join(', ');
 const sentences = (all: readonly string[]) => all.join('. ');
 
+/** Its beginning alone, where there is no room for all of it. */
+export const brief = (text: string, most: number): string =>
+  text.length > most ? `${text.slice(0, most - 1).trimEnd()}…` : text;
+
 /** What the eye meets first, and what is beside it. */
 export interface PullWords {
   readonly label: string;

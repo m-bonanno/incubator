@@ -62,7 +62,7 @@ const open = (page: Page) => button(page, `Apri il lavoro su «${TITLE}»`);
 const inList = (page: Page, name: string) =>
   page.getByRole('list', { name, exact: true }).getByRole('link').allInnerTexts();
 
-/** An app whose repository has its checks confirmed, and one short issue in what comes next. */
+/** An app whose repository has its checks confirmed, and one issue that waits to be read. */
 async function prepared(gives: readonly Gives[], says: Closed = { red }) {
   const userData = await newFolder();
   await writeFile(join(userData, 'settings.json'), JSON.stringify({ language: 'it' }));
@@ -74,10 +74,7 @@ async function prepared(gives: readonly Gives[], says: Closed = { red }) {
   await page.getByRole('combobox', { name: 'Repository' }).fill('made-up-shop');
   await page.getByRole('option', { name: 'made-up-shop' }).click();
   await button(page, 'Conferma e aggiungi').click();
-  await button(page, `Cosa fare di «${TITLE}»`).click();
-  await page.getByRole('menuitem', { name: 'Leggi e metti in «Prossime»…' }).click();
-  await page.getByRole('radio', { name: 'Breve' }).click();
-  await button(page, 'Metti in «Prossime»').click();
+  await button(page, `Leggi, poi inizia: ${TITLE}`).waitFor();
   const containers = () => readdir(join(folder, 'containers'));
   const volumes = () => readdir(join(folder, 'volumes'));
   return { app, page, userData, claude, containers, volumes };
@@ -85,7 +82,8 @@ async function prepared(gives: readonly Gives[], says: Closed = { red }) {
 
 /** From its card to its page, by way of the checks that nobody has confirmed yet. */
 async function start(page: Page, tries = false): Promise<void> {
-  await button(page, `Inizia «${TITLE}»`).click();
+  await button(page, `Leggi, poi inizia: ${TITLE}`).click();
+  await button(page, 'Inizia…').click();
   await page.getByText('Nessuno ha ancora confermato quali controlli').waitFor();
   await button(page, 'Vedi i suoi controlli').click();
   await button(page, 'Conferma').click();
@@ -95,7 +93,7 @@ async function start(page: Page, tries = false): Promise<void> {
     await heading(page, 'Tutti verdi');
   }
   await button(page, tries ? "Torna all'issue" : 'Indietro').click();
-  await button(page, 'Inizia').click();
+  await button(page, 'Sì, inizia').click();
 }
 
 async function close(app: OpenedApp): Promise<void> {
@@ -164,7 +162,7 @@ it('does a short issue, from its button to the lines that changed', async () => 
   expect(await claude.heard()).toHaveLength(2);
   await button(again, 'Butta il lavoro…').click();
   await button(again, 'Butta').click();
-  await button(again, `Cosa fare di «${TITLE}»`).waitFor();
+  await button(again, `Leggi, poi inizia: ${TITLE}`).waitFor();
   expect(await open(again).count()).toBe(0);
   await expect.poll(volumes, { timeout: 20_000 }).toEqual([]);
 });
@@ -243,9 +241,7 @@ it('can be stopped: its issue goes back, its work stays, and the person says whe
     ...[TEST, 'nothing ever', CHANGE, TEST, CHANGE],
   ] as Gives[]);
   const markAgain = async () => {
-    await button(page, `Cosa fare di «${TITLE}»`).click();
-    await page.getByRole('menuitem', { name: 'Leggi e metti in «Prossime»…' }).click();
-    await page.getByRole('radio', { name: 'Breve' }).click();
+    await button(page, `Leggi, poi inizia: ${TITLE}`).click();
     await button(page, 'Metti in «Prossime»').click();
     await button(page, `Inizia «${TITLE}»`).click();
     await page.getByText("C'è già un lavoro").waitFor();
@@ -317,5 +313,5 @@ it('is whole by keyboard in a narrow window, with long words', async () => {
   expect(await fits()).toBe(true);
   await button(page, 'Butta il lavoro…').press('Enter');
   await button(page, 'Butta').press('Enter');
-  await button(page, `Cosa fare di «${TITLE}»`).waitFor();
+  await button(page, `Leggi, poi inizia: ${TITLE}`).waitFor();
 });

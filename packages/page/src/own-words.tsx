@@ -33,7 +33,7 @@ export function OwnWords({
           aria-labelledby={nameId}
           aria-describedby={helpId}
           rows={rows}
-          fitContent
+          resize="vertical"
           value={value}
           onChange={(event) => {
             onValue((event.target as HTMLTextAreaElement).value);

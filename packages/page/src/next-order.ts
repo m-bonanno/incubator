@@ -1,10 +1,17 @@
-import { isSameIssue, type IssueRef, type NextIssue } from '@monster-oven/core';
+import { isSameIssue, type IssueRef, type NextIssue, type RunState } from '@monster-oven/core';
 
 type Order = readonly NextIssue[];
 
 /** Also where its card is found on the page. */
 export const keyOf = ({ repository, number }: IssueRef): string =>
   `${String(repository)}-${String(number)}`;
+
+/** Those that Claude does are in Work, and keep their place until they are stopped or thrown away. */
+export const waitingIn = <T extends IssueRef>(
+  order: readonly T[],
+  runs: readonly RunState[],
+): readonly T[] =>
+  order.filter((one) => !runs.some((run) => run.now.is !== 'stopped' && isSameIssue(one, run)));
 
 /** Its place among all, from 1. Zero when it is not there. */
 export const placeIn = (order: Order, one: IssueRef): number =>

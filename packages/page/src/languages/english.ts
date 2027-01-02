@@ -114,7 +114,9 @@ export const english = {
       const words =
         here === 0
           ? `open but not read: ${number(total)}`
-          : `here are the newest ${number(here)} of ${number(total)}`;
+          : here === 1
+            ? `here is the newest of ${number(total)}`
+            : `here are the newest ${number(here)} of ${number(total)}`;
       return repository === undefined ? upperFirst(words) : `${repository}: ${words}`;
     },
   },
@@ -253,12 +255,12 @@ export const english = {
       'Nobody has confirmed yet which checks of this repository run here. Without them I could not see that the work is good.',
     'no test':
       'None of the confirmed checks is called “test”. Without one I could not see that the work is good.',
-    full: 'Only short issues start for now. A full one waits for Preparation, which is not there yet.',
+    full: 'Only short issues start for now. One with a plan waits for Preparation, which is not there yet.',
     'at work':
       'Claude does one issue at a time, and is at another now. Wait for it, or pause it in Work.',
     'has work': 'There is work already for this issue: say whether to go on from there.',
     'text changed':
-      'Its text has changed on GitHub since you read it, so nothing started. It is in “To triage” again: read it, and put it back.',
+      'Its text has changed on GitHub since you read it, so nothing started. Read it again, then choose again.',
     merging: 'Another pull request is being merged: one at a time. Wait for it to end.',
     'other checks':
       'The checks of the repository have to be read again. Go back and come here again.',

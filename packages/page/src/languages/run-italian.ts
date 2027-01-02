@@ -12,16 +12,25 @@ export const runItalian: RunWords = {
   start: 'Inizia…',
   startOf: (title) => `Inizia «${title}»`,
   startSentence: (name) => `${name}. La fa Claude, su questo computer.`,
-  happens: 'Cosa succede',
-  before: (names) =>
-    `Prima faccio girare i controlli del repository senza cambiare niente: ${names}. Se uno non è verde, mi fermo lì.`,
-  test: "Claude scrive un test che chiede quello che dice l'issue, e io lo vedo fallire.",
-  change: 'Claude scrive la modifica, e io vedo passare il test e tutti i controlli.',
-  review:
-    "Un altro Claude, che non l'ha scritta, rilegge la modifica e corregge quello che non va. Poi faccio girare ancora tutti i controlli.",
-  end: 'Claude scrive il testo della pull request, e tu lo leggi insieme alla modifica. Va su GitHub solo se lo dici tu.',
-  uses: 'Usa il tuo piano Claude. Puoi metterla in pausa o fermarla in ogni momento.',
-  begin: 'Inizia',
+  happens: 'Che cosa succede, se inizi',
+  parts: {
+    before: 'Il punto di partenza',
+    test: 'Scrivere il test',
+    change: 'La modifica',
+    review: 'La seconda lettura',
+    text: 'La descrizione',
+  },
+  partsText: {
+    before:
+      "Provo il progetto com'è adesso, senza cambiare niente. Se un controllo non passa, mi fermo lì.",
+    test: "Claude scrive una prova di quello che chiede l'issue. Adesso deve fallire: passerà con la modifica.",
+    change: 'Claude la scrive. Poi il test e tutti i controlli devono passare.',
+    review:
+      "Un altro Claude, che non l'ha scritta, la rilegge e la corregge. Poi ripeto i controlli.",
+    text: 'Claude scrive che cosa cambia. Poi leggi tutto tu: su GitHub va solo con il tuo sì.',
+  },
+  uses: 'Usa il tuo piano Claude. Puoi metterla in pausa o fermarla quando vuoi.',
+  begin: 'Sì, inizia',
   toChecks: 'Vedi i suoi controlli',
   toProfile: 'Apri il suo profilo',
   gone: 'Questa issue non è più in «Prossime».',
@@ -47,7 +56,7 @@ export const runItalian: RunWords = {
     trouble: 'Era finito in un modo che non può andare avanti, quindi non si può riprendere da lì.',
   },
 
-  reach: 'Che cosa può raggiungere Claude',
+  reach: 'Che cosa può toccare Claude',
   reachText:
     'Una copia dei file di questo repository, in un ambiente chiuso, e il servizio di Claude. Non raggiunge GitHub, il resto di internet o il resto di questo computer.',
   stays: 'Che cosa resta',
@@ -275,7 +284,7 @@ export const runItalian: RunWords = {
     'no test':
       'Claude dice che questa issue non può avere un test. Senza, non posso vedere che è fatta: buttala, e falla a mano.',
     larger:
-      "Claude dice che questa non è un'issue piccola. Buttala, e mettila in «Prossime» come completa.",
+      "Claude dice che questa non è un'issue piccola. Buttala, e mettila in «Prossime» con un piano.",
     blocked:
       'Claude non è riuscito ad andare avanti. Qui sotto dice perché. Riprendi per farlo riprovare.',
   },

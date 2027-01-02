@@ -72,9 +72,7 @@ async function write(page: Page): Promise<void> {
 }
 /** The page asks how things are every two seconds. */
 const canBegin = (page: Page) =>
-  expect
-    .poll(() => button(page, 'Comincia le domande').isEnabled(), { timeout: 15_000 })
-    .toBe(true);
+  expect.poll(() => button(page, 'Parlane con Claude').isEnabled(), { timeout: 15_000 }).toBe(true);
 async function close(app: OpenedApp): Promise<void> {
   const tree = await app.processTree();
   await app.closeWindow();
@@ -89,7 +87,7 @@ it('goes from an idea to the issues on GitHub, and leaves nothing behind', async
   const { app, page, claude, userData } = await open([who, pay, issues]);
   await write(page);
   await canBegin(page);
-  await button(page, 'Comincia le domande').click();
+  await button(page, 'Parlane con Claude').click();
 
   await heading(page, who.question).waitFor();
   expect(await button(page, 'Manda la risposta').isEnabled()).toBe(false);
@@ -136,7 +134,7 @@ it('has Claude ask in the language of the app, also when it is changed between t
   const { page, claude } = await open([who, pay]);
   await write(page);
   await canBegin(page);
-  await button(page, 'Comincia le domande').click();
+  await button(page, 'Parlane con Claude').click();
   await heading(page, who.question).waitFor();
   // The language is chosen on the first page.
   await button(page, 'Indietro').click();
@@ -152,7 +150,7 @@ it('has Claude ask in the language of the app, also when it is changed between t
 it('has the same question when the app is closed and opened again, and goes on', async () => {
   const { app, page, userData } = await open([who, issues]);
   await write(page);
-  await button(page, 'Comincia le domande').click();
+  await button(page, 'Parlane con Claude').click();
   await heading(page, who.question).waitFor();
   await close(app);
 
@@ -180,7 +178,7 @@ it('makes the closed environment first when it is not there, and keeps what was 
   await button(page, 'Indietro').click();
   await button(page, 'Nuova idea').click();
   expect(await page.getByRole('textbox', { name: 'La tua idea' }).inputValue()).toBe(IDEA);
-  await button(page, 'Comincia le domande').click();
+  await button(page, 'Parlane con Claude').click();
   await page.getByText('Claude legge i file e le issue del repository').waitFor();
 });
 
@@ -195,7 +193,7 @@ it('loses nothing of what is written, with "Back" and when it is killed', async 
   const { app, page, userData } = await open([who]);
   await write(page);
   await canBegin(page);
-  await button(page, 'Comincia le domande').click();
+  await button(page, 'Parlane con Claude').click();
   await heading(page, who.question).waitFor();
   await page.getByRole('radio', { name: 'Chi abita vicino' }).click();
   await words(page, 'La tua risposta').fill('ma solo se ha un or');
@@ -223,7 +221,7 @@ it('keeps the issues and the change while Claude is not ready, and makes it when
   const { app, page, userData } = await open([issues]);
   await write(page);
   await canBegin(page);
-  await button(page, 'Comincia le domande').click();
+  await button(page, 'Parlane con Claude').click();
   await heading(page, '2 issue da leggere').waitFor();
   await close(app);
 
@@ -233,11 +231,11 @@ it('keeps the issues and the change while Claude is not ready, and makes it when
   const opened = await pageOf(again);
   const toIssues = () => opened.getByRole('button', { name: `Apri: ${issues.title}` }).click();
   await toIssues();
-  await words(opened, 'Cosa cambio?').fill('Fanne una sola');
-  await button(opened, 'Chiedi la modifica').click();
+  await words(opened, 'Vuoi cambiare qualcosa?').fill('Fanne una sola');
+  await button(opened, 'Chiedi a Claude di cambiarle').click();
   await button(opened, 'Accedi a Claude').waitFor();
   await heading(opened, '2 issue da leggere').waitFor();
-  expect(await words(opened, 'Cosa cambio?').inputValue()).toBe('Fanne una sola');
+  expect(await words(opened, 'Vuoi cambiare qualcosa?').inputValue()).toBe('Fanne una sola');
   expect(await button(opened, 'Crea le 2 issue').isEnabled()).toBe(true);
 
   await claude.says({});
@@ -245,7 +243,7 @@ it('keeps the issues and the change while Claude is not ready, and makes it when
   await toIssues();
   await button(opened, 'Accedi a Claude').waitFor({ state: 'hidden' });
   expect(await opened.getByText('Claude non è pronto').count()).toBe(0);
-  await button(opened, 'Chiedi la modifica').click();
+  await button(opened, 'Chiedi a Claude di cambiarle').click();
   await heading(opened, '1 issue da leggere').waitFor();
   expect((await claude.heard()).at(-1)).toContain('Fanne una sola');
 });
@@ -260,7 +258,7 @@ it('shows what Claude gave also when each look at how things are takes longer th
     // The app can have been closed meanwhile.
     await route.continue().catch(() => undefined);
   });
-  await button(page, 'Comincia le domande').click();
+  await button(page, 'Parlane con Claude').click();
   await heading(page, '2 issue da leggere').waitFor();
 });
 
@@ -268,7 +266,7 @@ it('creates nothing of an idea whose repository is taken off, also after a kill'
   const { app, page, userData } = await open([issues]);
   await write(page);
   await canBegin(page);
-  await button(page, 'Comincia le domande').click();
+  await button(page, 'Parlane con Claude').click();
   await heading(page, '2 issue da leggere').waitFor();
   await app.github.says({ ...github, 'repositories/7/issues': { never: true } });
   await button(page, 'Crea le 2 issue').click();
@@ -314,7 +312,7 @@ it('is whole by keyboard in a narrow window, with long words', async () => {
   await write(page);
   expect(await fits()).toBe(true);
   await canBegin(page);
-  await button(page, 'Comincia le domande').press('Enter');
+  await button(page, 'Parlane con Claude').press('Enter');
   await heading(page, long).last().waitFor();
   await page.getByRole('radiogroup', { name: long }).waitFor();
   expect(await fits()).toBe(true);

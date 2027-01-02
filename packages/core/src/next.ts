@@ -13,6 +13,12 @@ export interface OpenIssue {
   readonly url: string;
 }
 
+/** One of those that are open now. */
+export interface ListedIssue extends OpenIssue {
+  /** The person wrote it, so it can be done without a plan. */
+  readonly mine?: true;
+}
+
 /** An issue that the person marked. */
 export interface NextIssue extends OpenIssue, IssueRef {
   readonly size: Size;

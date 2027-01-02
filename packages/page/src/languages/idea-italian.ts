@@ -6,18 +6,21 @@ const issues = (many: number) => `${number(many)} issue`;
 
 export const ideaItalian: IdeaWords = {
   new: 'Nuova idea',
-  newSentence: 'Scrivila come viene. Poi ti faccio qualche domanda, una alla volta.',
+  newFor: (name) => `Nuova idea per ${name}`,
+  newSentence: 'Scrivila con parole tue. Claude la trasforma in issue.',
+  forWhich: 'Per quale repository',
   pick: 'Scegli un repository',
   toConfirm: (name) => `${name} (regole da riconfermare)`,
   yours: 'La tua idea',
-  begin: 'Comincia le domande',
+  yoursText: 'Che cosa vuoi, e perché ti serve. Se non sai una cosa, scrivilo.',
+  begin: 'Parlane con Claude',
   missing: {
     claude: 'Prima Claude deve essere pronto: guarda qui sopra.',
     repository: 'Prima scegli un repository.',
     text: 'Prima scrivi la tua idea.',
     shorter: 'Prima accorcia la tua idea.',
   },
-  inTheEnd: 'Alla fine nascono una o più issue. Prima le leggi tu. Nessuna comincia da sola.',
+  inTheEnd: 'Claude ti fa qualche domanda. Su GitHub non va niente finché non hai letto le issue.',
   tooLong: (here, most) =>
     `Troppo lungo: ${number(here)} caratteri, e il massimo è ${number(most)}.`,
 
@@ -34,7 +37,7 @@ export const ideaItalian: IdeaWords = {
     question: 'Una domanda ti aspetta',
     toRead: (many) =>
       many === 0 ? 'Niente da creare: leggi perché' : `${issues(many)} da leggere`,
-    creating: 'Le issue stanno nascendo',
+    creating: (many) => (many === 1 ? "L'issue sta nascendo" : 'Le issue stanno nascendo'),
     waitsGitHub: 'Aspetto GitHub',
     created: (many) => (many === 1 ? 'È nata 1 issue' : `Sono nate ${issues(many)}`),
   },
@@ -73,16 +76,27 @@ export const ideaItalian: IdeaWords = {
 
   issues: 'Issue di questa idea',
   toRead: (many) => `${issues(many)} da leggere`,
-  toReadText: "Su GitHub non c'è ancora niente. Leggile, poi creale o dimmi cosa cambiare.",
+  toReadText: (many) =>
+    many === 1
+      ? 'Leggila. Se va bene la creo su GitHub, e la trovi in «Da valutare». Claude non la inizia da solo.'
+      : 'Leggile. Se vanno bene le creo su GitHub, e le trovi in «Da valutare». Claude non le inizia da solo.',
   nothing: 'Niente da creare',
-  after: (titles) => `Viene dopo ${titles}`,
-  alone: 'Non dipende da altre',
+  after: (titles) => `Dopo ${titles}`,
+  alone: 'Si può iniziare subito',
   create: (many) => (many === 1 ? "Crea l'issue" : `Crea le ${issues(many)}`),
   createRest: (many) =>
     many === 1 ? 'Crea quella che manca' : `Crea le ${number(many)} che mancano`,
-  change: 'Cosa cambio?',
-  changeText: 'Dillo con parole tue. Le issue tornano qui, da rileggere.',
-  askChange: 'Chiedi la modifica',
+  change: 'Vuoi cambiare qualcosa?',
+  changeText: (many) =>
+    many === 1
+      ? "Dillo con parole tue. L'issue torna qui, da rileggere."
+      : 'Dillo con parole tue. Le issue tornano qui, da rileggere.',
+  askChange: (many) =>
+    many === 0
+      ? 'Chiedi la modifica'
+      : many === 1
+        ? 'Chiedi a Claude di cambiarla'
+        : 'Chiedi a Claude di cambiarle',
   changeAsked: 'Hai chiesto di cambiare',
   there: "C'era già",
   thereClosed: 'chiusa',
@@ -100,9 +114,11 @@ export const ideaItalian: IdeaWords = {
   takeOut: 'Toglilo',
   takeOutWords: (found) =>
     `Togli dalle issue questi dati privati, e lascia il resto com'è: ${found}`,
-  notPrivate: 'Non è privato: crea le issue',
+  notPrivate: (many) =>
+    many === 1 ? "Non è privato: crea l'issue" : 'Non è privato: crea le issue',
 
-  creating: "Creo le issue su GitHub, una dopo l'altra.",
+  creating: (many) =>
+    many === 1 ? "Creo l'issue su GitHub." : "Creo le issue su GitHub, una dopo l'altra.",
   creationWaits: {
     answer: 'GitHub ci mette più del solito a rispondere. Lo aspetto.',
     certainty:
@@ -111,10 +127,14 @@ export const ideaItalian: IdeaWords = {
   },
   lastOne: "Guardo solo se l'issue che era in viaggio è arrivata su GitHub. Non ne nascono altre.",
   created: (many) => (many === 1 ? 'È nata 1 issue' : `Sono nate ${issues(many)}`),
-  createdText: 'Sono su GitHub, tra le issue da valutare. Nessuna comincia da sola.',
+  createdText: (many) =>
+    many === 1
+      ? 'È su GitHub, in «Da valutare». Non comincia da sola.'
+      : 'Sono su GitHub, in «Da valutare». Nessuna comincia da sola.',
   openOnGitHub: (name) => `Apri ${name}`,
   done: 'Fatto',
-  doneText: "L'idea sparisce da qui. Le issue restano su GitHub.",
+  doneText: (many) =>
+    `L'idea sparisce da qui. ${many === 1 ? "L'issue resta" : 'Le issue restano'} su GitHub.`,
 
   trouble: {
     limit: 'Il tuo piano Claude ha raggiunto il limite.',
