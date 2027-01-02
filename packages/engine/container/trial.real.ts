@@ -95,7 +95,7 @@ describe('the roads', () => {
   it('of the packages are closed, but the one to npm', async () => {
     await copy(id(1), {});
     const said = await wslc(
-      ...['run', '--rm', '-i', '--cap-add', 'NET_ADMIN', '-v', `${PREFIX}-trial-${id(1)}:/work`],
+      ...['run', '--rm', '-i', '--cap-add', 'NET_ADMIN', '-v', `${real.own}-trial-${id(1)}:/work`],
       ...[real.image, 'try-packages', 'node', 'roads.mjs', port],
     );
     expect(roadsIn(said)).toEqual({ ...CLOSED, npmByTheDoor: true, itself: true });
@@ -104,7 +104,7 @@ describe('the roads', () => {
   it('are open to the same tries where nothing closes them', async () => {
     await copy(id(1), {});
     const said = await wslc(
-      ...['run', '--rm', '-v', `${PREFIX}-trial-${id(1)}:/work`, '-w', '/work/repository'],
+      ...['run', '--rm', '-v', `${real.own}-trial-${id(1)}:/work`, '-w', '/work/repository'],
       ...['--cap-add', 'NET_ADMIN', '--entrypoint', 'node', real.image, 'roads.mjs', port],
     );
     expect(roadsIn(said)).toMatchObject({
@@ -232,7 +232,7 @@ describe('a check', () => {
   const BEAT = 'while :; do date +%s%N > /work/repository/beat; sleep 0.1; done';
   async function beats(trial: string): Promise<boolean> {
     const both = await wslc(
-      ...['run', '--rm', '-v', `${PREFIX}-trial-${trial}:/work`, '--entrypoint', 'sh'],
+      ...['run', '--rm', '-v', `${real.own}-trial-${trial}:/work`, '--entrypoint', 'sh'],
       ...[real.image, '-c', 'cd /work/repository; cat beat; sleep 1; cat beat'],
     );
     const [first, second] = both.trim().split(/\s+/);
