@@ -15,7 +15,7 @@ const LISTING =
 
 async function listAll() {
   const { stdout } = await promisify(execFile)('powershell', ['-NoProfile', '-Command', LISTING], {
-    timeout: 60_000,
+    timeout: 30_000,
   });
   return stdout
     .split('\n')
@@ -40,7 +40,7 @@ function treeOf(root, all) {
 }
 
 /** `list` can stand still as well: what holds the command up can hold up whoever looks at it. */
-export function endWithin(minutes, command, list = listAll, listMs = 60_000) {
+export function endWithin(minutes, command, list = listAll, listMs = 30_000) {
   // npm is a script on Windows, and only a shell starts it. What it says goes through here, so that
   // a program that is left does not hold the step open.
   const child = spawn(command, { shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
