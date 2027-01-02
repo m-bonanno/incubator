@@ -18,9 +18,9 @@ Node, git, Claude Code, the Agent SDK and agent-toolkit, each from its author, a
 ### The network
 
 - The first program of the container closes the network with `nftables`, then gives up its rights for good (`no_new_privs`, no capability, another user). If it cannot close it, nothing starts.
-- **One door.** A small proxy, run by a user of its own, is the only one that goes out, and opens connections by name to four hosts, on port 443: `api.anthropic.com`, `platform.claude.com`, `claude.ai` and `claude.com`. Everyone else reaches only the door. There is no DNS either, which could carry data out.
+- **One door.** A small proxy, run by a user of its own, is the only one that goes out, and opens connections by name to four hosts, on port 443: `api.anthropic.com`, `platform.claude.com`, `claude.ai` and `claude.com`. Everyone else reaches only the door, and the addresses of the container itself, where a test can open a server. There is no DNS either, which could carry data out.
 - **This closes the address of the engine too**, `host.wslc.internal` included. So neither the person's `settings.yaml` nor the WSLC SDK is needed. The SDK has no binding for Node.
-- npm and GitHub are not in the list of a session. The packages of a repository's own checks have a door of their own, open only to npm ([ADR 0007](./0007-a-trial-of-the-checks.md)). An interview does not need them. What a session at work needs is settled with [issue 16](https://github.com/m-bonanno/monster-oven/issues/16).
+- npm and GitHub are not in the list of a session. The packages of a repository's own checks have a door of their own, open only to npm ([ADR 0007](./0007-a-trial-of-the-checks.md)). An interview does not need them. A session that does an issue has the same door as an interview: its packages are there before it begins ([ADR 0008](./0008-an-issue-done-by-claude.md)).
 
 ### What is kept, and where
 
@@ -35,7 +35,7 @@ Node, git, Claude Code, the Agent SDK and agent-toolkit, each from its author, a
 
 ### The files of the repository
 
-The engine asks GitHub for the files of the base branch as they are (`gh api …/tarball/…`) and gives them to a container with no network, which puts them in the volume of the session. They belong to root, so the session can only read them, and links are taken away. There is no git history and no credential. It is enough to read: **the clone in which a session works comes with the queue.**
+The engine asks GitHub for the files of the base branch as they are (`gh api …/tarball/…`) and gives them to a container with no network, which puts them in the volume of the session. They belong to root, so the session can only read them, and links are taken away. There is no git history and no credential. It is enough to read: a session that does an issue has a copy of its own, where it can write ([ADR 0008](./0008-an-issue-done-by-claude.md)).
 
 ### Who leads it
 
@@ -73,7 +73,7 @@ Both are on the session ([ADR 0005](./0005-the-journal.md#what-each-kind-of-act-
 - **Before the first try**, what an older run left of the same session is taken away. `wslc` refuses two containers of one name, so a session is never led twice.
 - **The reason of a failure** is always `refused`.
 - **What does it can still be running after a kill** for the moment that `wslc` takes: the 30 seconds cover it.
-- **Time limits**: a minute for a command, two for Claude Code to be ready, fifteen for a turn.
+- **Time limits**: a minute for a command, two for Claude Code to be ready, fifteen for a turn of an interview, thirty for one of an issue.
 
 An interrupted start is not done again by itself: who wanted the turn asks for it again.
 

@@ -137,7 +137,10 @@ export const answered = (
 });
 
 export interface MadeUpPull {
+  /** Else it is by its place in the list. */
+  readonly number?: number;
   readonly title: string;
+  readonly commit?: string;
   readonly author?: string | null;
   readonly draft?: boolean;
   readonly mergeable?: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN';
@@ -152,6 +155,10 @@ export interface MadeUpPull {
   readonly approvedByMe?: boolean;
   /** The issues that it closes, of this repository or of the one with that number. */
   readonly closes?: readonly (number | { readonly number: number; readonly of: number })[];
+  readonly body?: string;
+  readonly files?: number;
+  /** When its last commit was made. */
+  readonly at?: string;
 }
 
 const MERGE_STATES = { MERGEABLE: 'CLEAN', CONFLICTING: 'DIRTY', UNKNOWN: 'UNKNOWN' } as const;
@@ -210,6 +217,168 @@ export function withNext(
   return { ...replies, [name]: { body: { data: { ...data, nodes } } } };
 }
 
+function pullNode(one: MadeUp, pull: MadeUpPull, number: number) {
+  const { checks, mergeable = 'MERGEABLE', author = 'made-up-person' } = pull;
+  return {
+    number,
+    title: pull.title,
+    url: `https://github.com/${nameOf(one)}/pull/${String(number)}`,
+    isDraft: pull.draft ?? false,
+    mergeable,
+    baseRefName: pull.base ?? one.defaultBranch ?? 'main',
+    mergeStateStatus: pull.mergeState ?? MERGE_STATES[mergeable],
+    reviewDecision: pull.review ?? null,
+    viewerDidAuthor: pull.mine ?? false,
+    viewerLatestReview: pull.approvedByMe ? { state: 'APPROVED' } : null,
+    viewerMergeHeadlineText: `${pull.title} (#${String(number)})`,
+    body: pull.body ?? 'Made-up text',
+    changedFiles: pull.files ?? 1,
+    closingIssuesReferences: {
+      nodes: (pull.closes ?? []).map((closed) => {
+        const { number: issue, of } =
+          typeof closed === 'number' ? { number: closed, of: one.id } : closed;
+        const closing = `Made-up issue ${String(issue)}`;
+        return { number: issue, title: closing, repository: { databaseId: of } };
+      }),
+    },
+    author: author === null ? null : { login: author },
+    commits: {
+      nodes: [
+        {
+          commit: {
+            oid: pull.commit ?? SHA,
+            committedDate: pull.at ?? '2027-01-01T09:00:00Z',
+            statusCheckRollup: checks
+              ? { contexts: { totalCount: pull.totalChecks ?? checks.length, nodes: checks } }
+              : null,
+          },
+        },
+      ],
+    },
+    potentialMergeCommit:
+      mergeable === 'MERGEABLE'
+        ? { statusCheckRollup: pull.mergeChecks ? { state: 'SUCCESS' } : null }
+        : null,
+  };
+}
+
+/** One pull request, as it is when it is read alone. */
+export const pullReply = (
+  one: MadeUp,
+  number: number,
+  pull: MadeUpPull & {
+    readonly state?: 'OPEN' | 'CLOSED' | 'MERGED';
+    /** Who is signed in to `gh`. */
+    readonly account?: string;
+  },
+): Replies => ({
+  [`pull ${nodeIdOf(one.id)} ${String(number)}`]: {
+    body: {
+      data: {
+        viewer: { login: pull.account ?? 'made-up-person' },
+        node: {
+          databaseId: one.id,
+          pullRequest: { state: pull.state ?? 'OPEN', ...pullNode(one, pull, number) },
+        },
+      },
+    },
+  },
+});
+
+export interface MadeUpMerged {
+  readonly number: number;
+  readonly title?: string;
+  readonly commit: string;
+  readonly at: string;
+  /** What ran on it, in GitHub's words. */
+  readonly runs?: readonly {
+    readonly path?: string;
+    readonly event?: string;
+    readonly word?: string;
+    readonly number?: number;
+  }[];
+  readonly totalRuns?: number;
+  readonly mine?: boolean;
+}
+export interface MadeUpTag {
+  readonly name: string;
+  readonly commit: string;
+  readonly at: string;
+  /** When its release came out. Without it, it is a tag alone. */
+  readonly out?: string;
+  /** A tag with a text of its own: GitHub puts the commit inside it. */
+  readonly annotated?: boolean;
+}
+
+/** What was merged in a branch, and the tags. */
+export function mergedReply(
+  one: MadeUp,
+  base: string,
+  all: readonly MadeUpMerged[],
+  tags: readonly MadeUpTag[] = [],
+  allTags = tags.length,
+): Replies {
+  const url = `https://github.com/${nameOf(one)}`;
+  return {
+    [`merged ${nodeIdOf(one.id)} ${base}`]: {
+      body: {
+        data: {
+          node: {
+            databaseId: one.id,
+            nameWithOwner: nameOf(one),
+            pullRequests: {
+              nodes: all.map(
+                ({
+                  number,
+                  title = 'made up',
+                  commit,
+                  at,
+                  runs = [],
+                  totalRuns,
+                  mine = false,
+                }) => ({
+                  ...{ number, title, url: `${url}/pull/${String(number)}`, mergedAt: at },
+                  ...{ author: { login: 'made-up-person' }, viewerDidAuthor: mine },
+                  mergeCommit: {
+                    ...{ oid: commit, committedDate: at },
+                    checkSuites: {
+                      totalCount: totalRuns ?? runs.length,
+                      nodes: runs.map(
+                        ({ path, event = 'push', word = 'SUCCESS', number: run = 1 }) => ({
+                          status: word in conclusions ? word : 'COMPLETED',
+                          conclusion: word in conclusions ? null : word,
+                          createdAt: at,
+                          updatedAt: new Date(Date.parse(at) + 60_000).toISOString(),
+                          workflowRun: {
+                            ...{ url: `${url}/actions/runs/${String(run)}`, event, runNumber: run },
+                            file: path === undefined ? null : { path },
+                          },
+                        }),
+                      ),
+                    },
+                  },
+                }),
+              ),
+            },
+            releases: {
+              nodes: tags.flatMap(({ name, out }) =>
+                out === undefined ? [] : [{ tagName: name, publishedAt: out }],
+              ),
+            },
+            refs: {
+              totalCount: allTags,
+              nodes: tags.map(({ name, commit, at, annotated }) => {
+                const target = { oid: commit, committedDate: at };
+                return { name, target: annotated ? { oid: 'f'.repeat(40), target } : target };
+              }),
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
 /** The numbers go down from 100, as the newest is the first. */
 function openReply(one: MadeUp): Reply {
   const { issues = [], pulls = [], totalIssues, totalPulls } = one.open ?? {};
@@ -217,6 +386,7 @@ function openReply(one: MadeUp): Reply {
   return {
     body: {
       data: {
+        viewer: { login: 'made-up-person' },
         node: {
           databaseId: one.id,
           nameWithOwner: nameOf(one),
@@ -229,50 +399,7 @@ function openReply(one: MadeUp): Reply {
           },
           pullRequests: {
             totalCount: totalPulls ?? pulls.length,
-            nodes: pulls.map((pull, at) => {
-              const { checks, mergeable = 'MERGEABLE', author = 'made-up-person' } = pull;
-              const number = 200 - at;
-              return {
-                number,
-                title: pull.title,
-                url: `${url}/pull/${String(number)}`,
-                isDraft: pull.draft ?? false,
-                mergeable,
-                baseRefName: pull.base ?? one.defaultBranch ?? 'main',
-                mergeStateStatus: pull.mergeState ?? MERGE_STATES[mergeable],
-                reviewDecision: pull.review ?? null,
-                viewerDidAuthor: pull.mine ?? false,
-                viewerLatestReview: pull.approvedByMe ? { state: 'APPROVED' } : null,
-                closingIssuesReferences: {
-                  nodes: (pull.closes ?? []).map((closed) => {
-                    const { number, of } =
-                      typeof closed === 'number' ? { number: closed, of: one.id } : closed;
-                    return { number, repository: { databaseId: of } };
-                  }),
-                },
-                author: author === null ? null : { login: author },
-                commits: {
-                  nodes: [
-                    {
-                      commit: {
-                        statusCheckRollup: checks
-                          ? {
-                              contexts: {
-                                totalCount: pull.totalChecks ?? checks.length,
-                                nodes: checks,
-                              },
-                            }
-                          : null,
-                      },
-                    },
-                  ],
-                },
-                potentialMergeCommit:
-                  mergeable === 'MERGEABLE'
-                    ? { statusCheckRollup: pull.mergeChecks ? { state: 'SUCCESS' } : null }
-                    : null,
-              };
-            }),
+            nodes: pulls.map((pull, at) => pullNode(one, pull, pull.number ?? 200 - at)),
           },
         },
       },
@@ -283,6 +410,8 @@ function openReply(one: MadeUp): Reply {
 export interface Branch {
   readonly classic?: Reply;
   readonly rules?: readonly object[] | Reply;
+  /** Whether the person may go round its rules, in GitHub's words. */
+  readonly bypass?: string;
   /** `protection` of the branch's own answer. */
   readonly own?: object;
   readonly updateRule?: object | null;
@@ -315,6 +444,7 @@ export interface MadeUp {
 const nameOf = ({ id, name }: MadeUp) => name ?? `acme/made-up-${String(id)}`;
 export const nodeIdOf = (id: number) => `R_${String(id)}`;
 const seenOn = (nodes: readonly object[]) => ({
+  title: 'fix: made-up words',
   commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes } } } }] },
 });
 const lastPage = { hasNextPage: false, endCursor: null };
@@ -351,6 +481,9 @@ function branchReplies(one: MadeUp, name: string, branch: Branch): Replies {
     [`${at}/branches/${encoded}/protection`]: branch.classic ?? NO_PROTECTION,
     [`${at}/rules/branches/${encoded}?per_page=100&page=1`]:
       'body' in rules ? rules : { body: rules },
+    ...(branch.bypass === undefined
+      ? {}
+      : { [`${at}/rulesets/1`]: { body: { id: 1, current_user_can_bypass: branch.bypass } } }),
     [`profile ${nodeIdOf(id)} ${name}`]: {
       body: {
         data: {
@@ -437,6 +570,8 @@ export function repository(one: MadeUp): Replies {
     },
   };
   replies[`open ${nodeIdOf(one.id)}`] = openReply(one);
+  replies[`merged ${nodeIdOf(one.id)}`] =
+    Object.values(mergedReply(one, 'any', []))[0] ?? NOT_FOUND;
   const paths = new Set(
     Object.values(branches).flatMap(({ workflows = {} }) =>
       Object.keys(workflows).map((file) => `.github/workflows/${file}`),

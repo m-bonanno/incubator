@@ -1,5 +1,5 @@
 import { open, readFile, rename, rm } from 'node:fs/promises';
-import { setTimeout as wait } from 'node:timers/promises';
+import { setImmediate as soon, setTimeout as wait } from 'node:timers/promises';
 import type { Shape } from './shapes.ts';
 
 export const codeOf = (error: unknown): string => (error as NodeJS.ErrnoException).code ?? '';
@@ -20,8 +20,7 @@ async function renameSoon(from: string, to: string): Promise<void> {
 /** Where the new content is, until it is whole. */
 const nextOf = (path: string): string => `${path}.new`;
 
-/** The old content or the new one is on the disk, whole, whenever the process ends. */
-export async function writeWhole(path: string, content: unknown): Promise<void> {
+async function writeThenRename(path: string, content: unknown): Promise<void> {
   const next = nextOf(path);
   try {
     const file = await open(next, 'w', 0o600);
@@ -36,6 +35,27 @@ export async function writeWhole(path: string, content: unknown): Promise<void> 
     await rm(next, { force: true });
     throw error;
   }
+}
+
+/** Of the whole process, which is one engine. */
+const going = new Set<Promise<void>>();
+
+/** The old content or the new one is on the disk, whole, whenever the process ends. */
+export function writeWhole(path: string, content: unknown): Promise<void> {
+  const written = writeThenRename(path, content);
+  going.add(written);
+  const over = () => going.delete(written);
+  written.then(over, over);
+  return written;
+}
+
+/** For the end of the process, at once after it: nothing is then left half written. */
+export async function allWritten(): Promise<void> {
+  do {
+    await Promise.allSettled(going);
+    // The one that waited for it begins first.
+    await soon();
+  } while (going.size > 0);
 }
 
 /** One that cannot be read is left as it is, and `path` says where. */

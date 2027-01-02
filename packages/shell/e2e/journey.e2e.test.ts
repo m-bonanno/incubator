@@ -1,18 +1,26 @@
-import { join } from 'node:path';
 import type { Asked, Proposed } from '@monster-oven/core';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Page } from 'playwright-core';
 import { afterEach, expect, it } from 'vitest';
 import {
+  answered,
+  checksRule,
   issueReply,
+  mergedReply,
   mineOf,
+  pullReply,
   repository,
   SHA,
   withNext,
   type MadeUp,
+  type MadeUpPull,
 } from '../../engine/src/fixtures/made-up-github.ts';
+import { toldOf } from '../../engine/src/fixtures/made-up-objects.cjs';
+import { remoteWith } from '../../engine/src/fixtures/made-up-remote.cjs';
 import { english } from '../../page/src/languages/english.ts';
 import { italian } from '../../page/src/languages/italian.ts';
-import { filesWith } from './files.ts';
+import { savedNewIdea } from './files.ts';
 import { cleanUp, NARROW, newFolder, openApp, pageOf, WIDE, type OpenedApp } from './open-app.ts';
 import { pressWhereDrawn } from './press.ts';
 import { leftAfter } from './processes.ts';
@@ -28,6 +36,8 @@ const NEW = ['List the seeds to offer', 'Invite a neighbour'].map((title) => ({
 }));
 const [LIST, INVITE] = NEW.map(({ title }) => title) as [string, string];
 const IDEA = 'Swap seeds with the neighbours';
+/** The second of the two that the app creates, and GitHub then gives first. */
+const INVITED = 99;
 const HALF = 'A bench for the';
 
 const who: Asked = {
@@ -42,13 +52,64 @@ const who: Asked = {
 const pay: Asked = { ...who, question: 'Is anything paid for?' };
 const proposed: Proposed = { title: who.title, issues: NEW, existing: [], none: '' };
 
-/** GitHub, with these issues open. */
-function shopWith(issues: readonly { readonly title: string; readonly body: string }[]): Scenario {
+/** What Claude leaves: a test that is red alone, and then the change too. */
+const left = (tree: string, ...paths: readonly string[]) => ({
+  change: {
+    tree,
+    files: paths.map((path) => ({
+      ...{ path, is: 'changed' as const, added: 1, removed: 1 },
+      lines: '@@ -1 +1 @@\n-made-up before\n+made-up after',
+    })),
+  },
+});
+/** The files as they came, and as the change leaves them. */
+const BEFORE = { 'src/invite.test.ts': 'before\n', 'src/invite.ts': 'before\n' };
+const { told, tree } = toldOf(BEFORE, {
+  'src/invite.test.ts': 'after\n',
+  'src/invite.ts': 'after\n',
+});
+const TEST = left('1'.repeat(40), 'src/invite.test.ts');
+const CHANGE = left(tree, 'src/invite.test.ts', 'src/invite.ts');
+/** The title that the made-up Claude gives. */
+const PULL = 'fix: made-up title';
+const red = { ['1'.repeat(40)]: ['test'] };
+
+const RELEASE = '.github/workflows/release.yml';
+/** The commit that the first merge makes, and when. */
+const MERGED = '1'.padStart(40, 'c');
+const now = () => new Date().toISOString();
+
+/** GitHub, with these issues open, the pull request of the app, and how its release goes. */
+function shopWith(
+  issues: readonly { readonly title: string; readonly body: string }[],
+  {
+    pull,
+    release,
+  }: {
+    readonly pull?: MadeUpPull & { readonly number: number };
+    readonly release?: 'IN_PROGRESS' | 'SUCCESS';
+  } = {},
+): Scenario {
   const shop: MadeUp = {
     ...{ id: 7, name: 'acme/made-up-shop', ways: ['squash'] },
-    branches: { main: { scripts: { lint: 'made-up-lint' } } },
-    open: { issues: issues.map(({ title }) => title) },
+    branches: {
+      main: {
+        scripts: { lint: 'made-up-lint', test: 'made-up-test' },
+        rules: [checksRule(['Tests'])],
+        root: ['.releaserc.json'],
+        workflows: {
+          'release.yml':
+            'name: Release\non:\n  push:\n    branches: [main]\njobs:\n  release:\n    steps:\n      - run: npx semantic-release\n',
+        },
+      },
+    },
+    open: { issues: issues.map(({ title }) => title), ...(pull && { pulls: [pull] }) },
   };
+  const ours = release && {
+    ...{ number: 300, title: PULL, commit: MERGED, at: now(), mine: true },
+    runs: [{ path: RELEASE, word: release }],
+  };
+  const beta = { name: 'v1.0.0-beta.1', commit: MERGED, at: now(), out: now() };
   const numbered = issues.map((one, at) => ({ ...one, number: 100 - at }));
   return {
     mine: mineOf(shop),
@@ -59,6 +120,11 @@ function shopWith(issues: readonly { readonly title: string; readonly body: stri
     'repositories/7/tarball/main': { body: { made: 'up' } },
     [`repositories/7/tarball/${SHA}`]: { body: { made: 'up' } },
     'repositories/7/issues': { issues: true },
+    ...(pull && pullReply(shop, pull.number, pull)),
+    ...mergedReply(shop, 'main', ours ? [ours] : [], release === 'SUCCESS' ? [beta] : []),
+    'repositories/7/pulls/300': { merges: true },
+    'repositories/7/pulls/300/merge-async': { merges: true },
+    remote: { remote: remoteWith({ id: 7, files: BEFORE }) },
   };
 }
 
@@ -70,18 +136,19 @@ const cards = (page: Page, list: string) =>
 async function close(app: OpenedApp): Promise<void> {
   const tree = await app.processTree();
   await app.closeWindow();
-  expect(await leftAfter(tree, 10_000)).toEqual([]);
+  expect(await leftAfter(tree)).toEqual([]);
 }
 
 it.each([
   ['wide', 'Italian', WIDE, italian],
   ['narrow', 'English', NARROW, english],
 ] as const)(
-  'goes from the first page to an issue in "next", in a %s window and in %s',
+  'goes from the first page to the beta with an issue that Claude has done, in a %s window and in %s',
   async (_, __, size, words) => {
-    const { page: w, form, idea, next, cards: list, trial } = words;
+    const { page: w, form, idea, next, cards: list, trial, run, merge, station } = words;
     const userData = await newFolder();
-    const claude = await prepareClaude(await newFolder(), userData, [who, pay, proposed]);
+    const gives = [who, pay, proposed, TEST, CHANGE];
+    const claude = await prepareClaude(await newFolder(), userData, gives, { red, outgoing: told });
     const open = async (github: Scenario) => {
       const app = await openApp({ github, userData });
       return { app, page: await pageOf(app, size) };
@@ -139,30 +206,90 @@ it.each([
     await close(app);
 
     // GitHub is read at each start, and then once a minute: too long for a test to wait.
-    const now = shopWith([...NEW, ...OLD]);
-    ({ app, page } = await open(now));
+    const withNew = shopWith([...NEW, ...OLD]);
+    ({ app, page } = await open(withNew));
     await pressWhereDrawn(page, 'button', list.rest(3));
     await page.getByRole('dialog').waitFor();
     await pressWhereDrawn(page, 'button', next.acts(INVITE));
     await pressWhereDrawn(page, 'menuitem', next.read);
     await heading(page, INVITE);
     await page.getByText(`Made-up words of: ${INVITE}`).waitFor();
+    await pressWhereDrawn(page, 'radio', new RegExp(`^${next.size.short}`));
     await pressWhereDrawn(page, 'button', next.put);
     await expect.poll(() => cards(page, next.title)).toEqual([INVITE]);
+
+    await pressWhereDrawn(page, 'button', run.startOf(INVITE));
+    await pressWhereDrawn(page, 'button', run.begin);
+    await heading(page, run.is.ready);
+    await page.getByRole('region', { name: run.found }).getByText(run.foundNothing).waitFor();
+    await page.getByRole('region', { name: run.pullText }).getByText('Closes #').waitFor();
+    await pressWhereDrawn(page, 'button', run.linesOf('src/invite.ts'));
+    await page.getByText('+made-up after').waitFor();
+    expect((await claude.heard()).slice(3)).toEqual([
+      expect.stringMatching(/^\/execute-plan-tasks .* 1\.1$/),
+      expect.stringMatching(/^\/execute-plan-tasks .* 1\.2$/),
+    ]);
+    await pressWhereDrawn(page, 'button', w.back);
+    await expect.poll(() => cards(page, words.station.work)).toEqual([INVITE]);
+    expect(await page.getByRole('list', { name: next.title, exact: true }).count()).toBe(0);
     await pressWhereDrawn(page, 'button', idea.new);
     await page.getByRole('textbox', { name: idea.yours }).click();
     await page.keyboard.type(HALF);
-    await expect.poll(() => filesWith(join(userData, 'ideas'), HALF)).not.toEqual([]);
+    await expect.poll(() => savedNewIdea(userData)).toContain(HALF);
     await close(app);
 
-    ({ page } = await open(now));
+    ({ app, page } = await open(withNew));
     await heading(page, 'made-up-shop');
-    await expect.poll(() => cards(page, next.title)).toEqual([INVITE]);
-    // What is next is on the disk, the others come from GitHub a moment later.
+    await expect.poll(() => cards(page, words.station.work)).toEqual([INVITE]);
+    await page.getByText(run.is.ready, { exact: true }).waitFor();
+    // What Claude does is on the disk, the others come from GitHub a moment later.
     await expect.poll(() => cards(page, next.triage)).toEqual([LIST, 'Mend the roof']);
     expect(await page.getByText(idea.list).count()).toBe(0);
     await pressWhereDrawn(page, 'button', idea.new);
     expect(await page.getByRole('textbox', { name: idea.yours }).inputValue()).toBe(HALF);
+    await pressWhereDrawn(page, 'button', w.back);
+
+    await pressWhereDrawn(page, 'button', run.openOf(INVITE));
+    await pressWhereDrawn(page, 'button', run.send);
+    await heading(page, run.is.opened);
+    const { refs, pulls } = await app.github.remote();
+    expect(Object.keys(refs)).toHaveLength(2);
+    expect(pulls).toMatchObject([{ title: PULL, base: 'main' }]);
+    await pressWhereDrawn(page, 'button', w.back);
+    await expect.poll(() => cards(page, run.justOpened)).toEqual([PULL, words.pull.onGitHub]);
+    expect(await page.getByRole('list', { name: station.work, exact: true }).count()).toBe(0);
+    const [, branch = ''] = Object.keys(refs);
+    await close(app);
+
+    // Its checks are green: it has one card, and nothing of the work stays.
+    const commit = refs[branch] ?? '';
+    const pull = { number: 300, title: PULL, commit, checks: [answered('Tests')], mine: true };
+    const green = { ...pull, closes: [INVITED] };
+    ({ app, page } = await open(shopWith([...NEW, ...OLD], { pull: green })));
+    await expect.poll(() => cards(page, list.forYou)).toContain(PULL);
+    await expect
+      .poll(() => JSON.parse(readFileSync(join(userData, 'run.json'), 'utf8')) as object)
+      .toMatchObject({ runs: [] });
+    const times = () => page.getByRole('link', { name: PULL, exact: true }).count();
+    expect(await times()).toBe(1);
+    expect(await page.getByRole('list', { name: next.title, exact: true }).count()).toBe(0);
+
+    await pressWhereDrawn(page, 'button', `${merge.card.read}: PR 300`);
+    await app.github.says(shopWith([...NEW, ...OLD], { pull: green, release: 'IN_PROGRESS' }));
+    await pressWhereDrawn(page, 'button', merge.out.merge);
+    await heading(page, merge.release.isAtWork);
+    expect(await app.github.merged()).toMatchObject([{ number: 300, commit, made: MERGED }]);
+    await pressWhereDrawn(page, 'button', w.back);
+    await expect.poll(() => cards(page, merge.merged.title)).toContain(PULL);
+    expect(await times()).toBe(1);
+    await close(app);
+
+    const others = [...NEW.filter(({ title }) => title !== INVITE), ...OLD];
+    ({ page } = await open(shopWith(others, { release: 'SUCCESS' })));
+    await page.getByText('1.0.0-beta.1').first().waitFor();
+    await expect.poll(() => cards(page, next.triage)).toEqual([LIST, 'Mend the roof']);
+    expect(await times()).toBe(1);
+    expect(await page.getByText(INVITE, { exact: true }).count()).toBe(0);
   },
-  120_000,
+  180_000,
 );

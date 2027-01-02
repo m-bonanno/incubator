@@ -1,6 +1,6 @@
 import type { Ended, FromLead, Proposed } from '@monster-oven/core';
 import { LIMITS } from '../container/limits.ts';
-import { fields, id, list, oneOf, textOf, time, type Shape } from './shapes.ts';
+import { fields, flag, id, list, oneOf, textOf, time, type Shape } from './shapes.ts';
 
 const HOW: readonly Ended[] = [
   ...(['done', 'stopped', 'signed out', 'limit', 'no model'] as const),
@@ -37,11 +37,38 @@ const isProposed = fields({
   none: textOf(0, LIMITS.why),
 });
 
+export const isReview = fields({
+  findings: upTo(
+    LIMITS.findings,
+    fields({
+      where: textOf(1, LIMITS.where),
+      what: textOf(1, LIMITS.why),
+      serious: flag,
+      is: oneOf('fixed', 'left'),
+      why: textOf(1, LIMITS.why),
+    }),
+  ),
+  notTried: textOf(0, LIMITS.why),
+});
+
 const SHAPES: readonly ((value: unknown) => boolean)[] = [
   fields({ is: oneOf('ready') }),
   fields({ is: oneOf('refused'), why: oneOf('no skill', 'unexpected') }),
   fields({ is: oneOf('asked'), asked: isAsked }),
   fields({ is: oneOf('proposed'), proposed: isProposed }),
+  fields({
+    is: oneOf('gave up'),
+    gaveUp: fields({ why: oneOf('no test', 'larger', 'blocked'), words: textOf(1, LIMITS.why) }),
+  }),
+  fields({ is: oneOf('reviewed'), review: isReview }),
+  fields({
+    is: oneOf('wrote'),
+    written: fields({
+      title: textOf(1, LIMITS.pullTitle),
+      body: textOf(1, LIMITS.body),
+      language: oneOf('it', 'en', 'other'),
+    }),
+  }),
   fields({ is: oneOf('ended'), how: oneOf(...HOW) }, { until: time }),
 ];
 const isSaid = ((value) => SHAPES.some((shape) => shape(value))) as Shape<FromLead>;

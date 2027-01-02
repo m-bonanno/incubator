@@ -2,6 +2,7 @@
 // `api.js` of the folder it is started in, which the test has made to call this one.
 const { appendFileSync, existsSync, readFileSync, writeFileSync } = require('node:fs');
 const { join } = require('node:path');
+const { answerOf } = require('../../../engine/src/fixtures/made-up-remote.cjs');
 
 const LIMIT = 5000;
 
@@ -52,6 +53,37 @@ function issuesOf(folder, args, input) {
   return { status: 201, body: issue };
 }
 
+/** The pull requests that were merged, each at the commit that was asked for. */
+function mergesOf(folder, args, input) {
+  const file = join(folder, 'merges.json');
+  const merges = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
+  const number = Number(/pulls\/(\d+)/.exec(args.at(-1))[1]);
+  if (input !== undefined) {
+    const { sha: commit } = JSON.parse(input);
+    const made = String(merges.length + 1).padStart(40, 'c');
+    writeFileSync(file, JSON.stringify([{ number, commit, made, at: Date.now() }, ...merges]));
+    return { body: { status: 'merged', details: {} } };
+  }
+  const one = merges.find((merge) => merge.number === number);
+  return {
+    body: { merged: one !== undefined, head: { sha: one?.commit }, merge_commit_sha: one?.made },
+  };
+}
+
+/** What can be written, which the test has given under this name. */
+function writtenOf(folder, scenario, args, input) {
+  if (!scenario.remote) return undefined;
+  const file = join(folder, 'remote.json');
+  const state = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : scenario.remote.remote;
+  const before = JSON.stringify(state);
+  const reply = answerOf(state, args, input);
+  // One that only reads at the same time does not write back what was there before.
+  if (!existsSync(file) || JSON.stringify(state) !== before) {
+    writeFileSync(file, JSON.stringify(state));
+  }
+  return reply;
+}
+
 module.exports = function answer(folder) {
   const args = process.argv.slice(2);
   const input = args.includes('--input') ? readFileSync(0, 'utf8') : undefined;
@@ -63,7 +95,10 @@ module.exports = function answer(folder) {
   const scenario = JSON.parse(readFileSync(join(folder, 'scenario.json'), 'utf8'));
   const found = namesOf(args, input).find((name) => Object.hasOwn(scenario, name));
   const said = scenario['*'] ?? (found === undefined ? nothing(args) : scenario[found]);
-  const reply = said.issues ? issuesOf(folder, args, input) : said;
+  const made = said.issues ? issuesOf : said.merges ? mergesOf : undefined;
+  const reply =
+    (scenario['*'] ? undefined : writtenOf(folder, scenario, args, input)) ??
+    (made ? made(folder, args, input) : said);
   if (reply.never) {
     setInterval(() => undefined, 1_000);
     return;

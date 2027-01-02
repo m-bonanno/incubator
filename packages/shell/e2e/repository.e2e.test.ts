@@ -88,7 +88,7 @@ async function add(page: Page, name: string, way?: string): Promise<void> {
 async function close(app: OpenedApp): Promise<void> {
   const tree = await app.processTree();
   await app.closeWindow();
-  expect(await leftAfter(tree, 10_000)).toEqual([]);
+  expect(await leftAfter(tree)).toEqual([]);
 }
 
 describe('adding a repository', () => {
@@ -149,10 +149,12 @@ describe('adding a repository', () => {
     expect(await boxes.allInnerTexts()).toEqual([
       expect.stringMatching(/^Issue\s.*\sNessuna issue aperta$/s),
       expect.stringMatching(/^Preparazione\s.*\sQuesta parte non c'è ancora\.$/s),
-      expect.stringMatching(/^Lavoro\s.*\sQuesta parte non c'è ancora\.$/s),
+      expect.stringMatching(/^Lavoro\s.*\sNiente qui$/s),
       expect.stringMatching(/^Controlli\s.*\sNessuna PR aperta$/s),
       expect.stringMatching(/^Il tuo OK\s.*\sNessuna PR aspetta te$/s),
-      expect.stringMatching(/^Unite e rilasciate\s+La versione la fai uscire tu\s.*su GitHub\.$/s),
+      expect.stringMatching(
+        /^Unite e rilasciate\s+La versione la fai uscire tu\s+Nessuna PR unita$/s,
+      ),
     ]);
     await close(second);
 
@@ -161,7 +163,7 @@ describe('adding a repository', () => {
     await act(page, 'Vedi il profilo');
     await page.getByRole('heading', { name: 'Il profilo di acme/made-up-shop' }).waitFor();
     await page.getByRole('heading', { name: 'Le tue scelte' }).waitFor();
-    expect(await page.getByText('Confermato', { exact: true }).count()).toBe(4);
+    expect(await page.getByText('Confermato', { exact: true }).count()).toBe(5);
     const chosen = (name: string) => page.getByRole('combobox', { name });
     expect(await chosen('Come si unisce').innerText()).toBe('Commit di unione');
     expect(await chosen('Quando esce una versione').innerText()).toBe('A mano');
@@ -192,12 +194,13 @@ describe('adding a repository', () => {
     await button(page, 'Conferma e aggiungi').click();
     await line(page, 'made-up-site').waitFor();
 
+    const CHOSEN = { checks: [], release: { how: 'never' }, names: 'conventional' };
     const { repositories } = JSON.parse(
       await readFile(join(app.userData, 'profiles.json'), 'utf8'),
     ) as { repositories: { name: string; profile: { choices: unknown } }[] };
     expect(repositories.map(({ name, profile }) => [name, profile.choices])).toEqual([
-      ['acme/made-up-shop', { base: 'dev', way: 'squash', checks: [], release: { how: 'never' } }],
-      ['acme/made-up-site', { base: 'main', checks: [], release: { how: 'never' } }],
+      ['acme/made-up-shop', { ...CHOSEN, base: 'dev', way: 'squash' }],
+      ['acme/made-up-site', { ...CHOSEN, base: 'main' }],
     ]);
 
     // Only reads: no call has a method, and GraphQL was asked for queries alone.

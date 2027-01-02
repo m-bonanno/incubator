@@ -2,7 +2,7 @@ import { COUNTED_EVENTS, type Facts, type Told, type Workflow } from '@monster-o
 import * as calls from './calls.ts';
 import { GhFailure, type Answer, type Gh } from './gh.ts';
 import { everyPage, nodeOf, type Page } from './graphql.ts';
-import { protectionOf, type UpdateRule } from './protection.ts';
+import { mayGoRound, protectionOf, rulesetsOf, type UpdateRule } from './protection.ts';
 import { graphqlRate, restRate, type Spent } from './rate.ts';
 import { readWorkflow, type Entry } from './workflow-signs.ts';
 
@@ -89,7 +89,13 @@ export async function readProfile(
   gh: Gh,
   { id, nodeId }: Ids,
   base: string,
-): Promise<{ readonly name: string; readonly facts: Facts; readonly spent: Spent }> {
+): Promise<{
+  readonly name: string;
+  readonly facts: Facts;
+  /** Whether the person may merge without an approval. Not there when GitHub does not tell. */
+  readonly mayGoRound?: boolean;
+  readonly spent: Spent;
+}> {
   const answers: Answer[] = [];
   const askRest = async (call: calls.Call) => {
     const answer = await gh.ask(call);
@@ -124,6 +130,12 @@ export async function readProfile(
     tags: node.tags.totalCount,
     releases: node.releases.totalCount,
   };
+  const rulesets = await Promise.all(
+    rulesetsOf(rules).map(async (one) =>
+      one === undefined ? undefined : await askRest(calls.ruleset(id, one)),
+    ),
+  );
+  const may = mayGoRound(known.account, classic, rulesets);
   const name = node.nameWithOwner;
   const spent = { graphql: graphqlRate(told.body), rest: restRate(answers) };
   if (known.base.is !== 'there') {
@@ -147,6 +159,7 @@ export async function readProfile(
   return {
     name,
     spent,
+    ...(may === undefined ? {} : { mayGoRound: may }),
     facts: {
       ...known,
       ...protectionOf({
@@ -170,9 +183,12 @@ export async function readBranches(gh: Gh, { nodeId }: Ids): Promise<string[]> {
   return nodes.map(({ name }) => name);
 }
 
-/** What the person can add to the checks that count, and the names of the Apps by their number. */
+/** What is seen on the latest pull requests: what the person can add to the checks that count too. */
 export interface Seen {
+  /** The newest first. */
+  readonly titles: readonly string[];
   readonly names: readonly string[];
+  /** The names of the Apps, by their number. */
   readonly apps: Readonly<Record<number, string>>;
 }
 
@@ -190,6 +206,7 @@ type SeenCheck =
 interface SeenNode {
   readonly pullRequests: {
     readonly nodes: readonly {
+      readonly title: string;
       readonly commits: {
         readonly nodes: readonly {
           readonly commit: {
@@ -219,5 +236,9 @@ export async function readSeen(gh: Gh, { nodeId }: Ids, base: string): Promise<S
       if (!workflowRun || COUNTED_EVENTS.has(workflowRun.event)) names.add(check.name);
     }
   }
-  return { names: [...names].sort((one, other) => one.localeCompare(other)), apps };
+  return {
+    titles: node.pullRequests.nodes.map(({ title }) => title),
+    names: [...names].sort((one, other) => one.localeCompare(other)),
+    apps,
+  };
 }

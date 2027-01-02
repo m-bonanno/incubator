@@ -2,14 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   answered,
   NOT_FOUND,
+  pullReply,
   repository,
+  SHA,
   withNext,
   type MadeUpOpen,
   type MadeUpPull,
   type Replies,
 } from './fixtures/made-up-github.ts';
 import { pretendGh } from './fixtures/pretend-gh.ts';
-import { readOpen } from './read-open.ts';
+import { readOpen, readPull } from './read-open.ts';
 
 const IDS = { id: 7, nodeId: 'R_7' };
 const read = async (replies: Replies) => (await readOpen(pretendGh(replies), IDS)).answer;
@@ -34,6 +36,7 @@ describe('what is open in a repository', () => {
       pulls: [{ title: 'Update a tool', author: 'dependabot', draft: true, base: 'dev' }],
     });
     expect(answer.name).toBe('acme/made-up-shop');
+    expect(answer.account).toBe('made-up-person');
     expect(answer.issues).toEqual({
       total: 118,
       list: [
@@ -53,6 +56,7 @@ describe('what is open in a repository', () => {
           title: 'Update a tool',
           url: 'https://github.com/acme/made-up-shop/pull/200',
           author: 'dependabot',
+          commit: SHA,
           draft: true,
           conflict: 'no',
           base: 'dev',
@@ -302,5 +306,44 @@ describe('what a read costs', () => {
 
   it('is not there when GitHub does not say it', async () => {
     expect((await readOpen(pretendGh(repository({ id: 7 })), IDS)).rate).toBeUndefined();
+  });
+});
+
+describe('a pull request that is asked for alone', () => {
+  const of = (change: Parameters<typeof pullReply>[2]) =>
+    readPull(pretendGh(pullReply({ id: 7 }, 12, change)), IDS, 12);
+
+  it('has all of one in the list, its last commit and the title of its merge', async () => {
+    const commit = 'b'.repeat(40);
+    expect(await of({ title: 'fix: made up', commit, checks: [answered('Tests')] })).toMatchObject({
+      ...{ number: 12, title: 'fix: made up', commit, is: 'open', merge: 'allowed' },
+      ...{ headline: 'fix: made up (#12)', account: 'made-up-person' },
+      checks: { list: [{ name: 'Tests', result: 'passed' }], whole: true },
+    });
+  });
+
+  it('has what there is to read of it', async () => {
+    const pull = {
+      ...{ title: 'made up', body: 'One\r\ntwo', files: 7, at: '2027-01-01T14:20:00Z', mine: true },
+      closes: [44, { number: 3, of: 8 }],
+    };
+    expect(await of(pull)).toMatchObject({
+      ...{ body: 'One\ntwo', files: 7, changedAt: Date.UTC(2027, 0, 1, 14, 20), mine: true },
+      ...{ closes: [44], closing: [{ number: 44, title: 'Made-up issue 44' }] },
+    });
+    expect(await of({ title: 'made up' })).not.toHaveProperty('mine');
+  });
+
+  it('can be closed, or merged', async () => {
+    expect(await of({ title: 'made up', state: 'CLOSED' })).toMatchObject({ is: 'closed' });
+    expect(await of({ title: 'made up', state: 'MERGED' })).toMatchObject({ is: 'merged' });
+  });
+
+  it('is not one of another repository, nor one that is not there', async () => {
+    const other = pullReply({ id: 8 }, 12, { title: 'made up' })['pull R_8 12'] ?? { body: {} };
+    await expect(readPull(pretendGh({ 'pull R_7 12': other }), IDS, 12)).rejects.toMatchObject({
+      kind: 'not found',
+    });
+    await expect(readPull(pretendGh(), IDS, 12)).rejects.toMatchObject({ kind: 'not found' });
   });
 });

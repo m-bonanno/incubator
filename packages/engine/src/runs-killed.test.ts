@@ -1,0 +1,165 @@
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { killChildren, startChild } from './fixtures/child.ts';
+import { waitFor } from './fixtures/wait-for.ts';
+
+// A whole work, twice, and each thing that is asked of a container is a process.
+vi.setConfig({ testTimeout: 120_000 });
+
+const { prepare } = createRequire(import.meta.url)('./fixtures/pretend-wslc.cjs') as {
+  prepare: (folder: string, cwd: string) => void;
+};
+const session = join(import.meta.dirname, 'fixtures/pretend-issue.cjs');
+const READY = 'ready: src/seed.test.ts src/seed.ts';
+const COMMAND = /^(\/execute-plan-tasks \S+ 1\.\d|\/self-review|\/handover)/;
+const PLAN = '/execute-plan-tasks /work/plan/12.PLAN.md';
+const COMMANDS = [`${PLAN} 1.1`, `${PLAN} 1.2`, '/self-review', '/handover'];
+const { trees } = createRequire(import.meta.url)('./fixtures/pretend-issue.cjs') as {
+  trees: object;
+};
+/** The tests of the change as the review has left it, alone. */
+const FIXED_TESTS = '4'.repeat(40);
+
+const folders: string[] = [];
+const newFolder = () => {
+  const folder = mkdtempSync(join(tmpdir(), 'monster-oven-runs-killed-'));
+  folders.push(folder);
+  return folder;
+};
+afterAll(async () => {
+  await killChildren();
+  for (const one of folders) rmSync(one, { recursive: true, force: true, maxRetries: 10 });
+});
+
+/** An engine with its containers, outside of it. */
+function world(says: object = {}) {
+  const [folder, dataDir] = [newFolder(), newFolder()];
+  prepare(folder, dataDir);
+  const red = { ['1'.repeat(40)]: ['test'], [FIXED_TESTS]: ['test'] };
+  const trial = { only: { prints: FIXED_TESTS } };
+  const all = { session, red, trees, trial, ...says };
+  writeFileSync(join(folder, 'says.json'), JSON.stringify(all));
+  writeFileSync(join(folder, 'heard.jsonl'), '');
+  const linesOf = (path: string) =>
+    readFileSync(path, 'utf8')
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as unknown);
+  return {
+    start: (step = '', then = '') =>
+      startChild('running-process.ts', dataDir, step, then, join(folder, 'heard.jsonl')),
+    there: (kind: 'containers' | 'volumes') => readdirSync(join(folder, kind)),
+    /** What was said to Claude, in the order, and with what volume. */
+    heard: () => linesOf(join(folder, 'heard.jsonl')) as { of: string; text: string }[],
+    /** How many times this copy of Claude was filled. */
+    filled: (volume: string) =>
+      (linesOf(join(folder, 'calls.jsonl')) as { args: string[] }[]).filter(
+        ({ args }) => args.at(-1) === 'hand' && args.includes(`${volume}:/mine`),
+      ).length,
+    decided: () =>
+      linesOf(join(dataDir, 'journal.jsonl')).filter((line) =>
+        JSON.stringify(line).includes('"start issue"'),
+      ).length,
+  };
+}
+
+type World = ReturnType<typeof world>;
+/** The commands of the skills. What else Claude is told only goes on with them. */
+const given = (one: World) => one.heard().flatMap(({ text }) => COMMAND.exec(text)?.[1] ?? []);
+/** How many times each copy that Claude has worked in was filled: from then on never again. */
+const fillsOf = (one: World) =>
+  Object.fromEntries(one.heard().map(({ of }) => [of, one.filled(of)]));
+
+/** What is asked of the containers, and the writing: each is a place to be killed before. */
+const STEPS = 51;
+
+describe.concurrent('an issue', () => {
+  it('has as many steps as are killed here', async () => {
+    const one = world();
+    const engine = one.start();
+    await engine.said((line) => line === READY);
+    expect(engine.lines.at(-1)).toMatch(/^(?:ready|steps)/);
+    expect(await engine.said((line) => line.startsWith('steps: '))).toBe(`steps: ${String(STEPS)}`);
+    expect(given(one)).toEqual(COMMANDS);
+    await engine.kill();
+  });
+
+  it.each(Array.from({ length: STEPS }, (_, at) => at + 1))(
+    'whose program is killed at step %i goes on, and nothing is lost or done twice',
+    async (step) => {
+      const one = world();
+      const engine = one.start(String(step));
+      const where = await engine.said((line) => line.startsWith('stopped '));
+      await engine.kill();
+      const fills = fillsOf(one);
+
+      const next = one.start();
+      await next.said((line) => line === READY);
+      // Each task is given once. After that Claude is told only that it was interrupted.
+      const all = given(one);
+      expect(all, where).toEqual([...new Set(all)]);
+      expect(fillsOf(one), where).toMatchObject(fills);
+      await waitFor(() => {
+        expect(one.there('containers'), where).toEqual([]);
+        // That of the program and that of the two tasks: the other two are of no use any more.
+        expect(one.there('volumes'), where).toHaveLength(2);
+      });
+      expect(one.decided(), where).toBeLessThanOrEqual(step === 1 ? 2 : 1);
+      await next.kill();
+    },
+  );
+});
+
+const isReady = (line: string) => line === READY;
+
+/**
+ * What the person does, how many steps it has with what follows it, and how many of them are its
+ * own: the others of a new beginning are those of above.
+ */
+describe.concurrent.each([
+  ['/execute-plan-tasks /work/plan/12.PLAN.md 1.2', 37, 12, { stays: 'issue' }],
+  ['/self-review', 26, 10, { stays: 'review' }],
+  ['/handover', 10, 10, { stays: 'text' }],
+  ['there', 5, 5, {}],
+  ['zero', 57, 10, {}],
+] as const)('a work that is stopped or paused, then: %s', (then, many, own, says) => {
+  it('has as many steps as are killed here', async () => {
+    const one = world(says);
+    const engine = one.start('', then);
+    expect(await engine.said((line) => line.startsWith('steps: '))).toBe(`steps: ${String(many)}`);
+    await engine.kill();
+  });
+
+  it.each(Array.from({ length: own }, (_, at) => at + 1))(
+    'is killed at step %i: nothing is lost, and nothing is deleted that was not asked for',
+    async (step) => {
+      const one = world(says);
+      const engine = one.start(String(step), then);
+      const where = await engine.said((line) => line.startsWith('stopped '));
+      await engine.kill();
+      const before = one.heard().length;
+      const fills = fillsOf(one);
+
+      const next = one.start();
+      await next.said(isReady);
+      const all = given(one);
+      if (then === 'zero') {
+        // Whole twice at the most: the work before, and the one that the person asked for.
+        expect(all.length, where).toBeLessThanOrEqual(8);
+      } else {
+        expect(all, where).toEqual(COMMANDS);
+        expect(fillsOf(one), where).toMatchObject(fills);
+        if (then === 'there') expect(one.heard(), where).toHaveLength(before);
+      }
+      // One work for the issue, with its two copies, and nothing that runs.
+      await waitFor(() => {
+        expect(one.there('containers'), where).toEqual([]);
+        expect(one.there('volumes'), where).toHaveLength(2);
+      });
+      await next.kill();
+    },
+  );
+});

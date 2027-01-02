@@ -3,8 +3,12 @@ import type { PullState } from './checks.ts';
 import type { Failure } from './failure.ts';
 import type { IdeaState, NewIdea } from './idea.ts';
 import type { JournalState } from './journal.ts';
+import type { MergeState } from './merging.ts';
+import type { Names } from './names.ts';
 import type { IssueRef, NextIssue, OpenIssue } from './next.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
+import type { ReleaseState, Version } from './release.ts';
+import type { RunState, WhyNotStart } from './run.ts';
 import type { Closed } from './session.ts';
 import type { CutTrial, Trial } from './trial.ts';
 import type { WaitsFor } from './waits.ts';
@@ -12,6 +16,10 @@ import type { WaitsFor } from './waits.ts';
 export interface OpenPull extends OpenIssue {
   /** Not there when the account was deleted. */
   readonly author?: string;
+  /** Of the account that is signed in to `gh`. */
+  readonly mine?: true;
+  /** The last one of its branch. Not there when GitHub did not give it. */
+  readonly commit?: string;
   readonly draft: boolean;
   readonly conflict: 'yes' | 'no' | 'not known yet';
   readonly base: string;
@@ -31,8 +39,25 @@ export interface Newest<T> {
 /** What is open in a repository, as it was at `readAt`, in milliseconds. */
 export interface Open {
   readonly readAt: number;
+  /** That `gh` was signed in to then. */
+  readonly account?: string;
   readonly issues: Newest<OpenIssue>;
   readonly pulls: Newest<OpenPull>;
+}
+
+/** One that was merged into the base branch of the profile. */
+export interface MergedPull extends OpenIssue, Pick<OpenPull, 'author' | 'mine'> {
+  /** When, in milliseconds. */
+  readonly at: number;
+  readonly release: ReleaseState;
+}
+
+/** The last that came out. A beta only when it is newer than the one for everybody. */
+export interface LastVersions {
+  readonly all?: Version;
+  readonly beta?: Version;
+  /** None for everybody is among the newest, and older ones were not read. */
+  readonly allNotKnown?: true;
 }
 
 export interface RepositoryState {
@@ -47,6 +72,10 @@ export interface RepositoryState {
   readonly rulesNotRead?: true;
   /** Not there until it was read once. */
   readonly open?: Open;
+  /** The last ones that were merged, the newest first. Not there until they were read once. */
+  readonly merged?: readonly MergedPull[];
+  /** Not there until they were read. */
+  readonly versions?: LastVersions;
   /** Why the last read of this repository failed. What was read before stays. */
   readonly failure?: Failure;
 }
@@ -78,6 +107,12 @@ export interface State {
   readonly trial?: Trial;
   /** The one that ran when the program ended, until another begins. */
   readonly cutTrial?: CutTrial;
+  /** The issues that Claude does, from their start until the person throws them away. */
+  readonly runs: readonly RunState[];
+  /** The path of their file, when it cannot be read. */
+  readonly unreadableRun?: string;
+  /** What the person asked to merge, until the list of GitHub says the same. */
+  readonly merges: readonly MergeState[];
 }
 
 /** What GitHub says of a repository now, to be confirmed as it was seen. */
@@ -89,7 +124,11 @@ export interface Looked {
   readonly facts: Facts;
   /** The base that was asked for has a new name, and the facts are those of the new one. */
   readonly renamed?: { readonly from: string; readonly to: string };
-  readonly supposed: { readonly base: string; readonly release?: Release };
+  readonly supposed: {
+    readonly base: string;
+    readonly release?: Release;
+    readonly names: Names;
+  };
   /** The names of the checks that the person can add. */
   readonly offered: readonly string[];
   /** The names of the Apps that were seen, by their number. */
@@ -103,16 +142,17 @@ export interface Looked {
 
 /** Why the engine did not do what it was asked. */
 export type Refused =
-  | 'not listed'
+  | WhyNotStart
+  /** The text of the issue is no longer the one that was read: it went back to triage. */
+  | 'text changed'
   | 'look again'
   | 'unreadable'
   | 'not written'
-  /** The rules of its repository are to confirm again. */
-  | 'to confirm'
-  | 'no journal'
-  | 'not ready'
-  /** The idea is no longer where the page showed it. */
+
+  /** The idea, or the work, is no longer where the page showed it. */
   | 'moved on'
+  /** What was done for the issue before is still there: the person says where it starts from. */
+  | 'has work'
   | 'private'
   | 'not saved'
   /** The issue was closed, or is not there any more. */
@@ -125,9 +165,9 @@ export type Refused =
   | 'unreadable next'
   /** No container can be started on this computer now. */
   | 'no environment'
-  /** The checks of a repository are being tried already. */
-  | 'already trying'
-  /** The person has not said which checks run. */
-  | 'no checks'
+
+  /** Another pull request is being merged. */
+  | 'merging'
+
   /** The scripts of the repository are not those that the page showed. */
   | 'other checks';

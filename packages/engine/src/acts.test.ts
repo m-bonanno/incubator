@@ -305,8 +305,36 @@ describe('an act whose end is not known', () => {
     still = false;
     await later(QUIET_MS - 1_000);
     expect(journal.memory().open()).toHaveLength(1);
-    await later(2_000);
+    await later(5_000);
     expect(journal.memory().open()).toEqual([]);
+  });
+
+  it('has the whole quiet also when the journal comes back as what does it ends', async () => {
+    await left(begin(1));
+    world.asks = () => 'running';
+    const { acts, journal } = await start();
+    await later(10 * QUIET_MS);
+    full = true;
+    expect(await acts.run(first, { on: thing(8) })).toMatchObject({ why: 'not written' });
+    full = false;
+    world.asks = () => ({ happened: false });
+    expect(await journal.retry()).toBe(true);
+    await later(QUIET_MS - 1_000);
+    expect(journal.memory().open()).toHaveLength(1);
+    await later(1_000);
+    expect(journal.memory().open()).toEqual([]);
+  });
+
+  it('is asked about less and less while what does it goes on', async () => {
+    await left(begin(1));
+    world.asks = () => 'running';
+    await start();
+    await later(10_000);
+    // After 1, 2, 4 and 8 seconds, and so on up to a minute.
+    expect(world.asked).toHaveLength(4);
+    await later(60 * 60_000);
+    expect(world.asked.length).toBeGreaterThan(50);
+    expect(world.asked.length).toBeLessThan(70);
   });
 
   it.each<[string, () => Asked | Promise<Asked>]>([

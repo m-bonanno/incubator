@@ -1,0 +1,306 @@
+import type {
+  GaveUp,
+  Made,
+  Missed,
+  PrivateIn,
+  RunNow,
+  RunStep,
+  RunTrouble,
+  SendStep,
+  WhatItRestsOn,
+  WhyNotGoOn,
+} from '@monster-oven/core';
+import { formatsOf } from './formats.ts';
+import { ideaEnglish } from './idea-english.ts';
+
+type Each<T extends string> = Readonly<Record<T, string>>;
+type Said = Exclude<
+  RunTrouble['why'],
+  | 'limit'
+  | 'github'
+  | 'not green before'
+  | 'gave up'
+  | 'protected'
+  | 'not text'
+  | 'other now'
+  | 'failed twice'
+  | 'cannot send'
+  | 'not taken'
+  | 'other account'
+>;
+
+const { number, time, day } = formatsOf('en-GB', { day: 'numeric', month: 'short' });
+const closed = ideaEnglish.environment;
+
+const filesOf = (many: number) => `${number(many)} ${many === 1 ? 'file' : 'files'} changed`;
+
+/** The words of an issue that Claude does, from the button that starts it. */
+export const runEnglish = {
+  start: 'Start…',
+  startOf: (title: string) => `Start “${title}”`,
+  startSentence: (name: string) => `${name}. Claude does it on this computer.`,
+  happens: 'What happens',
+  before: (names: string) =>
+    `First I run the checks of the repository with nothing changed: ${names}. If one is not green, it stops there.`,
+  test: 'Claude writes a test that asks for what the issue says, and I see it fail.',
+  change: 'Claude writes the change, and I see the test and all the checks pass.',
+  review:
+    'Another Claude, which has not written it, reads the change again and corrects what is wrong. Then I run all the checks once more.',
+  end: 'Claude writes the text of the pull request, and you read it with the change. It goes to GitHub only if you say so.',
+  uses: 'It uses your Claude plan. You can pause it or stop it at any time.',
+  begin: 'Start',
+  toChecks: 'See its checks',
+  toProfile: 'Open its profile',
+  gone: 'This issue is no longer in “Next”.',
+
+  /** For one that was stopped, and is in “Next” again. */
+  there: 'There is work already',
+  thereText: (files: number) =>
+    `You stopped this issue. What was done is still on this computer: ${filesOf(files)}.`,
+  thereNotKnown:
+    'You stopped this issue. What was done is still on this computer, but I have not read which files Claude changed last.',
+  fromThere: 'Go on from there',
+  fromZero: 'Begin again…',
+  fromZeroTitle: 'Begin again from nothing?',
+  fromZeroText:
+    'What Claude did for this issue is deleted from this computer, and cannot be brought back. Then it begins from the files as they are now on GitHub.',
+  fromZeroAct: 'Delete and begin',
+  cannot: {
+    text: 'The issue has another text now, so it cannot go on from there.',
+    base: 'The repository has another base branch now, so it cannot go on from there.',
+    checks: 'The checks of the repository are others now, so it cannot go on from there.',
+    history:
+      'The history of its base branch was written again on GitHub, so it cannot go on from there.',
+    trouble: 'It had ended in a way that cannot go on, so it cannot go on from there.',
+  } satisfies Each<WhyNotGoOn>,
+
+  reach: 'What Claude can reach',
+  reachText:
+    'A copy of the files of this repository, in a closed environment, and Claude’s own service. It cannot reach GitHub, the rest of the internet or the rest of this computer.',
+  stays: 'What stays',
+  staysText:
+    'The copy with the change stays on this computer until you throw it away, or until its pull request is on GitHub.',
+
+  open: 'Open',
+  openOf: (title: string) => `Open the work on “${title}”`,
+  sentence: (name: string) => `${name}. You can leave, and come back when you want.`,
+  unreadable:
+    'The work under way cannot be read, so no issue starts. I left everything where it is: put the file right, then close and reopen Monster Oven. If you remove it instead, what Claude did is deleted too when you reopen, and cannot be recovered.',
+
+  is: {
+    'at work': 'Under way',
+    pausing: 'I am pausing it…',
+    stopping: 'I am stopping it…',
+    waiting: 'Waiting for its turn',
+    question: 'A question for you',
+    held: 'It has stopped',
+    ready: 'Ready to read',
+    sending: 'I am sending it to GitHub…',
+    opened: 'Its pull request is open',
+    stopped: 'You stopped it',
+  } satisfies Each<RunNow['is']>,
+  /** In place of `held`, when it was the person. */
+  paused: 'Paused',
+  looks: 'I am looking at what Claude changed.',
+  again: 'The first try was not good. Claude is at the second, which is the last.',
+  waitsLong: 'Claude is at something else. This goes on by itself when there is a place.',
+  pause: 'Pause',
+  stop: 'Stop',
+  /** What the two do, beside their buttons. */
+  pauseOrStop:
+    'Pause leaves the place to another issue, and this one stays in Work. Stop sends it back to “To triage”. Both keep what was done.',
+  stopOnly: 'Stop sends the issue back to “To triage”, and keeps what was done.',
+  stoppedText:
+    'The issue is no longer in Work, and nothing goes on by itself. What was done is still on this computer. To go on, put the issue in “Next” and start it: you choose whether to go on from there or to begin again.',
+  stoppedOnGitHub: {
+    asked:
+      'A request had already left for GitHub when you stopped it. I am asking by myself whether it arrived. Until I know, this issue does not start again, so that nothing is made twice. If you throw the work away before, look on GitHub for its pull request.',
+    branch: 'Its branch is already on GitHub, without the change. I delete nothing there.',
+    commit:
+      'Its branch is already on GitHub, with the change and no pull request. I delete nothing there.',
+  } satisfies Each<'asked' | Made>,
+  stoppedList: 'Stopped, with their work kept',
+  readyText:
+    'I saw the test fail without the change. Another Claude read the change again, and after that I saw the test and all the checks pass. Now read what changed, what was found and the text.',
+
+  send: 'Open the pull request',
+  sendText: (branch: string, account: string) =>
+    `With the GitHub account “${account}”, the branch ${branch}, one commit with these files and the pull request go to GitHub: whoever sees the repository reads them. Nothing is merged without you. Once the pull request is in the list, the copies on this computer are deleted.`,
+  noAccount:
+    'I do not know yet which GitHub account it would go out with. I read it within a minute, and then the button is here.',
+  privateText: 'I sent nothing. Whoever sees the repository reads what goes to GitHub. You decide.',
+  privateIn: {
+    title: 'In the title of the pull request',
+    text: 'In the text of the pull request',
+    branch: 'In the name of the branch',
+    file: 'In a file',
+  } satisfies Each<PrivateIn['where']>,
+  notPrivate: 'It is not private: open the pull request',
+  sendingText: 'I look once more that all is as it was when I tried the checks, then I send it.',
+  sendingWaits:
+    'A request had already left. I keep asking by myself whether it arrived, so that nothing is made twice.',
+  openedText:
+    'It is on GitHub, which now runs its checks. In about a minute you find it in “Checks”, and once they are green in “Your OK”.',
+  justOpened: 'PRs just opened',
+  justOpenedText: 'GitHub has just received it. I read its checks in about a minute.',
+  cannotSend: {
+    mode: (files: string) =>
+      `I cannot send files that are programs or links: ${files}. Nothing went to GitHub. Do this issue by hand, or throw it away.`,
+    rewritten: (files: string) =>
+      `GitHub has these files otherwise than it gave them to me: ${files}. To send them would undo something, so nothing went. Do this issue by hand, or throw it away.`,
+  },
+  notTaken: {
+    branch:
+      'GitHub did not take the branch, so nothing went. Below is the name that it has at the next try.',
+    commit: 'GitHub did not take the commit. The branch is already there, without the change.',
+    pull: 'GitHub did not take the pull request. The branch with the change is already there.',
+  } satisfies Each<SendStep>,
+  gitHubSays: (words: string) => `It says: “${words}”.`,
+  notTakenNext: 'When you have put it right, resume: what is there already is not made twice.',
+
+  steps: 'The steps',
+  step: {
+    test: 'Claude writes the test',
+    fails: 'I see the test fail',
+    change: 'Claude writes the change',
+    review: 'Another Claude reads the change again',
+    'fails again': 'I see the tests that the review changed fail',
+    text: 'Claude writes the text of the pull request',
+    branch: 'I create the branch on GitHub',
+    commit: 'I put the change in it, as one commit',
+    pull: 'I open the pull request',
+  } satisfies Each<Exclude<RunStep['what'], 'copy' | 'packages' | 'before' | 'after' | 'last'>>,
+  checkBefore: (name: string) => `${name}, with nothing changed`,
+  checkAfter: (name: string) => `${name}, with the change`,
+  checkLast: (name: string) => `${name}, at the end`,
+  /** Of a step that there was no need for. */
+  notNeeded: 'Not needed',
+
+  found: 'What the review found',
+  foundNothing: 'It found nothing to correct.',
+  foundBy: 'These are the words of Claude, which read the change without having written it.',
+  findingIs: { fixed: 'Corrected', left: 'Left' },
+  serious: 'Serious',
+  notTried: 'What it could not look at',
+  correct: 'Have it corrected',
+  accept: 'Go on all the same',
+  pullText: 'The text of the pull request',
+  pullTextOf:
+    'Claude has written the first part. The last, on how it was tried, is mine: what I saw, and what the review says it did.',
+
+  files: filesOf,
+  filesOld:
+    'Claude was at work after I last read its files: what it changed since then is not here.',
+  fileIs: { new: 'New', changed: 'Changed', deleted: 'Deleted' },
+  odd: 'It is a link, or it became a program or is one no more.',
+  lines: 'See the lines',
+  linesOf: (path: string) => `The lines of ${path}`,
+  readingLines: 'Reading the lines…',
+  notText: 'It is not text: it has no lines to show.',
+  tooMany: 'Its lines are too many to be shown here.',
+
+  throwAway: 'Throw the work away…',
+  throwAwayTitle: 'Throw this work away?',
+  throwAwayText:
+    'What Claude did is deleted from this computer, and cannot be brought back. On GitHub nothing changes.',
+  andToTriage: 'The issue goes back to “To triage”.',
+  throwAwayAct: 'Throw away',
+  claudeSays: 'In Claude’s words:',
+
+  /** Why it stopped, and what the person can do. */
+  trouble: {
+    paused: 'You paused it. What was done is kept: resume when you want.',
+    interrupted:
+      'Monster Oven was closed while it was at work. What was done is kept: resume when you want.',
+    'signed out': 'Claude needs you to sign in again. What was done is kept.',
+    unreachable:
+      'Claude could not be reached. Check the connection, then resume: what was done is kept.',
+    'no model':
+      'Your Claude plan does not have the model of this step: Sonnet writes, and Opus reads again.',
+    'no session':
+      'Claude’s session could not be taken up again. Resume: a new one goes on from the files as they are.',
+    'too long': 'Claude did not finish in time. What was done is kept: resume to go on.',
+    unexpected: 'It stopped, and Monster Oven does not know why. Resume to try again.',
+    'no skill':
+      'The closed environment does not have the skill that leads this step (execute-plan-tasks, self-review or handover), so nothing was asked of Claude.',
+    serious:
+      'The review found something serious that it could not correct. You find it below. You can have it corrected, go on all the same, or stop.',
+    'not ready': 'Claude is not ready on this computer.',
+    'not written':
+      'The journal could not be written, so nothing more was done. Resume to try again.',
+    'not filled': 'The files could not be put where Claude works. Resume to try again.',
+    'not copied': 'The files could not be put in the closed environment. Resume to try again.',
+    'no packages':
+      'The packages of the repository could not be installed. See what was printed, then resume to try again.',
+    'no branch': 'The branch of its profile is no longer on GitHub.',
+    'too large': 'The repository is too large to be copied here.',
+    'no lockfile':
+      'There is no package-lock.json beside its package.json, so it cannot be tried here.',
+    'other packages':
+      'Some of its packages do not come from npm’s own address. For now I do not download them, so it cannot be tried here.',
+    'to confirm':
+      'The rules of this repository have changed on GitHub. Confirm them again on the first page, then resume.',
+    'not ours':
+      'In the branch of this issue, on GitHub, there is something that I did not put there. I do not write over it. Look at it there, then decide whether to do this issue by hand or to throw it away.',
+    'branch gone':
+      'What I had already put on GitHub for this issue is no longer there as I left it. Resume: I make again what is missing.',
+    'issue closed':
+      'The issue is closed on GitHub, or is no longer there, so nothing more went. If it is still to be done open it again, then resume.',
+    'not listed': 'Its repository is no longer in Monster Oven. Add it again, then resume.',
+    'change too large':
+      'The change is larger than a small issue: more than 10 files or 400 lines. Read it, then throw it away and make the issue smaller.',
+  } satisfies Each<Said>,
+  otherAccount: (account: string) =>
+    `gh is now signed in with the GitHub account “${account}”, and not with the one that you had read here. So nothing more went. If that is right, resume. If not, change account with gh auth switch.`,
+  limit: 'Your Claude plan has reached its limit. What was done is kept: resume later.',
+  limitUntil: (until: number) =>
+    `Your Claude plan has reached its limit. What was done is kept: you can resume from ${time(until)} of ${day(until)}.`,
+  notGreenBefore: (names: string) =>
+    `Not green before any change: ${names}. So nothing was asked of Claude. Put it right in the repository, then resume.`,
+  protectedFiles: (files: string) =>
+    `Claude changed files that it must not touch: ${files}. Nobody uses this change. Resume to have them put right, or throw it away.`,
+  notTextFiles: (files: string) =>
+    `What changed in these files cannot be shown, because they are not text: ${files}. So nobody can read this change. Resume to have them put back, or throw it away.`,
+  otherNow: {
+    text: 'The text of the issue has changed on GitHub since it began, so what was done can be wrong. Stop it: the issue goes back to “To triage”, where you read the new text.',
+    base: 'The repository has another base branch since it began, so what was done can be wrong. Stop it, and start it again from the new one.',
+    checks:
+      'The checks of the repository are others since it began, so what I saw is not enough any more. Stop it, and start it again with the new ones.',
+    history:
+      'The history of the base branch was written again on GitHub since it began. My branch would bring back what was taken out of it, so nothing more went. Stop it, then begin it again from nothing.',
+    'base gone':
+      'On GitHub I no longer find the base branch, or the commit from which it began, so nothing more went. If the branch has another name now, choose it in the profile of the repository. Then stop this issue, and start it again.',
+  } satisfies Each<WhatItRestsOn | 'base gone'>,
+  failedTwice: {
+    'nothing changed': 'Claude said that it had finished, twice, and had changed nothing.',
+    'not only tests': 'Claude was to write only the test, and twice it changed something else.',
+    'test passes':
+      'Twice the test that Claude wrote was already green without the change, so it proves nothing.',
+    'checks red':
+      'Twice, with the change, a check was not green. See below which one and what it printed.',
+    'nothing given':
+      'Claude said twice that it had finished, and had not given me what I asked for.',
+    'other title': 'Twice Claude wrote a title that does not follow the rule of this repository.',
+  } satisfies Each<Missed>,
+  failedNext: 'Resume for two more tries, or throw it away.',
+  gaveUp: {
+    'no test':
+      'Claude says that this issue cannot have a test. Without one I cannot see that it is done: throw it away, and do it by hand.',
+    larger:
+      'Claude says that this is not a small issue. Throw it away, and put it in “Next” as a full one.',
+    blocked: 'Claude could not go on. When you have put it right, resume.',
+  } satisfies Each<GaveUp['why']>,
+
+  /** What is missing before Claude can begin. */
+  environment: {
+    ...closed,
+    title: 'Before you start',
+    text: {
+      ...closed.text,
+      'no containers':
+        'Claude works in a closed environment, made with WSL, a part of Windows. Here it is missing or too old. In a terminal run wsl --update, or wsl --install if it is not there. Then check again. On Linux no work starts for now.',
+    },
+  },
+};
+
+export type RunWords = typeof runEnglish;

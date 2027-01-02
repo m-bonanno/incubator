@@ -48,6 +48,20 @@ afterEach(() => {
   for (const one of [folder, cwd]) rmSync(one, { recursive: true, force: true, maxRetries: 10 });
 });
 
+it('gives the copies of an issue more time than a question to `wslc`', async () => {
+  const must = vi.fn((..._: Parameters<Wslc['must']>) =>
+    Promise.resolve(JSON.stringify({ tree: 'a'.repeat(40), files: [] })),
+  );
+  must.mockResolvedValueOnce('a'.repeat(40));
+  const issues = createTrialBox({
+    ...{ wslc: { ...wslc, must }, image: 'made-up', prefix: 'made-up', kind: 'issue' },
+  });
+  await issues.keep(id(1));
+  await issues.read(id(1), id(1));
+  await issues.put(id(1), 'a'.repeat(40));
+  expect(must.mock.calls.map(([, , ms]) => ms)).toEqual(Array(3).fill(TRIAL_LIMITS.copyMs));
+});
+
 describe('the files', () => {
   it('are copied with no network', async () => {
     expect(await box.copy(id(1), files, on())).toBe('copied');
@@ -143,5 +157,52 @@ describe('what is left', () => {
     await box.copy(id(1), files, on());
     says({ fails: 'volume' });
     await expect(box.takeAway(id(1))).rejects.toThrow('refused');
+  });
+});
+
+describe('the copies of an issue', () => {
+  const issue = () =>
+    createTrialBox({ ...{ wslc, image: 'made-up', prefix: 'made-up' }, kind: 'issue' });
+  const change = { tree: '1'.repeat(40), files: [] };
+
+  it('are kept, filled and read with no network, by the program alone', async () => {
+    const mine = issue();
+    writeFileSync(join(folder, 'volumes', `made-up-${id(2)}`), JSON.stringify({ change }));
+    await mine.keep(id(1));
+    await mine.keepPackages(id(1));
+    await mine.put(id(1), change.tree);
+    expect(await mine.read(id(1), id(2))).toEqual(change);
+    await mine.read(id(1), id(2), change.tree);
+    const asked = calls().map((args) => args.join(' '));
+    for (const one of asked) expect(one).toContain('--network none --entrypoint node');
+    expect(asked.map((one) => one.split('copies.ts ')[1])).toEqual([
+      ...['keep files', 'keep packages', `put ${change.tree}`, 'read', `read ${change.tree}`],
+    ]);
+    expect(asked[3]).toContain(`-v made-up-${id(2)}:/mine:ro`);
+  });
+
+  it('are not believed when they are not as agreed', async () => {
+    writeFileSync(join(folder, 'volumes', `made-up-${id(2)}`), '{"change":{"tree":"--help"}}');
+    await expect(issue().read(id(1), id(2))).rejects.toThrow('unexpected');
+  });
+
+  it('go to Claude by one that is found again and ended, when the program was killed', async () => {
+    const plan = [{ name: '12.PLAN.md', text: 'made-up plan' }];
+    expect(await issue().hand(id(1), id(2), { plan })).toBe(true);
+    const { args } = { args: calls().at(-1) ?? [] };
+    expect(args.join(' ')).toContain(
+      `--name made-up-issue-${id(1)} -l monster-oven.issues=made-up`,
+    );
+    expect(args.join(' ')).toContain(`-v made-up-${id(2)}:/mine`);
+  });
+
+  it('are not those of a trial', async () => {
+    await issue().keep(id(1));
+    expect([await box.left(), await issue().left()]).toEqual([[], [id(1)]]);
+    await box.takeAway(id(1));
+    expect(there()).toEqual([0, 1]);
+    await issue().end(id(1));
+    await issue().takeAway(id(1));
+    expect(there()).toEqual([0, 0]);
   });
 });

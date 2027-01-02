@@ -1,0 +1,1015 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { setTimeout as wait } from 'node:timers/promises';
+import {
+  canGoOn,
+  isHidden,
+  isProtected,
+  isSameIssue,
+  isTestCheck,
+  isTestFile,
+  isNamed,
+  isTooLarge,
+  isToConfirm,
+  whyNotStart,
+  type Asked,
+  type ChangedFile,
+  type GaveUp,
+  type Review,
+  type IssueRef,
+  type Missed,
+  type RunNow,
+  type RunState,
+  type RunStep,
+  type RunTrouble,
+  type Size,
+  type StartFrom,
+  type State,
+  type Trial,
+  type WhatItRestsOn,
+  type WhyNotGoOn,
+  type Written,
+} from '@monster-oven/core';
+import type { Given } from '../container/copies.ts';
+import type { Acts } from './acts.ts';
+import { copyBase, Trouble } from './base-copy.ts';
+import type { Gh } from './gh.ts';
+import type { Journal } from './journal.ts';
+import { perform, shownStep, type Live } from './live-step.ts';
+import type { Next } from './next.ts';
+import {
+  answerWords,
+  commandOf,
+  correctWords,
+  GO_ON,
+  interruptedWords,
+  missedReview,
+  missedWords,
+  planName,
+  planOf,
+  printedWords,
+  TOO_LARGE,
+  RUN_MODEL,
+  RUN_SKILL,
+  undoneReview,
+  undoWords,
+} from './plan.ts';
+import {
+  pullOf,
+  REVIEW_JOB,
+  reviewCommand,
+  reviewFile,
+  TEXT_JOB,
+  textCommand,
+  ticketOf,
+} from './review-words.ts';
+import { Refusal, type Repositories } from './repositories.ts';
+import { createRunSending, type RunSending } from './run-sending.ts';
+import { NO_RUNS, type KeptRun, type KeptRuns } from './run-file.ts';
+import type { Sessions, Turned } from './sessions.ts';
+import type { Sendings } from './sending.ts';
+import type { Held, IssueBox } from './trial-box.ts';
+import type { WholeFile } from './whole-file.ts';
+import { without } from './without.ts';
+
+/** The person's yes to the start of an issue, in the journal. */
+export const START_ISSUE = 'start issue';
+
+interface OfRun {
+  readonly run: string;
+}
+
+/** The issues that Claude does: one at a time is at work. */
+export interface Runs {
+  state(): Pick<State, 'runs' | 'unreadableRun'>;
+  /** Whether one of them goes on now. */
+  isAtWork(): boolean;
+  /** It answers once it has begun: how it goes is in `state`. */
+  readonly begin: (issue: IssueRef & { readonly from?: StartFrom }) => Promise<void>;
+  readonly answer: (
+    what: OfRun & { readonly question: string; readonly text: string },
+  ) => Promise<void>;
+  /** Ends its processes and leaves the place to the others. What was done is kept. */
+  readonly pause: (what: OfRun) => Promise<void>;
+  /** The same, and its issue goes back to triage. */
+  readonly stop: (what: OfRun) => Promise<void>;
+  /** Goes on from where it was, as soon as there is a place. */
+  readonly again: (what: OfRun) => Promise<void>;
+  /** Goes on with what the review left, which the person has read. */
+  readonly accept: (what: OfRun) => Promise<void>;
+  /** The one way in which what was done is deleted, with a new beginning. */
+  readonly throwAway: (what: OfRun) => Promise<void>;
+  /** Opens its pull request. `notPrivate`: the person has seen what was found, and says that. */
+  readonly send: RunSending['send'];
+  /** What changed, with its lines. */
+  changes(what: OfRun): readonly ChangedFile[];
+  /** The repository was taken off. */
+  drop(repository: number): void;
+  close(): void;
+}
+
+/** Longer than that of an interview: Claude writes, and runs the checks itself. */
+const TURN_MS = 30 * 60_000;
+const AGAIN_MS = 5_000;
+
+/** With `undefined` a field goes away: only one that a run can be without. */
+type Patch = {
+  readonly [Key in keyof KeptRun]?:
+    KeptRun[Key] | (Partial<Pick<KeptRun, Key>> extends Pick<KeptRun, Key> ? undefined : never);
+};
+const patched = (run: KeptRun, patch: Patch): KeptRun =>
+  Object.fromEntries(
+    Object.entries({ ...run, ...patch }).filter(([, value]) => value !== undefined),
+  ) as unknown as KeptRun;
+
+/** One passage of the work, from a press of the person to the next thing that waits for them. */
+interface Drive {
+  readonly id: string;
+  readonly stop: AbortController;
+  /** Claude's place is another session's. */
+  waits: boolean;
+}
+
+/** What is known of one only while the program is open. */
+interface Shown {
+  steps: Live<RunStep>[];
+  /** What the red checks printed, for Claude. It is never on the disk. */
+  printed: string;
+}
+
+const keptStep = (step: Live<RunStep>) => without(shownStep(step), 'printed');
+const pathsOf = (files: readonly ChangedFile[]) => files.map(({ path }) => path);
+
+const seriousIn = (review?: Review) =>
+  (review?.findings ?? []).filter(({ serious, is }) => serious && is === 'left');
+
+const stepsOf = (checks: readonly string[]): Live<RunStep>[] => [
+  { what: 'copy', is: 'waiting' },
+  { what: 'packages', is: 'waiting' },
+  ...checks.map((name) => ({ what: 'before', name, is: 'waiting' }) as const),
+  { what: 'test', is: 'waiting' },
+  { what: 'fails', is: 'waiting' },
+  { what: 'change', is: 'waiting' },
+  ...checks.map((name) => ({ what: 'after', name, is: 'waiting' }) as const),
+  { what: 'review', is: 'waiting' },
+  { what: 'fails again', is: 'waiting' },
+  ...checks.map((name) => ({ what: 'last', name, is: 'waiting' }) as const),
+  { what: 'text', is: 'waiting' },
+];
+
+type ClaudeStep = 'test' | 'change' | 'review' | 'text';
+const CODE_JOB = { does: 'issue', model: RUN_MODEL, skill: RUN_SKILL } as const;
+const JOBS = { test: CODE_JOB, change: CODE_JOB, review: REVIEW_JOB, text: TEXT_JOB } as const;
+/** What begins each of them. */
+const firstOf = (run: KeptRun, what: ClaudeStep): string => {
+  if (what === 'review') return reviewCommand();
+  if (what === 'text') return textCommand(run.number, run.names ?? 'free');
+  return commandOf(run.number, what);
+};
+/** Of the session that is at work on it now, and of its volume. */
+const sessionOf = ({ id, session = id }: KeptRun) => session;
+/** It begins as its run does: by that, what is left of it is found when no file tells of it. */
+const BEGINS = 24;
+const newSession = (id: string) => `${id.slice(0, BEGINS)}${randomBytes(6).toString('hex')}`;
+/** A session of its own, which knows nothing of those before it. */
+const afresh = (run: KeptRun, at: 'review' | 'text'): Patch => ({
+  ...{ at, session: newSession(run.id), filled: false, begun: false },
+  ...{ told: false, missed: 0, cut: undefined, owed: firstOf(run, at) },
+});
+
+/** One that was ready before there was a review goes on to it, when the person wants it. */
+function asNow(run: KeptRun): KeptRun {
+  const has =
+    ({ what, name }: RunStep) =>
+    (one: RunStep) =>
+      one.what === what && one.name === name;
+  const more = stepsOf(run.checks).filter((step) => !run.steps.some(has(step)));
+  const whole = { ...run, steps: [...run.steps, ...more] };
+  return run.at === 'ready' && !run.pull ? patched(whole, afresh(run, 'review')) : whole;
+}
+
+export async function createRuns(options: {
+  readonly file: WholeFile<KeptRuns>;
+  readonly gh: Pick<Gh, 'ask' | 'fetch'>;
+  readonly repositories: Pick<Repositories, 'state' | 'idsOf'>;
+  readonly next: Pick<Next, 'marked' | 'hasChanged' | 'toStart' | 'toTriage'>;
+  readonly journal: Pick<Journal, 'state' | 'onUsable' | 'memory'>;
+  readonly acts: Pick<Acts, 'decide'>;
+  readonly sessions: Pick<
+    Sessions,
+    'environment' | 'turn' | 'end' | 'forget' | 'forgetLost' | 'sweep'
+  >;
+  readonly box: IssueBox;
+  readonly sendings: Sendings;
+  /** The names of the computer and of its person, which nothing public should have. */
+  readonly own: readonly string[];
+  readonly trial: () => Trial | undefined;
+  readonly againMs?: number;
+}): Promise<Runs> {
+  const {
+    file,
+    gh,
+    repositories,
+    next,
+    journal,
+    acts,
+    sessions,
+    box,
+    againMs = AGAIN_MS,
+  } = options;
+
+  let kept = NO_RUNS;
+  let unreadable: string | undefined;
+  let drive: Drive | undefined;
+  /** Those that go on once there is a place, in the order of the presses. */
+  let waiting: readonly string[] = [];
+  let closed = false;
+  let shown: ReadonlyMap<string, Shown> = new Map();
+  const cleaning = new Set<string>();
+
+  // Functions, so that each wait is followed by a fresh look.
+  const isClosed = () => closed;
+  const isStopped = (now: Drive) => now.stop.signal.aborted;
+
+  async function load(): Promise<void> {
+    const read = await file.read();
+    unreadable = read.readable ? undefined : read.path;
+    kept = read.readable ? { ...read.content, runs: read.content.runs.map(asNow) } : NO_RUNS;
+    shown = new Map(
+      kept.runs.map(({ id, steps }) => {
+        // What ran has ended with the program that ran it.
+        const ended = steps.map((step) => ({
+          ...step,
+          is: step.is === 'running' ? ('stopped' as const) : step.is,
+        }));
+        return [id, { steps: ended, printed: '' }];
+      }),
+    );
+  }
+  await load();
+
+  let last: Promise<unknown> = Promise.resolve();
+  function inTurn<T>(act: () => Promise<T>): Promise<T> {
+    const done = last.then(act);
+    last = done.catch(() => undefined);
+    return done;
+  }
+
+  const runOf = (id: string) => kept.runs.find((run) => run.id === id);
+  const withRun = (id: string, patch: Patch): KeptRuns => {
+    const { session, repository = 0 } = runOf(id) ?? {};
+    const isOver = session !== undefined && 'session' in patch && patch.session !== session;
+    return {
+      ...kept,
+      runs: kept.runs.map((run) => (run.id === id ? patched(run, patch) : run)),
+      gone: isOver ? [...kept.gone, { id: session, repository }] : kept.gone,
+    };
+  };
+  /** What is there of one that goes away. */
+  const allOf = ({ id, session, repository }: KeptRun) =>
+    [id, ...(session === undefined ? [] : [session])].map((one) => ({ id: one, repository }));
+  function liveOf(id: string): Shown {
+    const one = shown.get(id);
+    if (!one) throw new Error('No such issue at work');
+    return one;
+  }
+
+  /** What is not written has not happened, for the person. */
+  async function save(change: KeptRuns): Promise<void> {
+    try {
+      await file.write(change);
+    } catch (error) {
+      const { code = 'no code' } = error as NodeJS.ErrnoException;
+      console.error(`The issues that Claude does were not written: ${code}`);
+      throw new Refusal('not saved');
+    }
+    kept = change;
+  }
+
+  /** What was done is not lost when the disk refuses it. */
+  const note = (id: string, patch: Patch): Promise<void> =>
+    inTurn(async () => {
+      const steps = liveOf(id).steps.map(keptStep);
+      const change = withRun(id, { ...patch, steps });
+      try {
+        await save(change);
+      } catch {
+        kept = change;
+        // The file still names what would be deleted.
+        return;
+      }
+      if ('session' in patch) clean();
+    });
+
+  const repositoryOf = (id: number) =>
+    repositories.state().repositories.find((one) => one.id === id);
+
+  async function untilDone(work: () => Promise<void>): Promise<void> {
+    while (!isClosed()) {
+      try {
+        await work();
+        return;
+      } catch {
+        await wait(againMs, undefined, { ref: false });
+      }
+    }
+  }
+
+  /** What was thrown away leaves the file only once nothing of it is on the computer. */
+  function clean(): void {
+    for (const one of kept.gone) {
+      if (cleaning.has(one.id)) continue;
+      cleaning.add(one.id);
+      void untilDone(async () => {
+        await sessions.forget({ repository: one.repository, session: one.id });
+        await box.takeAway(one.id);
+        await inTurn(() =>
+          save({ ...kept, gone: kept.gone.filter((other) => other.id !== one.id) }),
+        );
+      }).finally(() => cleaning.delete(one.id));
+    }
+  }
+
+  /** In one writing with what is still to be deleted of it. */
+  const takeOut = (run: KeptRun) =>
+    save({
+      ...kept,
+      runs: kept.runs.filter((one) => one !== run),
+      gone: [...kept.gone, ...allOf(run)],
+    });
+
+  /** A stop is written first, so that one that is cut in the middle still comes to its end. */
+  async function leave(run: KeptRun): Promise<void> {
+    await next.toTriage(run);
+    await inTurn(async () => {
+      if (runOf(run.id)) await save(withRun(run.id, { stopped: 'kept' }));
+    });
+  }
+
+  const sending = createRunSending({
+    ...{ gh, box, journal, acts, repositories, next },
+    ...{ sendings: options.sendings, own: options.own },
+    runs: {
+      ...{ all: () => kept.runs, stepsOf: (id) => liveOf(id).steps, inTurn, note, missing },
+      change: ({ id }, { steps, ...patch }) =>
+        save(withRun(id, { ...patch, ...(steps && { steps: steps.map(keptStep) }) })),
+      forget: (id) =>
+        inTurn(async () => {
+          const run = runOf(id);
+          if (run) await takeOut(run);
+          clean();
+        }),
+    },
+  });
+
+  // Not while another engine leads: what is there can be its own.
+  journal.onUsable(() => {
+    // What is at work is its own, and is not on the disk yet.
+    void inTurn(() => (drive ? Promise.resolve() : load())).then(() => {
+      if (kept.runs.length > 0) void sessions.sweep();
+      clean();
+      for (const run of kept.runs) if (run.stopped === 'leaving') void untilDone(() => leave(run));
+      sending.resume();
+      // With a file that cannot be read nobody knows whose it is.
+      if (unreadable !== undefined) return;
+      void untilDone(async () => {
+        for (const id of await box.left()) {
+          if (runOf(id) || cleaning.has(id)) continue;
+          // Claude's first: by the name of the other it is found again after a kill.
+          await sessions.forgetLost(id.slice(0, BEGINS));
+          await box.takeAway(id);
+        }
+      });
+    });
+  });
+
+  const stepOf = (id: string, what: RunStep['what'], name?: string): Live<RunStep> => {
+    const step = liveOf(id).steps.find((one) => one.what === what && one.name === name);
+    if (!step) throw new Error(`No step: ${what}`);
+    return step;
+  };
+
+  /** Runs these checks one after the other, and gives those that are not green. */
+  async function check(
+    what: 'before' | 'after' | 'last',
+    run: KeptRun,
+    { signal }: AbortController,
+  ) {
+    const names: string[] = [];
+    const parts: string[] = [];
+    for (const name of run.checks) {
+      const step = stepOf(run.id, what, name);
+      const is = await perform(step, { signal }, () => box.check(run.id, name, signal));
+      if (is === 'stopped') break;
+      if (is === 'unclear') throw new Error('A check has not said how it ended');
+      if (is === 'green') continue;
+      names.push(name);
+      if (step.printed !== undefined) parts.push(`$ npm run ${name}\n${step.printed}`);
+    }
+    return { names, printed: parts.join('\n\n') };
+  }
+
+  /** The copy and the checks as they are, before Claude does anything. */
+  async function before(run: KeptRun, now: Drive): Promise<Patch> {
+    const { stop } = now;
+    const { signal } = stop;
+    const { id, repository } = run;
+    // Nothing was done yet: it begins from what is there now.
+    const listed = repositoryOf(repository);
+    const checks = listed?.ownChecks ?? run.checks;
+    const base = listed?.profile.choices.base ?? run.base;
+    liveOf(id).steps = stepsOf(checks);
+    await box.takeAway(id);
+    let commit: string | undefined;
+    let copied: string | undefined;
+    await perform(stepOf(id, 'copy'), { signal }, async () => {
+      const held = await copyBase({
+        ...{ gh, box, id, repository, base, signal },
+        onCommit: (one) => (commit = one),
+      });
+      if (held.is === 'green') copied = await box.keep(id);
+      return held;
+    });
+    if (isStopped(now)) return {};
+    const begun = { base, commit, copied, checks };
+    const packages = await perform(stepOf(id, 'packages'), { signal }, async () => {
+      const held = await box.packages(id, signal);
+      if (held.is === 'green') await box.keepPackages(id);
+      return held;
+    });
+    if (isStopped(now)) return begun;
+    if (packages !== 'green') return { ...begun, trouble: { why: 'no packages' } };
+    const { names } = await check('before', { ...run, checks }, stop);
+    // Those that did not run have said nothing: all of them run again.
+    if (isStopped(now)) return begun;
+    if (names.length > 0) return { ...begun, trouble: { why: 'not green before', names } };
+    return { ...begun, at: 'test', owed: commandOf(run.number, 'test'), told: false };
+  }
+
+  /** What the work rests on can go away while it goes on. */
+  function missing(run: KeptRun): RunTrouble | undefined {
+    const one = repositoryOf(run.repository);
+    if (!one) return { why: 'not listed' };
+    if (isToConfirm(one)) return { why: 'to confirm' };
+    const than = otherThan(run);
+    return than && { why: 'other now', than };
+  }
+
+  /** What is another now than when it began. The text is what the person has read of it. */
+  function otherThan(run: KeptRun): WhatItRestsOn | undefined {
+    const marked = next.marked(run);
+    const isRead = !marked || (marked.title === run.title && marked.body === run.body);
+    if (!isRead || next.hasChanged(run)) return 'text';
+    const listed = repositoryOf(run.repository);
+    if (!listed || run.at === 'before') return undefined;
+    if (listed.profile.choices.base !== run.base) return 'base';
+    const isSame = JSON.stringify(listed.ownChecks) === JSON.stringify(run.checks);
+    return isSame ? undefined : 'checks';
+  }
+
+  /** Says to Claude what is owed, and waits for the end of its turn. */
+  async function claude(run: KeptRun, now: Drive, what: ClaudeStep): Promise<Patch> {
+    const { id, repository, filled, begun, owed = '' } = run;
+    const { signal } = now.stop;
+    const thing = { repository, session: sessionOf(run) };
+    const live = liveOf(id);
+    let asked: Asked | undefined;
+    let gaveUp: GaveUp | undefined;
+    let review: Review | undefined;
+    let written: Written | undefined;
+    const words = run.told ? interruptedWords(owed) : owed;
+
+    now.waits = true;
+    const working = Promise.withResolvers<undefined>();
+    const stopped = Promise.withResolvers<Turned>();
+    const turn = sessions.turn({
+      ...{ ...thing, ...JOBS[what], limitMs: TURN_MS },
+      text: live.printed === '' ? words : `${words}\n\n${printedWords(live.printed)}`,
+      material: () => Promise.resolve(''),
+      ...(filled ? {} : { files: () => Promise.resolve({ issue: id, ...givenTo(run, what) }) }),
+      ...(filled && !begun ? { isNew: true } : {}),
+      isMeant: () => !signal.aborted && !missing(run),
+      onWork: () => {
+        now.waits = false;
+        working.resolve(undefined);
+      },
+      onFilled: () => note(id, { filled: true }),
+      onReady: () =>
+        note(id, { begun: true, told: true, ...(what === 'text' ? {} : { isOld: true }) }),
+      onSaid: (said) => {
+        if (said.is === 'asked') asked ??= said.asked;
+        if (said.is === 'gave up') gaveUp ??= said.gaveUp;
+        if (said.is === 'reviewed') review ??= said.review;
+        if (said.is === 'wrote') written ??= said.written;
+      },
+    });
+    const onStop = () => {
+      // One that waits for its place has nothing to end, and is not meant any more.
+      if (now.waits) stopped.resolve({ how: 'stopped' });
+      else void sessions.end(thing);
+    };
+    signal.addEventListener('abort', onStop);
+    if (signal.aborted) onStop();
+    const first = await Promise.race([working.promise, stopped.promise, turn]);
+    if (first) {
+      const trouble = missing(run) ?? troubleOf(first);
+      return signal.aborted ? {} : { trouble };
+    }
+
+    const step = stepOf(id, what);
+    let turned: Turned = { how: 'unexpected' };
+    await perform(step, { signal, adds: true }, async () => {
+      turned = await turn;
+      const isGiven = what === 'text' ? written : (review ?? run.review);
+      const isMissing = (what === 'review' || what === 'text') && !isGiven;
+      const isDone = turned.how === 'done' && !gaveUp && !isMissing;
+      return { is: isDone ? 'green' : 'stopped', printed: '' };
+    });
+    live.printed = '';
+    const said = { owed: undefined, told: false };
+    // What it gave is good, however its turn ended.
+    if (gaveUp) return { ...said, owed: GO_ON, trouble: { why: 'gave up', gaveUp } };
+    if (asked) {
+      if (!signal.aborted) step.is = 'waiting';
+      return { ...said, question: { ...asked, id: randomUUID() } };
+    }
+    const isOver = turned.how === 'done';
+    // The program tries what it did only once nothing of it is at work.
+    if (isOver || review || written) await sessions.end(thing);
+    if (written) return { ...said, ...finished(run, written) };
+    // What the person accepted was of the review before.
+    if (review) return { ...said, review, accepted: undefined };
+    if (isOver) {
+      const isOwed = what === 'text' || (what === 'review' && !run.review);
+      return isOwed ? { ...said, ...missed(run, 'nothing given', []) } : said;
+    }
+    if (signal.aborted) return {};
+    if (turned.how === 'no session' && begun) {
+      // What it was told is lost with it, but not what it did.
+      const command = firstOf(run, what);
+      const all = owed.startsWith(command) ? owed : `${command}\n\n${owed}`;
+      return { begun: false, told: false, owed: all };
+    }
+    return { trouble: missing(run) ?? troubleOf(turned) };
+  }
+
+  /** What a session of its own finds beside the repository. */
+  function givenTo(run: KeptRun, what: ClaudeStep): Given {
+    const { number, tree, review } = run;
+    if (what === 'test' || what === 'change') {
+      const tests = run.checks.filter(isTestCheck);
+      return { plan: [{ name: planName(number), text: planOf({ ...run, tests }) }] };
+    }
+    const plan = [ticketOf(run), ...(review ? [reviewFile(number, review)] : [])];
+    return { plan, ...(tree !== undefined && { tree }) };
+  }
+
+  /** Of the text all is known, but whether the repository would take its title. */
+  function finished(run: KeptRun, written: Written): Patch {
+    const { review = { findings: [], notTried: '' }, names = 'free' } = run;
+    const pull = pullOf(written, { ...run, review });
+    if (!isNamed(pull.title, names)) return missed(run, 'other title', []);
+    return { at: 'ready', pull, session: undefined };
+  }
+
+  /** What was not good goes back to Claude once. The second time the person sees it. */
+  function missed(run: KeptRun, of: Missed, names: readonly string[], said = ''): Patch {
+    liveOf(run.id).printed = said;
+    const words = run.at === 'review' ? missedReview : missedWords;
+    const again = { owed: words(of, names), told: false };
+    return run.missed === 0
+      ? { ...again, missed: 1 }
+      : { ...again, trouble: { why: 'failed twice', of } };
+  }
+
+  /** What the program runs nothing of, and shows. */
+  function unfit(files: readonly ChangedFile[]): RunTrouble | undefined {
+    const untouchable = pathsOf(files.filter(isProtected));
+    if (untouchable.length > 0) return { why: 'protected', files: untouchable };
+    const hidden = pathsOf(files.filter(isHidden));
+    if (hidden.length > 0) return { why: 'not text', files: hidden };
+    return isTooLarge(files) ? { why: 'change too large' } : undefined;
+  }
+
+  /** The tests that are in the copy are seen to fail. Otherwise it gives what to do about it. */
+  async function failing(
+    run: KeptRun,
+    { signal }: AbortController,
+    what: 'fails' | 'fails again',
+  ): Promise<Patch | undefined> {
+    const is = await perform(stepOf(run.id, what), { signal }, async () => {
+      let other: Held['is'] = 'red';
+      for (const name of run.checks.filter(isTestCheck)) {
+        const held = await box.check(run.id, name, signal);
+        if (held.is === 'red' || held.is === 'stopped') return { is: 'green', printed: '' };
+        if (held.is !== 'green') other = held.is;
+      }
+      return { is: other, printed: '' };
+    });
+    if (signal.aborted) return {};
+    if (is === 'too long') return { trouble: { why: 'too long' } };
+    if (is === 'unclear') return { trouble: { why: 'unexpected' } };
+    return is === 'green' ? undefined : missed(run, 'test passes', []);
+  }
+
+  /** All the checks, on the change that is in the copy. */
+  async function passing(
+    run: KeptRun,
+    stop: AbortController,
+    what: 'after' | 'last',
+  ): Promise<Patch | undefined> {
+    for (const name of run.checks) {
+      const step = stepOf(run.id, what, name);
+      step.is = 'waiting';
+      delete step.ms;
+      delete step.printed;
+    }
+    const red = await check(what, run, stop);
+    if (stop.signal.aborted) return {};
+    return red.names.length > 0 ? missed(run, 'checks red', red.names, red.printed) : undefined;
+  }
+
+  /** The change as the review left it. All is seen again: nothing of before is believed of it. */
+  async function lookAgain(run: KeptRun, { stop }: Drive): Promise<Patch> {
+    const { id, review, accepted, tests } = run;
+    const { tree, files } = await box.read(id, sessionOf(run));
+    const trouble = unfit(files);
+    if (trouble?.why === 'change too large' && !run.cut) {
+      return { files, owed: TOO_LARGE, told: false, cut: true };
+    }
+    if (trouble) return { files, trouble };
+    const seen = { files, tree };
+    if (seriousIn(review).length > 0 && !accepted) return { ...seen, trouble: { why: 'serious' } };
+
+    const own = pathsOf(files.filter(({ path }) => isTestFile(path)));
+    const now = await box.only(id, tree, own);
+    const step = stepOf(id, 'fails again');
+    delete step.ms;
+    if (now === tests) step.is = 'not run';
+    else {
+      await box.put(id, now);
+      const wrong = await failing(run, stop, 'fails again');
+      if (wrong) return { ...seen, ...wrong };
+    }
+    await box.put(id, tree);
+    const wrong = await passing(run, stop, 'last');
+    return { ...seen, ...(wrong ?? { tests: now, ...afresh(run, 'text') }) };
+  }
+
+  /** Looks at what Claude did, and tries it on the copy that Claude does not reach. */
+  async function look(run: KeptRun, { stop }: Drive, what: 'test' | 'change'): Promise<Patch> {
+    const { id, tests } = run;
+    const { tree, files } = await box.read(id, id, tests);
+    const trouble = unfit(files);
+    if (trouble) return { files, trouble };
+    if (files.length === 0 || tree === tests) {
+      return { files, ...missed(run, 'nothing changed', []) };
+    }
+    if (what === 'test') {
+      const others = files.filter(({ path, is }) => is === 'deleted' || !isTestFile(path));
+      if (others.length > 0) return { files, ...missed(run, 'not only tests', pathsOf(others)) };
+    }
+    await box.put(id, tree);
+
+    if (what === 'change') {
+      const wrong = await passing(run, stop, 'after');
+      return { files, ...(wrong ?? { tree, ...afresh(run, 'review') }) };
+    }
+    const wrong = await failing(run, stop, 'fails');
+    if (wrong) return { files, ...wrong };
+    const command = commandOf(run.number, 'change');
+    return { files, tests: tree, at: 'change', missed: 0, owed: command, told: false };
+  }
+
+  /** What is there when it stops, for the person to see. */
+  async function seen(run: KeptRun): Promise<Patch> {
+    const { id, repository, filled, tests, at } = run;
+    if (!filled) return {};
+    const session = sessionOf(run);
+    try {
+      await sessions.end({ repository, session });
+      await box.end(id);
+      // Who writes the text changes nothing.
+      if (at === 'text') return {};
+      const locked = at === 'review' ? [] : [tests];
+      return { files: (await box.read(id, session, ...locked)).files };
+    } catch {
+      return {};
+    }
+  }
+
+  function part(run: KeptRun, now: Drive): Promise<Patch> {
+    const trouble = missing(run);
+    if (trouble) return Promise.resolve({ trouble });
+    if (run.at === 'test' || run.at === 'change') {
+      return run.owed === undefined ? look(run, now, run.at) : claude(run, now, run.at);
+    }
+    if (run.at === 'review' && run.owed === undefined) return lookAgain(run, now);
+    if (run.at === 'review' || run.at === 'text') return claude(run, now, run.at);
+    return before(run, now);
+  }
+
+  const isGoing = (run: KeptRun) => !run.trouble && !run.question && run.at !== 'ready';
+
+  async function work(now: Drive): Promise<void> {
+    // What a program that was killed asked for can be still there, and has the same name.
+    const { id } = now;
+    await box.end(id).catch(() => undefined);
+    for (;;) {
+      const run = runOf(id);
+      if (!run || isClosed() || !isGoing(run)) return;
+      let patch: Patch;
+      try {
+        patch = await part(run, now);
+      } catch (error) {
+        const isKnown = error instanceof Trouble;
+        // Its name alone: the words of an error can hold what a repository said.
+        if (!isKnown) {
+          console.error(`An issue did not go on: ${error instanceof Error ? error.name : ''}`);
+        }
+        const isCopy = stepOf(id, 'copy').is !== 'green';
+        const why = isCopy ? 'not copied' : 'unexpected';
+        patch = { trouble: isKnown ? error.trouble : { why } };
+      }
+      // The program is closing: what is not known to have ended is done again.
+      if (isClosed()) return;
+      if (isStopped(now) && !patch.trouble) patch = { ...patch, trouble: { why: 'paused' } };
+      const late = patch.at === 'ready' ? missing(run) : undefined;
+      if (late) patch = { ...(patch.files && { files: patch.files }), trouble: late };
+      if ((patch.trouble ?? patch.question) && !patch.files) {
+        patch = { ...(await seen(runOf(id) ?? run)), ...patch };
+      }
+      if (isClosed()) return;
+      await note(id, patch.files ? { ...patch, isOld: undefined } : patch);
+    }
+  }
+
+  /** Now, or when the one that has the place leaves it. */
+  function goOn(id: string): void {
+    if (drive) {
+      waiting = [...waiting, id];
+      return;
+    }
+    const now: Drive = { id, stop: new AbortController(), waits: false };
+    drive = now;
+    void work(now).finally(() => {
+      drive = undefined;
+      const [following, ...others] = waiting;
+      waiting = others;
+      if (following !== undefined && !isClosed()) goOn(following);
+    });
+  }
+  const isActive = (id: string) => drive?.id === id || waiting.includes(id);
+
+  function refuseStart(repository: number, size: Size, runs?: readonly RunState[]): void {
+    const why = whyNotStart({
+      size,
+      repository: repositoryOf(repository),
+      ...(runs ? { runs } : {}),
+      trial: options.trial(),
+      journal: journal.state(),
+      environment: sessions.environment(),
+    });
+    if (why) throw new Refusal(why);
+  }
+
+  function asked(id: string): KeptRun {
+    const run = runOf(id);
+    if (!run) throw new Refusal('moved on');
+    return run;
+  }
+  const change = ({ id }: KeptRun, patch: Patch) => save(withRun(id, patch));
+
+  /** What its person wants back: more attempts, and its files as they have to be. */
+  const resumed = (run: KeptRun): Patch => ({
+    ...owedTo(run),
+    ...{ trouble: undefined, missed: 0, cut: undefined, names: namesOf(run) },
+  });
+
+  /** One of before this was asked has none. */
+  const namesOf = (run: KeptRun) =>
+    run.names ?? repositoryOf(run.repository)?.profile.choices.names;
+
+  function owedTo({ at, trouble, review }: KeptRun): Patch {
+    if (trouble?.why === 'serious') {
+      return { owed: correctWords(seriousIn(review)), told: false };
+    }
+    if (trouble?.why !== 'protected' && trouble?.why !== 'not text') return {};
+    const words = at === 'review' ? undoneReview : undoWords;
+    return { owed: words(trouble.files), told: false };
+  }
+
+  function whyNotGoOn(run: KeptRun): WhyNotGoOn | undefined {
+    const { trouble } = run;
+    if (trouble?.why === 'other now' && trouble.than === 'history') return trouble.than;
+    // Those are looked at anew: they can be as they were again.
+    if (trouble && trouble.why !== 'other now' && !canGoOn(trouble)) return 'trouble';
+    return otherThan(run);
+  }
+
+  function nowOf(run: KeptRun): RunNow {
+    if (drive?.id === run.id) {
+      if (isStopped(drive)) return { is: run.stopped ? 'stopping' : 'pausing' };
+      return { is: drive.waits ? 'waiting' : 'at work' };
+    }
+    if (waiting.includes(run.id)) return { is: 'waiting' };
+    // A pull request can have been opened while the stop was being written.
+    const now = run.stopped && !run.out?.opened ? undefined : sending.nowOf(run);
+    if (now) return now;
+    if (run.stopped) {
+      const cannot = whyNotGoOn(run);
+      const onGitHub = sending.leftOf(run);
+      if (onGitHub === 'reading') return { is: 'stopping' };
+      return { is: 'stopped', ...(cannot && { cannot }), ...(onGitHub && { onGitHub }) };
+    }
+    const than = otherThan(run);
+    if (than && (!run.trouble || canGoOn(run.trouble))) {
+      return { is: 'held', trouble: { why: 'other now', than } };
+    }
+    if (run.trouble) return { is: 'held', trouble: run.trouble };
+    if (run.question) return { is: 'question', question: run.question };
+    if (run.at === 'ready') return { is: 'ready' };
+    // Its file says that it goes on, and nothing does.
+    return { is: 'held', trouble: { why: 'interrupted' } };
+  }
+
+  const stateOf = (run: KeptRun): RunState => {
+    const { id, repository, number, title, url, name, base, commit } = run;
+    return {
+      ...{ id, repository, number, title, url, name, base },
+      ...(commit === undefined ? {} : { commit }),
+      steps: liveOf(id).steps.map(shownStep),
+      again: (run.missed > 0 || run.cut === true) && run.at !== 'ready',
+      files: run.files.map((one) => without(one, 'lines')),
+      ...sending.outOf(run),
+      ...(run.isOld && { isOld: true as const }),
+      ...(run.review && { review: run.review }),
+      ...(run.pull && { pull: run.pull }),
+      now: nowOf(run),
+    };
+  };
+  const states = () => kept.runs.map(stateOf);
+
+  return {
+    state: () => ({
+      runs: states(),
+      ...(unreadable === undefined ? {} : { unreadableRun: unreadable }),
+    }),
+
+    isAtWork: () => drive !== undefined,
+
+    begin: ({ repository, number, from }) =>
+      inTurn(async () => {
+        const issue = { repository, number };
+        const there = kept.runs.find((one) => isSameIssue(one, issue));
+        // The same press, twice.
+        if (there && !there.stopped) return;
+        if (unreadable !== undefined) throw new Refusal('unreadable');
+        refuseStart(repository, next.marked(issue)?.size ?? 'short', states());
+        const one = await next.toStart(repositories.idsOf(repository), number);
+        // Something can have changed while GitHub answered.
+        refuseStart(repository, one.size);
+        const listed = repositoryOf(repository);
+        if (!listed?.ownChecks) throw new Refusal('not listed');
+        // Its stop is not at its end yet, or its pull request can be there.
+        const { yes: asked, opened } = there?.out ?? {};
+        if (there?.stopped === 'leaving' || asked !== undefined || opened) {
+          throw new Refusal('moved on');
+        }
+        if (there && from === undefined) throw new Refusal('has work');
+        const isToGoOn = from === 'there';
+        if (isToGoOn && (!there || whyNotGoOn(there))) throw new Refusal('moved on');
+        const { title, url, body, size } = one;
+        const text = createHash('sha256')
+          .update(JSON.stringify([title, body]))
+          .digest('hex');
+        const on = { repository, what: 'issue', id: number } as const;
+        const yes = { decision: randomUUID(), kind: START_ISSUE, on, size, text };
+        if (!acts.decide({ entry: 'decision', ...yes })) throw new Refusal('not written');
+        if (there && isToGoOn) {
+          await change(there, { ...resumed(there), stopped: undefined });
+          sending.letGo(there.id);
+          clean();
+          goOn(there.id);
+          return;
+        }
+        const id = randomUUID();
+        const steps = stepsOf(listed.ownChecks);
+        const first: KeptRun = {
+          ...{ id, repository, number, title, url, body },
+          ...{ name: listed.name, base: listed.profile.choices.base },
+          ...{ checks: listed.ownChecks, at: 'before', steps, files: [] },
+          ...{ filled: false, begun: false, told: false, missed: 0 },
+          ...(listed.profile.choices.names && { names: listed.profile.choices.names }),
+        };
+        // In one writing: there is never an issue with two works, or with none.
+        await save({
+          ...kept,
+          runs: [...kept.runs.filter((other) => other !== there), first],
+          gone: [...kept.gone, ...(there ? allOf(there) : [])],
+        });
+        shown = new Map(shown).set(id, { steps, printed: '' });
+        goOn(id);
+        clean();
+      }),
+
+    answer: ({ run: id, question, text }) =>
+      inTurn(async () => {
+        const run = asked(id);
+        const isAsked = run.question?.id === question && !run.trouble && !run.stopped;
+        if (isActive(id) || !run.question || !isAsked) throw new Refusal('moved on');
+        refuseStart(run.repository, 'short');
+        const owed = answerWords(run.question.question, text);
+        const names = namesOf(run);
+        await change(run, { question: undefined, owed, told: false, names });
+        goOn(id);
+      }),
+
+    async pause({ run: id }) {
+      if (drive?.id === id) drive.stop.abort();
+      if (!waiting.includes(id)) return;
+      waiting = waiting.filter((one) => one !== id);
+      await inTurn(() => change(asked(id), { trouble: { why: 'paused' } }));
+    },
+
+    async stop({ run: id }) {
+      const run = asked(id);
+      if (run.stopped) return;
+      // At once: another work can have the turn for as long as GitHub takes to answer.
+      sending.halt(id);
+      try {
+        await inTurn(() => {
+          // A yes, or its pull request, can have come before its turn.
+          const now = asked(id);
+          if (now.out?.opened) throw new Refusal('moved on');
+          return change(now, { stopped: 'leaving' });
+        });
+      } finally {
+        // It ends also when the disk refuses it: then it is a pause.
+        waiting = waiting.filter((one) => one !== id);
+        if (drive?.id === id) drive.stop.abort();
+      }
+      await leave(run).catch(() => void untilDone(() => leave(run)));
+    },
+
+    again: ({ run: id }) =>
+      inTurn(async () => {
+        const run = asked(id);
+        if (isActive(id)) return;
+        const { trouble, stopped } = run;
+        if (stopped || (trouble ? !canGoOn(trouble) : !isGoing(run))) {
+          throw new Refusal('moved on');
+        }
+        refuseStart(run.repository, 'short');
+        await change(run, resumed(run));
+        clean();
+        goOn(id);
+      }),
+
+    accept: ({ run: id }) =>
+      inTurn(async () => {
+        const run = asked(id);
+        if (isActive(id)) return;
+        if (run.stopped || run.trouble?.why !== 'serious') throw new Refusal('moved on');
+        refuseStart(run.repository, 'short');
+        await change(run, { trouble: undefined, accepted: true, missed: 0, cut: undefined });
+        goOn(id);
+      }),
+
+    throwAway: ({ run: id }) =>
+      inTurn(async () => {
+        const run = runOf(id);
+        // The same press, twice.
+        if (!run) return;
+        // Of one that was stopped GitHub can never say what the last request did.
+        const isGoingOut = run.out?.yes !== undefined && !run.stopped;
+        if (isActive(id) || isGoingOut || run.out?.opened) {
+          throw new Refusal('moved on');
+        }
+        // It comes back only when the person puts it in what comes next. A stopped one went already.
+        if (run.stopped !== 'kept') await next.toTriage(run);
+        await takeOut(run);
+        clean();
+      }),
+
+    send: sending.send,
+
+    changes: ({ run }) => asked(run).files,
+
+    drop(repository) {
+      if (drive && runOf(drive.id)?.repository === repository) drive.stop.abort();
+    },
+
+    close() {
+      closed = true;
+      sending.close();
+      drive?.stop.abort();
+    },
+  };
+}
+
+function troubleOf({ how, until }: Turned): RunTrouble {
+  if (how === 'limit') return { why: 'limit', ...(until === undefined ? {} : { until }) };
+  // Nobody has stopped it: its container was taken away.
+  if (how === 'done' || how === 'stopped') return { why: 'unexpected' };
+  return { why: how };
+}

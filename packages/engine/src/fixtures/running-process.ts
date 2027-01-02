@@ -1,0 +1,128 @@
+import { readFileSync, writeSync } from 'node:fs';
+import { join } from 'node:path';
+import type { RunNow } from '@monster-oven/core';
+import { createBox } from '../box.ts';
+import { createNext } from '../next.ts';
+import { openNextFile } from '../next-file.ts';
+import { openRunFile } from '../run-file.ts';
+import { createRuns } from '../runs.ts';
+import { createWork } from '../work.ts';
+import { issueReply, repository } from './made-up-github.ts';
+import { pretendAsk } from './pretend-ask.ts';
+
+// Has an issue done by a made-up Claude, and stops for good at the step that it is told, to be
+// killed there. Each step is before something that stays: what it asks of the containers, and the
+// writing. Started again it goes on as a person would: with one press. With `then` the steps are
+// those of a pause or a stop, and of what the person does next. A pause is at what Claude is told.
+const [dataDir = '', step = '', then = '', heard = ''] = process.argv.slice(2);
+
+const say = (line: string) => writeSync(1, `${line}\n`);
+let steps = 0;
+let counts = then === '';
+function stepHere(what: string): void {
+  if (!counts) return;
+  steps += 1;
+  if (String(steps) !== step) return;
+  say(`stopped before: ${what}`);
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
+}
+/** The same, with a step before each of these. */
+const stepping = <T extends object>(one: T, ...names: readonly (keyof T)[]): T =>
+  new Proxy(one, {
+    get: (_, name) => {
+      if (names.includes(name as keyof T)) stepHere(String(name));
+      return Reflect.get(one, name) as unknown;
+    },
+  });
+
+const real = createBox({ env: {}, cwd: dataDir, program: process.execPath });
+const issues = stepping(
+  real.issues,
+  ...(['copy', 'keep', 'packages', 'keepPackages', 'check', 'read', 'put', 'only'] as const),
+);
+const box = stepping({ ...real, issues }, 'fill', 'end');
+const ask = pretendAsk({ ...repository({ id: 7 }), ...issueReply(7, 12) });
+const gh = { ask, fetch: () => Promise.resolve(Buffer.from('x')), close: () => undefined };
+const work = createWork({ dataDir, gh, box, quietMs: 50, log: say });
+const { journal, sessions } = work;
+const order = await openNextFile(dataDir);
+const nextFile = then === '' ? order : stepping(order, 'write');
+const next = await createNext({ gh, file: nextFile, journal });
+await next.only([7]);
+const file = await openRunFile(dataDir);
+const shop = {
+  ...{ id: 7, name: 'acme/made-up-7', ownChecks: ['test'] },
+  profile: { choices: { base: 'main', names: 'free' } },
+};
+const runs = await createRuns({
+  file: stepping(file, 'write'),
+  ...{ gh, next, ...work, box: box.issues, againMs: 50, own: [], trial: () => undefined },
+  repositories: {
+    idsOf: () => ({ id: 7, nodeId: 'R_7' }),
+    state: () => ({ repositories: [shop] }) as never,
+  },
+});
+await journal.start();
+await sessions.look();
+const SHOP = { id: 7, nodeId: 'R_7' };
+const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
+const ISSUE = { repository: 7, number: 12 };
+const mark = async () => {
+  const { seen } = await next.read(SHOP, 12);
+  await next.mark({ seen, size: 'short', after: null });
+};
+const only = () => runs.state().runs[0];
+async function until(is: RunNow['is']): Promise<string> {
+  for (;;) {
+    const run = only();
+    if (run?.now.is === is && (is !== 'stopped' || next.state().next.length === 0)) return run.id;
+    await pause();
+  }
+}
+
+/** From what is there, whatever it is, to a change that is ready. */
+async function toReady(): Promise<boolean> {
+  for (;;) {
+    const run = only();
+    if (!run || run.now.is === 'stopped') {
+      if (next.state().next.length === 0) await mark();
+      // A stop that was cut can still be on its way to its end.
+      await runs.begin({ ...ISSUE, ...(run && { from: 'there' }) }).catch(() => undefined);
+    } else if (run.now.is === 'held') {
+      const { why } = run.now.trouble;
+      say(`held: ${why}`);
+      if (why !== 'interrupted' && why !== 'paused') return false;
+      await runs.again({ run: run.id });
+    } else if (run.now.is === 'ready') {
+      say(`ready: ${run.files.map(({ path }) => path).join(' ')}`);
+      return true;
+    }
+    await pause();
+  }
+}
+
+/** What is of no use any more goes away on its own, and is counted too. */
+async function untilClean(): Promise<void> {
+  while (!readFileSync(join(dataDir, 'run.json'), 'utf8').includes('"gone":[]')) await pause();
+}
+
+if (then.startsWith('/')) {
+  await mark();
+  await runs.begin(ISSUE);
+  while (!readFileSync(heard, 'utf8').includes(then)) await pause();
+  counts = true;
+  await runs.pause({ run: await until('at work') });
+  await runs.again({ run: await until('held') });
+} else if (then !== '') {
+  await toReady();
+  await untilClean();
+  counts = true;
+  await runs.stop({ run: await until('ready') });
+  await until('stopped');
+  await mark();
+  await runs.begin({ ...ISSUE, from: then === 'zero' ? 'zero' : 'there' });
+}
+await toReady();
+await untilClean();
+say(`steps: ${String(steps)}`);
+setInterval(() => undefined, 1_000);

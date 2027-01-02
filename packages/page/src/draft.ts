@@ -27,7 +27,7 @@ function withoutChanged(draft: Draft, now: Looked, before?: Looked): Draft {
 /** Without a base when it is not there: the person has to choose one. */
 function draftOn(
   { facts, offered }: Looked,
-  draft: Pick<Draft, 'way' | 'checks'>,
+  draft: Pick<Draft, 'way' | 'checks' | 'names'>,
   release: Draft['release'],
 ): Draft {
   const held = stillHolds({ ...draft, ...(release && { release }) }, facts, offered);
@@ -36,6 +36,7 @@ function draftOn(
     ...(held.way && { way: held.way }),
     ...(held.release && { release: held.release }),
     checks: held.checks,
+    ...(held.names && { names: held.names }),
   };
 }
 
@@ -43,8 +44,8 @@ function draftOn(
 export function draftOf(looked: Looked): Draft {
   const { choices, supposed } = looked;
   return choices
-    ? withoutChanged(draftOn(looked, choices, choices.release), looked)
-    : draftOn(looked, { checks: [] }, supposed.release);
+    ? withoutChanged(draftOn(looked, { ...supposed, ...choices }, choices.release), looked)
+    : draftOn(looked, { checks: [], names: supposed.names }, supposed.release);
 }
 
 /** The same draft on what was read later: what the person had not touched is supposed again. */

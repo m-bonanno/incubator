@@ -1,0 +1,220 @@
+import { isTestCheck, type ChangedFile } from './change.ts';
+import { isToConfirm } from './changes.ts';
+import type { Failure } from './failure.ts';
+import type { IdeaQuestion } from './idea.ts';
+import type { JournalState } from './journal.ts';
+import type { IssueRef, OpenIssue, Size } from './next.ts';
+import type { GoesOut, Made, SendStep, SendTrouble } from './sending.ts';
+import type { Closed, Ended, GaveUp } from './session.ts';
+import type { RepositoryState } from './state.ts';
+import type { Trial, TrialStep, TrialTrouble } from './trial.ts';
+
+/** One step of an issue that Claude does, as it really is. */
+export interface RunStep {
+  readonly what:
+    | 'copy'
+    | 'packages'
+    /** A check of the repository, before anything is changed. */
+    | 'before'
+    /** Claude writes the test. */
+    | 'test'
+    /** The program sees it fail: here green means that it did. */
+    | 'fails'
+    /** Claude writes the change. */
+    | 'change'
+    /** A check of the repository, with the change. */
+    | 'after'
+    /** Another session of Claude looks for what is wrong, and puts it right. */
+    | 'review'
+    /** The same as `fails`, when the review has changed the tests. */
+    | 'fails again'
+    /** A check of the repository, with the change as the review left it. */
+    | 'last'
+    /** Claude writes the title and the text of the pull request. */
+    | 'text'
+    | SendStep;
+  /** Of the check. */
+  readonly name?: string;
+  readonly is: TrialStep['is'];
+  /** How long it took, or has taken until now. */
+  readonly ms?: number;
+  /** The end of what it printed, when it did not go well. */
+  readonly printed?: string;
+}
+
+/** Why what Claude did was not good, as the program saw it. */
+export type Missed =
+  | 'nothing changed'
+  /** The first task changed something else than tests. */
+  | 'not only tests'
+  | 'test passes'
+  | 'checks red'
+  /** The turn ended, and what it was for was not given. */
+  | 'nothing given'
+  /** The title is not as the repository wants it. */
+  | 'other title';
+
+/** What was fixed when an issue began: with another one, what was done is not what is asked. */
+export type WhatItRestsOn =
+  | 'text'
+  | 'base'
+  | 'checks'
+  /** The base does not have the commit any more from which the work began. */
+  | 'history';
+
+/** Why an issue does not go on by itself. What was done is kept. */
+export type RunTrouble =
+  | {
+      readonly why:
+        | Exclude<Ended, 'done' | 'stopped' | 'limit'>
+        | Exclude<TrialTrouble['why'], 'github'>
+        | 'no skill'
+        | 'not ready'
+        | 'not written'
+        | 'not filled'
+        | 'no packages'
+        /** By the person. */
+        | 'paused'
+        /** The review left something for which the change should not be merged. */
+        | 'serious'
+        /** The program was closed, or killed. */
+        | 'interrupted'
+        | 'to confirm'
+        | 'not listed';
+    }
+  /** `until`: when it ends, in milliseconds. */
+  | { readonly why: 'limit'; readonly until?: number }
+  | { readonly why: 'github'; readonly failure: Failure }
+  /** These checks were not green before anything was changed. */
+  | { readonly why: 'not green before'; readonly names: readonly string[] }
+  | { readonly why: 'gave up'; readonly gaveUp: GaveUp }
+  | { readonly why: 'protected' | 'not text'; readonly files: readonly string[] }
+  /** `base gone`: GitHub does not have the base, or the commit from which the work began. */
+  | { readonly why: 'other now'; readonly than: WhatItRestsOn | 'base gone' }
+  | { readonly why: 'change too large' }
+  | { readonly why: 'failed twice'; readonly of: Missed }
+  | SendTrouble;
+
+/** Whether to take it up again can help. */
+export const canGoOn = (trouble: RunTrouble): boolean =>
+  !['change too large', 'other now', 'cannot send', 'not ours'].includes(trouble.why) &&
+  !(trouble.why === 'gave up' && trouble.gaveUp.why !== 'blocked');
+
+export type RunNow =
+  /** The steps say at what. */
+  | { readonly is: 'at work' | 'pausing' | 'stopping' | 'ready' }
+  /** Another issue, or an idea, has the place. */
+  | { readonly is: 'waiting' }
+  | { readonly is: 'question'; readonly question: IdeaQuestion }
+  | { readonly is: 'held'; readonly trouble: RunTrouble }
+  /** To GitHub. `waits`: why GitHub cannot say whether it has it. */
+  | { readonly is: 'sending'; readonly waits?: Failure }
+  /** Its pull request is there. From the next read of GitHub that is its card. */
+  | { readonly is: 'opened'; readonly number: number; readonly url: string }
+  /** Its issue went back to triage, and what was done is still on the computer. */
+  | {
+      readonly is: 'stopped';
+      readonly cannot?: WhyNotGoOn;
+      /** `asked`: a request had left before the stop, and it is not known yet what it did. */
+      readonly onGitHub?: 'asked' | Made;
+    };
+
+/** Why a stopped one can only begin again: what is another since then, or how it had ended. */
+export type WhyNotGoOn = WhatItRestsOn | 'trouble';
+
+/** Where an issue that was stopped starts from. `zero` deletes what was done. */
+export type StartFrom = 'there' | 'zero';
+
+const WITH_PLACE: readonly RunNow['is'][] = ['at work', 'pausing', 'stopping', 'waiting'];
+/** What only waits for the person leaves the place to the others. */
+export const hasPlace = ({ is }: RunNow): boolean => WITH_PLACE.includes(is);
+
+/** One thing that the review found. In Claude's words: it is shown, and never run. */
+export interface Finding {
+  /** A file, and its line when there is one. */
+  readonly where: string;
+  readonly what: string;
+  /** A change should not be merged with it. */
+  readonly serious: boolean;
+  readonly is: 'fixed' | 'left';
+  /** What was done about it, or why nothing was. */
+  readonly why: string;
+}
+
+export interface Review {
+  readonly findings: readonly Finding[];
+  /** What could not be looked at or tried. Empty when nothing was left out. */
+  readonly notTried: string;
+}
+
+/** What the pull request says: all of it, as it would be on GitHub. */
+export interface PullText {
+  readonly title: string;
+  readonly body: string;
+}
+
+/** An issue that Claude does. */
+export interface RunState extends OpenIssue, IssueRef {
+  readonly id: string;
+  /** Of its repository. */
+  readonly name: string;
+  readonly base: string;
+  /** From which it began. */
+  readonly commit?: string;
+  readonly steps: readonly RunStep[];
+  /** Claude does the same task again, after the program saw that it was not good. */
+  readonly again: boolean;
+  /** As they were when the program looked last. Their lines are asked for apart. */
+  readonly files: readonly Omit<ChangedFile, 'lines'>[];
+  /** Once the review has said what it found. */
+  readonly review?: Review;
+  /** Once it is written: always there when it is `ready`. */
+  readonly pull?: PullText;
+  readonly out?: GoesOut;
+  /** Claude was at work after that look: what it changed since is not known. */
+  readonly isOld?: true;
+  readonly now: RunNow;
+}
+
+export type WhyNotStart =
+  | 'full'
+  /** Claude does one issue at a time, and is at another. */
+  | 'at work'
+  | 'not listed'
+  /** The rules of its repository are to confirm again. */
+  | 'to confirm'
+  /** The person has not said how its branches and its pull requests are called. */
+  | 'no names'
+  /** The person has not said which checks run. */
+  | 'no checks'
+  /** None of them runs the tests. */
+  | 'no test'
+  /** The checks of a repository are being tried. */
+  | 'already trying'
+  | 'no journal'
+  | 'not ready';
+
+/** The first reason, if any, for which an issue cannot start now. */
+export function whyNotStart({
+  size,
+  repository,
+  ...now
+}: {
+  readonly size: Size;
+  readonly repository: RepositoryState | undefined;
+  readonly runs?: readonly { readonly now: RunNow }[];
+  readonly trial?: Trial | undefined;
+  readonly journal: JournalState;
+  readonly environment: Closed;
+}): WhyNotStart | undefined {
+  if (size !== 'short') return 'full';
+  if (now.runs?.some((run) => hasPlace(run.now))) return 'at work';
+  if (!repository) return 'not listed';
+  if (isToConfirm(repository)) return 'to confirm';
+  if (!repository.profile.choices.names) return 'no names';
+  if (!repository.ownChecks?.length) return 'no checks';
+  if (!repository.ownChecks.some(isTestCheck)) return 'no test';
+  if (now.trial && now.trial.is !== 'over') return 'already trying';
+  if (now.journal !== 'usable') return 'no journal';
+  return now.environment === 'ready' ? undefined : 'not ready';
+}

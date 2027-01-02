@@ -1,4 +1,4 @@
-import type { Asked, FromLead, Proposed } from '@monster-oven/core';
+import type { Asked, FromLead, GaveUp, Proposed, Review, Written } from '@monster-oven/core';
 
 /** What Claude is told beside the skill, whatever the idea. */
 export const INSTRUCTIONS = `
@@ -50,9 +50,9 @@ const answer = (text: string): Answer => ({ content: [{ type: 'text', text }] })
 const refused = (text: string): Answer => ({ ...answer(text), isError: true });
 
 const ONCE =
-  'You have already given a question or the issues in this turn. End the turn now: the person answers that one first.';
+  'You have already given something to the person in this turn. End the turn now: they answer that one first.';
 
-/** The two tools of the interview. They never wait for the person, who can take days. */
+/** The tools that speak to the person. They never wait for them, who can take days. */
 export function createInterview(tell: (what: FromLead) => void) {
   let isGiven = false;
   return {
@@ -80,6 +80,27 @@ export function createInterview(tell: (what: FromLead) => void) {
       isGiven = true;
       tell({ is: 'proposed', proposed });
       return answer('The issues are on the page. End the turn now, with no other words.');
+    },
+
+    giveUp(gaveUp: GaveUp): Answer {
+      if (isGiven) return refused(ONCE);
+      isGiven = true;
+      tell({ is: 'gave up', gaveUp });
+      return answer('The person will read it. End the turn now, with no other words.');
+    },
+
+    review(review: Review): Answer {
+      if (isGiven) return refused(ONCE);
+      isGiven = true;
+      tell({ is: 'reviewed', review });
+      return answer('The program has it. End the turn now, with no other words.');
+    },
+
+    write(written: Written): Answer {
+      if (isGiven) return refused(ONCE);
+      isGiven = true;
+      tell({ is: 'wrote', written });
+      return answer('The program has it. End the turn now, with no other words.');
     },
   };
 }

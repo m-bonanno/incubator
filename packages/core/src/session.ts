@@ -1,4 +1,5 @@
 import type { Asked, Proposed } from './idea.ts';
+import type { PullText, Review } from './run.ts';
 
 /** Whether a session can be started on this computer, and if not what is missing. */
 export type Closed =
@@ -33,11 +34,31 @@ export type Ended =
   | 'too long'
   | 'unexpected';
 
+/** Why Claude does not go on with an issue. */
+export interface GaveUp {
+  readonly why:
+    /** What is asked cannot have a test that fails first. */
+    | 'no test'
+    /** It is more than a small one. */
+    | 'larger'
+    | 'blocked';
+  /** In Claude's words. */
+  readonly words: string;
+}
+
+/** What Claude writes of a change for its pull request. The program adds what it saw itself. */
+export interface Written extends PullText {
+  /** The program adds its words in the same one, when it has it. */
+  readonly language: 'it' | 'en' | 'other';
+}
+
 /** What the engine tells the program that leads a session, inside the container. */
 export type ToLead =
   | {
       readonly do: 'begin';
       readonly session: string;
+      /** What it is for: its tools and what it is told follow from it. */
+      readonly does: 'interview' | 'issue' | 'review' | 'text';
       /** Whether the session has to be there already. */
       readonly resume: boolean;
       readonly model: string;
@@ -55,5 +76,9 @@ export type FromLead =
   /** What the interview gives, before its turn ends. */
   | { readonly is: 'asked'; readonly asked: Asked }
   | { readonly is: 'proposed'; readonly proposed: Proposed }
+  /** It does not go on with an issue, and says why to the person. */
+  | { readonly is: 'gave up'; readonly gaveUp: GaveUp }
+  | { readonly is: 'reviewed'; readonly review: Review }
+  | { readonly is: 'wrote'; readonly written: Written }
   /** `until`, for a limit: when it ends, in milliseconds. */
   | { readonly is: 'ended'; readonly how: Ended; readonly until?: number };

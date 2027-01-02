@@ -39,3 +39,27 @@ it('gives back issues in the wrong order, or none with no reason, to be put righ
   interview.propose({ ...proposed, issues: [issue, after(1)] });
   expect(told).toHaveLength(1);
 });
+
+it('gives what a review found, or a text, once in a turn', () => {
+  const review = { findings: [], notTried: '' };
+  const written = { title: 'Made up', body: 'Made up', language: 'en' } as const;
+  expect(interview.review(review).isError).toBeUndefined();
+  expect(interview.write(written).isError).toBe(true);
+  interview.next();
+  expect(interview.write(written).isError).toBeUndefined();
+  expect(told).toEqual([
+    { is: 'reviewed', review },
+    { is: 'wrote', written },
+  ]);
+});
+
+it('gives an issue up once, and not after a question', () => {
+  const said: FromLead[] = [];
+  const interview = createInterview((one) => said.push(one));
+  const gaveUp = { why: 'no test', words: 'Made up' } as const;
+  expect(interview.giveUp(gaveUp)).not.toHaveProperty('isError');
+  expect(interview.giveUp(gaveUp)).toHaveProperty('isError', true);
+  expect(said).toEqual([{ is: 'gave up', gaveUp }]);
+  interview.next();
+  expect(interview.giveUp(gaveUp)).not.toHaveProperty('isError');
+});

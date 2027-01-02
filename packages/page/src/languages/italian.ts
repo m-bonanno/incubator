@@ -1,7 +1,9 @@
 import type { Words } from './english.ts';
 import { formatsOf, upperFirst } from './formats.ts';
 import { ideaItalian } from './idea-italian.ts';
+import { mergeItalian } from './merge-italian.ts';
 import { nextItalian } from './next-italian.ts';
+import { runItalian } from './run-italian.ts';
 import { trialItalian } from './trial-italian.ts';
 
 const { number, time, day } = formatsOf('it-IT', { day: '2-digit', month: '2-digit' });
@@ -32,7 +34,6 @@ export const italian: Words = {
       "I profili salvati non si possono leggere, quindi non vedi i tuoi repository e non puoi aggiungerne. Ho lasciato il file dov'è. Se ne hai una copia, rimettila al suo posto: questa pagina riparte da sola. Altrimenti togli il file e aggiungi di nuovo i repository: anche l'ordine di «Prossime» riparte da zero.",
     fileIs: (path) => `Il file è ${path}`,
     look: (many) => `${String(many)} da guardare`,
-    lookOfPulls: (many) => `${String(many)} PR da guardare`,
     open: (issues, pulls) =>
       upperFirst(
         `${howMany(issues, 'issue aperta', 'issue aperte')}, ${howMany(pulls, 'PR aperta', 'PR aperte')}`,
@@ -74,10 +75,10 @@ export const italian: Words = {
   empty: {
     issues: 'Nessuna issue aperta',
     preparation: "Questa parte non c'è ancora.",
-    work: "Questa parte non c'è ancora.",
+    work: 'Niente qui',
     checks: 'Nessuna PR aperta',
     'your ok': 'Nessuna PR aspetta te',
-    merged: "Questa parte non c'è ancora. Le PR unite le trovi su GitHub.",
+    merged: mergeItalian.merged.none,
   },
   wayBack: { red: 'se è rosso', sentBack: 'se chiedi una modifica', broken: 'se si rompe' },
   cards: {
@@ -103,18 +104,23 @@ export const italian: Words = {
     rules:
       'Secondo le regole che hai confermato e quelle che GitHub ha adesso, rilette circa ogni cinque minuti.',
     onGitHub: 'Apri su GitHub',
-    mergeThere: 'Per ora le unisci tu, su GitHub.',
+    whenRed:
+      'Se una è rossa, aprila su GitHub: lì vedi cosa ha stampato il controllo, e puoi farlo ripartire, correggerla o chiuderla. Per ora Monster Oven non la corregge da solo.',
+    whenNotStarted:
+      'Se un controllo non parte entro qualche minuto, guarda perché su GitHub: da solo potrebbe non partire mai.',
     waits: {
       'its author': 'È una bozza: aspetta chi la scrive',
       'a change': 'Su GitHub qualcuno ha chiesto una modifica',
       'another approval': "Aspetta l'approvazione di un'altra persona",
       'an update': 'Prima va aggiornata con il ramo di base',
+      'other rules':
+        "Manca l'approvazione di un'altra persona, e ci sono altre regole che qui non si controllano: si unisce su GitHub",
       GitHub: 'GitHub per ora non la lascia unire, e non dice perché',
       'an answer of GitHub': 'GitHub non dice ancora se si può unire',
       'who can write': 'Il tuo account non può unirla: aspetta chi può scrivere qui',
       'your approval': "Su GitHub manca un'approvazione: puoi darla tu",
       'your ok, with no approval':
-        "Su GitHub manca l'approvazione di un'altra persona. Sei amministratore: se le regole lo permettono, puoi unirla lo stesso",
+        "Su GitHub manca l'approvazione di un'altra persona. Se le regole lo permettono, puoi unirla lo stesso",
     },
     green: 'Verde',
     red: 'Rossa',
@@ -199,8 +205,8 @@ export const italian: Words = {
     'no journal':
       'Il diario non si può usare: per sicurezza non parte nulla. La prima pagina dice perché.',
     'not ready': 'Claude non è ancora pronto su questo computer.',
-    'moved on': "Questa idea intanto è andata avanti: eccola com'è adesso.",
-    private: "Nelle issue c'è un dato privato: prima decidi cosa farne.",
+    'moved on': "Intanto è andata avanti: eccola com'è adesso.",
+    private: "C'è un dato privato: prima decidi cosa farne.",
     'not saved': 'Non si è potuto scrivere sul disco, e niente è cambiato. Riprova.',
     'not open': 'Su GitHub questa issue non è più aperta: è stata chiusa, cancellata o spostata.',
     'read again': "Questo testo va riletto prima di scegliere. Torna indietro e riapri l'issue.",
@@ -210,7 +216,19 @@ export const italian: Words = {
     'no environment': "L'ambiente chiuso non è pronto: prima preparalo, da questa pagina.",
     'already trying':
       'Stanno già girando i controlli di un repository: aspetta che finiscano, o fermali.',
-    'no checks': 'Nessuno ha ancora confermato quali controlli girano qui.',
+    'no names':
+      'Nel profilo di questo repository manca come si chiamano i rami e le PR. Lo scegli una volta sola.',
+    'no checks':
+      'Nessuno ha ancora confermato quali controlli di questo repository girano qui. Senza, non potrei vedere se il lavoro va bene.',
+    'no test':
+      'Nessuno dei controlli confermati si chiama «test». Senza, non potrei vedere se il lavoro va bene.',
+    full: "Per ora partono solo le issue brevi. Una completa aspetta la Preparazione, che non c'è ancora.",
+    'at work':
+      "Claude fa un'issue alla volta, e adesso ne sta facendo un'altra. Aspetta che finisca, o mettila in pausa dal Lavoro.",
+    'has work': "Per questa issue c'è già un lavoro: di' se riprendere da dov'era.",
+    'text changed':
+      "Il suo testo è cambiato su GitHub da quando l'hai letta, quindi non è partito niente. È di nuovo in «Da valutare»: leggila, e rimettila.",
+    merging: 'Sto già unendo un’altra pull request: una alla volta. Aspetta che finisca.',
     'other checks':
       'I controlli del repository vanno riletti. Torna indietro e riapri questa pagina.',
     broken: 'Il motore non ha risposto come doveva. Riprova.',
@@ -284,6 +302,13 @@ export const italian: Words = {
       tool: (file) => `C'è il file di uno strumento di rilascio: ${file}.`,
       released: 'Ci sono già dei tag o delle versioni.',
       none: 'Nessun segno di un rilascio.',
+    },
+    names: 'Come si chiamano rami e PR',
+    namesAre: { conventional: 'Con il tipo davanti', free: 'Senza una regola' },
+    namesLike: {
+      conventional:
+        'Una PR è «fix: correggi il totale», e il suo ramo «fix/12-correggi-il-totale».',
+      free: 'Una PR è «Correggi il totale», e il suo ramo «12-correggi-il-totale».',
     },
     otherChecks: 'Altri controlli',
     checksThatCount: 'Controlli che contano',
@@ -366,7 +391,7 @@ export const italian: Words = {
     },
     next: 'Cosa succede dopo',
     nextText:
-      "Vedi le sue issue e le sue PR, e puoi trasformare un'idea in issue. Per ora da qui non parte nessun lavoro e non si unisce niente.",
+      "Vedi le sue issue e le sue PR, e puoi trasformare un'idea in issue. Claude può farne una breve su questo computer: va su GitHub solo se lo dici tu. Da qui non si unisce niente.",
     leave: 'Se esci adesso',
     leaveAdded: 'Resta il profilo che hai confermato.',
     leaveNew: 'Non si aggiunge niente. Su GitHub non cambia nulla.',
@@ -415,8 +440,16 @@ export const italian: Words = {
   },
 
   idea: ideaItalian,
+  merge: mergeItalian,
   next: nextItalian,
+  run: runItalian,
   trial: trialItalian,
+  written: {
+    done: 'Fatto',
+    toDo: 'Da fare',
+    picture: 'Immagine, non caricata',
+    mark: "Qui c'è il segno con cui Monster Oven ritrova le issue che crea.",
+  },
 
   stopped: {
     failed: {

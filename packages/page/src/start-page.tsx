@@ -1,0 +1,166 @@
+import type { Closed, NextIssue, RunState, StartFrom, WhyNotStart } from '@monster-oven/core';
+import { Button, ButtonLink, Stack, Text, Title } from '@viraui/react';
+import { useState } from 'react';
+import type { EnvironmentAct } from './ask.ts';
+import { nameOf } from './cards.tsx';
+import { Environment } from './environment.tsx';
+import { useWords } from './languages/speak.tsx';
+import { visible } from './next-order.ts';
+import { closedByWords } from './open-words.ts';
+import { Step } from './step.tsx';
+import { Sure } from './sure.tsx';
+import { Acts } from './trial-page.tsx';
+import { WholePage } from './whole-page.tsx';
+import { problem as wordsOf, type Problem } from './words.ts';
+
+/** With these the way on is the page of the checks. */
+const OF_CHECKS: ReadonlySet<WhyNotStart> = new Set(['no checks', 'no test', 'already trying']);
+
+/** And with these it is the profile. */
+const OF_PROFILE: ReadonlySet<WhyNotStart> = new Set(['no names', 'to confirm']);
+
+/** What Claude can reach, and what is left after. */
+export function Limits() {
+  const { run } = useWords();
+  return (
+    <Stack rowGap="l">
+      {(['reach', 'stays'] as const).map((one) => (
+        <Stack key={one} rowGap="s">
+          <Title size="6" render={<h2 />}>
+            {run[one]}
+          </Title>
+          <Text size="s" render={<p />}>
+            {run[`${one}Text`]}
+          </Text>
+        </Stack>
+      ))}
+    </Stack>
+  );
+}
+
+export interface StartPageProps {
+  readonly issue: NextIssue;
+  /** Of its repository. */
+  readonly name: string;
+  /** Those that the person has confirmed. */
+  readonly checks: readonly string[];
+  /** Whether it still waits: its text can have changed. */
+  readonly isNext: boolean;
+  readonly whyNot: WhyNotStart | undefined;
+  /** The open PRs that close it already. It can be started all the same. */
+  readonly closedBy: readonly number[];
+  readonly environment: Closed;
+  /** What was done for it before it was stopped. */
+  readonly there: RunState | undefined;
+  /** Undefined when it started. `from` only when there is work already. */
+  readonly onBegin: (from?: StartFrom) => Promise<Problem | undefined>;
+  readonly onChecks: () => void;
+  readonly onProfile: () => void;
+  readonly onEnvironment: (act: EnvironmentAct) => void;
+  readonly onBack: () => void;
+}
+
+/** What starting an issue does, before the button that does it. */
+export function StartPage(props: StartPageProps) {
+  const { issue, name, checks, isNext, whyNot, environment, there, onBegin, onEnvironment } = props;
+  const words = useWords();
+  const { run: say, next } = words;
+  const [problem, setProblem] = useState<Problem>();
+  const [asking, setAsking] = useState(false);
+  const begin = async (from?: StartFrom) => {
+    setProblem(undefined);
+    setProblem(await onBegin(from));
+    return undefined;
+  };
+  const { cannot, onGitHub } = there?.now.is === 'stopped' ? there.now : {};
+  const fromZero = (
+    <Button
+      variant="secondary"
+      onClick={() => {
+        setAsking(true);
+      }}
+    >
+      {say.fromZero}
+    </Button>
+  );
+  const closed = closedByWords(words, props.closedBy);
+  const canBegin = isNext && whyNot === undefined && onGitHub !== 'asked';
+  const happens = [...(checks.length > 0 ? [say.before(checks.join(', '))] : [])];
+  happens.push(say.test, say.change, say.review, say.end);
+  return (
+    <WholePage
+      title={visible(issue.title)}
+      sentence={say.startSentence(nameOf(name, issue.number))}
+      beside={<Limits />}
+      actions={
+        <ButtonLink variant="secondary" href={issue.url} target="_blank" rel="noreferrer">
+          {next.onGitHub}
+        </ButtonLink>
+      }
+      onBack={props.onBack}
+    >
+      <Step title={there ? say.there : say.happens}>
+        {there ? (
+          [
+            there.isOld ? say.thereNotKnown : say.thereText(there.files.length),
+            ...(cannot ? [say.cannot[cannot]] : []),
+            ...(onGitHub ? [say.stoppedOnGitHub[onGitHub]] : []),
+          ].map((line) => (
+            <Text key={line} maxWidth="72ch" render={<p />}>
+              {line}
+            </Text>
+          ))
+        ) : (
+          <Stack rowGap="m" maxWidth="72ch" render={<ol />}>
+            {happens.map((line) => (
+              <Text key={line} render={<li />}>
+                {line}
+              </Text>
+            ))}
+          </Stack>
+        )}
+        {closed !== undefined && (
+          <Text maxWidth="72ch" render={<p role="status" />}>
+            {closed}.
+          </Text>
+        )}
+        <Text size="s" tone="muted" render={<p />}>
+          {say.uses}
+        </Text>
+        {problem && (
+          <Text maxWidth="72ch" render={<p role="alert" />}>
+            {wordsOf(words, problem)}
+          </Text>
+        )}
+        {!isNext && !problem && <Text render={<p role="status" />}>{say.gone}</Text>}
+        {isNext && whyNot === 'not ready' && (
+          <Environment environment={environment} words={say.environment} onAct={onEnvironment} />
+        )}
+        {isNext && whyNot !== undefined && whyNot !== 'not ready' && (
+          <Stack rowGap="m" hAlign="start">
+            <Text maxWidth="72ch" render={<p role="status" />}>
+              {wordsOf(words, { kind: whyNot })}
+            </Text>
+            {OF_CHECKS.has(whyNot) && <Button onClick={props.onChecks}>{say.toChecks}</Button>}
+            {OF_PROFILE.has(whyNot) && <Button onClick={props.onProfile}>{say.toProfile}</Button>}
+          </Stack>
+        )}
+        {canBegin && !there && <Acts act={say.begin} onAct={() => begin()} />}
+        {canBegin && there && !cannot && (
+          <Acts act={say.fromThere} onAct={() => begin('there')}>
+            {fromZero}
+          </Acts>
+        )}
+        {canBegin && cannot && <Stack hAlign="start">{fromZero}</Stack>}
+        <Sure
+          title={say.fromZeroTitle}
+          text={say.fromZeroText}
+          act={say.fromZeroAct}
+          open={asking && canBegin}
+          onOpen={setAsking}
+          onAct={() => onBegin('zero')}
+        />
+      </Step>
+    </WholePage>
+  );
+}

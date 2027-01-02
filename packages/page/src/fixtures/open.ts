@@ -1,9 +1,11 @@
 import {
   waitsFor,
+  type MergedPull,
   type NextIssue,
   type Open,
   type OpenIssue,
   type OpenPull,
+  type ReleaseState,
   type RepositoryState,
   type State,
   type ToMerge,
@@ -18,6 +20,8 @@ export const NOTHING: State = {
   repositories: [],
   journal: 'usable',
   ideas: [],
+  runs: [],
+  merges: [],
   environment: 'ready',
   next: [],
   changedIssues: [],
@@ -50,7 +54,7 @@ export const pull = (number: number, change: Change = {}): OpenPull => {
     state: { is: 'green', skipped: [] },
     ...change,
   };
-  const waits = waitsFor({ ...all, merge: 'allowed' } as ToMerge, 'write');
+  const waits = waitsFor({ ...all, merge: 'allowed' } as ToMerge, facts({ account: 'write' }));
   return Object.fromEntries(
     Object.entries({ waits, ...all }).filter(([, value]) => value !== undefined),
   ) as unknown as OpenPull;
@@ -80,5 +84,16 @@ export const added = (
     facts: facts(),
     choices: { base: 'main', way: 'squash', checks: [], release: { how: 'never' } },
   },
+  ...change,
+});
+
+/** Merged at the same moment, unless it is said otherwise. */
+export const merged = (
+  number: number,
+  release: ReleaseState,
+  change: Partial<MergedPull> = {},
+): MergedPull => ({
+  ...{ number, title: `Change ${String(number)}`, at: AT, release, author: 'made-up-person' },
+  url: `https://github.com/acme/shop/pull/${String(number)}`,
   ...change,
 });

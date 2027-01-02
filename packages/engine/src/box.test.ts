@@ -74,7 +74,7 @@ describe('a container', () => {
     const said: FromLead[] = [];
     const led = box.start(what, (one) => said.push(one));
     const made = { model: 'made-up', skill: 'made-up', material: '' };
-    led.tell({ do: 'begin', session: id(1), resume: false, ...made });
+    led.tell({ do: 'begin', does: 'interview', session: id(1), resume: false, ...made });
     await waitFor(() => {
       expect(said).toEqual([{ is: 'ready' }]);
     });
@@ -124,6 +124,33 @@ describe('a container', () => {
     await box.forget(id(1));
     says({ fails: 'run' });
     expect(await box.fill(id(1), Buffer.from('x'))).toBe(false);
+  });
+
+  it('forgets all that were of one issue, and never what has another name', async () => {
+    const [mine, other] = [
+      '00000000-0000-4000-8000-00000000000a',
+      '11111111-0000-4000-8000-000000000001',
+    ];
+    for (const session of [id(1), mine, other]) await box.fill(session, Buffer.from('x'));
+    const volumes = () => readdirSync(join(folder, 'volumes')).sort();
+    const all = volumes();
+    for (const begins of ['', '0', 'sign-in', 'issue-']) await box.forgetAll(begins);
+    expect(volumes()).toEqual(all);
+    await box.forgetAll(id(1).slice(0, 24));
+    expect(volumes()).toEqual(all.filter((name) => !name.includes('-00000000-')));
+    expect(volumes()).toContain(`monster-oven-${other}`);
+  });
+
+  it('has the copy of an issue with its plan, put there with no network', async () => {
+    const plan = [{ name: '12.PLAN.md', text: 'made-up plan' }];
+    expect(await box.fill(id(1), { issue: id(3), plan })).toBe(true);
+    const { args } = calls().at(-1) ?? { args: [] };
+    const said = args.join(' ');
+    expect(said).toContain('--network none');
+    expect(said).toContain(`-v monster-oven-issue-${id(3)}:/work -v monster-oven-${id(1)}:/mine`);
+    expect(said).toMatch(/copies\.ts hand$/);
+    says({ fails: 'run' });
+    expect(await box.fill(id(1), { issue: id(3), plan })).toBe(false);
   });
 
   it('says when it cannot be taken away', async () => {

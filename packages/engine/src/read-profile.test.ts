@@ -193,6 +193,28 @@ describe('each point, from both sources', () => {
     expect((await both(0, 2)).approvals.count).toBe(2);
   });
 
+  const approval = (change: object = {}) =>
+    classic({ ...classicReviews({ required_approving_review_count: 1 }), ...change });
+  const held = { enforce_admins: { enabled: true } };
+  const rule1 = [pullRequestRule({ required_approving_review_count: 1 })];
+  it.each<[string, Branch, string, boolean | undefined]>([
+    ['its set of rules', { rules: rule1, bypass: 'pull_requests_only' }, 'ADMIN', true],
+    ['its set of rules', { rules: rule1, bypass: 'always' }, 'WRITE', true],
+    ['its set of rules', { rules: rule1, bypass: 'never' }, 'ADMIN', false],
+    ['a word that is new', { rules: rule1, bypass: 'made_up' }, 'ADMIN', undefined],
+    ['nothing', { rules: rule1 }, 'ADMIN', undefined],
+    ['no rule on it', {}, 'ADMIN', undefined],
+    ['another rule', { rules: [checksRule(['A'])], bypass: 'never' }, 'ADMIN', undefined],
+    ['the classic protection', { classic: approval() }, 'ADMIN', true],
+    ['the classic one, for administrators too', { classic: approval(held) }, 'ADMIN', false],
+    ['the classic one, to another', { classic: approval() }, 'WRITE', undefined],
+    ['one of the two', { classic: approval(), rules: rule1, bypass: 'never' }, 'ADMIN', false],
+    ['both', { classic: approval(), rules: rule1, bypass: 'always' }, 'ADMIN', true],
+  ])('may go round the approvals as is told by %s', async (_, branch, permission, may) => {
+    const gh = pretendGh(repository({ id: 7, branches: { main: branch }, permission }));
+    expect((await readProfile(gh, SHOP, 'main')).mayGoRound).toBe(may);
+  });
+
   it('has to be up to date when either says so', async () => {
     const classicStrict = classic(classicChecks(['A'], { strict: true }));
     const ruleStrict = [checksRule(['A'], { strict_required_status_checks_policy: true })];
@@ -518,17 +540,20 @@ describe('what is seen on the latest pull requests', () => {
       }),
     );
     expect(await readSeen(gh, SHOP, 'main')).toEqual({
+      titles: Array(4).fill('fix: made-up words'),
       names: ['CodeQL', 'made-up/status', 'Nightly', 'Tests'],
       apps: { 15368: 'GitHub Actions', 57789: 'Made-up App' },
     });
   });
 
   it('is nothing where no check ever ran', async () => {
-    const none = { commits: { nodes: [{ commit: { statusCheckRollup: null } }] } };
+    const title = 'Made-up words';
+    const none = { title, commits: { nodes: [{ commit: { statusCheckRollup: null } }] } };
     const body = {
-      data: { node: { pullRequests: { nodes: [none, { commits: { nodes: [] } }] } } },
+      data: { node: { pullRequests: { nodes: [none, { title, commits: { nodes: [] } }] } } },
     };
     expect(await readSeen(pretendGh({ seenChecks: { body } }), SHOP, 'main')).toEqual({
+      titles: [title, title],
       names: [],
       apps: {},
     });

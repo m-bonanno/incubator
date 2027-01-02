@@ -4,6 +4,7 @@ import {
   findPrivate,
   isToConfirm,
   LONGEST_TEXT,
+  notPublic,
   type Asked,
   type CreationWaits,
   type Failure,
@@ -26,6 +27,7 @@ import { CREATE_ISSUE, failureOf, newestIssues, type Issue, type ToCreate } from
 import type { Journal } from './journal.ts';
 import { Refusal, type Repositories } from './repositories.ts';
 import type { Sessions, Turned } from './sessions.ts';
+import { without } from './without.ts';
 
 /** What the act that creates an issue asks of the ideas, which are made after it. */
 export interface Drafts {
@@ -131,13 +133,6 @@ const fingerprint = ({ title, body, after }: IdeaIssue) =>
     .update(JSON.stringify([title, body, after]))
     .digest('hex');
 
-const without = <K extends keyof KeptIdea>(
-  idea: KeptIdea,
-  ...names: readonly K[]
-): Omit<KeptIdea, K> =>
-  Object.fromEntries(
-    Object.entries(idea).filter(([name]) => !(names as readonly string[]).includes(name)),
-  ) as unknown as Omit<KeptIdea, K>;
 /** With nothing that the page waits for. */
 const bare = (idea: KeptIdea) =>
   without(idea, 'question', 'proposal', 'change', 'unsent', 'owed', 'trouble');
@@ -468,11 +463,10 @@ export async function createIdeas(options: {
     name,
     proposal,
   }: KeptIdea): Readonly<Record<string, readonly PrivateFound[]>> {
-    // A person's name is often in that of their repositories, where everybody sees it.
-    const notPublic = own.filter((one) => !name.toLowerCase().includes(one.toLowerCase()));
+    const names = notPublic(own, name);
     return Object.fromEntries(
       (proposal?.issues ?? [])
-        .map(({ id, title, body }) => [id, findPrivate(`${title}\n${body}`, notPublic)] as const)
+        .map(({ id, title, body }) => [id, findPrivate(`${title}\n${body}`, names)] as const)
         .filter(([, found]) => found.length > 0),
     );
   }

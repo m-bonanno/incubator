@@ -4,7 +4,10 @@ import type { Gh } from './gh.ts';
 import { createDrafts, type Drafts } from './ideas.ts';
 import { CREATE_ISSUE, issueKind } from './issues.ts';
 import { createJournal, type Journal } from './journal.ts';
-import type { TrialBox } from './trial-box.ts';
+import { START_ISSUE } from './runs.ts';
+import { createMerging, MERGE_PULL, mergeKind, type Merging } from './merging.ts';
+import { createSendings, SEND_CHANGE, sendKinds, type Sendings } from './sending.ts';
+import type { IssueBox, TrialBox } from './trial-box.ts';
 import { createSessions, sessionKinds, type Sessions } from './sessions.ts';
 
 /** What the engine does in the world, and the journal that it writes it in. */
@@ -13,7 +16,10 @@ export interface Work {
   readonly acts: Acts;
   readonly sessions: Sessions;
   readonly drafts: Drafts;
+  readonly merging: Merging;
+  readonly sendings: Sendings;
   readonly trialBox: TrialBox;
+  readonly issueBox: IssueBox;
 }
 
 /** All the kinds of act of the program, known to the journal before it is read. */
@@ -28,16 +34,34 @@ export function createWork(options: {
   const drafts = createDrafts();
   const kinds = sessionKinds(box);
   const issue = issueKind({ gh, drafts });
-  const all = [kinds.start, kinds.stop, issue] as readonly ActKind<unknown>[];
+  const sendings = createSendings();
+  const sending = sendKinds({ gh, box: box.issues, sendings });
+  const merging = createMerging();
+  const merge = mergeKind({ gh, merging });
+  const all = [kinds.start, kinds.stop, issue, ...sending, merge] as readonly ActKind<unknown>[];
   const journal = createJournal({
     dataDir,
     ...(more.log ? { log: more.log } : {}),
     kinds: {
       acts: new Set(all.map(({ name }) => name)),
-      decisions: new Map([[CREATE_ISSUE, ['text']]]),
+      decisions: new Map([
+        [CREATE_ISSUE, ['text']],
+        [START_ISSUE, ['size', 'text']],
+        [MERGE_PULL, ['commit']],
+        [SEND_CHANGE, ['text']],
+      ]),
     },
   });
   const acts = createActs({ journal, kinds: all, ...more });
   const sessions = createSessions({ box, kinds, acts });
-  return { journal, acts, sessions, drafts, trialBox: box.trials };
+  return {
+    journal,
+    acts,
+    sessions,
+    drafts,
+    sendings,
+    merging,
+    trialBox: box.trials,
+    issueBox: box.issues,
+  };
 }

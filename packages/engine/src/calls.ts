@@ -1,4 +1,4 @@
-/** One read of GitHub, as `gh` is asked for it. */
+/** One call to GitHub, as `gh` is asked for it. */
 export interface Call {
   readonly name: string;
   readonly args: readonly string[];
@@ -14,6 +14,12 @@ function rest(name: string, id: number, rest: string): Call {
   return { name, args: [...ASK, `repositories/${String(id)}/${rest}`] };
 }
 
+/** Of what a repository has in it. */
+function numbered(number: number): string {
+  if (!Number.isSafeInteger(number) || number <= 0) throw new Error('Not a number of GitHub');
+  return String(number);
+}
+
 export const branch = (id: number, name: string): Call =>
   rest('branch', id, `branches/${encodeURIComponent(name)}`);
 
@@ -22,6 +28,10 @@ export const protection = (id: number, name: string): Call =>
 
 export const rules = (id: number, name: string, page: number): Call =>
   rest('rules', id, `rules/branches/${encodeURIComponent(name)}?per_page=100&page=${String(page)}`);
+
+/** One set of rules, which says whether the person may go round it. */
+export const ruleset = (id: number, number: number): Call =>
+  rest('ruleset', id, `rulesets/${numbered(number)}`);
 
 export const workflows = (id: number, page: number): Call =>
   rest('workflows', id, `actions/workflows?per_page=100&page=${String(page)}`);
@@ -42,16 +52,6 @@ export const issuesSince = (id: number, since: number): Call =>
     `issues?state=all&sort=created&direction=desc&per_page=100&since=${encodeURIComponent(new Date(since).toISOString())}`,
   );
 
-/** The one call that writes on GitHub. What it writes travels on the standard input. */
-export function createIssue(id: number, title: string, body: string): Call {
-  const { name, args } = rest('create issue', id, 'issues');
-  return {
-    name,
-    args: [...args.slice(0, -1), '--method', 'POST', '--input', '-', ...args.slice(-1)],
-    input: JSON.stringify({ title, body }),
-  };
-}
-
 /** The query is constant and the values travel beside it, on the standard input. */
 function graphql(name: string, query: string, variables: Readonly<Record<string, unknown>>): Call {
   return {
@@ -63,6 +63,97 @@ function graphql(name: string, query: string, variables: Readonly<Record<string,
 
 const RATE = 'rateLimit{cost remaining limit resetAt}';
 const PAGE = 'pageInfo{hasNextPage endCursor}';
+
+/** Every file of a commit, by git's own name for what is in it. */
+export const tree = (id: number, commit: string): Call =>
+  rest('tree', id, `git/trees/${encodeURIComponent(commit)}?recursive=1`);
+
+/** What is in one folder alone. That of a commit is its root. */
+export const folder = (id: number, name: string): Call =>
+  rest('folder', id, `git/trees/${encodeURIComponent(name)}`);
+
+/**
+ * How `later` is to `commit`. Each can be a branch, by its whole name, which no tag has too. Of the
+ * commits between them only one is asked for.
+ */
+export const compare = (id: number, commit: string, later: string): Call => {
+  const both = [commit, later].map(encodeURIComponent).join('...');
+  // The files are in the first page alone.
+  return rest('compare', id, `compare/${both}?per_page=1&page=2`);
+};
+
+/** A commit, with the files that it changes. */
+export const commit = (id: number, commit: string): Call =>
+  rest('commit', id, `commits/${encodeURIComponent(commit)}`);
+
+/** What is written travels on the standard input. */
+function post(name: string, id: number, path: string, what: object): Call {
+  const { args } = rest(name, id, path);
+  return {
+    name,
+    args: [...args.slice(0, -1), '--method', 'POST', '--input', '-', ...args.slice(-1)],
+    input: JSON.stringify(what),
+  };
+}
+
+// These four write on GitHub: an issue, a branch, a commit and a pull request. Nothing of them
+// changes or deletes what is there. Only `mergePull` does, and there is no other that writes.
+
+export const createIssue = (id: number, title: string, body: string): Call =>
+  post('create issue', id, 'issues', { title, body });
+
+/** GitHub refuses it when there is one with that name. */
+export const createBranch = (id: number, name: string, commit: string): Call =>
+  post('create branch', id, 'git/refs', { ref: `refs/heads/${name}`, sha: commit });
+
+export const openPull = (
+  id: number,
+  what: {
+    readonly title: string;
+    readonly body: string;
+    readonly head: string;
+    readonly base: string;
+  },
+): Call => {
+  const { title, body, head, base } = what;
+  return post('open pull', id, 'pulls', { title, body, head, base });
+};
+
+// The signature is GitHub's, and the author is the person who is signed in.
+const CREATE_COMMIT = `mutation createCommit($input:CreateCommitOnBranchInput!){
+  createCommitOnBranch(input:$input){commit{oid}}}`;
+
+/** GitHub refuses it when the last commit of the branch is not `after`. */
+export const createCommit = (what: {
+  /** GitHub's own id for the branch. */
+  readonly branch: string;
+  readonly after: string;
+  readonly title: string;
+  readonly files: readonly { readonly path: string; readonly bytes?: Buffer }[];
+}): Call =>
+  graphql('create commit', CREATE_COMMIT, {
+    input: {
+      branch: { id: what.branch },
+      expectedHeadOid: what.after,
+      message: { headline: what.title },
+      fileChanges: {
+        additions: what.files.flatMap(({ path, bytes }) =>
+          bytes ? [{ path, contents: bytes.toString('base64') }] : [],
+        ),
+        deletions: what.files.flatMap(({ path, bytes }) => (bytes ? [] : [{ path }])),
+      },
+    },
+  });
+
+const SENT = `query sent($id:ID!,$ref:String!,$branch:String!){${RATE} viewer{login}
+  node(id:$id){... on Repository{databaseId
+    ref(qualifiedName:$ref){id target{oid ... on Commit{parents(first:2){nodes{oid}}}}}
+    pullRequests(headRefName:$branch,first:10,orderBy:{field:CREATED_AT,direction:ASC}){
+      nodes{number isCrossRepository}}}}}`;
+
+/** A branch, and its pull requests: those that are closed too. And who asks. */
+export const sent = (nodeId: string, branch: string): Call =>
+  graphql('sent', SENT, { id: nodeId, ref: `refs/heads/${branch}`, branch });
 
 // Without the second filter the repositories of organisations are left out, with no error.
 const MINE = `query mine($after:String){${RATE} viewer{repositories(first:100,after:$after,
@@ -109,17 +200,20 @@ const CONTEXTS = `contexts(first:100){totalCount nodes{
     checkSuite{app{databaseId} workflowRun{runNumber event workflow{databaseId}}}}
   ... on StatusContext{context state}}}`;
 
-const OPEN = `query open($id:ID!,$next:[ID!]!){${RATE}
+/** What is asked of a pull request, in a list and alone. */
+const PULL = `number title url isDraft mergeable baseRefName author{login}
+  mergeStateStatus reviewDecision viewerDidAuthor viewerLatestReview{state}
+  closingIssuesReferences(first:10){nodes{number title repository{databaseId}}}
+  commits(last:1){nodes{commit{oid committedDate statusCheckRollup{${CONTEXTS}}}}}
+  potentialMergeCommit{statusCheckRollup{state}}`;
+
+const OPEN = `query open($id:ID!,$next:[ID!]!){${RATE} viewer{login}
   node(id:$id){... on Repository{
     databaseId nameWithOwner
     issues(states:OPEN,first:100,orderBy:{field:CREATED_AT,direction:DESC}){
       totalCount nodes{number title url}}
     pullRequests(states:OPEN,first:50,orderBy:{field:CREATED_AT,direction:DESC}){
-      totalCount nodes{number title url isDraft mergeable baseRefName author{login}
-        mergeStateStatus reviewDecision viewerDidAuthor viewerLatestReview{state}
-        closingIssuesReferences(first:10){nodes{number repository{databaseId}}}
-        commits(last:1){nodes{commit{statusCheckRollup{${CONTEXTS}}}}}
-        potentialMergeCommit{statusCheckRollup{state}}}}}}
+      totalCount nodes{${PULL}}}}}
   nodes(ids:$next){... on Issue{id title body state repository{databaseId}}}}`;
 
 /** As many as GitHub gives by their `node_id` in one query. */
@@ -139,7 +233,7 @@ export const issue = (nodeId: string, number: number): Call =>
 const SEEN_CHECKS = `query seenChecks($id:ID!,$base:String!){${RATE}
   node(id:$id){... on Repository{
     pullRequests(first:20,baseRefName:$base,orderBy:{field:CREATED_AT,direction:DESC}){nodes{
-      commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{
+      title commits(last:1){nodes{commit{statusCheckRollup{contexts(first:100){nodes{
         __typename
         ... on CheckRun{name checkSuite{app{databaseId name} workflowRun{event}}}
         ... on StatusContext{context}}}}}}}}}}}}`;
@@ -160,3 +254,60 @@ export const manifest = (nodeId: string, base: string): Call =>
     root: `refs/heads/${base}:`,
     file: `refs/heads/${base}:package.json`,
   });
+
+const ONE_PULL = `query pull($id:ID!,$number:Int!){${RATE} viewer{login}
+  node(id:$id){... on Repository{databaseId pullRequest(number:$number){state body changedFiles
+    viewerMergeHeadlineText(mergeType:SQUASH) ${PULL}}}}}`;
+
+export const pull = (nodeId: string, number: number): Call =>
+  graphql('pull', ONE_PULL, { id: nodeId, number });
+
+/** Whether it was merged, and with which commit. By numbers alone, as the journal keeps them. */
+export const pullEnd = (id: number, number: number): Call =>
+  rest('pull end', id, `pulls/${numbered(number)}`);
+
+// GitHub cannot order them by when they were merged.
+const MERGED = `query merged($id:ID!,$base:String!){${RATE}
+  node(id:$id){... on Repository{databaseId nameWithOwner
+    pullRequests(states:MERGED,baseRefName:$base,first:10,
+      orderBy:{field:UPDATED_AT,direction:DESC}){nodes{
+      number title url mergedAt author{login} viewerDidAuthor
+      mergeCommit{oid committedDate checkSuites(first:30){totalCount nodes{
+        status conclusion createdAt updatedAt workflowRun{url event runNumber file{path}}}}}}}
+    releases(first:20,orderBy:{field:CREATED_AT,direction:DESC}){nodes{tagName publishedAt}}
+    refs(refPrefix:"refs/tags/",first:20,orderBy:{field:TAG_COMMIT_DATE,direction:DESC}){totalCount nodes{
+      name target{oid ... on Commit{committedDate}
+        ... on Tag{target{oid ... on Commit{committedDate}}}}}}}}}`;
+
+/** The last that were merged in a branch, what ran on them, and the newest tags. */
+export const merged = (nodeId: string, base: string): Call =>
+  graphql('merged', MERGED, { id: nodeId, base });
+
+const MERGE = (number: number) => `pulls/${numbered(number)}/merge-async`;
+
+/** GitHub refuses it when `commit` is not the last one, and goes round a rule only when told. */
+export function mergePull(
+  id: number,
+  number: number,
+  what: {
+    readonly commit: string;
+    readonly way: 'squash' | 'merge' | 'rebase';
+    readonly round: boolean;
+  },
+): Call {
+  const { name, args } = rest('merge pull', id, MERGE(number));
+  return {
+    name,
+    args: [...args.slice(0, -1), '--method', 'PUT', '--input', '-', ...args.slice(-1)],
+    input: JSON.stringify({
+      sha: what.commit,
+      merge_method: what.way,
+      merge_action: 'direct_merge',
+      bypass_rules: what.round,
+    }),
+  };
+}
+
+/** How a merge that GitHub does in the background is going. */
+export const mergeResult = (id: number, number: number, uuid: string): Call =>
+  rest('merge result', id, `${MERGE(number)}/${encodeURIComponent(uuid)}`);

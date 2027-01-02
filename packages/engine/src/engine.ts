@@ -7,14 +7,29 @@ import { GhFailure, type Gh } from './gh.ts';
 import { hasEngineHost, isAllowed } from './guard.ts';
 import { createIdeas, isWords, type Ideas } from './ideas.ts';
 import { openIdeasFolder } from './ideas-file.ts';
+import { createMerges, type Merges } from './merging.ts';
 import { createNext, type Next } from './next.ts';
 import { openNextFile } from './next-file.ts';
 import { readPage } from './page-files.ts';
 import { openProfilesFile } from './profiles-file.ts';
 import { createRepositories, Refusal, type Confirmed } from './repositories.ts';
-import { fields, flag, id, isChoices, list, oneOf, text, uuid, type Shape } from './shapes.ts';
+import {
+  fields,
+  flag,
+  id,
+  isChoices,
+  isSha,
+  list,
+  oneOf,
+  text,
+  uuid,
+  type Shape,
+} from './shapes.ts';
+import { openRunFile } from './run-file.ts';
+import { createRuns, type Runs } from './runs.ts';
 import { openTrialFile } from './trial-file.ts';
 import { createTrials } from './trials.ts';
+import { allWritten } from './whole-file.ts';
 import type { Work } from './work.ts';
 
 export interface Engine {
@@ -40,18 +55,25 @@ const REFUSED: Readonly<Record<Refused, number>> = {
   'to confirm': 409,
   'no journal': 409,
   'not ready': 409,
+  'has work': 409,
   'moved on': 409,
   private: 409,
   'not saved': 500,
   'not open': 409,
+  full: 409,
+  'at work': 409,
+  'no test': 409,
+  'text changed': 409,
   'read again': 409,
   'other order': 409,
   'too many': 409,
   'unreadable next': 409,
   'no environment': 409,
   'already trying': 409,
+  'no names': 409,
   'no checks': 409,
   'other checks': 409,
+  merging: 409,
 };
 const DONE: Reply = { status: 204 };
 /** The state says why. */
@@ -80,15 +102,26 @@ const isMoved = fields({ idea: uuid, repository: id }) as Of<'move'>;
 const isKept = fields({ idea: uuid, at: uuid, text }, { chosen: text }) as Of<'keep'>;
 const isNewIdea = fields({ id: uuid, text }, { repository: id }) as Of<'keepNew'>;
 
+type OfRun<Name extends 'begin' | 'answer' | 'pause' | 'send'> = Shape<Parameters<Runs[Name]>[0]>;
+const isRun = fields({ run: uuid }) as OfRun<'pause'>;
+const isSend = fields({ run: uuid, notPrivate: flag, account: text }) as OfRun<'send'>;
+const isRunAnswer = fields({ run: uuid, question: uuid, text: isWords }) as OfRun<'answer'>;
+
 type OfNext<Name extends 'mark' | 'move' | 'toTriage'> = Shape<Parameters<Next[Name]>[0]>;
 const issue = { repository: id, number: id };
 const isIssue = fields(issue) as OfNext<'toTriage'>;
+const isStart = fields(issue, { from: oneOf('there', 'zero') }) as OfRun<'begin'>;
 /** Nothing is before the first place. */
 const isAfter = (value: unknown) => value === null || isIssue(value);
 const isMove = fields({ ...issue, after: isAfter }) as OfNext<'move'>;
 const isMark = fields({
   ...{ seen: uuid, size: oneOf('full', 'short'), after: isAfter },
 }) as OfNext<'mark'>;
+
+const isPull = isIssue as Shape<Parameters<Merges['look']>[0]>;
+const isMerge = fields({ ...issue, commit: isSha, round: flag, account: text }) as Shape<
+  Parameters<Merges['merge']>[0]
+>;
 
 /** The body as JSON, or the status that refuses it. */
 async function jsonOf(
@@ -122,7 +155,7 @@ export async function startEngine(options: {
   readonly own: readonly string[];
 }): Promise<Engine> {
   const { gh, own } = options;
-  const { journal, acts, sessions, drafts, trialBox } = options.work;
+  const { journal, acts, sessions, drafts, sendings, merging, trialBox, issueBox } = options.work;
   const page = await readPage(options.pageDir);
   const next = await createNext({ gh, file: await openNextFile(options.dataDir), journal });
   const repositories = await createRepositories({
@@ -138,7 +171,15 @@ export async function startEngine(options: {
   const trials = createTrials({
     ...{ gh, repositories, journal, sessions, box: trialBox },
     file: await openTrialFile(options.dataDir),
+    isAtWork: () => runs.isAtWork(),
   });
+  const runs = await createRuns({
+    file: await openRunFile(options.dataDir),
+    ...{ gh, repositories, next, journal, acts, sessions, sendings, own },
+    box: issueBox,
+    trial: () => trials.state().trial,
+  });
+  const merges = createMerges({ repositories, journal, acts, merging });
   const secret = randomBytes(32).toString('base64url');
   const stopped = Promise.withResolvers<undefined>();
 
@@ -153,13 +194,16 @@ export async function startEngine(options: {
     repositories.stop();
     ideas.stop();
     const cleared = trials.close();
+    runs.close();
     sessions.stop(cleared);
     acts.stop();
     gh.close();
     server.close(() => {
-      void Promise.all([cleared, journal.stop()]).then(() => {
-        stopped.resolve(undefined);
-      });
+      void Promise.all([cleared, journal.stop()])
+        .then(allWritten)
+        .then(() => {
+          stopped.resolve(undefined);
+        });
     });
     // Chromium keeps a connection open, and close() alone would wait for it.
     server.closeAllConnections();
@@ -186,6 +230,8 @@ export async function startEngine(options: {
         ...ideas.state(),
         ...next.state(),
         ...trials.state(),
+        ...runs.state(),
+        ...merges.state(),
         journal: journal.state(),
         environment: sessions.environment(),
       };
@@ -206,6 +252,7 @@ export async function startEngine(options: {
     'POST /api/remove': checked(isOne, async (what) => {
       await repositories.remove(what.id);
       trials.drop(what.id);
+      runs.drop(what.id);
       await ideas.takenOff(what.id);
       return DONE;
     }),
@@ -223,6 +270,22 @@ export async function startEngine(options: {
     'POST /api/issue/mark': then(isMark, next.mark),
     'POST /api/issue/move': then(isMove, next.move),
     'POST /api/issue/to-triage': then(isIssue, next.toTriage),
+    'POST /api/run/begin': then(isStart, runs.begin),
+    'POST /api/run/answer': then(isRunAnswer, runs.answer),
+    'POST /api/run/pause': then(isRun, runs.pause),
+    'POST /api/run/stop': then(isRun, runs.stop),
+    'POST /api/run/again': then(isRun, runs.again),
+    'POST /api/run/send': then(isSend, runs.send),
+    'POST /api/run/accept': then(isRun, runs.accept),
+    'POST /api/run/throw-away': then(isRun, runs.throwAway),
+    'POST /api/run/changes': checked(isRun, (what) =>
+      Promise.resolve({ status: 200, body: runs.changes(what) }),
+    ),
+    'POST /api/pull/look': checked(isPull, async (what) => ({
+      status: 200,
+      body: await merges.look(what),
+    })),
+    'POST /api/pull/merge': then(isMerge, merges.merge),
     'POST /api/environment/look': toEnvironment(sessions.look),
     'POST /api/environment/prepare': toEnvironment(sessions.prepare),
     'POST /api/environment/sign-in': toEnvironment(sessions.signIn),

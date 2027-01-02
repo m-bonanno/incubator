@@ -1,5 +1,6 @@
 import { once } from 'node:events';
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import type * as files from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { request, type IncomingHttpHeaders } from 'node:http';
 import { connect, Server } from 'node:net';
 import { networkInterfaces, tmpdir } from 'node:os';
@@ -17,6 +18,11 @@ import { seal } from './journal-file.ts';
 import { createJournal } from './journal.ts';
 import { takeLead } from './lead.ts';
 import type { Work } from './work.ts';
+
+vi.mock('node:fs/promises', async (original) => {
+  const real = await original<typeof files>();
+  return { ...real, rename: vi.fn(real.rename) };
+});
 
 interface Answer {
   readonly status: number | undefined;
@@ -90,7 +96,7 @@ const listed = {
 
 const NOTHING = {
   ...{ repositories: [], journal: 'usable', ideas: [], environment: 'not known' },
-  ...{ next: [], changedIssues: [] },
+  ...{ next: [], changedIssues: [], runs: [], merges: [] },
 };
 
 type JournalOptions = Partial<Parameters<typeof createJournal>[0]>;
@@ -174,6 +180,9 @@ describe.each([
   ['a look at the checks', 'POST', '/api/checks/look'],
   ['checks confirmed', 'POST', '/api/checks/confirm'],
   ['checks tried', 'POST', '/api/checks/try'],
+  ['an issue started', 'POST', '/api/run/begin'],
+  ['an answer to Claude', 'POST', '/api/run/answer'],
+  ['a change read', 'POST', '/api/run/changes'],
 ])('%s, asked wrongly', (_, method, path) => {
   it.each<[string, (engine: Engine) => Record<string, string>]>([
     [
@@ -277,12 +286,13 @@ describe('a repository, asked rightly', () => {
     expect(confirmed).toMatchObject({ status: 204, body: '' });
     const profile = { facts, choices: CHOICES };
     const none = { total: 0, list: [] };
-    const open = { readAt: expect.any(Number) as number, issues: none, pulls: none };
+    const account = 'made-up-person';
+    const open = { readAt: expect.any(Number) as number, account, issues: none, pulls: none };
     await waitFor(async () => {
       expect(await state()).toEqual({
-        repositories: [{ id: 7, name: 'acme/made-up-7', profile, open }],
+        repositories: [{ id: 7, name: 'acme/made-up-7', profile, open, merged: [], versions: {} }],
         ...{ journal: 'usable', ideas: [], environment: 'not known' },
-        ...{ next: [], changedIssues: [] },
+        ...{ next: [], changedIssues: [], runs: [], merges: [] },
       });
     });
 
@@ -472,6 +482,29 @@ describe('the stop, asked rightly', () => {
     expect(answer.status).toBe(204);
     await engine.stopped;
     expect(await tryToConnect('127.0.0.1', engine.port)).toBe('ECONNREFUSED');
+  });
+});
+
+describe('what is being saved at the stop', () => {
+  it('is saved before the engine ends, and leaves nothing beside it', async () => {
+    const engine = await start();
+    const { rename: really } = await vi.importActual<typeof files>('node:fs/promises');
+    const go = Promise.withResolvers<undefined>();
+    vi.mocked(rename).mockImplementationOnce(async (from, to) => {
+      await go.promise;
+      await really(from, to);
+    });
+    const body = JSON.stringify({ id: id(1), text: 'made-up words' });
+    // Its connection is cut by the stop.
+    ask(engine, 'POST', '/api/idea/keep-new', withSecret(engine), body).catch(() => undefined);
+    await waitFor(async () => {
+      expect(await readdir(join(dataDir, 'ideas'))).toContain('new-idea.unsent.new');
+    });
+
+    await ask(engine, 'POST', '/api/stop', withSecret(engine));
+    setTimeout(go.resolve, 200, undefined);
+    await engine.stopped;
+    expect(await readdir(join(dataDir, 'ideas'))).toEqual(['new-idea.unsent']);
   });
 });
 
@@ -678,5 +711,51 @@ describe('an idea and its closed environment', () => {
     const answer = { idea, at: question, text: 'Made u', chosen: '1' };
     expect(await send(engine, 'idea/keep', answer)).toBe(204);
     expect(await send(engine, 'idea/keep', { ...answer, chosen: 1 })).toBe(400);
+  });
+});
+
+describe('a merge', () => {
+  const body = {
+    repository: 7,
+    number: 12,
+    commit: 'a'.repeat(40),
+    round: false,
+    account: 'made-up',
+  };
+  const press = (engine: Engine, headers: Record<string, string>, what: object = body) =>
+    ask(engine, 'POST', '/api/pull/merge', headers, JSON.stringify(what));
+
+  it('is only for who has the secret: no session and no container has it', async () => {
+    const engine = await start();
+    for (const path of ['/api/pull/merge', '/api/pull/look']) {
+      for (const headers of [{}, { authorization: 'Bearer made-up' }]) {
+        const answer = await ask(engine, 'POST', path, headers, JSON.stringify(body));
+        expect(answer.status).toBe(403);
+      }
+    }
+    const host = { ...withSecret(engine), host: 'host.docker.internal' };
+    expect((await press(engine, host)).status).toBe(403);
+  });
+
+  it('is of a commit by its whole name, and says whether it goes round an approval', async () => {
+    const engine = await start();
+    const { commit, round, account, ...others } = body;
+    const wrong = [
+      ...[
+        { ...others, account, round },
+        { ...others, account, commit },
+      ],
+      { ...others, commit, round },
+      ...[
+        { ...body, commit: 'aaaaaaa' },
+        { ...body, number: 0 },
+        { ...body, force: true },
+      ],
+    ];
+    for (const what of wrong) {
+      expect((await press(engine, withSecret(engine), what)).status).toBe(400);
+    }
+    const answer = await press(engine, withSecret(engine));
+    expect([answer.status, answer.body]).toEqual([404, '{"refused":"not listed"}']);
   });
 });

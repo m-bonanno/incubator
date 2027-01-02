@@ -4,7 +4,7 @@ import type { Asked, Proposed } from '@monster-oven/core';
 import type { Page } from 'playwright-core';
 import { afterEach, expect, it } from 'vitest';
 import { mineOf, repository, type MadeUp } from '../../engine/src/fixtures/made-up-github.ts';
-import { filesWith } from './files.ts';
+import { filesWith, savedNewIdea } from './files.ts';
 import { cleanUp, NARROW, newFolder, openApp, pageOf, type OpenedApp } from './open-app.ts';
 import { pressWhereDrawn } from './press.ts';
 import { killAtOnce, leftAfter } from './processes.ts';
@@ -77,7 +77,7 @@ const canBegin = (page: Page) =>
 async function close(app: OpenedApp): Promise<void> {
   const tree = await app.processTree();
   await app.closeWindow();
-  expect(await leftAfter(tree, 10_000)).toEqual([]);
+  expect(await leftAfter(tree)).toEqual([]);
 }
 const created = async (app: OpenedApp) =>
   (await app.github.calls())
@@ -103,7 +103,8 @@ it('goes from an idea to the issues on GitHub, and leaves nothing behind', async
   await button(page, 'Manda la risposta').click();
 
   await heading(page, '2 issue da leggere').waitFor();
-  expect(await page.locator('main').innerText()).toContain('Dopo «Elenco dei semi da offrire».');
+  await page.getByText('Dopo «Elenco dei semi da offrire».').waitFor();
+  expect(await page.getByRole('checkbox', { name: 'Da fare' }).count()).toBe(1);
   expect(await created(app)).toEqual([]);
   await button(page, 'Crea le 2 issue').dblclick();
 
@@ -187,8 +188,7 @@ it('loses nothing of what is written, with "Back" and when it is killed', async 
   await button(page, 'Indietro').click();
   await button(page, 'Nuova idea').click();
   await words(page, 'La tua idea').fill("Un'altra idea scritta a me");
-  // Not the whole folder: some of its files cannot be read while the app runs.
-  await expect.poll(() => filesWith(join(userData, 'ideas'), 'scritta a me')).not.toEqual([]);
+  await expect.poll(() => savedNewIdea(userData)).toContain('scritta a me');
   await kill(app);
 
   const again = await openApp({ github, userData });

@@ -4,6 +4,7 @@ import { createLead, type Message, type Said } from './lead.ts';
 
 const BEGIN = {
   do: 'begin',
+  does: 'interview',
   session: '00000000-0000-4000-8000-000000000001',
   resume: false,
   model: 'made-up',

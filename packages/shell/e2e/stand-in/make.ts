@@ -1,7 +1,27 @@
-import { copyFile, link, mkdir, readFile, rename, symlink, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import {
+  appendFile,
+  copyFile,
+  link,
+  mkdir,
+  readFile,
+  rename,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import type { Asked, Proposed } from '@monster-oven/core';
+import type { Remote } from '../../../engine/src/fixtures/made-up-remote.cjs';
+import type { Told } from '../../../engine/src/outgoing.ts';
+import type {
+  Asked,
+  Ended,
+  GaveUp,
+  Proposed,
+  ReadChange,
+  Review,
+  Written,
+} from '@monster-oven/core';
 
 const WINDOWS = process.platform === 'win32';
 
@@ -27,7 +47,11 @@ export type Reply =
   | { readonly exit: number; readonly stderr?: string }
   | { readonly never: true }
   /** Those that the app creates, which are there from then on. */
-  | { readonly issues: true };
+  | { readonly issues: true }
+  /** The merge of a pull request, and whether it is merged. */
+  | { readonly merges: true }
+  /** Under the name `remote`: what is there and can be written, as it was at first. */
+  | { readonly remote: Remote };
 
 /** By the address, or by the query's name and what it is asked of. `*` is for every call. */
 export type Scenario = Readonly<Record<string, Reply>>;
@@ -49,16 +73,39 @@ export interface Closed {
   >;
   /** How long each step of a trial takes. */
   readonly trialMs?: number;
+  /** The checks that are red, by the tree of the files that they are tried on. */
+  readonly red?: Readonly<Record<string, readonly string[]>>;
+  /** The objects of git of a change that goes out. */
+  readonly outgoing?: Told;
+  /** What each turn of the review, and of the text, gives. */
+  readonly others?: {
+    readonly review?: readonly ('nothing ever' | (Review & { readonly change?: ReadChange }))[];
+    readonly text?: readonly ('nothing ever' | Written)[];
+  };
+  /** Each session has all that Claude gives, from the first: else they go on from one to another. */
+  readonly forEach?: boolean;
 }
+
+/** What a turn of the made-up Claude ends with. */
+export type Gives =
+  | Asked
+  | Proposed
+  | 'nothing ever'
+  /** What it left in its files. */
+  | { readonly change: ReadChange }
+  | { readonly gaveUp: GaveUp }
+  | { readonly how: Ended };
 
 /** The closed environment of an app, with what a made-up Claude gives at each of its turns. */
 export async function prepareClaude(
   folder: string,
   userData: string,
-  gives: readonly (Asked | Proposed | 'nothing ever')[],
+  gives: readonly Gives[],
   says: Closed = {},
 ): Promise<{
+  /** All that was said to Claude, but to the sessions of the review and of the text. */
   readonly heard: () => Promise<string[]>;
+  readonly heardByOthers: () => Promise<{ readonly does: string; readonly text: string }[]>;
   /** Can be called while the app runs. */
   readonly says: (next: Closed) => Promise<void>;
 }> {
@@ -67,25 +114,59 @@ export async function prepareClaude(
   };
   prepare(folder, userData);
   const session = join(import.meta.dirname, 'interview.cjs');
+  /** What a session that is given a change finds in its copy. */
+  const trees = Object.fromEntries(
+    gives.flatMap((one) =>
+      typeof one === 'object' && 'change' in one ? [[one.change.tree, one.change]] : [],
+    ),
+  );
   const write = (next: Closed) =>
-    writeFile(join(folder, 'says.json'), JSON.stringify({ ...next, session }));
+    writeFile(join(folder, 'says.json'), JSON.stringify({ trees, ...next, session }));
+  const linesOf = async (name: string) =>
+    (await readFile(join(folder, name), 'utf8'))
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as unknown);
   await write(says);
   await writeFile(join(folder, 'gives.json'), JSON.stringify(gives));
   await writeFile(join(folder, 'heard.jsonl'), '');
+  await writeFile(join(folder, 'others.jsonl'), '');
   return {
     says: write,
-    heard: async () =>
-      (await readFile(join(folder, 'heard.jsonl'), 'utf8'))
-        .split('\n')
-        .filter(Boolean)
-        .map((line) => JSON.parse(line) as string),
+    heard: () => linesOf('heard.jsonl') as Promise<string[]>,
+    heardByOthers: () =>
+      linesOf('others.jsonl') as ReturnType<
+        Awaited<ReturnType<typeof prepareClaude>>['heardByOthers']
+      >,
   };
 }
 
 export interface StandIn {
+  readonly folder: string;
   /** Can be called while the app runs. */
   readonly says: (scenario: Scenario) => Promise<void>;
   readonly calls: () => Promise<Called[]>;
+  /** What was written on it until now. */
+  readonly remote: () => Promise<Remote>;
+  /** The issues that the app has created, the newest first. */
+  readonly created: () => Promise<Created[]>;
+  readonly merged: () => Promise<Merged[]>;
+}
+
+export interface Created {
+  readonly number: number;
+  readonly title: string;
+  readonly body: string;
+}
+
+/** A pull request that the app has merged. */
+export interface Merged {
+  readonly number: number;
+  readonly commit: string;
+  /** The commit that the merge made. */
+  readonly made: string;
+  /** In milliseconds. */
+  readonly at: number;
 }
 
 /** `folder` is outside the app's data, which must hold nothing of a scenario. */
@@ -99,13 +180,22 @@ export async function prepareStandIn(
     await rename(join(folder, 'scenario.new'), join(folder, 'scenario.json'));
   };
   await says(scenario);
-  await writeFile(join(folder, 'calls.jsonl'), '');
+  // Kept, when it is the folder of an app that was open before.
+  await appendFile(join(folder, 'calls.jsonl'), '');
   await writeFile(
     join(userData, 'api.js'),
     `require(${JSON.stringify(join(import.meta.dirname, 'api.cjs'))})(${JSON.stringify(folder)});\n`,
   );
+  async function listIn(name: string): Promise<unknown> {
+    const file = join(folder, name);
+    return existsSync(file) ? JSON.parse(await readFile(file, 'utf8')) : [];
+  }
   return {
+    folder,
     says,
+    remote: async () => JSON.parse(await readFile(join(folder, 'remote.json'), 'utf8')) as Remote,
+    created: async () => (await listIn('issues.json')) as Created[],
+    merged: async () => (await listIn('merges.json')) as Merged[],
     calls: async () =>
       (await readFile(join(folder, 'calls.jsonl'), 'utf8'))
         .split('\n')

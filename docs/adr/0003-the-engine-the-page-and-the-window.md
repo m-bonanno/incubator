@@ -27,17 +27,19 @@
 - Each start makes a new secret of 32 random bytes. A request that reads the state or stops the engine needs the exact Host, no other Origin, and the secret. Whatever is wrong, the answer is the same, and empty.
 - **The window adds the secret to the page's requests**, and the page never holds it. The engine gives it to the window on the channel between the two processes: it is in no argument, variable, file, address or log.
 - A page's file needs the right Host only: it holds nothing private.
-- The window stops the engine with the same guarded request. One that does not end in 5 seconds is ended by force.
+- The window stops the engine with the same guarded request. One that does not end in 5 seconds is ended by force. It ends only after the files that it is saving are whole, so that no half of one stays beside them.
 
 **No web framework**: there are a few guarded routes ([ADR 0004](./0004-github-through-gh.md) adds the first after the state and the stop) and a page's files, read once at the start, so an address never reaches the disk.
 
 ### The window
 
-It opens only the app's page: every other address and every new window is refused, and the page has no Node. [ADR 0004](./0004-github-through-gh.md) decides one way out, to `https://github.com/`, in the person's own browser. When the engine did not start or has stopped, the window shows a page from the disk that says so, with a button. The engine never starts again by itself.
+It opens only the app's page: every other address and every new window is refused, and the page has no Node. [ADR 0004](./0004-github-through-gh.md) decides one way out, for `https://` addresses, in the person's own browser. When the engine did not start or has stopped, the window shows a page from the disk that says so, with a button. The engine never starts again by itself.
 
 **The window has its own icon**, since [issue 74](https://github.com/m-bonanno/monster-oven/issues/74): without one, Windows shows that of the program that runs, which is Electron. The app's id of Windows is not set: the taskbar, which groups the windows by the path of their program, already shows the window's icon.
 
 **The window keeps the language**, since [issue 58](https://github.com/m-bonanno/monster-oven/issues/58): in `settings.json`, in the app's data folder. The page cannot keep it, because its address changes at each start, and with it what a browser remembers. The engine does not either, because the page that says that it has stopped has to speak the same language. The page can ask the window for three things only: to start the engine, which language is chosen, and to change it. The window refuses what is not one of its languages. The words are the page's, in `packages/page/src/languages/`: one file for each language, and the types refuse one with a word missing.
+
+**One app for each data folder, and an app that waits for it**, since [issue 100](https://github.com/m-bonanno/monster-oven/issues/100). On Windows a program that has ended can hold its folder for minutes more: it was seen waiting for the processor, for up to 168 seconds on a computer at work. Electron says the same of it as of an app that is open. So the second app writes a file, `question`, in the folder, and an open app removes it: then the second one ends, and the window of the first comes to the front. With no answer it asks again, and opens once the folder is free: each question lasts 5 seconds, in which Electron itself tries again. After about 10 seconds a message says so, and what to do. The words of that message are the window's own, in `still-closing.ts`, since there is no page yet.
 
 **The sandbox is never off.** The app refuses to run with `--no-sandbox`. Ubuntu 24.04 and later let only programs with an AppArmor profile make the namespaces that the sandbox needs, so an Electron run from `node_modules` does not start there. The README gives [`scripts/ubuntu-sandbox.sh`](../../scripts/ubuntu-sandbox.sh), which gives a profile to this checkout's Electron only. CI runs the same script, and never lifts the restriction for the whole machine.
 

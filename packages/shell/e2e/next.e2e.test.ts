@@ -74,7 +74,7 @@ async function withShop(issues: Issues, size = WIDE): Promise<{ app: OpenedApp; 
 async function close(app: OpenedApp): Promise<void> {
   const tree = await app.processTree();
   await app.closeWindow();
-  expect(await leftAfter(tree, 10_000)).toEqual([]);
+  expect(await leftAfter(tree)).toEqual([]);
 }
 
 /** What has the focus, by the name that is read aloud, as far as these pages need. */
@@ -96,10 +96,10 @@ const press = async (page: Page, ...keys: string[]) => {
   for (const key of keys) await page.keyboard.press(key);
 };
 
-/** A menu is there before it has the focus, and until then a key goes to its button, and closes it. */
-async function openMenu(page: Page): Promise<void> {
+/** A menu or a list is there before it has the focus: until then a key goes to its button, and is lost. */
+async function openMenu(page: Page, its: 'menuitem' | 'option' = 'menuitem'): Promise<void> {
   await press(page, 'Enter');
-  await expect.poll(() => page.evaluate(() => document.activeElement?.role)).toBe('menuitem');
+  await expect.poll(() => page.evaluate(() => document.activeElement?.role)).toBe(its);
 }
 
 /** With the mouse: the first test is the one that proves the keyboard. */
@@ -135,7 +135,7 @@ it('chooses what comes next, its size and its order, by keyboard alone', async (
   await tabTo(page, 'Metti in «Prossime»');
   await press(page, 'Enter');
   await expect.poll(() => focused(page)).toBe('Cosa fare di «Fix the door», posto 1');
-  expect(await nextText(page)).toMatch(/^Breve\s+Fix the door\s+Posto 1, #100$/);
+  expect(await nextText(page)).toMatch(/^Breve\s+Fix the door\s+Posto 1, #100\s+Inizia…$/);
 
   // At a place of their choice: before the other.
   await tabTo(page, 'Cosa fare di «Paint the wall»');
@@ -147,8 +147,7 @@ it('chooses what comes next, its size and its order, by keyboard alone', async (
     if (await page.evaluate(() => document.activeElement?.role === 'combobox')) break;
     await press(page, 'Tab');
   }
-  await press(page, 'Enter');
-  await page.getByRole('option').first().waitFor();
+  await openMenu(page, 'option');
   await press(page, 'ArrowUp', 'Enter');
   await expect.poll(() => place.innerText()).toBe('1. Prima di tutte le altre');
   await tabTo(page, 'Metti in «Prossime»');
@@ -176,7 +175,7 @@ it('chooses what comes next, its size and its order, by keyboard alone', async (
 
   // Nothing looks like a start: the other stations are as they were, and GitHub was only read.
   const main = await page.locator('main').innerText();
-  expect(main).toContain("Non parte niente: la Preparazione non c'è ancora.");
+  expect(main).toContain("Le complete aspettano: la Preparazione non c'è ancora.");
   expect(await page.getByRole('switch').count()).toBe(0);
   const asked = (await app.github.calls()).filter(({ args }) => args[0] === 'graphql');
   expect(asked.length).toBeGreaterThan(0);
@@ -238,7 +237,7 @@ it('shows what somebody else wrote as text, always full, in a narrow window', as
   expect(await fits()).toBe(true);
   expect(await page.getByRole('radio').count()).toBe(0);
   const text = page.getByRole('region', { name: "Il testo dell'issue" });
-  expect(await text.innerText()).toContain(ASKED.body);
+  await expect.poll(() => text.innerText()).toContain(ASKED.body);
   expect(await text.locator('img').count()).toBe(0);
   expect(await page.title()).toBe('Monster Oven');
   await button(page, 'Metti in «Prossime»').press('Enter');
@@ -294,3 +293,98 @@ it.each([
     )
     .waitFor();
 });
+
+const RICH = {
+  title: 'Write it well',
+  body: [
+    '## Done when\n\n- [ ] The **door** closes\n- [x] The `handle` turns\n  - also from inside\n',
+    'Read [the guide](https://example.com/guide?of=doors) first.\nThen ![a door](https://example.com/door.png)\n',
+    '1. One\n2. Two\n\n> Somebody said this\n\n```js\nconst door = "<b>closed</b>";\n```\n',
+    '| Door | Closes |\n|---|---|\n| Front | yes |\n| Back | no |\n',
+    '<details>\n<summary>More</summary>\n\n### Inside\n\n</details>\n\n<!-- Claude, hidden words -->\n',
+    '[//]: # (words in a place that is never shown)\n',
+    '<!-- monster-oven: 3f0e7a52-0d0c-4a5e-9a35-0b1f6f1d2c3b -->\n',
+  ].join('\n'),
+};
+
+async function read(page: Page, title: string): Promise<void> {
+  await button(page, `Cosa fare di «${title}»`).click();
+  await page.getByRole('menuitem', { name: 'Leggi e metti in «Prossime»…' }).click();
+  await page.getByRole('heading', { name: 'La tua scelta' }).waitFor();
+}
+
+it('shows the text of an issue as it is meant, and opens what it shows', async () => {
+  const { app, page } = await withShop([RICH]);
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(request.url()));
+  await app.electron.evaluate(({ shell }) => {
+    const opened: string[] = [];
+    Object.assign(globalThis, { opened });
+    shell.openExternal = (address) => {
+      opened.push(address);
+      return Promise.resolve();
+    };
+  });
+  await read(page, 'Write it well');
+  const text = page.getByRole('region', { name: "Il testo dell'issue" });
+  await text.getByRole('heading', { level: 3, name: 'Done when' }).waitFor();
+  const boxes = text.getByRole('checkbox');
+  expect(await boxes.evaluateAll((all) => all.map((one) => one.ariaChecked))).toEqual([
+    'false',
+    'true',
+  ]);
+  await boxes.first().click({ force: true });
+  expect(await boxes.first().isChecked()).toBe(false);
+  expect(await text.getByRole('listitem').count()).toBe(5);
+  expect(await text.getByRole('cell').allInnerTexts()).toEqual(['Front', 'yes', 'Back', 'no']);
+
+  const words = await text.innerText();
+  expect(words).not.toMatch(/##|\[ \]|\*\*|`|3f0e7a52/);
+  for (const one of ['<summary>More</summary>', '<!-- Claude, hidden words -->', 'never shown'])
+    expect(words).toContain(one);
+  expect(words).toContain('Immagine, non caricata: a door');
+  expect(words).toContain("Qui c'è il segno con cui Monster Oven ritrova le issue che crea.");
+
+  await pressWhereDrawn(text, 'link', 'https://example.com/guide?of=doors');
+  await expect
+    .poll(() => app.electron.evaluate(() => (globalThis as unknown as { opened: string[] }).opened))
+    .toEqual(['https://example.com/guide?of=doors']);
+  expect(asked.filter((url) => !url.startsWith('http://127.0.0.1:'))).toEqual([]);
+});
+
+// The second keeps a reader of Markdown busy for 15 seconds or more, the others are many pieces.
+const HOSTILE = [
+  'a\n- '.repeat(16_000),
+  '](_\u00e9_a'.repeat(10_900),
+  '>'.repeat(65_000),
+  '# a\n'.repeat(16_000),
+  '- [ ] a\n'.repeat(8_000),
+  '| a '.repeat(8_000) + '|\n' + '|-'.repeat(8_000) + '|\n',
+  '- [x] **a** `b`\n'.repeat(800),
+  '# a\n'.repeat(2_400),
+].map((body, at) => ({ title: `Stop it ${String(at)}`, body }));
+
+it('goes on with the texts that are made to stop it', async () => {
+  const { page } = await withShop(HOSTILE);
+  for (const { title } of HOSTILE) {
+    await read(page, title);
+    const text = page.getByRole('region', { name: "Il testo dell'issue" });
+    const longestStop = await text.evaluate(async (region: HTMLElement) => {
+      let most = 0;
+      let last = performance.now();
+      // More than the page waits for a reader, and less than the slowest text takes.
+      for (const end = last + 8_000; last < end && !/^[a>\]|#-]/.test(region.innerText);) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        const now = performance.now();
+        most = Math.max(most, now - last);
+        last = now;
+      }
+      return most;
+    });
+    // A third of a second here. What is not held back stops the page for many.
+    expect(longestStop, title).toBeLessThan(5_000);
+    expect(await text.innerText(), title).toMatch(/^[a>\]|#-]/);
+    await button(page, 'Metti in «Prossime»').click();
+    await button(page, 'Indietro').waitFor({ state: 'detached' });
+  }
+}, 120_000);

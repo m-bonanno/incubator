@@ -315,6 +315,43 @@ Recommended too, with [issue 72](https://github.com/m-bonanno/monster-oven/issue
 
 179. **The checks have a page of their own, reached from the menu of the repository and from its profile.** Recommended over a part of the profile: it changes while the person looks at it.
 
+## The second part of the first whole run, 1 January 2027
+
+**These are not choices made one by one.** They are the recommended answers of [issue 79](https://github.com/m-bonanno/monster-oven/issues/79), and the owner has still to see them. They can change each one.
+
+185. **The checks that count run on a copy that Claude cannot reach.** Recommended over running them where Claude works: what it says, or leaves behind, proves nothing.
+186. **A repository needs a confirmed check named `test`**, or one that begins so. Without it nobody can see a test fail, and no issue starts.
+187. **It is Claude that says that an issue cannot have a test, before it writes anything.** The program cannot tell it from the text. The work stops there, and the page says why.
+188. **Claude gets two tries for the test and two for the change.** After the second the person decides. "Resume" gives two more.
+189. **A small issue is at most 10 files and 400 lines.** Beyond that the work stops, and the change can be read. A file that is not text stops it too, since nobody can read or count what changed in it.
+190. **The whole `package.json` is a file that Claude must not touch**, not only its scripts. Recommended: a new package is the owner's to choose. Links, files that become programs, what runs at a commit and `CODEOWNERS` are the same.
+191. **The test that was seen to fail is put back as it was, if the change touches it.**
+192. **After a pause, a limit or a kill nothing goes on by itself.** The card stays in Work with "Resume". One that is resumed, or answered, while another is at work waits for its turn, in the order of the presses.
+193. **What only waits for the owner holds no place**: a work that is paused, that asks, that could not go on, or that is ready. So another issue can start. It is decision 49 for a pause, and the flow already says it of a question. One is at work at a time.
+194. **No issue starts while the checks of a repository are being tried**, nor the other way round: the computer has other work to do. An issue that an open PR closes already can start, and the page names that PR first: whether it is still to do is for the person to say.
+195. **A turn of Claude on an issue has 30 minutes.** An interview has 15.
+196. **The lines that changed are kept on this computer with the work, and deleted with it.** What a check printed is never written on the disk.
+197. **Decision 50 is kept to the letter: "Stop" sends the issue back to "to triage", and deletes nothing.** So it asks nothing before. The works that were stopped are listed under the cards of Work, where each can be read and thrown away, also when its issue is closed on GitHub: none is left where nobody can reach it.
+198. **An issue that is started again and has such a work asks where from**: "Go on from there", or "Begin again", which deletes what was done and says so first. With another text, another base branch or other checks, or when the work had ended with no way on, only the second is offered, and the page says why.
+199. **"Throw the work away" is a choice of its own, never part of a stop.** It is offered when nothing of that work goes on, and asks once more, because what it deletes cannot be brought back.
+
+After the first reading of its PR:
+
+230. **When the text, the base branch or the checks become others while an issue is at work, it stops and says which.** It cannot be resumed: it is stopped, and the new text is read in "to triage". Recommended for now over asking whether the change is a detail, as [the flow](./flow.md) will: a small issue is quick to begin again.
+231. **If the person takes away the file of the works, what Claude did is deleted at the next start.** Recommended, since nobody could reach it any more. The page says so first. As long as the file is there and cannot be read, nothing is deleted.
+
+## The third part of the first whole run, 1 January 2027
+
+Recommended answers of [issue 85](https://github.com/m-bonanno/monster-oven/issues/85), taken while the owner was away. They have still to see them.
+
+232. **The review has one round, and a container of its own.** Recommended for a small issue over the three rounds of [the flow](./flow.md), which cost more than the change. Its corrections are tried by the program, as any other change.
+233. **All the checks run once more after the review, also when it changed nothing.** Recommended: it costs the time of the checks, and "the last version was seen to pass" is then always true.
+234. **When the review leaves something serious, the owner chooses**: to have it corrected, to go on all the same, or to stop. Going on is written in the text of the pull request, as a thing that was left.
+235. **How it was tried is written by the program, and never by Claude**, under Claude's text, with what was not verified. It is in Italian when the text is, and in English otherwise.
+236. **The text does not say which program wrote it.** Recommended, since whether to say it is the owner's choice: the line that the skill adds is taken out.
+237. **The text cannot be changed in the app yet.** It is read there before anything leaves the computer, and can be changed on GitHub after. Recommended for now.
+238. **A change that was ready before there was a review goes to the review when it is resumed**, and not by itself.
+
 ## The tests from end to end, 1 January 2027
 
 **The owner asked for these tests, and left the tool to the team.** What follows are the recommended answers of [issue 80](https://github.com/m-bonanno/monster-oven/issues/80), not the owner's words. The owner has still to see them, and can change each one.
@@ -323,7 +360,7 @@ Recommended too, with [issue 72](https://github.com/m-bonanno/monster-oven/issue
 216. **The whole way is tried twice, not four times**: in Italian in a wide window, and in English in a narrow one. Recommended, since each language and each width is there once, and each takes about twenty seconds.
 217. **Of a test that fails, a picture of the window and what its page logged are kept, and the log of the app itself is not.** Recommended, since anybody can download them: that log is about the computer it runs on. Paths are taken out of both, and a test with the real GitHub keeps nothing.
 218. **They stay on GitHub for 14 days.** Recommended over the 90 that GitHub proposes: a failure is looked at soon or never.
-219. **The gates may take fifteen minutes, no longer ten.** Recommended, since Windows was already over eight: a slow computer of GitHub would have stopped a good change.
+219. **The gates may take twenty-five minutes, no longer ten.** Recommended, and not yet seen by the owner. It was fifteen at first, since Windows was already over eight. Then Windows took 14 minutes and 58 seconds on [PR 84](https://github.com/m-bonanno/monster-oven/pull/84), eleven of them for the tests of the real app: a slow computer of GitHub would have stopped a good change.
 
 ## The stations say only what is true, 1 January 2027
 
@@ -332,12 +369,64 @@ Recommended answers of [issue 77](https://github.com/m-bonanno/monster-oven/issu
 200. **A PR is in "Your OK" when its checks are green and nothing is missing but the person.** So is one with no required check, which the page says. Any other stays in Checks, and says what it waits for.
 201. **A PR that misses the approval of someone else is in "Your OK" only when the person is an administrator of the repository**, with what is missing beside it. GitHub does not tell who may go past its rules, so the page says "if the rules allow it", and never that the merge will pass.
 202. **A PR that waits for an approval which the person can give is in "Your OK".** The person's own PR is not: nobody approves their own.
-203. **Until the app can merge ([issue 18](https://github.com/m-bonanno/monster-oven/issues/18)), the card in "Your OK" has a link to GitHub**, and no button that looks like a merge.
+203. **Until the app can merge ([issue 18](https://github.com/m-bonanno/monster-oven/issues/18)), the card in "Your OK" has a link to GitHub**, and no button that looks like a merge. Since [issue 92](https://github.com/m-bonanno/monster-oven/issues/92) it can: see 270.
 204. **A station that is not built says "Questa parte non c'è ancora"**, on the first page too. "Nothing here" is only for one that was read and is empty.
 205. **A value of a confirmed profile says "Confermato".** One that is not confirmed yet says "Proposto", in place of "Supposto", or "Scegli tu".
 206. **A rule of GitHub that is not handled is told in plain words, with GitHub's name for it beside.** One that is not known says so, and still gives the name.
 207. **When the saved profiles cannot be read, the page says to put back a copy, or to take the file away and add the repositories again**, and what is lost by that. It never takes the file away by itself.
 208. **The label of a field starts at the edge of the field.** It is made of ViraUI's texts, as the names in the profile were already, because ViraUI's own label is set in by half a corner. None of its styles is changed.
+
+## The text of an issue, 1 January 2027
+
+**These are not choices made one by one.** They are the recommended answers, taken with [issue 78](https://github.com/m-bonanno/monster-oven/issues/78) on the same words as the first sessions above. The owner has still to see them, and can change each one. How it is made: [ADR 0009](../adr/0009-the-text-of-an-issue.md).
+
+220. **The text of an issue is shown as it is meant, and with all that GitHub hides.** It changes how decision 156 is done, not what it asks: comments and HTML are there as they are written, and nothing is left out.
+221. **What is pressed in a link is its address, written whole.** Recommended over a question before each link: there is nothing to confirm, and no words can stand for another address.
+222. **A link opens on any site, if its address is `https://`.** Before, only GitHub's opened. The others are written and do not open.
+223. **No picture is shown**, only its words and its address. Recommended, since loading it would tell its site that somebody is reading.
+224. **A text that is too much to be drawn is shown with its signs**, as it is written, after three seconds at most.
+
+## A change goes to GitHub, 1 January 2027
+
+**These are not choices made one by one.** They are the recommended answers of [issue 86](https://github.com/m-bonanno/monster-oven/issues/86), taken while the owner was away. They have still to see them, and can change each one.
+
+245. **A pull request opens when the owner presses, never by itself.** Recommended: what is public cannot be called back, and the owner reads the change first. The button says what goes, and under which branch.
+246. **How a repository calls its branches and its pull requests is asked once, in its profile**: with a type before, such as `fix:`, or freely. One answer for both. It is proposed from the titles of the last pull requests. Without it an issue does not start.
+247. **The pull request is ready at once, not a draft.** Recommended: the checks were green here, and nothing is merged without the owner.
+248. **It starts from the commit from which the work began**, also when the base has moved on. Recommended over bringing it up to date: that would be a change that nobody has checked. GitHub says if they conflict.
+249. **It is one commit, with the title of the pull request.** The branch ends with eight letters and numbers of the work's id, so that nobody else has one of that name.
+250. **When something private is found nothing leaves, and the owner can say that it is not private**, as for the ideas. The place of each is shown.
+251. **A file that is a program, or a link, does not go, and neither does one that GitHub's archive has written in.** The work stops, and names it. Recommended over sending it in another way: GitHub's call cannot say what such a file is.
+252. **Once the pull request is in the list, the copies on this computer are deleted**, and the issue leaves "Next". Recommended: all of it is on GitHub, and their packages take a lot of space. The button says so before.
+253. **The program deletes nothing on GitHub**, not even its own branch when what follows it was refused. The page says that it is there.
+254. **For a red pull request the page says what to do on GitHub**: see what the check printed, run it again, put it right or close it. To send it back to Claude is another issue.
+255. **The page names the GitHub account with which it goes out, and the press holds for that one alone.** Recommended: whoever has two accounts would else find out from the pull request. If `gh` is signed in to another one when the moment comes, it stops and says to which.
+
+## The merge from the app, 1 January 2027
+
+The owner's own words, in [issue 92](https://github.com/m-bonanno/monster-oven/issues/92): "voglio arrivare al punto che la pr è verde la mergio da Monster oven e mi parte la catena di rilascio beta". They also said yes to real merges by the app, in one repository made for the trial.
+
+**What follows are the recommended answers, not the owner's words.** They have still to see them, and can change each one. How it is done: [ADR 0004](../adr/0004-github-through-gh.md) and [ADR 0005](../adr/0005-the-journal.md).
+
+270. **The button on a card never merges: it opens the page of the PR, and the button in that page does.** The page says what the PR contains, its commit, its checks, what was skipped, and what usually comes out. It takes the place of decision 203.
+271. **The yes goes to GitHub with the commit that was read**, so that GitHub itself refuses any other. Everything is asked again just before, and what is not known is not merged.
+272. **A PR of the person, where only the approval of somebody else is missing, is merged past that rule**, when GitHub says that the account may. The page says so before the press, and the button too. With a required check that is red, missing or not known, GitHub is never asked to go past a rule. Nor when the PR has to be updated first, nor when the repository has other rules that the program cannot check, as a conversation to be resolved: then it is merged on GitHub, and the page says so.
+273. **Where the account may not go past it, the PR waits for another person**, and has no button.
+274. **One press is one request.** A yes that was cut, because the program was closed or GitHub did not answer, is never repeated by itself: GitHub is asked what became of it, and if nothing was merged the person says yes again.
+275. **One merge at a time, in all the repositories.** Simpler than one for each, and a merge takes seconds. One that GitHub tells nothing of holds back only its own repository, until the person takes it off.
+276. **A change is out when a tag holds its commit**, not when its own release is green. So one whose release failed is out with the next version that succeeds, and one whose release ended with no version is "merged", and nothing more. One whose release failed after its tag was pushed is said to have failed half way.
+277. **What comes out is said before only as what usually happens**, and only where the repository uses semantic-release and something has come out of that branch before. Elsewhere the page says that it is not known.
+278. **The last ten merged PRs of each repository are shown.** The first page tells at its top of a release that is at work or that failed, and for twelve hours of a version that is out, until its page is opened.
+279. **A release that has not started an hour after the merge is not waited for any more.** The page says that GitHub shows none. Until then it is waited for.
+280. **The page does not restart a release that failed.** It has the link to do it on GitHub, and a button that opens "New idea" with the address of what failed.
+281. **The yes is also for one GitHub account**, and the page names it. When `gh` is signed in as somebody else at the press, nothing is merged, and the page says so.
+
+## Trying the app as a person, 1 January 2027
+
+**The owner said yes to [issue 87](https://github.com/m-bonanno/monster-oven/issues/87)**: a skill to try the app before a pull request. What follows are recommended answers, which they have still to see.
+
+260. **The tests of the app and the app that a session tries wait for each other by themselves, in the order they came.** Recommended over a script that each session has to remember: the place in the row is held by the system, so one that is killed leaves it.
+261. **An app that a session has opened to try closes after ten minutes with no act.** Recommended, since a forgotten one would keep all the others waiting.
 
 ## What is defended, 1 January 2027
 

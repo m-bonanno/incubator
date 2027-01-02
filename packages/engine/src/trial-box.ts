@@ -1,5 +1,8 @@
-import type { TrialStep } from '@monster-oven/core';
+import type { Given } from '../container/copies.ts';
+import type { ReadChange, TrialStep } from '@monster-oven/core';
+import { isTold, type Told } from './outgoing.ts';
 import { createPrinted } from './printed.ts';
+import { fields, flag, list, oneOf, text, type Shape } from './shapes.ts';
 import { BoxFailure, type Wslc } from './wslc.ts';
 
 /** How a command in a container ended. Without its own word for it nothing is supposed. */
@@ -30,6 +33,42 @@ export interface TrialBox {
   takeAway(trial: string): Promise<void>;
 }
 
+/**
+ * The same, for an issue that Claude does: here the checks run, and here the files as GitHub gave
+ * them are kept, where Claude does not come. Claude has another copy, in the volume of its session.
+ */
+export interface IssueBox extends TrialBox {
+  /** Ends what runs of it. Its files stay. */
+  end(issue: string): Promise<void>;
+  /** Keeps the files as they came. Before any code of the repository runs. Gives their name. */
+  keep(issue: string): Promise<string>;
+  /** The same of the packages. */
+  keepPackages(issue: string): Promise<void>;
+  /** Gives the files, the packages and the plan to the volume of a session. */
+  hand(issue: string, session: string, given: Given): Promise<boolean>;
+  /** The files as they came, and of a change these alone. */
+  only(issue: string, tree: string, names: readonly string[]): Promise<string>;
+  /** What is different in Claude's copy. The files that `locked` has changed are as they were there. */
+  read(issue: string, session: string, locked?: string): Promise<ReadChange>;
+  /** Makes the files of the checks as a change has them, and the packages as they were installed. */
+  put(issue: string, tree: string): Promise<void>;
+  /** What is in `tree`, which was checked, and not in the files as they came. It is to be proven. */
+  outgoing(issue: string, tree: string): Promise<Told>;
+}
+
+const count = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
+export const isTree = (value: unknown): value is string =>
+  text(value) && /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(value);
+export const isReadChange = fields({
+  tree: isTree,
+  files: list(
+    fields(
+      { path: text, is: oneOf('new', 'changed', 'deleted') },
+      { odd: flag, added: count, removed: count, lines: text },
+    ),
+  ),
+}) as Shape<ReadChange>;
+
 const MINUTE = 60_000;
 export const TRIAL_LIMITS = {
   copyMs: 5 * MINUTE,
@@ -49,11 +88,13 @@ export function createTrialBox(options: {
   readonly wslc: Wslc;
   readonly image: string;
   readonly prefix: string;
+  /** Each kind sees and takes away its own alone. */
+  readonly kind?: 'trial' | 'issue';
   readonly limits?: typeof TRIAL_LIMITS;
-}): TrialBox {
-  const { wslc, image, prefix, limits = TRIAL_LIMITS } = options;
-  const LABEL = 'monster-oven.trials';
-  const start = `${prefix}-trial-`;
+}): IssueBox {
+  const { wslc, image, prefix, kind = 'trial', limits = TRIAL_LIMITS } = options;
+  const LABEL = `monster-oven.${kind}s`;
+  const start = `${prefix}-${kind}-`;
   const nameOf = (trial: string) => `${start}${trial}`;
   const common = (trial: string) => [
     ...['run', '--pull', 'never', '--rm', '-i', '--name', nameOf(trial)],
@@ -124,6 +165,19 @@ export function createTrialBox(options: {
       .filter((name) => name.startsWith(start))
       .map((name) => name.slice(start.length));
 
+  const end = (trial: string) =>
+    wslc.takeAway(
+      ['remove', '--force', nameOf(trial)],
+      async () => !(await containers()).includes(trial),
+    );
+  /** What the program itself does on the copies, as the one user who reaches all of them. */
+  const asked = (issue: string, mounts: readonly string[], ...what: readonly string[]) => [
+    ...[...common(issue), ...mounts, '--network', 'none', '--entrypoint', 'node', image],
+    ...['/opt/monster-oven/copies.ts', ...what],
+  ];
+  const copies = (...what: Parameters<typeof asked>) =>
+    wslc.must(asked(...what), undefined, limits.copyMs);
+
   return {
     async copy(trial, archive, signal) {
       const args = [...common(trial), ...alone, '/opt/monster-oven/copy.sh'];
@@ -143,17 +197,49 @@ export function createTrialBox(options: {
         limits.checkMs,
         signal,
       ),
+    end,
     left: async () => [...new Set([...(await containers()), ...(await volumes())])],
     async takeAway(trial) {
-      const name = nameOf(trial);
+      await end(trial);
       await wslc.takeAway(
-        ['remove', '--force', name],
-        async () => !(await containers()).includes(trial),
-      );
-      await wslc.takeAway(
-        ['volume', 'remove', name],
+        ['volume', 'remove', nameOf(trial)],
         async () => !(await volumes()).includes(trial),
       );
+    },
+    async keep(issue) {
+      const said = await copies(issue, [], 'keep', 'files');
+      if (!isTree(said)) throw new BoxFailure('unexpected');
+      return said;
+    },
+    async keepPackages(issue) {
+      await copies(issue, [], 'keep', 'packages');
+    },
+    async hand(issue, session, given) {
+      const args = asked(issue, ['-v', `${prefix}-${session}:/mine`], 'hand');
+      const input = Buffer.from(JSON.stringify(given));
+      return (await wslc.run(args, input, limits.copyMs)).code === 0;
+    },
+    async only(issue, tree, names) {
+      const input = Buffer.from(JSON.stringify(names));
+      const said = await wslc.must(asked(issue, [], 'only', tree), input, limits.copyMs);
+      if (!isTree(said)) throw new BoxFailure('unexpected');
+      return said;
+    },
+    async read(issue, session, locked) {
+      const mounts = ['-v', `${prefix}-${session}:/mine:ro`];
+      const said: unknown = JSON.parse(
+        await copies(issue, mounts, 'read', ...(locked === undefined ? [] : [locked])),
+      );
+      if (!isReadChange(said)) throw new BoxFailure('unexpected');
+      return said;
+    },
+    async put(issue, tree) {
+      await copies(issue, [], 'put', tree);
+    },
+    async outgoing(issue, tree) {
+      const told: unknown = JSON.parse(await copies(issue, [], 'outgoing', tree));
+      if (!isTold(told)) throw new BoxFailure('unexpected');
+      return told;
     },
   };
 }

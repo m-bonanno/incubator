@@ -16,6 +16,7 @@ import { useWords } from './languages/speak.tsx';
 import { problem } from './words.ts';
 import { isSendable, OwnWords } from './own-words.tsx';
 import { Step } from './step.tsx';
+import { Written } from './written.tsx';
 
 function Open({ number, url }: { readonly number: number; readonly url: string }) {
   const { idea } = useWords();
@@ -59,12 +60,7 @@ function Issue({
             </Text>
           </Stack>
         ))}
-        {whole && !created && (
-          // Never HTML: it was written by Claude, which has read the words of others.
-          <Text whiteSpace="pre-wrap" maxWidth="80ch" render={<div />}>
-            {bodyOf(issue, proposal.issues)}
-          </Text>
-        )}
+        {whole && !created && <Written text={bodyOf(issue, proposal.issues)} under={3} />}
         {created && (
           <Stack direction="row">
             <Open {...created} />

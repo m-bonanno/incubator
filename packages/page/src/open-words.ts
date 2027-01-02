@@ -1,4 +1,4 @@
-import type { Failure, OpenPull, PullState, RepositoryState } from '@monster-oven/core';
+import type { Failure, IssueRef, OpenPull, PullState, RepositoryState } from '@monster-oven/core';
 import type { Words } from './languages/english.ts';
 import type { StationName } from './stations.ts';
 
@@ -11,7 +11,7 @@ export interface PullWords {
   readonly why?: string;
 }
 
-function stateWords(say: Words['pull'], state: PullState): PullWords {
+export function stateWords(say: Words['pull'], state: PullState): PullWords {
   const failed: Readonly<Partial<Record<string, string>>> = say.failed;
   switch (state.is) {
     case 'green':
@@ -101,3 +101,18 @@ export function doesWords(
     ? releasesHere[one.profile.choices.release.how]
     : does[name];
 }
+
+/** The open PRs that close it: somebody can be at work on it already. */
+export function pullsThatClose(
+  repositories: readonly RepositoryState[],
+  { repository, number }: IssueRef,
+): readonly number[] {
+  const { open } = repositories.find(({ id }) => id === repository) ?? {};
+  const pulls = open?.pulls.list ?? [];
+  return pulls.filter(({ closes }) => closes?.includes(number)).map((pull) => pull.number);
+}
+
+export const closedByWords = ({ cards }: Words, pulls: readonly number[]): string | undefined =>
+  pulls.length === 0
+    ? undefined
+    : cards.closedBy(pulls.length, pulls.map((number) => `PR ${String(number)}`).join(', '));

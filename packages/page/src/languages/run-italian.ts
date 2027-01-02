@@ -1,0 +1,277 @@
+import { formatsOf } from './formats.ts';
+import { ideaItalian } from './idea-italian.ts';
+import type { RunWords } from './run-english.ts';
+
+const { number, time, day } = formatsOf('it-IT', { day: 'numeric', month: 'numeric' });
+const closed = ideaItalian.environment;
+
+const filesOf = (many: number) =>
+  many === 1 ? '1 file cambiato' : `${number(many)} file cambiati`;
+
+export const runItalian: RunWords = {
+  start: 'Inizia…',
+  startOf: (title) => `Inizia «${title}»`,
+  startSentence: (name) => `${name}. La fa Claude, su questo computer.`,
+  happens: 'Cosa succede',
+  before: (names) =>
+    `Prima faccio girare i controlli del repository senza cambiare niente: ${names}. Se uno non è verde, mi fermo lì.`,
+  test: "Claude scrive un test che chiede quello che dice l'issue, e io lo vedo fallire.",
+  change: 'Claude scrive la modifica, e io vedo passare il test e tutti i controlli.',
+  review:
+    "Un altro Claude, che non l'ha scritta, rilegge la modifica e corregge quello che non va. Poi faccio girare ancora tutti i controlli.",
+  end: 'Claude scrive il testo della pull request, e tu lo leggi insieme alla modifica. Va su GitHub solo se lo dici tu.',
+  uses: 'Usa il tuo piano Claude. Puoi metterla in pausa o fermarla in ogni momento.',
+  begin: 'Inizia',
+  toChecks: 'Vedi i suoi controlli',
+  toProfile: 'Apri il suo profilo',
+  gone: 'Questa issue non è più in «Prossime».',
+
+  there: "C'è già un lavoro",
+  thereText: (files) =>
+    `Avevi fermato questa issue. Quello che era fatto è ancora su questo computer: ${filesOf(files)}.`,
+  thereNotKnown:
+    'Avevi fermato questa issue. Quello che era fatto è ancora su questo computer, ma non ho letto quali file ha cambiato Claude per ultimi.',
+  fromThere: "Riprendi da dov'era",
+  fromZero: 'Ricomincia da capo…',
+  fromZeroTitle: 'Ricominciare da capo?',
+  fromZeroText:
+    'Quello che Claude ha fatto per questa issue si cancella da questo computer, e non si può recuperare. Poi si riparte dai file come sono adesso su GitHub.',
+  fromZeroAct: 'Cancella e ricomincia',
+  cannot: {
+    text: "Il testo dell'issue adesso è un altro, quindi non si può riprendere da lì.",
+    base: 'Il ramo di base del repository adesso è un altro, quindi non si può riprendere da lì.',
+    checks: 'I controlli del repository adesso sono altri, quindi non si può riprendere da lì.',
+    history:
+      'La storia del ramo di base è stata riscritta su GitHub, quindi non si può riprendere da lì.',
+    trouble: 'Era finito in un modo che non può andare avanti, quindi non si può riprendere da lì.',
+  },
+
+  reach: 'Che cosa può raggiungere Claude',
+  reachText:
+    'Una copia dei file di questo repository, in un ambiente chiuso, e il servizio di Claude. Non raggiunge GitHub, il resto di internet o il resto di questo computer.',
+  stays: 'Che cosa resta',
+  staysText:
+    'La copia con la modifica resta su questo computer finché non la butti, o finché la sua pull request non è su GitHub.',
+
+  open: 'Apri',
+  openOf: (title) => `Apri il lavoro su «${title}»`,
+  sentence: (name) => `${name}. Puoi uscire e tornare quando vuoi.`,
+  unreadable:
+    "Il lavoro in corso non si può leggere, quindi non parte nessuna issue. Ho lasciato tutto dov'è: sistema il file, poi chiudi e riapri Monster Oven. Se invece lo togli, quando riapri si cancella anche quello che Claude ha fatto, e non si può recuperare.",
+
+  is: {
+    'at work': 'In corso',
+    pausing: 'La sto mettendo in pausa…',
+    stopping: 'La sto fermando…',
+    waiting: 'Aspetta il suo turno',
+    question: 'Una domanda per te',
+    held: 'Si è fermata',
+    ready: 'Pronta da leggere',
+    sending: 'La sto mandando su GitHub…',
+    opened: 'La sua pull request è aperta',
+    stopped: "L'hai fermata",
+  },
+  paused: 'In pausa',
+  looks: 'Guardo cosa ha cambiato Claude.',
+  again: "Il primo tentativo non andava bene. Claude è al secondo, che è anche l'ultimo.",
+  waitsLong: "Claude sta facendo altro. Questa issue va avanti da sola quando c'è posto.",
+  pause: 'Metti in pausa',
+  stop: 'Ferma',
+  pauseOrStop:
+    "La pausa lascia il posto a un'altra issue, e questa resta nel Lavoro. Se la fermi, torna in «Da valutare». In tutti e due i casi quello che è fatto resta.",
+  stopOnly: "Se la fermi, l'issue torna in «Da valutare», e quello che è fatto resta.",
+  stoppedText:
+    "L'issue non è più nel Lavoro, e niente va avanti da solo. Quello che era fatto è ancora su questo computer. Per andare avanti, metti l'issue in «Prossime» e iniziala: scegli tu se riprendere da dov'era o ricominciare da capo.",
+  stoppedOnGitHub: {
+    asked:
+      "Quando l'hai fermata, una richiesta era già partita per GitHub. Chiedo da solo se è arrivata. Finché non lo so questa issue non riparte: così niente nasce due volte. Se butti il lavoro prima, guarda su GitHub se c'è la sua pull request.",
+    branch: 'Il suo ramo è già su GitHub, senza la modifica. Lì non cancello niente.',
+    commit:
+      'Il suo ramo è già su GitHub, con la modifica e senza pull request. Lì non cancello niente.',
+  },
+  stoppedList: 'Fermate, con il lavoro rimasto qui',
+  readyText:
+    "Ho visto il test fallire senza la modifica. Un altro Claude l'ha riletta, e dopo ho visto passare il test e tutti i controlli. Ora leggi cosa è cambiato, cosa è stato trovato e il testo.",
+
+  send: 'Apri la pull request',
+  sendText: (branch, account) =>
+    `Con l'account di GitHub «${account}», su GitHub vanno il ramo ${branch}, un commit con questi file e la pull request: li legge chiunque veda il repository. Niente si unisce senza di te. Quando la pull request è nell'elenco, le copie su questo computer si cancellano.`,
+  noAccount:
+    'Non so ancora con quale account di GitHub partirebbe. Lo leggo entro un minuto, e poi qui trovi il pulsante.',
+  privateText:
+    'Non ho mandato niente. Quello che va su GitHub lo legge chiunque veda il repository. Decidi tu.',
+  privateIn: {
+    title: 'Nel titolo della pull request',
+    text: 'Nel testo della pull request',
+    branch: 'Nel nome del ramo',
+    file: 'In un file',
+  },
+  notPrivate: 'Non è privato: apri la pull request',
+  sendingText:
+    'Guardo ancora una volta che sia tutto come quando ho provato i controlli, poi la mando.',
+  sendingWaits:
+    'Una richiesta era già partita. Continuo a chiedere da solo se è arrivata: così niente nasce due volte.',
+  openedText:
+    'È su GitHub, che ora fa girare i suoi controlli. Tra circa un minuto la trovi nei «Controlli», e quando sono verdi in «Il tuo ok».',
+  justOpened: 'PR appena aperte',
+  justOpenedText: "GitHub l'ha appena ricevuta. I suoi controlli li leggo tra circa un minuto.",
+  cannotSend: {
+    mode: (files) =>
+      `Non posso mandare file che sono programmi o collegamenti: ${files}. Su GitHub non è andato niente. Fai questa issue a mano, oppure buttala.`,
+    rewritten: (files) =>
+      `GitHub ha questi file diversi da come me li ha dati: ${files}. Mandarli cancellerebbe qualcosa, quindi non è andato niente. Fai questa issue a mano, oppure buttala.`,
+  },
+  notTaken: {
+    branch:
+      'GitHub non ha voluto il ramo, quindi non è andato niente. Sotto leggi il nome che avrà al prossimo tentativo.',
+    commit: 'GitHub non ha voluto il commit. Il ramo è già lì, senza la modifica.',
+    pull: 'GitHub non ha voluto la pull request. Il ramo con la modifica è già lì.',
+  },
+  gitHubSays: (words) => `Dice: «${words}».`,
+  notTakenNext: 'Quando hai sistemato, riprendi: quello che è già lì non lo faccio due volte.',
+
+  steps: 'I passi',
+  step: {
+    test: 'Claude scrive il test',
+    fails: 'Vedo il test fallire',
+    change: 'Claude scrive la modifica',
+    review: 'Un altro Claude rilegge la modifica',
+    'fails again': 'Vedo fallire i test cambiati dalla rilettura',
+    text: 'Claude scrive il testo della pull request',
+    branch: 'Creo il ramo su GitHub',
+    commit: 'Ci metto la modifica, in un commit',
+    pull: 'Apro la pull request',
+  },
+  checkBefore: (name) => `${name}, senza cambiare niente`,
+  checkAfter: (name) => `${name}, con la modifica`,
+  checkLast: (name) => `${name}, alla fine`,
+  notNeeded: 'Non serviva',
+
+  found: 'Cosa ha trovato la rilettura',
+  foundNothing: 'Non ha trovato niente da correggere.',
+  foundBy: 'Sono parole di Claude, che ha riletto la modifica senza averla scritta.',
+  findingIs: { fixed: 'Corretta', left: 'Lasciata' },
+  serious: 'Grave',
+  notTried: 'Cosa non ha potuto guardare',
+  correct: 'Falla correggere',
+  accept: 'Vai avanti lo stesso',
+  pullText: 'Il testo della pull request',
+  pullTextOf:
+    "La prima parte l'ha scritta Claude. L'ultima, su come è stata provata, è mia: quello che ho visto, e quello che la rilettura dice di avere fatto.",
+
+  files: filesOf,
+  filesOld:
+    "Claude ha lavorato dopo l'ultima volta che ho letto i suoi file: quello che ha cambiato da allora non è qui.",
+  fileIs: { new: 'Nuovo', changed: 'Cambiato', deleted: 'Cancellato' },
+  odd: 'È un collegamento, oppure è diventato un programma o non lo è più.',
+  lines: 'Vedi le righe',
+  linesOf: (path) => `Le righe di ${path}`,
+  readingLines: 'Leggo le righe…',
+  notText: 'Non è testo: non ha righe da mostrare.',
+  tooMany: 'Le sue righe sono troppe per mostrarle qui.',
+
+  throwAway: 'Butta il lavoro…',
+  throwAwayTitle: 'Buttare questo lavoro?',
+  throwAwayText:
+    'Quello che ha fatto Claude si cancella da questo computer, e non si può recuperare. Su GitHub non cambia niente.',
+  andToTriage: "L'issue torna in «Da valutare».",
+  throwAwayAct: 'Butta',
+  claudeSays: 'Con le parole di Claude:',
+
+  trouble: {
+    paused: "L'hai messa in pausa. Quello che era fatto è rimasto: riprendi quando vuoi.",
+    interrupted:
+      'Monster Oven si è chiuso mentre lavorava. Quello che era fatto è rimasto: riprendi quando vuoi.',
+    'signed out': "Claude ti chiede di rifare l'accesso. Quello che era fatto è rimasto.",
+    unreachable:
+      'Claude non si raggiunge. Controlla la connessione, poi riprendi: quello che era fatto è rimasto.',
+    'no model':
+      'Nel tuo piano Claude manca il modello di questo passo: Sonnet scrive, e Opus rilegge.',
+    'no session':
+      'La sessione di Claude non si può riprendere. Riprendi: una nuova va avanti dai file così come sono.',
+    'too long':
+      'Claude non ha finito in tempo. Quello che era fatto è rimasto: riprendi per andare avanti.',
+    unexpected: 'Si è fermata, e Monster Oven non sa perché. Riprendi per riprovare.',
+    'no skill':
+      "Nell'ambiente chiuso manca la skill che guida questo passo (execute-plan-tasks, self-review o handover), quindi a Claude non ho chiesto niente.",
+    serious:
+      'La rilettura ha trovato una cosa grave che non ha potuto correggere. La trovi qui sotto. Puoi farla correggere, andare avanti lo stesso, o fermarti.',
+    'not ready': 'Claude non è pronto su questo computer.',
+    'not written':
+      'Il diario non si è potuto scrivere, quindi non sono andato avanti. Riprendi per riprovare.',
+    'not filled': 'I file non si sono potuti mettere dove lavora Claude. Riprendi per riprovare.',
+    'not copied': "I file non si sono potuti mettere nell'ambiente chiuso. Riprendi per riprovare.",
+    'no packages':
+      'I pacchetti del repository non si sono potuti installare. Guarda cosa è stato stampato, poi riprendi per riprovare.',
+    'no branch': "Il ramo del suo profilo non c'è più su GitHub.",
+    'too large': 'Il repository è troppo grande per copiarlo qui.',
+    'no lockfile':
+      "Accanto al suo package.json non c'è un package-lock.json, quindi qui non si può provare.",
+    'other packages':
+      "Alcuni suoi pacchetti non vengono dall'indirizzo di npm. Per ora non li scarico, quindi qui non si può provare.",
+    'to confirm':
+      'Le regole di questo repository sono cambiate su GitHub. Riconfermale dalla prima pagina, poi riprendi.',
+    'not ours':
+      "Nel ramo di questa issue, su GitHub, c'è qualcosa che non ho messo io. Non ci scrivo sopra. Guardalo lì, poi decidi se fare questa issue a mano o buttarla.",
+    'branch gone':
+      'Quello che avevo già messo su GitHub per questa issue non è più lì come lo avevo lasciato. Riprendi: rifaccio quello che manca.',
+    'issue closed':
+      "L'issue su GitHub è chiusa, o non c'è più, quindi non è andato altro. Se è ancora da fare riaprila, poi riprendi.",
+    'not listed': 'Il suo repository non è più in Monster Oven. Aggiungilo di nuovo, poi riprendi.',
+    'change too large':
+      "La modifica è più grande di un'issue piccola: più di 10 file o di 400 righe. Leggila, poi buttala e rendi l'issue più piccola.",
+  },
+  otherAccount: (account) =>
+    `Adesso gh è collegato con l'account di GitHub «${account}», e non con quello che avevi letto qui. Quindi non è andato altro. Se va bene così, riprendi. Se no, cambia account con gh auth switch.`,
+  limit:
+    'Il tuo piano Claude ha raggiunto il limite. Quello che era fatto è rimasto: riprendi più tardi.',
+  limitUntil: (until) =>
+    `Il tuo piano Claude ha raggiunto il limite. Quello che era fatto è rimasto: puoi riprendere dalle ${time(until)} del ${day(until)}.`,
+  notGreenBefore: (names) =>
+    `Non erano verdi già prima di ogni modifica: ${names}. Quindi a Claude non ho chiesto niente. Sistema il repository, poi riprendi.`,
+  protectedFiles: (files) =>
+    `Claude ha cambiato file che non deve toccare: ${files}. Questa modifica non la usa nessuno. Riprendi per farli rimettere a posto, oppure buttala.`,
+  notTextFiles: (files) =>
+    `Quello che è cambiato in questi file non si può mostrare, perché non sono testo: ${files}. Quindi questa modifica non la può leggere nessuno. Riprendi per farli rimettere com'erano, oppure buttala.`,
+  otherNow: {
+    text: "Il testo dell'issue è cambiato su GitHub da quando è iniziata, quindi quello che è fatto può essere sbagliato. Fermala: l'issue torna in «Da valutare», e lì leggi il testo nuovo.",
+    base: 'Il ramo di base del repository è un altro da quando è iniziata, quindi quello che è fatto può essere sbagliato. Fermala, e iniziala di nuovo da quello nuovo.',
+    checks:
+      'I controlli del repository sono altri da quando è iniziata, quindi quello che ho visto non basta più. Fermala, e iniziala di nuovo con quelli nuovi.',
+    history:
+      'La storia del ramo di base è stata riscritta su GitHub da quando è iniziata. Il mio ramo riporterebbe quello che ne è stato tolto, quindi non è andato altro. Fermala, poi ricominciala da capo.',
+    'base gone':
+      'Su GitHub non trovo più il ramo di base, o il commit da cui è iniziata, quindi non è andato altro. Se il ramo adesso ha un altro nome, sceglilo nel profilo del repository. Poi ferma questa issue, e iniziala di nuovo.',
+  },
+  failedTwice: {
+    'nothing changed': 'Claude ha detto due volte di avere finito, e non aveva cambiato niente.',
+    'not only tests':
+      "Claude doveva scrivere solo il test, e due volte ha cambiato anche dell'altro.",
+    'test passes':
+      'Due volte il test scritto da Claude era già verde senza la modifica, quindi non prova niente.',
+    'checks red':
+      'Due volte, con la modifica, un controllo non era verde. Qui sotto vedi quale, e cosa ha stampato.',
+    'nothing given':
+      'Claude ha detto due volte di avere finito, e non ha dato quello che gli avevo chiesto.',
+    'other title':
+      'Due volte Claude ha scritto un titolo che non segue la regola di questo repository.',
+  },
+  failedNext: 'Riprendi per altri due tentativi, oppure buttala.',
+  gaveUp: {
+    'no test':
+      'Claude dice che questa issue non può avere un test. Senza, non posso vedere che è fatta: buttala, e falla a mano.',
+    larger:
+      "Claude dice che questa non è un'issue piccola. Buttala, e mettila in «Prossime» come completa.",
+    blocked: 'Claude non è riuscito ad andare avanti. Quando hai sistemato, riprendi.',
+  },
+
+  environment: {
+    ...closed,
+    title: 'Prima di iniziare',
+    text: {
+      ...closed.text,
+      'no containers':
+        "Claude lavora in un ambiente chiuso, fatto con WSL, una parte di Windows. Qui manca o è vecchia. In un terminale esegui wsl --update, o wsl --install se non c'è. Poi ricontrolla. Su Linux per ora non parte nessun lavoro.",
+    },
+  },
+};

@@ -1,3 +1,5 @@
+import type { Names } from './names.ts';
+
 /** "Not told" is apart from every value: `false`, `0` and an empty list are things GitHub said. */
 export type Told<T> = { readonly told: true; readonly value: T } | { readonly told: false };
 
@@ -57,6 +59,8 @@ export interface Choices {
   readonly way?: Way;
   readonly checks: readonly string[];
   readonly release: Release;
+  /** Not there when it was confirmed before this was asked. */
+  readonly names?: Names;
 }
 
 /** What the person has chosen so far. */

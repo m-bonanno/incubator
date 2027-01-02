@@ -1,15 +1,28 @@
-import { isToConfirm, type NewIdea as IdeaDraft, type State } from '@monster-oven/core';
+import {
+  isSameIssue,
+  isToConfirm,
+  whyNotStart,
+  type IssueRef,
+  type NextIssue,
+  type NewIdea as IdeaDraft,
+  type RepositoryState,
+  type State,
+} from '@monster-oven/core';
 import { useBreakpoints } from '@viraui/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AddRepository, ProfilePage, type One } from './add-repository.tsx';
 import {
   beginIdea,
+  beginRun,
+  changesOf,
   confirmChecks,
   issueToTriage,
   lookAtChecks,
+  lookAtPull,
   keepNewIdea,
   keepUnsent,
   markIssue,
+  mergePull,
   moveIssue,
   readIssue,
   remove,
@@ -18,6 +31,7 @@ import {
   stopChecks,
   toEnvironment,
   toIdea,
+  toRun,
   tryChecks,
   type Answer,
   type EnvironmentAct,
@@ -28,8 +42,13 @@ import type { Issue } from './issue-lists.tsx';
 import { IssueReader } from './issue-page.tsx';
 import { createKeeper } from './keeper.ts';
 import { draftFor, NewIdea } from './new-idea.tsx';
+import { PullReader } from './pull-page.tsx';
 import { readState } from './read-state.ts';
+import { newsKey } from './releases.ts';
+import { pullsThatClose } from './open-words.ts';
+import { RunReader } from './run-page.tsx';
 import { namesOf } from './shown-repositories.ts';
+import { StartPage } from './start-page.tsx';
 import { TrialReader } from './trial-page.tsx';
 import type { Problem } from './words.ts';
 
@@ -40,12 +59,19 @@ type Back = NonNullable<FactoryProps['back']>;
 type Shown =
   | { readonly page: 'stations'; readonly back?: Back }
   | { readonly page: 'adding' }
-  | { readonly page: 'profile'; readonly one: One }
+  | { readonly page: 'profile'; readonly one: One; readonly from?: Shown }
   | { readonly page: 'checks'; readonly id: number; readonly from: Shown }
   | { readonly page: 'new idea' }
   | { readonly page: 'issue'; readonly issue: Issue }
+  | { readonly page: 'start'; readonly issue: NextIssue }
+  /** There is one work at the most for an issue. */
+  | { readonly page: 'run'; readonly issue: IssueRef }
+  | { readonly page: 'pull'; readonly pull: IssueRef }
   | { readonly page: 'idea'; readonly id: string };
 
+const oneOf = (one: RepositoryState): One => ({
+  ...{ id: one.id, name: one.name, toConfirm: isToConfirm(one) },
+});
 const emptyDraft = (): IdeaDraft => ({ id: crypto.randomUUID(), text: '' });
 
 export function App({ first }: { readonly first: State | undefined }) {
@@ -53,6 +79,7 @@ export function App({ first }: { readonly first: State | undefined }) {
   const [shown, setShown] = useState<Shown>({ page: 'stations' });
   const [chosen, setChosen] = useState<number>();
   const [trialSeen, setTrialSeen] = useState<number>();
+  const [releasesSeen, setReleasesSeen] = useState<ReadonlySet<string>>(new Set());
   // Here, so that it is still there when the person leaves its page and comes back. Undefined
   // until its page is opened: it can be one that was written before the app was closed.
   const [draft, setDraft] = useState<IdeaDraft>();
@@ -92,7 +119,18 @@ export function App({ first }: { readonly first: State | undefined }) {
   const onEnvironment = (act: EnvironmentAct) => {
     void toEnvironment(act).then(refresh);
   };
-  const toStations = (back: 'idea') => {
+  /** With words of the page after what the person has begun to write. */
+  const toNewIdea = (repository?: number, text?: string) => {
+    const before = draft ?? state?.newIdea ?? emptyDraft();
+    const written =
+      text === undefined || before.text.includes(text)
+        ? before
+        : { ...before, text: [before.text, text].filter((one) => one !== '').join('\n\n') };
+    const next = draftFor(written, state?.repositories ?? [], repository ?? chosen);
+    setDraft(text === undefined || before.text !== '' ? next : { ...next, repository });
+    setShown({ page: 'new idea' });
+  };
+  const toStations = (back: 'idea' | { readonly run: IssueRef } | { readonly pull: IssueRef }) => {
     setShown({ page: 'stations', back });
   };
 
@@ -177,6 +215,91 @@ export function App({ first }: { readonly first: State | undefined }) {
     );
   }
 
+  const pulled = shown.page === 'pull' ? shown.pull : undefined;
+  const ofPull = pulled && state?.repositories.find(({ id }) => id === pulled.repository);
+  if (pulled && ofPull && state) {
+    const names = namesOf(state.repositories);
+    return (
+      <PullReader
+        key={`${String(pulled.repository)} ${String(pulled.number)}`}
+        repository={ofPull}
+        name={names.get(ofPull.id) ?? ofPull.name}
+        names={names}
+        number={pulled.number}
+        merges={state.merges}
+        onLook={() => lookAtPull(pulled)}
+        onMerge={({ pull: { commit }, round, account }) =>
+          done(mergePull(pulled, { commit, round, account }))
+        }
+        onRules={() => {
+          const { id, name } = ofPull;
+          setShown({ page: 'profile', one: { id, name, toConfirm: isToConfirm(ofPull) } });
+        }}
+        onIdea={(text) => {
+          toNewIdea(ofPull.id, text);
+        }}
+        onBack={() => {
+          const merged = ofPull.merged?.find(({ number }) => number === pulled.number);
+          if (merged) setReleasesSeen((seen) => new Set([...seen, newsKey(ofPull, merged)]));
+          toStations({ pull: pulled });
+        }}
+      />
+    );
+  }
+
+  const ofIssue = shown.page === 'run' || shown.page === 'start' ? shown.issue : undefined;
+  const run = ofIssue && state?.runs.find((one) => isSameIssue(one, ofIssue));
+  // The one that was just started too, whatever the page learns first.
+  if (state && run && (shown.page === 'run' || run.now.is !== 'stopped')) {
+    return (
+      <RunReader
+        key={run.id}
+        run={run}
+        name={namesOf(state.repositories).get(run.repository) ?? run.name}
+        environment={state.environment}
+        onEnvironment={onEnvironment}
+        onChanges={() => changesOf(run.id)}
+        onAct={(act) => done(toRun(run.id, act))}
+        onBack={() => {
+          toStations({ run });
+        }}
+      />
+    );
+  }
+
+  if (shown.page === 'start' && state) {
+    const issue = state.next.find((one) => isSameIssue(one, shown.issue));
+    const { repository: id, size } = issue ?? shown.issue;
+    const repository = state.repositories.find((one) => one.id === id);
+    return (
+      <StartPage
+        issue={issue ?? shown.issue}
+        name={namesOf(state.repositories).get(id) ?? '?'}
+        checks={repository?.ownChecks ?? []}
+        isNext={issue !== undefined}
+        whyNot={whyNotStart({ ...state, size, repository })}
+        closedBy={pullsThatClose(state.repositories, shown.issue)}
+        there={run}
+        environment={state.environment}
+        onBegin={async (from) => {
+          const problem = await done(beginRun(shown.issue, from));
+          if (!problem) setShown({ page: 'run', issue: shown.issue });
+          return problem;
+        }}
+        onChecks={() => {
+          setShown({ page: 'checks', id, from: shown });
+        }}
+        onProfile={() => {
+          if (repository) setShown({ page: 'profile', one: oneOf(repository), from: shown });
+        }}
+        onEnvironment={onEnvironment}
+        onBack={() => {
+          setShown({ page: 'stations', back: shown.issue });
+        }}
+      />
+    );
+  }
+
   const tried = shown.page === 'checks' && state?.repositories.find(({ id }) => id === shown.id);
   if (tried && state) {
     const { id } = tried;
@@ -215,7 +338,10 @@ export function App({ first }: { readonly first: State | undefined }) {
     );
   }
   if (shown.page === 'profile') {
-    const { one } = shown;
+    const { one, from } = shown;
+    const toFrom = () => {
+      setShown(from ?? { page: 'stations', back: one.id });
+    };
     const own = state?.repositories.find(({ id }) => id === one.id)?.ownChecks;
     return (
       <ProfilePage
@@ -227,10 +353,10 @@ export function App({ first }: { readonly first: State | undefined }) {
             setShown({ page: 'checks', id: one.id, from: shown });
           },
         }}
-        onBack={() => {
-          setShown({ page: 'stations', back: one.id });
+        onBack={toFrom}
+        onConfirmed={() => {
+          void (from ? refresh().then(toFrom) : leave(one.id));
         }}
-        onConfirmed={() => void leave(one.id)}
       />
     );
   }
@@ -247,9 +373,7 @@ export function App({ first }: { readonly first: State | undefined }) {
       // Also where the page of an idea goes when the idea is not there any more.
       back={shown.page === 'stations' ? shown.back : 'idea'}
       onNewIdea={() => {
-        const written = draft ?? state?.newIdea ?? emptyDraft();
-        setDraft(draftFor(written, state?.repositories ?? [], chosen));
-        setShown({ page: 'new idea' });
+        toNewIdea();
       }}
       onIdea={(id) => {
         setShown({ page: 'idea', id });
@@ -261,12 +385,21 @@ export function App({ first }: { readonly first: State | undefined }) {
         onRead(issue) {
           setShown({ page: 'issue', issue });
         },
+        onStart(issue) {
+          setShown({ page: 'start', issue });
+        },
         onMove: (issue, after) => done(moveIssue(issue, after)),
         onTriage: (issue) => done(issueToTriage(issue)),
       }}
+      onRun={(issue) => {
+        setShown({ page: 'run', issue });
+      }}
+      seen={releasesSeen}
+      onPull={(pull) => {
+        setShown({ page: 'pull', pull });
+      }}
       onProfile={(repository) => {
-        const { id, name } = repository;
-        setShown({ page: 'profile', one: { id, name, toConfirm: isToConfirm(repository) } });
+        setShown({ page: 'profile', one: oneOf(repository) });
       }}
       onChecks={(id) => {
         setShown({ page: 'checks', id, from: { page: 'stations', back: id } });

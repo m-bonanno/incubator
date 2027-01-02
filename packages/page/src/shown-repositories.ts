@@ -1,4 +1,5 @@
-import type { OpenPull, RepositoryState } from '@monster-oven/core';
+import { isForYou, type OpenPull, type RepositoryState } from '@monster-oven/core';
+import { lastFailed } from './releases.ts';
 
 type Repositories = readonly RepositoryState[];
 
@@ -39,11 +40,17 @@ export function inTurn<T>(lists: readonly (readonly T[])[]): readonly T[] {
   ).flat();
 }
 
+/** But for those that were merged since: after a start the two lists can be of two moments. */
+export const pullsOf = ({ open, merged = [] }: RepositoryState): readonly OpenPull[] =>
+  (open?.pulls.list ?? []).filter(({ number }) => !merged.some((one) => one.number === number));
+
 export interface Counts {
   /** Not there when nothing was read. */
   readonly issues?: number;
   readonly pulls?: number;
   readonly look?: number;
+  /** Those that wait for the person. */
+  readonly yours?: number;
   readonly readAt?: number;
   readonly notRead: readonly number[];
 }
@@ -57,7 +64,10 @@ export function countsOf(repositories: Repositories): Counts {
   return {
     issues: sum(({ issues }) => issues.total),
     pulls: sum(({ pulls }) => pulls.total),
-    look: sum(({ pulls }) => pulls.list.filter(needsLook).length),
+    look:
+      sum(({ pulls }) => pulls.list.filter(needsLook).length) +
+      repositories.filter((one) => lastFailed(one)).length,
+    yours: repositories.flatMap(pullsOf).filter(({ waits }) => isForYou(waits)).length,
     readAt: Math.min(...read.map(({ readAt }) => readAt)),
     notRead,
   };

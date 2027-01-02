@@ -1,17 +1,19 @@
 import {
   isSameIssue,
   type IssueRef,
+  type NextIssue,
   type OpenIssue,
   type RepositoryState,
   type State,
 } from '@monster-oven/core';
-import { Chip, IconButton, Menu, Stack, Text, Title } from '@viraui/react';
+import { Button, Chip, IconButton, Menu, Stack, Text, Title } from '@viraui/react';
 import { Ellipsis } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { CardList } from './card-list.tsx';
 import { IssueCard } from './cards.tsx';
 import { useWords } from './languages/speak.tsx';
 import { keyOf, placeIn, step } from './next-order.ts';
+import { closedByWords, pullsThatClose } from './open-words.ts';
 import { overPanels } from './panels.ts';
 import { problem as wordsOf, type Problem } from './words.ts';
 
@@ -20,12 +22,14 @@ export type Issue = OpenIssue & IssueRef;
 /** What the person does with an issue. Undefined when it was done. */
 export interface IssueActs {
   readonly onRead: (issue: Issue) => void;
+  /** Opens the page from which it starts. */
+  readonly onStart: (issue: NextIssue) => void;
   readonly onMove: (issue: IssueRef, after: IssueRef | null) => Promise<Problem | undefined>;
   readonly onTriage: (issue: IssueRef) => Promise<Problem | undefined>;
 }
 
 export interface Waiting extends IssueActs {
-  readonly order: Pick<State, 'next' | 'changedIssues' | 'unreadableNext'>;
+  readonly order: Pick<State, 'next' | 'changedIssues' | 'unreadableNext' | 'runs'>;
   /** The issue that the person comes back from: the focus goes to its menu. */
   readonly focused?: IssueRef | undefined;
 }
@@ -80,7 +84,7 @@ const Said = ({ children }: { readonly children: string }) => (
 export function IssueLists({
   repositories,
   names,
-  waiting: { order, focused, onRead, onMove, onTriage },
+  waiting: { order, focused, onRead, onStart, onMove, onTriage },
 }: {
   readonly repositories: readonly RepositoryState[];
   /** When the repositories are more than one. */
@@ -88,8 +92,13 @@ export function IssueLists({
   readonly waiting: Waiting;
 }) {
   const words = useWords();
-  const { next: say, page, empty, cards } = words;
-  const { next, changedIssues, unreadableNext } = order;
+  const { next: say, page, empty } = words;
+  const { unreadableNext } = order;
+  // Those that Claude does are in Work, and keep their place until they are stopped or thrown away.
+  const inWork = order.runs.filter(({ now }) => now.is !== 'stopped');
+  const isWaiting = (one: IssueRef) => !inWork.some((run) => isSameIssue(one, run));
+  const next = order.next.filter(isWaiting);
+  const changedIssues = order.changedIssues.filter(isWaiting);
   const heading = useRef<HTMLElement>(null);
   /** What was done last, or why it was not. */
   const [said, setSaid] = useState<{ readonly of: IssueRef; readonly words: string }>();
@@ -100,7 +109,9 @@ export function IssueLists({
     // The card was moved or is gone, and the focus with it. Never taken from where the person is.
     if (backKey === undefined || document.activeElement !== document.body) return;
     // In the panel too, when the same card is in both: that one is on top.
-    const menus = document.querySelectorAll<HTMLElement>(`[data-issue="${backKey}"] button`);
+    const menus = document.querySelectorAll<HTMLElement>(
+      `[data-issue="${backKey}"] button[aria-haspopup]`,
+    );
     ([...menus].at(-1) ?? heading.current)?.focus();
   }, [backKey, said]);
 
@@ -115,22 +126,18 @@ export function IssueLists({
     const changed = changedIssues.filter(({ repository }) => repository === id);
     if (!open && changed.length === 0) return [];
     const own = here.filter(({ repository }) => repository === id);
-    const others = (open?.issues.list ?? [])
-      .map((issue): Issue => ({ ...issue, repository: id }))
+    const read = (open?.issues.list ?? []).map((issue): Issue => ({ ...issue, repository: id }));
+    const others = read
+      .filter(isWaiting)
       .filter((issue) => ![...own, ...changed].some((one) => isSameIssue(one, issue)));
     // GitHub gives the newest alone, and a changed one can be older.
     const list = [...changed, ...others];
-    const total = Math.max((open?.issues.total ?? 0) - own.length, list.length);
+    const taken = own.length + inWork.filter(({ repository }) => repository === id).length;
+    const total = Math.max((open?.issues.total ?? 0) - taken, list.length);
     return [{ id, name: names?.get(id), open: { total, list } }];
   });
   /** Somebody can be at work on it already. */
-  const closedBy = (issue: IssueRef) => {
-    const { open } = repositories.find(({ id }) => id === issue.repository) ?? {};
-    const pulls = (open?.pulls.list ?? []).filter(({ closes }) => closes?.includes(issue.number));
-    return pulls.length === 0
-      ? undefined
-      : cards.closedBy(pulls.length, pulls.map(({ number }) => `PR ${String(number)}`).join(', '));
-  };
+  const closedBy = (issue: IssueRef) => closedByWords(words, pullsThatClose(repositories, issue));
   const isChanged = (issue: Issue) => changedIssues.some((one) => isSameIssue(one, issue));
   const changedFirst = (list: readonly Issue[]) =>
     list.toSorted((one, other) => Number(isChanged(other)) - Number(isChanged(one)));
@@ -182,6 +189,22 @@ export function IssueLists({
                     <Stack direction="row">
                       <Chip variant="secondary">{say.size[of.size]}</Chip>
                     </Stack>
+                  }
+                  act={
+                    of.size === 'short' && (
+                      <Stack direction="row">
+                        <Button
+                          size="s"
+                          variant="secondary"
+                          aria-label={words.run.startOf(of.title)}
+                          onClick={() => {
+                            onStart(of);
+                          }}
+                        >
+                          {words.run.start}
+                        </Button>
+                      </Stack>
+                    )
                   }
                   menu={
                     <Acts name={say.actsAt(of.title, place)}>
