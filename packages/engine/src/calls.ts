@@ -14,6 +14,12 @@ function rest(name: string, id: number, rest: string): Call {
   return { name, args: [...ASK, `repositories/${String(id)}/${rest}`] };
 }
 
+/** Of what a repository has in it. */
+function numbered(number: number): string {
+  if (!Number.isSafeInteger(number) || number <= 0) throw new Error('Not a number of GitHub');
+  return String(number);
+}
+
 export const branch = (id: number, name: string): Call =>
   rest('branch', id, `branches/${encodeURIComponent(name)}`);
 
@@ -22,6 +28,10 @@ export const protection = (id: number, name: string): Call =>
 
 export const rules = (id: number, name: string, page: number): Call =>
   rest('rules', id, `rules/branches/${encodeURIComponent(name)}?per_page=100&page=${String(page)}`);
+
+/** One set of rules, which says whether the person may go round it. */
+export const ruleset = (id: number, number: number): Call =>
+  rest('ruleset', id, `rulesets/${numbered(number)}`);
 
 export const workflows = (id: number, page: number): Call =>
   rest('workflows', id, `actions/workflows?per_page=100&page=${String(page)}`);
@@ -62,9 +72,12 @@ export const tree = (id: number, commit: string): Call =>
 export const folder = (id: number, name: string): Call =>
   rest('folder', id, `git/trees/${encodeURIComponent(name)}`);
 
-/** How a branch is to a commit. Of the commits between them only one is asked for. */
-export const compare = (id: number, commit: string, branch: string): Call => {
-  const both = [commit, `refs/heads/${branch}`].map(encodeURIComponent).join('...');
+/**
+ * How `later` is to `commit`. Each can be a branch, by its whole name, which no tag has too. Of the
+ * commits between them only one is asked for.
+ */
+export const compare = (id: number, commit: string, later: string): Call => {
+  const both = [commit, later].map(encodeURIComponent).join('...');
   // The files are in the first page alone.
   return rest('compare', id, `compare/${both}?per_page=1&page=2`);
 };
@@ -83,8 +96,8 @@ function post(name: string, id: number, path: string, what: object): Call {
   };
 }
 
-// These four are all that writes on GitHub: an issue, a branch, a commit and a pull request.
-// Nothing of them changes or deletes what is there.
+// These four write on GitHub: an issue, a branch, a commit and a pull request. Nothing of them
+// changes or deletes what is there. Only `mergePull` does, and there is no other that writes.
 
 export const createIssue = (id: number, title: string, body: string): Call =>
   post('create issue', id, 'issues', { title, body });
@@ -187,17 +200,20 @@ const CONTEXTS = `contexts(first:100){totalCount nodes{
     checkSuite{app{databaseId} workflowRun{runNumber event workflow{databaseId}}}}
   ... on StatusContext{context state}}}`;
 
+/** What is asked of a pull request, in a list and alone. */
+const PULL = `number title url isDraft mergeable baseRefName author{login}
+  mergeStateStatus reviewDecision viewerDidAuthor viewerLatestReview{state}
+  closingIssuesReferences(first:10){nodes{number title repository{databaseId}}}
+  commits(last:1){nodes{commit{oid committedDate statusCheckRollup{${CONTEXTS}}}}}
+  potentialMergeCommit{statusCheckRollup{state}}`;
+
 const OPEN = `query open($id:ID!,$next:[ID!]!){${RATE} viewer{login}
   node(id:$id){... on Repository{
     databaseId nameWithOwner
     issues(states:OPEN,first:100,orderBy:{field:CREATED_AT,direction:DESC}){
       totalCount nodes{number title url}}
     pullRequests(states:OPEN,first:50,orderBy:{field:CREATED_AT,direction:DESC}){
-      totalCount nodes{number title url isDraft mergeable baseRefName author{login}
-        mergeStateStatus reviewDecision viewerDidAuthor viewerLatestReview{state}
-        closingIssuesReferences(first:10){nodes{number repository{databaseId}}}
-        commits(last:1){nodes{commit{statusCheckRollup{${CONTEXTS}}}}}
-        potentialMergeCommit{statusCheckRollup{state}}}}}}
+      totalCount nodes{${PULL}}}}}
   nodes(ids:$next){... on Issue{id title body state repository{databaseId}}}}`;
 
 /** As many as GitHub gives by their `node_id` in one query. */
@@ -238,3 +254,60 @@ export const manifest = (nodeId: string, base: string): Call =>
     root: `refs/heads/${base}:`,
     file: `refs/heads/${base}:package.json`,
   });
+
+const ONE_PULL = `query pull($id:ID!,$number:Int!){${RATE} viewer{login}
+  node(id:$id){... on Repository{databaseId pullRequest(number:$number){state body changedFiles
+    viewerMergeHeadlineText(mergeType:SQUASH) ${PULL}}}}}`;
+
+export const pull = (nodeId: string, number: number): Call =>
+  graphql('pull', ONE_PULL, { id: nodeId, number });
+
+/** Whether it was merged, and with which commit. By numbers alone, as the journal keeps them. */
+export const pullEnd = (id: number, number: number): Call =>
+  rest('pull end', id, `pulls/${numbered(number)}`);
+
+// GitHub cannot order them by when they were merged.
+const MERGED = `query merged($id:ID!,$base:String!){${RATE}
+  node(id:$id){... on Repository{databaseId nameWithOwner
+    pullRequests(states:MERGED,baseRefName:$base,first:10,
+      orderBy:{field:UPDATED_AT,direction:DESC}){nodes{
+      number title url mergedAt author{login} viewerDidAuthor
+      mergeCommit{oid committedDate checkSuites(first:30){totalCount nodes{
+        status conclusion createdAt updatedAt workflowRun{url event runNumber file{path}}}}}}}
+    releases(first:20,orderBy:{field:CREATED_AT,direction:DESC}){nodes{tagName publishedAt}}
+    refs(refPrefix:"refs/tags/",first:20,orderBy:{field:TAG_COMMIT_DATE,direction:DESC}){totalCount nodes{
+      name target{oid ... on Commit{committedDate}
+        ... on Tag{target{oid ... on Commit{committedDate}}}}}}}}}`;
+
+/** The last that were merged in a branch, what ran on them, and the newest tags. */
+export const merged = (nodeId: string, base: string): Call =>
+  graphql('merged', MERGED, { id: nodeId, base });
+
+const MERGE = (number: number) => `pulls/${numbered(number)}/merge-async`;
+
+/** GitHub refuses it when `commit` is not the last one, and goes round a rule only when told. */
+export function mergePull(
+  id: number,
+  number: number,
+  what: {
+    readonly commit: string;
+    readonly way: 'squash' | 'merge' | 'rebase';
+    readonly round: boolean;
+  },
+): Call {
+  const { name, args } = rest('merge pull', id, MERGE(number));
+  return {
+    name,
+    args: [...args.slice(0, -1), '--method', 'PUT', '--input', '-', ...args.slice(-1)],
+    input: JSON.stringify({
+      sha: what.commit,
+      merge_method: what.way,
+      merge_action: 'direct_merge',
+      bypass_rules: what.round,
+    }),
+  };
+}
+
+/** How a merge that GitHub does in the background is going. */
+export const mergeResult = (id: number, number: number, uuid: string): Call =>
+  rest('merge result', id, `${MERGE(number)}/${encodeURIComponent(uuid)}`);

@@ -8,11 +8,14 @@ import {
   answered,
   checkRun,
   checksRule,
+  mergedReply,
   mineOf,
   NOT_FOUND,
+  pullReply,
   pullRequestRule,
   repository,
   type MadeUp,
+  type MadeUpPull,
   type Replies,
 } from './fixtures/made-up-github.ts';
 import { noWatch } from './fixtures/no-watch.ts';
@@ -566,13 +569,15 @@ describe('a profile that changes on GitHub', () => {
     await vi.advanceTimersByTimeAsync(5 * MINUTE);
     expect(first(repositories)).not.toHaveProperty('changes');
 
-    // What it costs, for the docs: the rules take one query and four other calls each time.
+    // What it costs, for the docs: what is open and what was merged are a query each, and the
+    // rules take one and four other calls each time.
     gh.ask.mockClear();
     await vi.advanceTimersByTimeAsync(60 * MINUTE);
     const names = gh.ask.mock.calls.map(([{ name }]) => name);
     const times = (name: string) => names.filter((one) => one === name).length;
     expect(times('open')).toBe(60);
-    expect(names).toHaveLength(60 + 5 * 15);
+    expect(times('merged')).toBe(60);
+    expect(names).toHaveLength(2 * 60 + 5 * 15);
     expect(['profile', 'branch', 'protection', 'rules', 'workflows'].map(times)).toEqual(
       Array(5).fill(15),
     );
@@ -765,4 +770,175 @@ describe('a profile that changes on GitHub', () => {
     expect(first(repositories).changes).toEqual([CHECKS]);
     expect(log.mock.calls.flat().join(' ')).not.toContain('made-up-shop');
   });
+});
+
+describe('one pull request, asked for now', () => {
+  const commit = 'b'.repeat(40);
+  const checks = [answered('Build'), answered('Lint')];
+  const says = (pull: Partial<MadeUpPull>, shop: MadeUp = SHOP) => {
+    const one = { title: 'made up', commit, checks, ...pull };
+    gh.says({ ...github(shop, TOOLS, OLD), ...pullReply(shop, 12, one) });
+  };
+  const ruled = (bypass: string): MadeUp => {
+    const rules = [checksRule(['Build']), pullRequestRule({ required_approving_review_count: 0 })];
+    return { ...SHOP, branches: { main: { ...SHOP.branches?.main, rules, bypass } } };
+  };
+
+  it('has its last commit, and waits for the person when it is green', async () => {
+    const repositories = await withShop();
+    says({});
+    const { press, pull, profile, required } = await repositories.pullNow(7, 12);
+    expect(press).toEqual({
+      ...{ is: 'open', commit, account: 'made-up-person' },
+      ...{ waits: 'your ok', isToConfirm: false },
+    });
+    expect(pull).toMatchObject({ commit, state: { is: 'green' }, headline: 'made up (#12)' });
+    expect(profile.choices.way).toBe('squash');
+    expect(required).toEqual(['Build', 'Lint']);
+  });
+
+  it('counts the checks of GitHub and those of the profile', async () => {
+    const repositories = await withShop();
+    for (const red of ['Build', 'Lint']) {
+      const now = checks.map((one) => (one.name === red ? answered(red, 'FAILURE') : one));
+      says({ checks: now });
+      expect((await repositories.pullNow(7, 12)).press.waits).toBe('its state');
+    }
+    says({ checks: checks.slice(1) });
+    expect((await repositories.pullNow(7, 12)).press.waits).toBe('its state');
+  });
+
+  it('has the rules as they are now: one that is new has to be confirmed first', async () => {
+    const repositories = await withShop();
+    const main = { ...SHOP.branches?.main, rules: [checksRule(['Build', 'Added'])] };
+    says({}, { ...SHOP, branches: { main } });
+    expect((await repositories.pullNow(7, 12)).press).toMatchObject({
+      ...{ isToConfirm: true, waits: 'its state' },
+    });
+  });
+
+  it('goes round an approval only when GitHub says that the person may', async () => {
+    gh.says(github(ruled('never'), TOOLS, OLD));
+    const repositories = await withShop();
+    const own = { mine: true, review: 'REVIEW_REQUIRED', mergeState: 'BLOCKED' } as const;
+    for (const [bypass, waits] of [
+      ['never', 'another approval'],
+      ['pull_requests_only', 'your ok, with no approval'],
+    ] as const) {
+      says(own, ruled(bypass));
+      expect((await repositories.pullNow(7, 12)).press.waits).toBe(waits);
+    }
+    // And a red check is never gone round.
+    says({ ...own, checks: [answered('Build', 'FAILURE')] }, ruled('pull_requests_only'));
+    expect((await repositories.pullNow(7, 12)).press.waits).toBe('its state');
+  });
+
+  /** An approval is missing that the person may go round, and it may have to be up to date. */
+  const withUpdates = (strict: boolean): MadeUp => {
+    const may = ruled('always');
+    const rules = [
+      checksRule(['Build'], { strict_required_status_checks_policy: strict }),
+      pullRequestRule(),
+    ];
+    return { ...may, branches: { main: { ...may.branches?.main, rules } } };
+  };
+
+  it.each<[string, string | undefined, boolean, string]>([
+    ['holds its base', 'ahead', true, 'your ok, with no approval'],
+    ['is its base', 'identical', true, 'your ok, with no approval'],
+    ['is behind its base', 'diverged', true, 'an update'],
+    ['is behind, and nobody asks for it', 'diverged', false, 'your ok, with no approval'],
+  ])(
+    'does not go round an update with the approval: one that %s',
+    async (_, status, strict, waits) => {
+      const shop = withUpdates(strict);
+      gh.says(github(shop, TOOLS, OLD));
+      const repositories = await withShop();
+      const own = { mine: true, review: 'REVIEW_REQUIRED', mergeState: 'BLOCKED' } as const;
+      const one = { title: 'made up', commit, checks, ...own };
+      const compared = `repositories/7/compare/refs%2Fheads%2Fmain...${commit}?per_page=1&page=2`;
+      gh.says({
+        ...{ ...github(shop, TOOLS, OLD), ...pullReply(shop, 12, one) },
+        [compared]: { body: { status } },
+      });
+      expect((await repositories.pullNow(7, 12)).press.waits).toBe(waits);
+    },
+  );
+
+  it('is not known when GitHub does not say whether it holds its base', async () => {
+    const shop = withUpdates(true);
+    gh.says(github(shop, TOOLS, OLD));
+    const repositories = await withShop();
+    const own = { mine: true, review: 'REVIEW_REQUIRED', mergeState: 'BLOCKED' } as const;
+    says(own, shop);
+    await expect(repositories.pullNow(7, 12)).rejects.toThrow('unexpected');
+    const one = { title: 'made up', commit, checks, ...own };
+    gh.says({
+      ...{ ...github(shop, TOOLS, OLD), ...pullReply(shop, 12, one) },
+      [`repositories/7/compare/refs%2Fheads%2Fmain...${commit}?per_page=1&page=2`]: { body: {} },
+    });
+    await expect(repositories.pullNow(7, 12)).rejects.toThrow('unexpected');
+    // With nothing to go round GitHub itself looks at it, and is not asked.
+    says({ mine: true, mergeState: 'CLEAN', review: 'APPROVED' }, shop);
+    expect((await repositories.pullNow(7, 12)).press.waits).toBe('your ok');
+  });
+
+  it('is refused for a repository that was not added', async () => {
+    const repositories = await open();
+    await expect(repositories.pullNow(7, 12)).rejects.toMatchObject({ kind: 'not listed' });
+  });
+});
+
+it('says what became of those that were merged, by the workflow of the profile', async () => {
+  const release = { how: 'by itself', workflow: '.github/workflows/release.yml' } as const;
+  const repositories = await withShop({ release });
+  const at = (hour: number) => `2027-01-01T${String(hour)}:00:00Z`;
+  const run = { path: release.workflow, word: 'IN_PROGRESS' };
+  const merged = [
+    { number: 3, commit: 'c'.repeat(40), at: at(12), runs: [run] },
+    { number: 2, commit: 'b'.repeat(40), at: at(11), runs: [{ path: 'another.yml' }] },
+    { number: 1, commit: 'a'.repeat(40), at: at(10) },
+  ];
+  const tag = { name: 'v1.0.0-beta.1', commit: 'a'.repeat(40), at: at(10) };
+  gh.says({ ...github(SHOP, TOOLS, OLD), ...mergedReply(SHOP, 'main', merged, [tag]) });
+  repositories.start();
+  await waitFor(() => {
+    expect(repositories.state().repositories[0]?.merged).toHaveLength(3);
+  });
+  repositories.stop();
+  const all = repositories.state().repositories[0]?.merged ?? [];
+  expect(all.map((one) => [one.number, one.release.is])).toEqual([
+    ...[
+      [3, 'at work'],
+      [2, 'not started'],
+      [1, 'out'],
+    ],
+  ]);
+  expect(all[2]?.release).toMatchObject({ version: { name: 'v1.0.0-beta.1' } });
+  expect(all[2]).toMatchObject({ author: 'made-up-person' });
+  expect(repositories.state().repositories[0]?.versions).toMatchObject({
+    beta: { name: 'v1.0.0-beta.1' },
+  });
+});
+
+it('says that a later version brought out one that failed, also with no release on GitHub', async () => {
+  const release = { how: 'by itself', workflow: '.github/workflows/release.yml' } as const;
+  const repositories = await withShop({ release });
+  const [commit, later] = ['a'.repeat(40), 'b'.repeat(40)];
+  const runs = [{ path: release.workflow, word: 'FAILURE' }];
+  const merged = [{ number: 1, commit, at: '2027-01-01T10:00:00Z', runs }];
+  const tag = { name: 'v1.0.1', commit: later, at: '2027-01-01T11:00:00Z' };
+  gh.says({
+    ...{ ...github(SHOP, TOOLS, OLD), ...mergedReply(SHOP, 'main', merged, [tag]) },
+    [`repositories/7/compare/${commit}...${later}?per_page=1&page=2`]: {
+      body: { status: 'ahead' },
+    },
+  });
+  repositories.start();
+  await waitFor(() => {
+    expect(repositories.state().repositories[0]?.merged?.[0]?.release).toMatchObject({
+      ...{ is: 'out', hadFailed: true, version: { name: 'v1.0.1' } },
+    });
+  });
+  repositories.stop();
 });

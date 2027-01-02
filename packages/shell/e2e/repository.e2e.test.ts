@@ -152,7 +152,9 @@ describe('adding a repository', () => {
       expect.stringMatching(/^Lavoro\s.*\sNiente qui$/s),
       expect.stringMatching(/^Controlli\s.*\sNessuna PR aperta$/s),
       expect.stringMatching(/^Il tuo OK\s.*\sNessuna PR aspetta te$/s),
-      expect.stringMatching(/^Unite e rilasciate\s+La versione la fai uscire tu\s.*su GitHub\.$/s),
+      expect.stringMatching(
+        /^Unite e rilasciate\s+La versione la fai uscire tu\s+Nessuna PR unita$/s,
+      ),
     ]);
     await close(second);
 

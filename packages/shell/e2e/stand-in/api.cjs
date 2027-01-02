@@ -53,6 +53,23 @@ function issuesOf(folder, args, input) {
   return { status: 201, body: issue };
 }
 
+/** The pull requests that were merged, each at the commit that was asked for. */
+function mergesOf(folder, args, input) {
+  const file = join(folder, 'merges.json');
+  const merges = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
+  const number = Number(/pulls\/(\d+)/.exec(args.at(-1))[1]);
+  if (input !== undefined) {
+    const { sha: commit } = JSON.parse(input);
+    const made = String(merges.length + 1).padStart(40, 'c');
+    writeFileSync(file, JSON.stringify([{ number, commit, made, at: Date.now() }, ...merges]));
+    return { body: { status: 'merged', details: {} } };
+  }
+  const one = merges.find((merge) => merge.number === number);
+  return {
+    body: { merged: one !== undefined, head: { sha: one?.commit }, merge_commit_sha: one?.made },
+  };
+}
+
 /** What can be written, which the test has given under this name. */
 function writtenOf(folder, scenario, args, input) {
   if (!scenario.remote) return undefined;
@@ -78,9 +95,10 @@ module.exports = function answer(folder) {
   const scenario = JSON.parse(readFileSync(join(folder, 'scenario.json'), 'utf8'));
   const found = namesOf(args, input).find((name) => Object.hasOwn(scenario, name));
   const said = scenario['*'] ?? (found === undefined ? nothing(args) : scenario[found]);
+  const made = said.issues ? issuesOf : said.merges ? mergesOf : undefined;
   const reply =
     (scenario['*'] ? undefined : writtenOf(folder, scenario, args, input)) ??
-    (said.issues ? issuesOf(folder, args, input) : said);
+    (made ? made(folder, args, input) : said);
   if (reply.never) {
     setInterval(() => undefined, 1_000);
     return;

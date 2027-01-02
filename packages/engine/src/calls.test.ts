@@ -9,6 +9,7 @@ const every = (text: string): Call[] => [
   calls.protection(7, text),
   calls.rules(7, text, 2),
   calls.workflows(7, 2),
+  calls.ruleset(7, 3),
   calls.files(7, text),
   calls.newestIssues(7),
   calls.issuesSince(7, 1),
@@ -24,6 +25,10 @@ const every = (text: string): Call[] => [
   calls.compare(7, text, text),
   calls.commit(7, text),
   calls.sent(text, text),
+  calls.pull(text, 7),
+  calls.pullEnd(7, 8),
+  calls.merged(text, text),
+  calls.mergeResult(7, 8, text),
 ];
 
 /** All that can be written on GitHub. */
@@ -32,6 +37,7 @@ const writing = (text: string): Call[] => [
   calls.createBranch(7, text, text),
   calls.createCommit({ branch: text, after: text, title: text, files: [] }),
   calls.openPull(7, { title: text, body: text, head: text, base: text }),
+  calls.mergePull(7, 8, { commit: text, way: 'squash', round: false }),
 ];
 
 describe('the closed list of calls', () => {
@@ -71,7 +77,7 @@ describe('the closed list of calls', () => {
   });
 
   it.each(NAMES)(
-    'writes these four and nothing else, with nothing of %s as an argument',
+    'writes these five and nothing else, with nothing of %s as an argument',
     (text) => {
       const post = (path: string) => [
         ...['api', '--include', '--hostname', 'github.com'],
@@ -83,6 +89,10 @@ describe('the closed list of calls', () => {
         ['create branch', post('git/refs')],
         ['create commit', graphql],
         ['open pull', post('pulls')],
+        [
+          'merge pull',
+          [...post('pulls/8/merge-async')].map((arg) => (arg === 'POST' ? 'PUT' : arg)),
+        ],
       ]);
     },
   );
@@ -118,6 +128,18 @@ describe('the closed list of calls', () => {
     const what = { title: 'fix: made up', body: 'Closes #7', head: 'fix/made-up', base: 'main' };
     const { input = '' } = calls.openPull(7, { ...what, draft: true } as typeof what);
     expect(JSON.parse(input)).toEqual(what);
+  });
+
+  it('merges only the commit that it is given, and goes round a rule only when it is told', () => {
+    const asked = (round: boolean) => calls.mergePull(7, 8, { commit: 'a', way: 'squash', round });
+    expect(asked(false).args).toEqual([
+      ...['api', '--include', '--hostname', 'github.com'],
+      ...['--method', 'PUT', '--input', '-', 'repositories/7/pulls/8/merge-async'],
+    ]);
+    const input = { sha: 'a', merge_method: 'squash', merge_action: 'direct_merge' };
+    expect(JSON.parse(asked(false).input ?? '')).toEqual({ ...input, bypass_rules: false });
+    expect(JSON.parse(asked(true).input ?? '')).toEqual({ ...input, bypass_rules: true });
+    expect(() => calls.mergePull(7, 0, { commit: 'a', way: 'merge', round: false })).toThrow();
   });
 
   it('asks for what changed since a time', () => {

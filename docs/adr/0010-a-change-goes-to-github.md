@@ -53,7 +53,7 @@ What the program never does on GitHub: change, move or delete. So a branch stays
 
 ### Afterwards
 
-The card of the work goes from Work to Checks, with a link. When the pull request is in the list that is read from GitHub, its own card takes its place, and goes to "Your OK" when its checks are green. Then the issue leaves "next", and the two volumes, the session and what was kept of the work are deleted: all of it is on GitHub.
+The card of the work goes from Work to Checks, with a link. When GitHub gives the pull request, open or already merged, its own card takes its place, and goes to "Your OK" when its checks are green. Then the issue leaves "next", and the two volumes, the session and what was kept of the work are deleted: all of it is on GitHub.
 
 ## What was tried
 

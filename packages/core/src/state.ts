@@ -3,9 +3,11 @@ import type { PullState } from './checks.ts';
 import type { Failure } from './failure.ts';
 import type { IdeaState, NewIdea } from './idea.ts';
 import type { JournalState } from './journal.ts';
+import type { MergeState } from './merging.ts';
 import type { Names } from './names.ts';
 import type { IssueRef, NextIssue, OpenIssue } from './next.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
+import type { ReleaseState, Version } from './release.ts';
 import type { RunState, WhyNotStart } from './run.ts';
 import type { Closed } from './session.ts';
 import type { CutTrial, Trial } from './trial.ts';
@@ -14,6 +16,10 @@ import type { WaitsFor } from './waits.ts';
 export interface OpenPull extends OpenIssue {
   /** Not there when the account was deleted. */
   readonly author?: string;
+  /** Of the account that is signed in to `gh`. */
+  readonly mine?: true;
+  /** The last one of its branch. Not there when GitHub did not give it. */
+  readonly commit?: string;
   readonly draft: boolean;
   readonly conflict: 'yes' | 'no' | 'not known yet';
   readonly base: string;
@@ -39,6 +45,21 @@ export interface Open {
   readonly pulls: Newest<OpenPull>;
 }
 
+/** One that was merged into the base branch of the profile. */
+export interface MergedPull extends OpenIssue, Pick<OpenPull, 'author' | 'mine'> {
+  /** When, in milliseconds. */
+  readonly at: number;
+  readonly release: ReleaseState;
+}
+
+/** The last that came out. A beta only when it is newer than the one for everybody. */
+export interface LastVersions {
+  readonly all?: Version;
+  readonly beta?: Version;
+  /** None for everybody is among the newest, and older ones were not read. */
+  readonly allNotKnown?: true;
+}
+
 export interface RepositoryState {
   readonly id: number;
   readonly name: string;
@@ -51,6 +72,10 @@ export interface RepositoryState {
   readonly rulesNotRead?: true;
   /** Not there until it was read once. */
   readonly open?: Open;
+  /** The last ones that were merged, the newest first. Not there until they were read once. */
+  readonly merged?: readonly MergedPull[];
+  /** Not there until they were read. */
+  readonly versions?: LastVersions;
   /** Why the last read of this repository failed. What was read before stays. */
   readonly failure?: Failure;
 }
@@ -86,6 +111,8 @@ export interface State {
   readonly runs: readonly RunState[];
   /** The path of their file, when it cannot be read. */
   readonly unreadableRun?: string;
+  /** What the person asked to merge, until the list of GitHub says the same. */
+  readonly merges: readonly MergeState[];
 }
 
 /** What GitHub says of a repository now, to be confirmed as it was seen. */
@@ -138,6 +165,9 @@ export type Refused =
   | 'unreadable next'
   /** No container can be started on this computer now. */
   | 'no environment'
+
+  /** Another pull request is being merged. */
+  | 'merging'
 
   /** The scripts of the repository are not those that the page showed. */
   | 'other checks';

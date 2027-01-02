@@ -3,6 +3,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import {
   branchOf,
   canGoOn,
+  isListed,
   SEND_STEPS,
   type Made,
   type PrivateIn,
@@ -286,16 +287,16 @@ export function createRunSending(options: {
     }
   }
 
-  /** Until it is among the pull requests that GitHub gives: from then on that is its card. */
+  /** Until GitHub gives it, open or merged: from then on that is its card. */
   async function shown(id: string): Promise<void> {
     while (!isClosed()) {
       const run = runOf(id);
       if (!run?.out?.opened) return;
       const { number, at } = run.out.opened;
       const listed = repositoryOf(run.repository);
-      const { readAt = 0, pulls } = listed?.open ?? {};
-      const isThere = pulls?.list.some((one) => one.number === number) ?? false;
-      // One that was merged or closed at once is never in the list.
+      const readAt = listed?.open?.readAt ?? 0;
+      const isThere = listed !== undefined && isListed(listed, number);
+      // One that was closed at once is never in a list.
       if (isThere || readAt > at + READ_MS || !listed) {
         try {
           await next.toTriage(run);

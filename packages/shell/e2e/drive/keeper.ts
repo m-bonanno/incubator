@@ -57,7 +57,7 @@ let logged: readonly string[] = [];
 let size = WIDE;
 let changed: Scenario = {};
 let rewritten: readonly Created[] = [];
-let told = gitHub([], []);
+let told = gitHub([], [], []);
 let pictures = 0;
 
 async function open(): Promise<void> {
@@ -86,7 +86,8 @@ async function tellGitHub(): Promise<void> {
   if (!standing) return;
   // Again, when the made-up `gh` is using the same files.
   await until(async () => {
-    const now = { ...gitHub(await standing.created(), rewritten), ...changed };
+    const made = gitHub(await standing.created(), rewritten, await standing.merged());
+    const now = { ...made, ...changed };
     if (!isDeepStrictEqual(now, told)) await standing.says(now);
     told = now;
     return true;
@@ -171,7 +172,14 @@ const acts: Readonly<Record<string, { readonly words?: string; readonly act: Act
     words: '<text that will be on the page> | <seconds>',
     act: async (what = '') => {
       if (Number(what) > 0) await wait(Math.min(Number(what), 90) * 1_000);
-      else await (await page()).getByText(what).first().waitFor({ timeout: 90_000 });
+      else {
+        const shown = (await page()).getByText(what).first();
+        // GitHub goes on meanwhile: a release that began comes to its end.
+        const going = setInterval(() => void tellGitHub().catch(() => undefined), 2_000);
+        await shown.waitFor({ timeout: 90_000 }).finally(() => {
+          clearInterval(going);
+        });
+      }
       return nothing;
     },
   },

@@ -1,7 +1,8 @@
-import type { Failure, FailureKind } from '@monster-oven/core';
+import type { Failure, FailureKind, LastVersions } from '@monster-oven/core';
 import { GhFailure, type Gh } from './gh.ts';
 import type { Watch } from './next.ts';
 import type { Rate, Spent } from './rate.ts';
+import type { ReadMerged } from './read-merged.ts';
 import { readOpen, type ReadOpen } from './read-open.ts';
 import type { Ids } from './read-profile.ts';
 
@@ -20,6 +21,8 @@ const OF_ONE: ReadonlySet<FailureKind> = new Set(['not found', 'unexpected']);
 /** What is known of one repository. What was read before a failure stays. */
 export interface Known {
   readonly open?: ReadOpen & { readonly readAt: number };
+  readonly merged?: readonly ReadMerged[];
+  readonly versions?: LastVersions;
   readonly failure?: Failure;
   /** Its rules could not be read again: they can have changed. */
   readonly rulesNotRead?: true;
@@ -29,6 +32,8 @@ export interface Reading {
   start(): void;
   /** After a change of the list: what was never read is read now. */
   wake(): void;
+  /** One that changed by our hand: it does not wait for its turn. */
+  readSoon(id: number): void;
   of(id: number): Known;
   /** Why none can be read. */
   failure(): Failure | undefined;
@@ -64,6 +69,11 @@ export function createReading<T extends Ids>(
   list: () => readonly T[],
   readRules: (one: T) => Promise<Spent>,
   watch: Pick<Watch, 'ask'>,
+  readMerged: (one: T) => Promise<{
+    readonly list: readonly ReadMerged[];
+    readonly versions: LastVersions;
+    readonly rate: Rate | undefined;
+  }>,
 ): Reading {
   const known = new Map<number, Known>();
   const triedAt = new Map<number, number>();
@@ -112,15 +122,26 @@ export function createReading<T extends Ids>(
     now() >= rulesRestUntil && rulesPaidUntil - now() < RULES_EVERY_MS && !isHeld();
 
   /** The pause that it asks for. */
-  async function readOne(one: Ids): Promise<number> {
+  async function readOne(one: T): Promise<number> {
     const { id } = one;
     let rate: Rate | undefined;
+    let cost = 0;
     try {
       const { ids, told } = watch.ask(id);
       const read = await readOpen(gh, one, ids);
       rate = read.rate;
       told(read.next);
-      known.set(id, { open: { ...read.answer, readAt: Date.now() } });
+      const open = { ...read.answer, readAt: Date.now() };
+      // Together but for the first time: one that was just merged would be in neither.
+      if (!known.get(id)?.merged) known.set(id, { ...known.get(id), open });
+      try {
+        const merged = await readMerged(one);
+        cost = merged.rate?.cost ?? 0;
+        known.set(id, { open, merged: merged.list, versions: merged.versions });
+      } catch (error) {
+        known.set(id, { ...known.get(id), open });
+        throw error;
+      }
       failure = undefined;
     } catch (error) {
       const why = failureOf(error);
@@ -137,7 +158,7 @@ export function createReading<T extends Ids>(
     if (rate && rate.remaining < rate.limit * SHARE) {
       restsUntil = hold(rate.resetsAt);
     }
-    return pauseFor(rate);
+    return pauseFor(rate && { ...rate, cost: rate.cost + cost });
   }
 
   async function readRulesOf(one: T): Promise<number> {
@@ -215,6 +236,10 @@ export function createReading<T extends Ids>(
       void round();
     },
     wake,
+    readSoon(id) {
+      triedAt.delete(id);
+      wake();
+    },
     of: (id) => ({
       ...known.get(id),
       ...(rulesNotRead.has(id) || now() < rulesRestUntil ? { rulesNotRead: true } : {}),

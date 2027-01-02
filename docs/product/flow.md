@@ -1,6 +1,6 @@
 # The flow
 
-**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)), and changed by them on 31 December (decisions 24 to 34, 49 to 52, 74 to 96, and 99 to 114). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Of all this, what is built is the profile of a repository, the open issues in their station, and every open PR, with its state: in "Your OK" when it waits only for the person, in Checks otherwise, with what it waits for. The repository's own checks can be tried here too, from its profile. A short issue is done in Work, with a button, up to a change that was reviewed, whose checks are green on this computer, and the text of its PR. The person reads them, and a second button opens it. Preparation, and Merged and released, are not built yet, and the page says so. A PR is merged on GitHub for now, by a link on its card.
+**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)), and changed by them on 31 December (decisions 24 to 34, 49 to 52, 74 to 96, and 99 to 114). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Of all this, what is built is the profile of a repository, the open issues in their station, and every open PR, with its state: in "Your OK" when it waits only for the person, in Checks otherwise, with what it waits for. The repository's own checks can be tried here too, from its profile. A short issue is done in Work, with a button, up to a change that was reviewed, whose checks are green on this computer, and the text of its PR. The person reads them, and a second button opens it. A PR in "Your OK" is read and merged from here, one at a time, and "Merged and released" then follows its release, up to the version that holds it. Preparation is not built yet, and the page says so.
 
 One flow for one repository or for several. Each repository has its own line of stations. The places where sessions work are shared.
 
@@ -97,13 +97,15 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 
 **No merge on a text not read.** While a PR's issue has a text the owner has not read, the PR cannot be merged. It says so, and opens the text.
 
-**A yes is for one commit.** If anything but a clean update from the base arrives later, the yes is void and the owner is asked again.
+**A yes is for one commit.** If anything but a clean update from the base arrives later, the yes is void and the owner is asked again. Today any other commit voids it, an update from the base too.
 
 **Merges go one at a time** in each repository: update from the base, checks again, merge, next. Two PRs that are green alone can break together. While the base is red, only the PR that repairs it can be merged, still with the owner's yes.
 
+**Today** the program merges, and nothing more: the update from the base is done on GitHub, the program does not look at whether the base is red, and it does not know yet whether an issue has a text that was not read, or whether a PR changes the rules of the work. All that is the rest of [issue 18](https://github.com/m-bonanno/monster-oven/issues/18).
+
 ## Several repositories
 
-- A sidebar with each repository, its version, and how many things wait. "All" shows them together. Today, in place of what waits, it counts the PRs that are red or in conflict, and has no version.
+- A sidebar with each repository, its version, and how many things wait. "All" shows them together. Today, in place of what waits, it counts the PRs that are red or in conflict and the releases that failed, and has no version.
 - Today one issue at a time is done, for all the repositories. One that is paused, that asks, or that is ready leaves the place to another. The places at work will be shared: two to begin with ([open](./roadmap.md#open-for-the-owner)). Heavy test suites run one at a time on the computer.
 - Each repository has a **profile**, read from GitHub when it is added and confirmed by the owner. No two repositories are taken to be the same. It holds:
   - what the owner confirms or changes: the base branch, the way of merging, what makes a release, and the checks that count beside those that GitHub requires;
@@ -125,6 +127,7 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 | The journal cannot be used                        | Starts nothing, and says why above the stations. What is only read is still shown. A damaged one can be set aside, and is kept                                                                              |
 | The PR conflicts with the base                    | Back to Work. No check runs on a PR in conflict, so waiting would never end                                                                                                                                 |
 | A check that never started                        | "Blocked", not red. Until [issue 17](https://github.com/m-bonanno/monster-oven/issues/17) builds it, the PR waits and the check is named                                                                    |
+| A release fails                                   | Says so above the stations, with a link to run it again on GitHub, and opens "New idea" for a repair. A change whose release failed is out when a later version holds it                                    |
 | A release is cancelled by a newer one             | Nothing: that is normal                                                                                                                                                                                     |
 | Something breaks after a merge                    | One issue, to be triaged, however often it repeats                                                                                                                                                          |
 

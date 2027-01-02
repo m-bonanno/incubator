@@ -372,7 +372,9 @@ export function sendKinds({ gh, box, sendings }: SendOptions): readonly ActKind<
       return { why: 'other now', than: 'text' };
     }
     // What was taken out of the base would come back with the commit of the beginning.
-    const { status, body } = await gh.ask(calls.compare(repository.id, commit, base));
+    const { status, body } = await gh.ask(
+      calls.compare(repository.id, commit, `refs/heads/${base}`),
+    );
     const { status: is } = (body ?? {}) as { status?: unknown };
     if (status === 200 && (is === 'identical' || is === 'ahead')) return undefined;
     if (status === 404) return { why: 'other now', than: 'base gone' };

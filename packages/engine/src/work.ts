@@ -5,6 +5,7 @@ import { createDrafts, type Drafts } from './ideas.ts';
 import { CREATE_ISSUE, issueKind } from './issues.ts';
 import { createJournal, type Journal } from './journal.ts';
 import { START_ISSUE } from './runs.ts';
+import { createMerging, MERGE_PULL, mergeKind, type Merging } from './merging.ts';
 import { createSendings, SEND_CHANGE, sendKinds, type Sendings } from './sending.ts';
 import type { IssueBox, TrialBox } from './trial-box.ts';
 import { createSessions, sessionKinds, type Sessions } from './sessions.ts';
@@ -15,6 +16,7 @@ export interface Work {
   readonly acts: Acts;
   readonly sessions: Sessions;
   readonly drafts: Drafts;
+  readonly merging: Merging;
   readonly sendings: Sendings;
   readonly trialBox: TrialBox;
   readonly issueBox: IssueBox;
@@ -34,7 +36,9 @@ export function createWork(options: {
   const issue = issueKind({ gh, drafts });
   const sendings = createSendings();
   const sending = sendKinds({ gh, box: box.issues, sendings });
-  const all = [kinds.start, kinds.stop, issue, ...sending] as readonly ActKind<unknown>[];
+  const merging = createMerging();
+  const merge = mergeKind({ gh, merging });
+  const all = [kinds.start, kinds.stop, issue, ...sending, merge] as readonly ActKind<unknown>[];
   const journal = createJournal({
     dataDir,
     ...(more.log ? { log: more.log } : {}),
@@ -43,11 +47,21 @@ export function createWork(options: {
       decisions: new Map([
         [CREATE_ISSUE, ['text']],
         [START_ISSUE, ['size', 'text']],
+        [MERGE_PULL, ['commit']],
         [SEND_CHANGE, ['text']],
       ]),
     },
   });
   const acts = createActs({ journal, kinds: all, ...more });
   const sessions = createSessions({ box, kinds, acts });
-  return { journal, acts, sessions, drafts, sendings, trialBox: box.trials, issueBox: box.issues };
+  return {
+    journal,
+    acts,
+    sessions,
+    drafts,
+    sendings,
+    merging,
+    trialBox: box.trials,
+    issueBox: box.issues,
+  };
 }

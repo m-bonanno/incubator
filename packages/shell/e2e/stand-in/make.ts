@@ -48,6 +48,8 @@ export type Reply =
   | { readonly never: true }
   /** Those that the app creates, which are there from then on. */
   | { readonly issues: true }
+  /** The merge of a pull request, and whether it is merged. */
+  | { readonly merges: true }
   /** Under the name `remote`: what is there and can be written, as it was at first. */
   | { readonly remote: Remote };
 
@@ -148,12 +150,23 @@ export interface StandIn {
   readonly remote: () => Promise<Remote>;
   /** The issues that the app has created, the newest first. */
   readonly created: () => Promise<Created[]>;
+  readonly merged: () => Promise<Merged[]>;
 }
 
 export interface Created {
   readonly number: number;
   readonly title: string;
   readonly body: string;
+}
+
+/** A pull request that the app has merged. */
+export interface Merged {
+  readonly number: number;
+  readonly commit: string;
+  /** The commit that the merge made. */
+  readonly made: string;
+  /** In milliseconds. */
+  readonly at: number;
 }
 
 /** `folder` is outside the app's data, which must hold nothing of a scenario. */
@@ -173,14 +186,16 @@ export async function prepareStandIn(
     join(userData, 'api.js'),
     `require(${JSON.stringify(join(import.meta.dirname, 'api.cjs'))})(${JSON.stringify(folder)});\n`,
   );
+  async function listIn(name: string): Promise<unknown> {
+    const file = join(folder, name);
+    return existsSync(file) ? JSON.parse(await readFile(file, 'utf8')) : [];
+  }
   return {
     folder,
     says,
     remote: async () => JSON.parse(await readFile(join(folder, 'remote.json'), 'utf8')) as Remote,
-    created: async () => {
-      const file = join(folder, 'issues.json');
-      return existsSync(file) ? (JSON.parse(await readFile(file, 'utf8')) as Created[]) : [];
-    },
+    created: async () => (await listIn('issues.json')) as Created[],
+    merged: async () => (await listIn('merges.json')) as Merged[],
     calls: async () =>
       (await readFile(join(folder, 'calls.jsonl'), 'utf8'))
         .split('\n')
