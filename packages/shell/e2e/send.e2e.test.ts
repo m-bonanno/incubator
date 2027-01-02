@@ -108,11 +108,9 @@ it('sends a change with one press, from Work to Your OK, and back to Work when i
   const app = await openApp({ github: shop(), userData });
   const page = await pageOf(app);
   await button(page, `Leggi, poi mandala: ${TITLE}`).click();
-  await page
-    .getByText(`Con l'account di GitHub «made-up-person», su GitHub vanno il ramo ${BRANCH}`)
-    .waitFor();
+  await page.getByText(`il tuo account GitHub «made-up-person», nel ramo ${BRANCH}`).waitFor();
   expect((await app.github.calls()).filter(({ args }) => args.includes('--method'))).toEqual([]);
-  await button(page, 'Apri la pull request').click();
+  await button(page, 'Mandala su GitHub').click();
   await heading(page, 'La sua pull request è aperta');
   const remote = await app.github.remote();
   const { refs, commits, pulls } = remote;
@@ -152,7 +150,7 @@ it('sends a change with one press, from Work to Your OK, and back to Work when i
   await heading(atClash, "È in conflitto con un'altra modifica");
   await button(atClash, 'Falla risolvere a Claude').click();
   // What Claude does of it, and what then goes to GitHub, has tests of its own.
-  await atClash.getByText('made-up-shop, PR 300. Puoi uscire').waitFor();
+  await atClash.getByText('made-up-shop, PR 300', { exact: true }).waitFor();
   await button(atClash, 'Indietro').click();
   await expect.poll(() => inList(atClash, 'Lavoro')).toEqual([PULL]);
   // Its pull request still closes the issue, so nobody is asked to do it again.
@@ -164,10 +162,10 @@ it('asks about what is private before anything leaves, in a narrow window too', 
   const app = await openApp({ github: shop(), userData });
   const page = await pageOf(app, NARROW);
   await button(page, `Leggi, poi mandala: ${TITLE}`).press('Enter');
-  await button(page, 'Apri la pull request').press('Enter');
+  await button(page, 'Mandala su GitHub').press('Enter');
   await page.getByText('Ho trovato un dato privato').waitFor({ timeout: 40_000 });
   await page.getByText('Un indirizzo email: mail@made-up.org').waitFor();
-  await button(page, 'Non è privato: apri la pull request').waitFor();
+  await button(page, 'Non è privato: mandala su GitHub').waitFor();
   expect(await page.getByText('prima decidi cosa farne').count()).toBe(0);
   const writes = async () =>
     (await app.github.calls()).filter(({ args }) => args.includes('--method'));
@@ -176,7 +174,7 @@ it('asks about what is private before anything leaves, in a narrow window too', 
     () => document.documentElement.scrollWidth <= document.body.clientWidth,
   );
   expect(fits).toBe(true);
-  await button(page, 'Non è privato: apri la pull request').press('Enter');
+  await button(page, 'Non è privato: mandala su GitHub').press('Enter');
   await heading(page, 'La sua pull request è aperta');
   expect(await writes()).toHaveLength(2);
 });

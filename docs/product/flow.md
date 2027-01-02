@@ -112,6 +112,13 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 - One place in the code decides whose turn it is and the colour, so that the top, the stations, the cards and the sidebar cannot say different things ([`glance.ts`](../../packages/page/src/glance.ts)).
 - When something could not be read, the page says so, and never that nothing waits.
 
+## The page of a work
+
+- **While it goes on**, the title is the step that runs, with its time, and the time in which the whole has run. Pause and stop are under it. Then the steps in five parts, and what has changed until now.
+- **When it breaks**, the title is what does not pass, and the part where it happened is open.
+- **When it is finished**, all that there is to read comes first, and the question whether to send it to GitHub is at the bottom, with what the second reading left and whether something was not tried.
+- One place in the code puts the steps in their parts ([`run-parts.ts`](../../packages/page/src/run-parts.ts)).
+
 ## Several repositories
 
 - A sidebar with each repository, its version, and how many things wait. "All" shows them together. Today it has no version.

@@ -14,7 +14,7 @@ import { formatsOf } from './formats.ts';
 import { ideaEnglish } from './idea-english.ts';
 
 type Each<T extends string> = Readonly<Record<T, string>>;
-type PartOfRun = 'before' | 'test' | 'change' | 'review' | 'text';
+type PartOfRun = 'before' | 'test' | 'change' | 'review' | 'text' | 'sending';
 type Said = Exclude<
   RunTrouble['why'],
   | 'limit'
@@ -47,6 +47,7 @@ export const runEnglish = {
     change: 'The change',
     review: 'The second reading',
     text: 'The description',
+    sending: 'To GitHub',
   } satisfies Each<PartOfRun>,
   partsText: {
     before:
@@ -56,7 +57,15 @@ export const runEnglish = {
     review:
       'Another Claude, which did not write it, reads it again and puts it right. Then I repeat the checks.',
     text: 'Claude writes what changes. Then you read it all: it goes to GitHub only with your yes.',
+    sending: 'I make the branch, put the change in it and open the pull request.',
   } satisfies Each<PartOfRun>,
+  partIs: {
+    waiting: 'Waiting',
+    running: 'Under way',
+    done: 'Went well',
+    failed: 'Went wrong',
+    stopped: 'Stopped',
+  },
   uses: 'It uses your Claude plan. You can pause it or stop it whenever you want.',
   begin: 'Yes, start',
   toChecks: 'See its checks',
@@ -94,7 +103,6 @@ export const runEnglish = {
 
   open: 'Open',
   openOf: (title: string) => `Open the work on “${title}”`,
-  sentence: (name: string) => `${name}. You can leave, and come back when you want.`,
   unreadable:
     'The work under way cannot be read, so no issue starts. I left everything where it is: put the file right, then close and reopen Monster Oven. If you remove it instead, what Claude did is deleted too when you reopen, and cannot be recovered.',
 
@@ -112,15 +120,28 @@ export const runEnglish = {
   } satisfies Each<RunNow['is']>,
   /** In place of `held`, when it was the person. */
   paused: 'Paused',
-  looks: 'I am looking at what Claude changed.',
-  again: 'The first try was not good. Claude is at the second, which is the last.',
+  begins: 'I am getting the work ready',
+  looks: 'I am looking at what Claude changed',
+  since: (time: string) => `For ${time}. How long is left is not known.`,
+  /** `all` is the time in which something of it ran. */
+  sinceInAll: (time: string, all: string) =>
+    `For ${time}. In all it has worked for ${all}, without the waits. How long is left is not known.`,
+  goesOn:
+    'You can leave and come back: it goes on as long as Monster Oven is open on the computer. When it waits for you, you find it in “Your turn”.',
+  again: 'The first try was not good. This is the second one, and the last.',
   waitsLong: 'Claude is at something else. This goes on by itself when there is a place.',
-  pause: 'Pause',
-  stop: 'Stop',
+  pause: 'Pause it',
+  stop: 'Stop it',
   /** What the two do, beside their buttons. */
   pauseOrStop:
-    'Pause leaves the place to another issue, and this one stays in Work. Stop sends it back to “To triage”. Both keep what was done.',
-  stopOnly: 'Stop sends the issue back to “To triage”, and keeps what was done.',
+    'Paused it stays in Work, and another issue can start meanwhile. If you stop it, it goes back to “To triage”. What is done stays on this computer.',
+  stopOnly: 'If you stop it, it goes back to “To triage”. What is done stays on this computer.',
+  /** The same as a stop, for one that does not go on. */
+  aside: 'Put it aside',
+  asideText: 'It goes back to “To triage”, and the work stays on this computer.',
+  asideFromHere:
+    'It goes back to “To triage”, and the work stays on this computer: if you start it again, you can go on from here.',
+  notWanted: 'Do you not want it?',
   stoppedText:
     'The issue is no longer in Work, and nothing goes on by itself. What was done is still on this computer. To go on, put the issue in “Next” and start it: you choose whether to go on from there or to begin again.',
   stoppedOnGitHub: {
@@ -131,18 +152,29 @@ export const runEnglish = {
       'Its branch is already on GitHub, with the change and no pull request. I delete nothing there.',
   } satisfies Each<'asked' | Made>,
   stoppedList: 'Stopped, with their work kept',
+  readyTitle: 'Read it, then decide',
   readyText:
-    'I saw the test fail without the change. Another Claude read the change again, and after that I saw the test and all the checks pass. Now read what changed, what was found and the text.',
+    'Claude has finished, and I saw all the checks pass. At the end you decide whether to send it to GitHub.',
+  toSending: 'Go to sending',
   /** When nothing was in conflict. */
   movedText:
-    'Meanwhile others have changed the repository: the change is now on it as it is today, and the checks passed there. It may have other lines than those you had read, so it waits for your press.',
+    'Meanwhile others have changed the repository: the change is now on it as it is today, and the checks passed there. It may have other lines than those you had read, so it waits for your yes.',
   /** When Claude had to solve a conflict. */
   solvedText:
     'Others had changed the same parts of the repository, and Claude has put the two together. So the change may not be the one that you had read.',
 
-  send: 'Open the pull request',
-  sendText: (branch: string, account: string) =>
-    `With the GitHub account “${account}”, the branch ${branch}, one commit with these files and the pull request go to GitHub: whoever sees the repository reads them. Nothing is merged without you. Once the pull request is in the list, the copies on this computer are deleted. If others have changed the repository meanwhile, first I put the change on it and run all the checks again.`,
+  sendTitle: 'Do you send it to GitHub?',
+  toKnow: (list: string) => `To know first: ${list}.`,
+  leftAsIs: (many: number) =>
+    many === 1
+      ? '1 thing found and left as it is'
+      : `${number(many)} things found and left as they are`,
+  somethingNotTried: 'something was not tried',
+  sendText:
+    'It opens a pull request, which is a proposal: whoever sees the repository can read it. It does not enter the project yet: to merge it I ask you for another yes.',
+  send: 'Send it to GitHub',
+  sendFrom: (branch: string, account: string) =>
+    `It goes with your GitHub account “${account}”, in the branch ${branch}. If others have changed the repository meanwhile, first I put the change on it and run all the checks again.`,
   noAccount:
     'I do not know yet which GitHub account it would go out with. I read it within a minute, and then the button is here.',
   privateText: 'I sent nothing. Whoever sees the repository reads what goes to GitHub. You decide.',
@@ -152,7 +184,7 @@ export const runEnglish = {
     branch: 'In the name of the branch',
     file: 'In a file',
   } satisfies Each<PrivateIn['where']>,
-  notPrivate: 'It is not private: open the pull request',
+  notPrivate: 'It is not private: send it to GitHub',
   sendingText: 'I look once more that all is as it was when I tried the checks, then I send it.',
   sendingWaits:
     'A request had already left. I keep asking by myself whether it arrived, so that nothing is made twice.',
@@ -193,25 +225,32 @@ export const runEnglish = {
     pull: 'I open the pull request',
     update: 'I update the pull request, with one commit more',
   } satisfies Each<Exclude<RunStep['what'], 'copy' | 'packages' | 'before' | 'after' | 'last'>>,
-  checkBefore: (name: string) => `${name}, with nothing changed`,
-  checkAfter: (name: string) => `${name}, with the change`,
-  checkLast: (name: string) => `${name}, at the end`,
-  /** Of a step that there was no need for. */
-  notNeeded: 'Not needed',
+  check: (name: string) => `Check “${name}”`,
+  /** The program does not keep it when it closes. */
+  noPrint: 'It printed nothing, or that is gone because Monster Oven was closed.',
+  notPassed: (many: number, names: string) =>
+    many === 1 ? `The check “${names}” does not pass` : `These checks do not pass: ${names}`,
+  howDone: 'How it was done',
+  allWell: 'All the steps went well',
+  allWellIn: (all: string) => `All the steps went well, in ${all} of work, without the waits`,
 
-  found: 'What the review found',
-  foundNothing: 'It found nothing to correct.',
+  found: 'What the second reading found',
+  foundNothing: 'Nothing to put right.',
   foundBy: 'These are the words of Claude, which read the change without having written it.',
-  findingIs: { fixed: 'Corrected', left: 'Left' },
+  findingIs: { fixed: 'Put right', left: 'Left as it is' },
+  because: (why: string) => `Why: ${why}`,
+  seeFixed: (many: number) =>
+    many === 1 ? 'See the thing put right' : `See the ${number(many)} things put right`,
   serious: 'Serious',
-  notTried: 'What it could not look at',
+  notTried: 'What was not tried',
   correct: 'Have it corrected',
   accept: 'Go on all the same',
-  pullText: 'The text of the pull request',
+  pullText: 'What changes',
   pullTextOf:
-    'Claude has written the first part. The last, on how it was tried, is mine: what I saw, and what the review says it did.',
+    'On GitHub it is read like this. Claude has written the first part. The last, on how it was tried, is mine: what I saw, and what the second reading says it did.',
 
   files: filesOf,
+  filesSoFar: 'What it has changed until now',
   filesOld:
     'Claude was at work after I last read its files: what it changed since then is not here.',
   fileIs: { new: 'New', changed: 'Changed', deleted: 'Deleted' },
@@ -247,7 +286,7 @@ export const runEnglish = {
     'no skill':
       'The closed environment does not have the skill that leads this step (execute-plan-tasks, self-review or handover), so nothing was asked of Claude.',
     serious:
-      'The review found something serious that it could not correct. You find it below. You can have it corrected, go on all the same, or stop.',
+      'The second reading found something serious that it could not correct. You find it below. You can have it corrected, go on all the same, or put the issue aside.',
     'not ready': 'Claude is not ready on this computer.',
     'not written':
       'The journal could not be written, so nothing more was done. Resume to try again.',
@@ -293,6 +332,13 @@ export const runEnglish = {
     uses: 'It uses your Claude plan. You can pause it at any time.',
     cannotSolve:
       'For now I can give Claude only the PRs that I have opened from here, into the base branch of the repository.',
+    parts: { before: 'The starting point', change: 'The two changes together' },
+    partsText: {
+      before:
+        'I try the project as it is now, without this pull request. If a check does not pass, it stops there.',
+      change: 'Claude puts the two together. Then all the checks have to pass.',
+      sending: 'I put one commit more in its branch.',
+    },
     atWork: 'Its conflict is in “Work”: you see there how it goes.',
     justUpdated: 'I have just updated it. I read its checks in about a minute.',
     opened: 'Its pull request is updated',
@@ -300,11 +346,15 @@ export const runEnglish = {
       'GitHub now runs its checks. In about a minute you find it in “Checks”, and once they are green in “Your OK”. Before you merge it, its page says what Claude has kept.',
     readyText:
       'The change is on the repository as it is now, and I saw all the checks pass there. Nothing went to GitHub yet.',
+    sendTitle: 'Do you update the pull request?',
+    sendText:
+      'One commit more goes into its branch, after those that are there: whoever sees the repository can read it. To merge it I ask you for another yes.',
     send: 'Update the pull request',
     notPrivate: 'It is not private: update the pull request',
-    sendText: (branch: string, account: string) =>
-      `With the GitHub account “${account}”, one commit more goes into the branch ${branch}, after those that are there: whoever sees the repository reads it. Nothing is merged without you.`,
-    pauseOnly: 'Pause leaves the place to another issue, and keeps what was done.',
+    sendFrom: (branch: string, account: string) =>
+      `It goes with your GitHub account “${account}”, in the branch ${branch}.`,
+    pauseOnly:
+      'Paused it stays in Work, and an issue can start meanwhile. What is done stays on this computer.',
     thrown: 'The pull request stays open on GitHub, as it is.',
     alreadyThere:
       'Meanwhile the repository got all that this change did, so there is nothing to update. Throw this work away, and close the pull request on GitHub if you do not need it.',
@@ -339,14 +389,14 @@ export const runEnglish = {
   notTextFiles: (files: string) =>
     `What changed in these files cannot be shown, because they are not text: ${files}. So nobody can read this change. Resume to have them put back, or throw it away.`,
   otherNow: {
-    text: 'The text of the issue has changed on GitHub since it began, so what was done can be wrong. Stop it: the issue goes back to “To triage”, where you read the new text.',
-    base: 'The repository has another base branch since it began, so what was done can be wrong. Stop it, and start it again from the new one.',
+    text: 'The text of the issue has changed on GitHub since it began, so what was done can be wrong. Put it aside: the issue goes back to “To triage”, where you read the new text.',
+    base: 'The repository has another base branch since it began, so what was done can be wrong. Put it aside, and start it again from the new one.',
     checks:
-      'The checks of the repository are others since it began, so what I saw is not enough any more. Stop it, and start it again with the new ones.',
+      'The checks of the repository are others since it began, so what I saw is not enough any more. Put it aside, and start it again with the new ones.',
     history:
-      'The history of the base branch was written again on GitHub since it began. My branch would bring back what was taken out of it, so nothing more went. Stop it, then begin it again from nothing.',
+      'The history of the base branch was written again on GitHub since it began. My branch would bring back what was taken out of it, so nothing more went. Put it aside, then begin it again from nothing.',
     'base gone':
-      'On GitHub I no longer find the base branch, or the commit from which it began, so nothing more went. If the branch has another name now, choose it in the profile of the repository. Then stop this issue, and start it again.',
+      'On GitHub I no longer find the base branch, or the commit from which it began, so nothing more went. If the branch has another name now, choose it in the profile of the repository. Then put this issue aside, and start it again.',
   } satisfies Each<WhatItRestsOn | 'base gone'>,
   failedTwice: {
     'nothing changed': 'Claude said that it had finished, twice, and had changed nothing.',
@@ -354,7 +404,7 @@ export const runEnglish = {
     'test passes':
       'Twice the test that Claude wrote was already green without the change, so it proves nothing.',
     'checks red':
-      'Twice, with the change, a check was not green. See below which one and what it printed.',
+      'Claude tried twice, and with the change not all the checks pass. Below you see the second try.',
     'nothing given':
       'Claude said twice that it had finished, and had not given me what I asked for.',
     'still in conflict': 'Twice Claude has left a part of the conflict as it was.',
@@ -363,6 +413,8 @@ export const runEnglish = {
     'other title': 'Twice Claude wrote a title that does not follow the rule of this repository.',
   } satisfies Each<Missed>,
   failedNext: 'Resume for two more tries, or throw it away.',
+  projectSafe:
+    'Your project has not changed: the problem is only in the copy that Claude works on.',
   gaveUp: {
     'no test':
       'Claude says that this issue cannot have a test. Without one I cannot see that it is done: throw it away, and do it by hand.',

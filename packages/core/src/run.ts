@@ -194,6 +194,11 @@ export interface RunState extends OpenIssue, IssueRef {
   readonly out?: GoesOut;
   /** Claude was at work after that look: what it changed since is not known. */
   readonly isOld?: true;
+  /**
+   * In ms, for how long something of it ran, each time that it ran: never what it waited for.
+   * Without it, that is not known.
+   */
+  readonly spent?: number;
   readonly now: RunNow;
 }
 

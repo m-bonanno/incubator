@@ -1,9 +1,10 @@
-import type { PrivateIn, RunNow, RunState } from '@monster-oven/core';
-import { ButtonLink, Stack, Text, Title } from '@viraui/react';
+import type { PrivateIn, Review, RunNow, RunState } from '@monster-oven/core';
+import { ButtonLink, Stack, Surface, Text, Title } from '@viraui/react';
 import { TriangleAlert } from 'lucide-react';
 import type { RunAct } from './ask.ts';
 import { CardList } from './card-list.tsx';
 import { Card } from './cards.tsx';
+import { Diamond } from './drawn.tsx';
 import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
 import { sendingWaits } from './run-words.ts';
@@ -112,10 +113,55 @@ export function Send({
           onAct={() => send(account)}
         />
         <Text size="s" tone="muted" maxWidth="72ch" render={<p />}>
-          {say.sendText(visible(branch), visible(account))}
+          {say.sendFrom(visible(branch), visible(account))}
         </Text>
       </Stack>
     </Stack>
+  );
+}
+
+export const SEND = 'send';
+
+/** After all that there is to read, with what the person is to know of it. */
+export function ToSend({
+  review,
+  ...its
+}: Omit<Parameters<typeof Send>[0], 'again'> & { readonly review?: Review | undefined }) {
+  const { run } = useWords();
+  const say = its.ofPull ? run.ofPull : run;
+  const left = review?.findings.filter(({ is }) => is === 'left').length ?? 0;
+  const toKnow = [
+    ...(left > 0 ? [run.leftAsIs(left)] : []),
+    // It is a text: how many things it tells of is not known.
+    ...(review && review.notTried !== '' ? [run.somethingNotTried] : []),
+  ];
+  return (
+    <Surface
+      border="all"
+      color={2}
+      radius="m"
+      hPadding="m"
+      vPadding="m"
+      render={<section id={SEND} aria-label={say.sendTitle} />}
+    >
+      <Stack rowGap="m">
+        <Stack direction="row" columnGap="s" vAlign="safe center">
+          <Diamond />
+          <Title size="4" render={<h2 />}>
+            {say.sendTitle}
+          </Title>
+        </Stack>
+        {toKnow.length > 0 && (
+          <Text weight="semibold" maxWidth="72ch" render={<p />}>
+            {run.toKnow(toKnow.join(', '))}
+          </Text>
+        )}
+        <Text maxWidth="72ch" render={<p />}>
+          {say.sendText}
+        </Text>
+        <Send {...its} />
+      </Stack>
+    </Surface>
   );
 }
 

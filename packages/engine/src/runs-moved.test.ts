@@ -385,6 +385,18 @@ describe('the press that sends', () => {
     expect(made.box.issues.outgoing).not.toHaveBeenCalled();
   });
 
+  it('leaves no check red of before Claude was given it back', async () => {
+    await ready();
+    claude.red[SAME.tree] = ['lint'];
+    claude.red[SOLVED.tree] = ['test'];
+    claude.gives({ does: SOLVED, says: [KEPT] }, { does: SOLVED, says: [KEPT] });
+    baseAt(FIRST, SECOND);
+    await send();
+    await held('failed twice');
+    const red = (run()?.steps ?? []).filter(({ is }) => is === 'red');
+    expect(red.map(({ what, name }) => [what, name])).toEqual([['after', 'test']]);
+  });
+
   it('says it when the base moves each time', async () => {
     await ready();
     const { bring } = made.box.issues;

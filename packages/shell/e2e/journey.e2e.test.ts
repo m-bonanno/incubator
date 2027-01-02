@@ -219,7 +219,7 @@ it.each([
 
     await pressWhereDrawn(page, 'button', run.startOf(INVITE));
     await pressWhereDrawn(page, 'button', run.begin);
-    await heading(page, run.is.ready);
+    await heading(page, run.readyTitle);
     await page.getByRole('region', { name: run.found }).getByText(run.foundNothing).waitFor();
     await page.getByRole('region', { name: run.pullText }).getByText('Closes #').waitFor();
     await pressWhereDrawn(page, 'button', run.linesOf('src/invite.ts'));

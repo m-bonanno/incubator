@@ -149,7 +149,15 @@ interface Shown {
   steps: Live<RunStep>[];
   /** What the red checks printed, for Claude. It is never on the disk. */
   printed: string;
+  /** Of the steps that have ended. */
+  spent?: number;
+  /** Since when the one of now runs. */
+  since?: number;
 }
+const spentOf = ({ spent, since }: Shown): number | undefined =>
+  spent === undefined || since === undefined
+    ? spent
+    : spent + Math.round(performance.now() - since);
 
 const isOfClaude = ({ what }: RunStep) => ['solve', 'after', 'review'].includes(what);
 const keptStep = (step: Live<RunStep>) => without(shownStep(step), 'printed');
@@ -179,6 +187,8 @@ const allSteps = (checks: readonly string[]): Live<RunStep>[] => [
   ...checks.map((name) => ({ what: 'last', name, is: 'waiting' }) as const),
   { what: 'text', is: 'waiting' },
 ];
+
+const isGoing = (run: KeptRun) => !run.trouble && !run.question && run.at !== 'ready';
 
 type ClaudeStep = 'test' | 'change' | 'solve' | 'review' | 'text';
 const CODE_JOB = { does: 'issue', model: RUN_MODEL, skill: RUN_SKILL } as const;
@@ -298,13 +308,16 @@ export async function createRuns(options: {
     unreadable = read.readable ? undefined : read.path;
     kept = read.readable ? { ...read.content, runs: read.content.runs.map(asNow) } : NO_RUNS;
     shown = new Map(
-      kept.runs.map(({ id, steps }) => {
+      kept.runs.map((run) => {
+        const { id, steps, spent } = run;
+        // Killed while it went on: for how long its last step ran is not known.
+        const isKnown = spent !== undefined && (run.stopped !== undefined || !isGoing(run));
         // What ran has ended with the program that ran it.
         const ended = steps.map((step) => ({
           ...step,
           is: step.is === 'running' ? ('stopped' as const) : step.is,
         }));
-        return [id, { steps: ended, printed: '' }];
+        return [id, { steps: ended, printed: '', ...(isKnown && { spent }) }];
       }),
     );
   }
@@ -351,8 +364,12 @@ export async function createRuns(options: {
   /** What was done is not lost when the disk refuses it. */
   const note = (id: string, patch: Patch): Promise<void> =>
     inTurn(async () => {
-      const steps = liveOf(id).steps.map(keptStep);
-      const change = withRun(id, { ...patch, steps });
+      const live = liveOf(id);
+      const change = withRun(id, {
+        ...patch,
+        steps: live.steps.map(keptStep),
+        spent: spentOf(live),
+      });
       try {
         await save(change);
       } catch {
@@ -542,6 +559,24 @@ export async function createRuns(options: {
     return step;
   };
 
+  /** One step, whose time is of the whole work too. */
+  async function timed(
+    id: string,
+    step: Live<RunStep>,
+    how: Parameters<typeof perform>[1],
+    does: () => Promise<Held>,
+  ): Promise<Held['is']> {
+    const live = liveOf(id);
+    live.since = performance.now();
+    try {
+      return await perform(step, how, does);
+    } finally {
+      const spent = spentOf(live);
+      delete live.since;
+      if (spent !== undefined) live.spent = spent;
+    }
+  }
+
   /** Runs these checks one after the other, and gives those that are not green. */
   async function check(
     what: 'before' | 'after' | 'last',
@@ -552,7 +587,7 @@ export async function createRuns(options: {
     const parts: string[] = [];
     for (const name of run.checks) {
       const step = stepOf(run.id, what, name);
-      const is = await perform(step, { signal }, () => box.check(run.id, name, signal));
+      const is = await timed(run.id, step, { signal }, () => box.check(run.id, name, signal));
       if (is === 'stopped') break;
       if (is === 'unclear') throw new Error('A check has not said how it ended');
       if (is === 'green') continue;
@@ -575,7 +610,7 @@ export async function createRuns(options: {
     await box.takeAway(id);
     let commit: string | undefined;
     let copied: string | undefined;
-    await perform(stepOf(id, 'copy'), { signal }, async () => {
+    await timed(id, stepOf(id, 'copy'), { signal }, async () => {
       const held = await copyBase({
         ...{ gh, box, id, repository, base, signal },
         onCommit: (one) => (commit = one),
@@ -585,7 +620,7 @@ export async function createRuns(options: {
     });
     if (isStopped(now)) return {};
     const begun = { base, commit, copied, checks };
-    const packages = await perform(stepOf(id, 'packages'), { signal }, async () => {
+    const packages = await timed(id, stepOf(id, 'packages'), { signal }, async () => {
       const held = await box.packages(id, signal);
       if (held.is === 'green') await box.keepPackages(id);
       return held;
@@ -615,7 +650,7 @@ export async function createRuns(options: {
     const { title, body, branch, commit: head } = one;
     let branched: Branched | undefined;
     let trouble: RunTrouble | undefined;
-    await perform(stepOf(id, 'copy'), { signal }, async () => {
+    await timed(id, stepOf(id, 'copy'), { signal }, async () => {
       const came = await copyBranch({ gh, box, id, repository, base, head, signal });
       if ('is' in came) return came;
       if ('trouble' in came) trouble = came.trouble;
@@ -703,7 +738,7 @@ export async function createRuns(options: {
 
     const step = stepOf(id, what);
     let turned: Turned = { how: 'unexpected' };
-    await perform(step, { signal, adds: true }, async () => {
+    await timed(id, step, { signal, adds: true }, async () => {
       turned = await turn;
       const isGiven = what === 'text' ? written : (review ?? run.review);
       const isMissing = (what === 'review' || what === 'text') && !isGiven;
@@ -789,7 +824,7 @@ export async function createRuns(options: {
     { signal }: AbortController,
     what: 'fails' | 'fails again',
   ): Promise<Patch | undefined> {
-    const is = await perform(stepOf(run.id, what), { signal }, async () => {
+    const is = await timed(run.id, stepOf(run.id, what), { signal }, async () => {
       let other: Held['is'] = 'red';
       for (const name of run.checks.filter(isTestCheck)) {
         const held = await box.check(run.id, name, signal);
@@ -879,7 +914,7 @@ export async function createRuns(options: {
     let last = commit;
     let kept = copied;
     let brought: Brought | undefined;
-    await perform(stepOf(id, 'base'), { signal }, async () => {
+    await timed(id, stepOf(id, 'base'), { signal }, async () => {
       const held = await copyBase({
         ...{ gh, box, id, repository, base, signal },
         onCommit: (one) => (last = one),
@@ -922,7 +957,7 @@ export async function createRuns(options: {
     const { is, patch } = await proved(run, stop);
     if (is === 'seen') return { ...patch, at: 'ready' };
     if (patch.owed === undefined) return patch;
-    waits(run.id, 'solve', 'after', 'review', 'text');
+    waits(run.id, 'solve', 'after', 'review', 'fails again', 'last', 'text');
     const solve = toSolve(run, { conflicts: [], files: [] });
     return { ...solve, owed: `${firstOf(run, 'solve')}\n\n${patch.owed}` };
   }
@@ -1012,8 +1047,6 @@ export async function createRuns(options: {
     return run.onto ? fromBranch(run, now) : before(run, now);
   }
 
-  const isGoing = (run: KeptRun) => !run.trouble && !run.question && run.at !== 'ready';
-
   async function work(now: Drive): Promise<void> {
     // What a program that was killed asked for can be still there, and has the same name.
     const { id } = now;
@@ -1046,6 +1079,14 @@ export async function createRuns(options: {
       await note(id, patch.files ? { ...patch, isOld: undefined } : patch);
     }
   }
+
+  const interrupt = (id: string): Promise<void> =>
+    inTurn(async () => {
+      const run = runOf(id);
+      if (!run || run.stopped || !isGoing(run)) return;
+      const spent = spentOf(liveOf(id));
+      await save(withRun(id, { spent, trouble: { why: 'interrupted' } }));
+    });
 
   /** Now, or when the one that has the place leaves it. */
   function goOn(id: string): void {
@@ -1092,7 +1133,7 @@ export async function createRuns(options: {
     const steps = stepsOf({ ...what, checks });
     const first: KeptRun = {
       ...{ ...what, id, name, base, checks, at: 'before', steps, files: [] },
-      ...{ filled: false, begun: false, told: false, missed: 0 },
+      ...{ filled: false, begun: false, told: false, missed: 0, spent: 0 },
       ...(names && { names }),
     };
     await save({
@@ -1100,7 +1141,7 @@ export async function createRuns(options: {
       runs: [...kept.runs.filter((other) => other !== there), first],
       gone: [...kept.gone, ...(there ? allOf(there) : [])],
     });
-    shown = new Map(shown).set(id, { steps, printed: '' });
+    shown = new Map(shown).set(id, { steps, printed: '', spent: 0 });
     goOn(id);
     clean();
   }
@@ -1169,6 +1210,7 @@ export async function createRuns(options: {
 
   const stateOf = (run: KeptRun): RunState => {
     const { id, repository, number, title, url, name, base, commit } = run;
+    const spent = spentOf(liveOf(id));
     return {
       ...{ id, repository, number, title, url, name, base },
       ...(commit === undefined ? {} : { commit }),
@@ -1179,6 +1221,7 @@ export async function createRuns(options: {
       ...(run.onto && { ofPull: true as const }),
       ...(run.solved && { solved: run.solved }),
       ...(run.isOld && { isOld: true as const }),
+      ...(spent !== undefined && { spent }),
       ...(run.review && { review: run.review }),
       ...(run.pull && { pull: run.pull }),
       now: nowOf(run),
@@ -1358,6 +1401,9 @@ export async function createRuns(options: {
 
     close() {
       closed = true;
+      // Written as interrupted now, so that its time is known: one that is killed is not.
+      const active = [...(drive ? [drive.id] : []), ...waiting];
+      for (const id of active) void interrupt(id).catch(() => undefined);
       sending.close();
       drive?.stop.abort();
     },

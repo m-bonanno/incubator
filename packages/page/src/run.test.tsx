@@ -62,7 +62,7 @@ describe('the issue that Claude does, among the stations', () => {
 
   it('says nothing of a step when none is running', () => {
     const run = runIn({ is: 'at work' }, { steps: running.slice(0, 1) });
-    expect(factory({ runs: [run] }).work).toContain('Guardo cosa ha cambiato Claude.');
+    expect(factory({ runs: [run] }).work).toContain('Guardo cosa ha cambiato Claude');
     expect(factory({ runs: [runIn({ is: 'waiting' })] }).work).toContain('Aspetta il suo turno');
     expect(factory({ runs: [runIn({ is: 'ready' })] }).work).toContain('Tocca a te Finita');
   });
@@ -237,6 +237,7 @@ describe('before an issue starts', () => {
 });
 
 describe('the page of the issue that Claude does', () => {
+  const file = (path: string): ChangedFile => ({ path, is: 'changed', added: 2, removed: 1 });
   const page = (run: RunPageProps['run'], change: Partial<RunPageProps> = {}) =>
     shown(
       <RunPage
@@ -257,15 +258,70 @@ describe('the page of the issue that Claude does', () => {
       { what: 'change', is: 'running', ms: 9_000 },
       { what: 'after', name: 'lint', is: 'waiting' },
     ];
-    const { text } = page(runIn({ is: 'at work' }, { steps, again: true }));
-    expect(text).toContain('Adesso: Claude scrive la modifica');
-    expect(text).toContain('Claude è al secondo');
-    expect(text).toContain(
-      'Pacchetti da npm 3 s Fatto lint, senza cambiare niente 1 s Verde Claude scrive il test 1 min e 10 s Fatto ' +
-        'Vedo il test fallire 4 s Fatto Claude scrive la modifica 9 s In corso lint, con la modifica Aspetta',
+    const { html, text } = page(
+      runIn({ is: 'at work' }, { steps, spent: 87_000, files: [file('src/a.ts')] }),
     );
-    expect(text).toContain('Metti in pausa Ferma');
+    // What moves is the title, and the two buttons are before all the rest.
+    expect(text).toMatch(
+      /In corso Claude scrive la modifica Da 9 s\. In tutto ha lavorato 1 min e 27 s, senza contare le attese\. Quanto manca non si sa\. Puoi uscire .*Metti in pausa Ferma .*Il punto di partenza/,
+    );
+    expect(html).toMatch(/role="status"><h2[^>]*>Claude scrive la modifica</);
+    // Those that went well are closed.
+    expect(text).toContain(
+      'Il punto di partenza 4 s A posto Scrivere il test 1 min e 14 s A posto La modifica 9 s In corso ' +
+        'Claude la scrive. Poi il test e tutti i controlli devono passare. ' +
+        'Claude scrive la modifica 9 s In corso Controllo «lint» Aspetta ' +
+        'Che cosa ha cambiato finora src/a.ts',
+    );
+    expect(text).not.toContain('Pacchetti da npm');
     expect(text).not.toContain('Butta il lavoro');
+  });
+
+  it('leaves out the whole time when it is not known, and says nothing of a time that nothing has', () => {
+    const steps: RunStep[] = [{ what: 'test', is: 'running', ms: 65_000 }];
+    const { text } = page(runIn({ is: 'at work' }, { steps, again: true }));
+    expect(text).toContain('Da 1 min e 5 s. Quanto manca non si sa.');
+    expect(text).toContain("Questo è il secondo, e l'ultimo.");
+    expect(text).not.toContain('In tutto');
+    const held = page(
+      runIn({ is: 'held', trouble: { why: 'paused' } }, { steps, again: true }),
+    ).text;
+    expect(held).not.toContain("Questo è il secondo, e l'ultimo.");
+    const begins = page(
+      runIn({ is: 'at work' }, { steps: [{ what: 'copy', is: 'waiting' }] }),
+    ).text;
+    expect(begins).toContain('In corso Preparo il lavoro Puoi uscire');
+    const done: RunStep[] = [{ what: 'test', is: 'green', ms: 9_000 }];
+    const looks = page(runIn({ is: 'at work' }, { steps: done, spent: 9_000 })).text;
+    expect(looks).toContain('In corso Guardo cosa ha cambiato Claude Puoi uscire');
+    const waits = page(runIn({ is: 'waiting' }, { steps: [{ what: 'test', is: 'waiting' }] })).text;
+    expect(waits).toContain('Aspetta il suo turno Claude sta facendo altro.');
+    expect(waits).not.toMatch(/ Da \d|Quanto manca/);
+  });
+
+  it('has the check that does not pass as its title, and what it printed in its part', () => {
+    const steps: RunStep[] = [
+      { what: 'change', is: 'green', ms: 9_000 },
+      { what: 'after', name: 'lint', is: 'green', ms: 1_000 },
+      { what: 'after', name: 'test\u202e', is: 'red', ms: 1_000, printed: 'PRINTED' },
+      { what: 'review', is: 'waiting' },
+    ];
+    const trouble = { why: 'failed twice', of: 'checks red' } as const;
+    const { text } = page(runIn({ is: 'held', trouble }, { steps }));
+    expect(text).toMatch(
+      /Tocca a te Si è fermata Il controllo «test⟨U\+202E⟩» non passa Claude ci ha provato due volte.*Il tuo progetto non è cambiato.* Riprendi Mettila da parte .*La modifica Non va .*PRINTED.*La seconda lettura Aspetta/,
+    );
+    const both = steps.map((one) => (one.what === 'after' ? { ...one, is: 'red' as const } : one));
+    expect(page(runIn({ is: 'held', trouble }, { steps: both })).text).toContain(
+      'Questi controlli non passano: lint, test⟨U+202E⟩',
+    );
+  });
+
+  it('does not say that a check printed nothing when that was not kept', () => {
+    const steps: RunStep[] = [{ what: 'after', name: 'test', is: 'red' }];
+    const trouble = { why: 'failed twice', of: 'checks red' } as const;
+    const { text } = page(runIn({ is: 'held', trouble }, { steps }));
+    expect(text).toContain("oppure non c'è più perché Monster Oven si è chiuso");
   });
 
   it.each([
@@ -274,14 +330,14 @@ describe('the page of the issue that Claude does', () => {
   ] as const)('can only be waited for while it is %s', (is, words) => {
     const { text } = page(runIn({ is }));
     expect(text).toContain(words);
-    expect(text).not.toMatch(/Ferma |Metti in pausa|Riprendi|Butta/);
+    expect(text).not.toMatch(/Ferma |Mettila|Metti in pausa|Riprendi|Butta/);
   });
 
   it('can be read or thrown away when it was stopped, and says how to go on', () => {
     const { text } = page(runIn({ is: 'stopped' }));
     expect(text).toMatch(/L'hai fermata.*è ancora su questo computer.*in «Prossime»/);
     expect(text).toContain('Butta il lavoro…');
-    expect(text).not.toMatch(/Ferma |Metti in pausa| Riprendi /);
+    expect(text).not.toMatch(/Ferma |Mettila|Metti in pausa| Riprendi /);
   });
 
   it('asks a question with no way to go on without an answer', () => {
@@ -311,7 +367,7 @@ describe('the page of the issue that Claude does', () => {
     [{ why: 'not text', files: ['src/a.ts'] }, 'non sono testo: src/a.ts.', true],
     [{ why: 'other now', than: 'text' }, "Il testo dell'issue è cambiato", false],
     [{ why: 'other now', than: 'base' }, 'è un altro da quando', false],
-    [{ why: 'failed twice', of: 'checks red' }, 'un controllo non era verde', true],
+    [{ why: 'failed twice', of: 'checks red' }, 'non passano tutti i controlli', true],
     [{ why: 'failed twice', of: 'nothing given' }, 'non ha dato', true],
     [{ why: 'failed twice', of: 'other title' }, 'un titolo', true],
     [{ why: 'change too large' }, 'più di 10 file', false],
@@ -326,7 +382,9 @@ describe('the page of the issue that Claude does', () => {
     const text = held(trouble);
     expect(text).toContain(words);
     expect(text.includes(' Riprendi ')).toBe(canResume);
-    expect(text).toContain(' Ferma ');
+    expect(text).toContain(' Mettila da parte ');
+    // Only from where it can.
+    expect(text.includes('puoi riprendere da qui')).toBe(canResume);
     expect(text).not.toContain('Metti in pausa');
     expect(text).toContain('Butta il lavoro…');
   });
@@ -362,19 +420,19 @@ describe('the page of the issue that Claude does', () => {
     is: 'fixed',
   };
 
-  it('shows the steps of the review and of the text, with their time', () => {
+  it('shows the steps of the second reading that were needed', () => {
     const steps: RunStep[] = [
       { what: 'review', is: 'green', ms: 130_000 },
       { what: 'fails again', is: 'not run' },
-      { what: 'last', name: 'lint', is: 'green', ms: 1_000 },
-      { what: 'text', is: 'running', ms: 5_000 },
+      { what: 'last', name: 'lint', is: 'running', ms: 1_000 },
+      { what: 'text', is: 'waiting' },
     ];
     const { text } = page(runIn({ is: 'at work' }, { steps }));
-    expect(text).toContain('Adesso: Claude scrive il testo della pull request');
+    expect(text).toContain('In corso Controllo «lint» Da 1 s.');
     expect(text).toContain(
-      'Un altro Claude rilegge la modifica 2 min e 10 s Fatto ' +
-        'Vedo fallire di nuovo i test senza la modifica Non serviva lint, alla fine 1 s Verde',
+      'Un altro Claude rilegge la modifica 2 min e 10 s Fatto Controllo «lint» 1 s In corso',
     );
+    expect(text).not.toContain('Vedo fallire di nuovo');
   });
 
   it('says that Claude has solved a conflict, when the change can be read again', () => {
@@ -399,7 +457,7 @@ describe('the page of the issue that Claude does', () => {
     expect(textOf('green', 'green')).not.toContain(moved);
   });
 
-  it('shows what the review found, as text, and what it could not look at', () => {
+  it('shows what the review left, as text, and what was not tried', () => {
     const findings = [
       finding,
       { ...finding, is: 'left' },
@@ -407,27 +465,27 @@ describe('the page of the issue that Claude does', () => {
     ] as const;
     const review = { findings, notTried: 'NOT TRIED' };
     const { html, text } = page(runIn({ is: 'at work' }, { review }));
-    expect(text).toContain('Cosa ha trovato la rilettura');
-    expect(text.match(/Corretta/g)).toHaveLength(1);
+    expect(text).toContain('Che cosa ha trovato la seconda lettura');
+    expect(text).toContain('Vedi la cosa corretta');
     expect(text.match(/Lasciata/g)).toHaveLength(2);
+    expect(text.match(/Perché: WHY/g)).toHaveLength(2);
     expect(text.match(/Grave/g)).toHaveLength(1);
     expect(html).toContain('WHAT &lt;b&gt;');
-    expect(text).toMatch(/Cosa non ha potuto guardare.*NOT TRIED/);
+    expect(text).toMatch(/Che cosa non è stato provato NOT TRIED/);
   });
 
   it('says when the review found nothing, and nothing of a review that was not done', () => {
     const review = { findings: [], notTried: '' };
     const { text } = page(runIn({ is: 'ready' }, { review }));
-    expect(text).toContain('Non ha trovato niente');
-    expect(text).not.toContain('Cosa non ha potuto guardare');
-    expect(page(runIn({ is: 'at work' })).text).not.toContain('la rilettura');
+    expect(text).toContain('Niente da correggere.');
+    expect(text).not.toContain('non è stato provato');
+    expect(page(runIn({ is: 'at work' })).text).not.toContain('ha trovato la seconda lettura');
   });
 
   it('shows all the text that would go to GitHub, as it is and never as HTML', () => {
     const pull = { title: 'fix: TITLE', body: '## WORDS\n\n<img src=x>\u202e\n\nCloses #12' };
     const { html, text } = page(runIn({ is: 'ready' }, { pull }));
-    expect(text).toContain('Il testo della pull request');
-    expect(text).toContain('fix: TITLE');
+    expect(text).toMatch(/Che cosa cambia Su GitHub si legge così\..* fix: TITLE/);
     expect(html).toContain('&lt;img src=x&gt;⟨U+202E⟩');
     expect(html).not.toContain('<img');
   });
@@ -436,7 +494,9 @@ describe('the page of the issue that Claude does', () => {
     const review = { findings: [{ ...finding, serious: true, is: 'left' } as const], notTried: '' };
     const now = { is: 'held', trouble: { why: 'serious' } } as const;
     const { text } = page(runIn(now, { review }));
-    expect(text).toMatch(/non ha potuto correggere.*Falla correggere Vai avanti lo stesso/);
+    expect(text).toMatch(
+      /non ha potuto correggere.*Falla correggere Vai avanti lo stesso.*ha trovato la seconda lettura .*Grave/,
+    );
     expect(text).not.toContain(' Riprendi ');
     const out = page(runIn(now, { review }), { environment: 'signed out' }).text;
     expect(out).toContain('Accedi a Claude');
@@ -451,7 +511,7 @@ describe('the page of the issue that Claude does', () => {
       { path: 'link', is: 'deleted', odd: true, added: 0, removed: 1 },
     ];
     const { html, text } = page(runIn({ is: 'ready' }, { files }));
-    expect(text).toContain('Ho visto il test fallire senza la modifica');
+    expect(text).toContain('ho visto passare tutti i controlli');
     expect(text).toContain('4 file cambiati src/a.ts +2 −1 Cambiato Vedi le righe');
     expect(text).toContain('logo⟨U+202E⟩.png Nuovo Non è testo');
     expect(text).toMatch(/link \+0 −1 Cancellato È un collegamento/);

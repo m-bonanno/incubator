@@ -1,8 +1,9 @@
-import type { PullText, Review, Solved } from '@monster-oven/core';
-import { Chip, Stack, Surface, Text, Title } from '@viraui/react';
+import type { Finding, PullText, Review, Solved } from '@monster-oven/core';
+import { Chip, Disclosure, Stack, Surface, Text, Title } from '@viraui/react';
 import type { ReactNode } from 'react';
 import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
+import { Written } from './written.tsx';
 
 export function Part({
   title,
@@ -36,62 +37,69 @@ export const Said = ({ children }: { readonly children: string }) => (
   </Text>
 );
 
-/** What another session of Claude found in the change, and what it did about it. */
-export function Found({ review: { findings, notTried } }: { readonly review: Review }) {
+function Findings({ findings }: { readonly findings: readonly Finding[] }) {
   const { run: say } = useWords();
   return (
-    <Part title={say.found} by={findings.length > 0 ? say.foundBy : undefined}>
-      {findings.length === 0 && <Text render={<p />}>{say.foundNothing}</Text>}
-      {findings.length > 0 && (
-        <Stack rowGap="s" hPadding={[0, 0]} render={<ul />}>
-          {findings.map(({ where, what, why, serious, is }, at) => (
-            <Stack
-              key={String(at)}
-              rowGap="m"
-              render={
-                <Surface
-                  border="all"
-                  color={2}
-                  radius="m"
-                  hPadding="m"
-                  vPadding="m"
-                  render={<li />}
-                />
-              }
-            >
-              <Stack
-                direction="row"
-                columnGap="m"
-                rowGap="s"
-                hAlign="space-between"
-                vAlign="safe center"
-                wrap
-              >
-                <Text family="mono" size="s">
-                  {visible(where)}
-                </Text>
-                <Stack direction="row" columnGap="s" vAlign="safe center">
-                  {serious && <Chip variant="red">{say.serious}</Chip>}
-                  <Chip variant={is === 'fixed' ? 'green' : 'secondary'}>{say.findingIs[is]}</Chip>
-                </Stack>
-              </Stack>
-              <Said>{what}</Said>
-              <Text size="s" tone="muted" whiteSpace="pre-wrap" maxWidth="72ch" render={<p />}>
-                {visible(why)}
-              </Text>
-            </Stack>
-          ))}
-        </Stack>
-      )}
-      {notTried !== '' && (
-        <Stack rowGap="s">
-          <Text weight="semibold" render={<h3 />}>
-            {say.notTried}
+    <Stack rowGap="s" hPadding={[0, 0]} render={<ul />}>
+      {findings.map(({ where, what, why, serious, is }, at) => (
+        <Surface
+          key={String(at)}
+          border="all"
+          color={2}
+          radius="m"
+          hPadding="m"
+          vPadding="m"
+          render={<Stack rowGap="m" render={<li />} />}
+        >
+          <Stack direction="row" columnGap="s" rowGap="s" vAlign="safe center" wrap>
+            {serious && <Chip variant="red">{say.serious}</Chip>}
+            <Chip variant={is === 'fixed' ? 'green' : 'outline'}>{say.findingIs[is]}</Chip>
+            <Text family="mono" size="s" tone="muted">
+              {visible(where)}
+            </Text>
+          </Stack>
+          <Said>{what}</Said>
+          <Text size="s" tone="muted" whiteSpace="pre-wrap" maxWidth="72ch" render={<p />}>
+            {is === 'left' ? say.because(visible(why)) : visible(why)}
           </Text>
+        </Surface>
+      ))}
+    </Stack>
+  );
+}
+
+/**
+ * What another session of Claude found in the change, and what it did about it. First what it left,
+ * which the person has to weigh.
+ */
+export function Found({ review: { findings, notTried } }: { readonly review: Review }) {
+  const { run: say } = useWords();
+  const left = findings.filter(({ is }) => is === 'left');
+  const fixed = findings.filter(({ is }) => is === 'fixed');
+  return (
+    <>
+      <Part title={say.found} by={findings.length > 0 ? say.foundBy : undefined}>
+        {findings.length === 0 && <Text render={<p />}>{say.foundNothing}</Text>}
+        {left.length > 0 && <Findings findings={left} />}
+        {fixed.length > 0 && (
+          <Disclosure>
+            <Disclosure.Trigger color={2} radius="m" vPadding="m">
+              {say.seeFixed(fixed.length)}
+            </Disclosure.Trigger>
+            <Disclosure.Panel>
+              <Stack vPadding={['s', 0]}>
+                <Findings findings={fixed} />
+              </Stack>
+            </Disclosure.Panel>
+          </Disclosure>
+        )}
+      </Part>
+      {notTried !== '' && (
+        <Part title={say.notTried}>
           <Said>{notTried}</Said>
-        </Stack>
+        </Part>
       )}
-    </Part>
+    </>
   );
 }
 
@@ -122,7 +130,7 @@ export function SolvedWords({ solved }: { readonly solved: readonly Solved[] }) 
   );
 }
 
-/** All that would go to GitHub, letter by letter: its marks too. */
+/** All that would go to GitHub, and drawn as it is there: what GitHub would hide is shown too. */
 export function PullWords({ pull: { title, body } }: { readonly pull: PullText }) {
   const { run: say } = useWords();
   return (
@@ -132,7 +140,7 @@ export function PullWords({ pull: { title, body } }: { readonly pull: PullText }
           <Text weight="semibold" render={<p />}>
             {visible(title)}
           </Text>
-          <Said>{body.trimEnd()}</Said>
+          <Written text={body.trimEnd()} under={2} />
         </Stack>
       </Surface>
     </Part>

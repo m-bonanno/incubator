@@ -168,9 +168,22 @@ describe('the work on it', () => {
 
   it('is called by the name of the pull request, and can only be paused', () => {
     const text = page({ is: 'at work' });
-    expect(text).toContain('shop, PR 62.');
-    expect(text).toContain(' Metti in pausa La pausa lascia il posto');
-    expect(text).not.toMatch(/ Ferma |Da valutare|Il testo della pull request/);
+    expect(text).toContain(' shop, PR 62 ');
+    expect(text).toContain(' Metti in pausa In pausa resta nel Lavoro');
+    expect(text).not.toMatch(/ Ferma |Da valutare|Che cosa cambia/);
+  });
+
+  it('has the parts that it has, by their own names', () => {
+    const steps = [
+      { what: 'copy', is: 'green' },
+      { what: 'base', is: 'green' },
+      { what: 'solve', is: 'running' },
+      { what: 'after', name: 'test', is: 'waiting' },
+      { what: 'last', name: 'test', is: 'waiting' },
+    ] as const;
+    expect(page({ is: 'at work' }, { steps })).toMatch(
+      /Il punto di partenza A posto Le due modifiche insieme In corso Claude mette insieme le due cose\. .*Claude risolve il conflitto In corso Controllo «test» Aspetta La seconda lettura Aspetta/,
+    );
   });
 
   it('says what Claude kept of the two', () => {
@@ -209,8 +222,9 @@ describe('the work on it', () => {
     ] as const;
     const text = page({ is: 'ready' }, { out: { ...out, found } });
     expect(text).toContain(' Non è privato: aggiorna la pull request ');
-    expect(text).toContain('nel ramo 12-made-up va un commit in più');
-    expect(text).not.toMatch(/apri la pull request|Ho visto il test fallire/i);
+    expect(text).toMatch(/Aggiorni la pull request\? Nel suo ramo va un commit in più/);
+    expect(text).toContain('nel ramo 12-made-up.');
+    expect(text).not.toMatch(/Mandala|La mandi|Mettila da parte|Da valutare/);
   });
 
   it('says that it is updated, and not that it is opened', () => {
@@ -218,7 +232,7 @@ describe('the work on it', () => {
     const text = page(opened, { out, steps });
     expect(text).toContain('La sua pull request è aggiornata');
     expect(text).toContain('la sua pagina dice che cosa ha tenuto Claude');
-    expect(text).toContain('Aggiorno la pull request, con un commit in più');
+    expect(text).toContain('Come è stata fatta Tutti i passi a posto');
     expect(text).not.toContain('La sua pull request è aperta');
   });
 

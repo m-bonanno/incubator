@@ -14,11 +14,9 @@ export function runStepName({ run, trial }: Words, { what, name = '' }: RunStep)
     case 'packages':
       return trial[what];
     case 'before':
-      return run.checkBefore(name);
     case 'after':
-      return run.checkAfter(name);
     case 'last':
-      return run.checkLast(name);
+      return run.check(visible(name));
     default:
       return run.step[what];
   }
@@ -33,6 +31,27 @@ export const runName = (repository: string, { number, ofPull }: RunState): strin
 export function runTitle({ run }: Words, { now, ofPull }: Run): string {
   if (now.is === 'held' && now.trouble.why === 'paused') return run.paused;
   return ofPull && now.is === 'opened' ? run.ofPull.opened : run.is[now.is];
+}
+
+/** At work, and no step runs: before the first, or after one. */
+const between = ({ run }: Words, steps: readonly RunStep[]): string =>
+  steps.every(({ is }) => is === 'waiting') ? run.begins : run.looks;
+
+/** What is moving is the title. Of one that has stopped, what does not pass. */
+export function runHeading(words: Words, its: RunState): string {
+  const { run } = words;
+  const { now, steps } = its;
+  if (now.is === 'ready') return run.readyTitle;
+  if (now.is === 'at work' || now.is === 'sending') {
+    const step = steps.find(({ is }) => is === 'running');
+    if (step) return runStepName(words, step);
+    return now.is === 'sending' ? run.is.sending : between(words, steps);
+  }
+  if (now.is === 'held' && now.trouble.why === 'failed twice' && now.trouble.of === 'checks red') {
+    const red = steps.flatMap(({ name, is }) => (name !== undefined && is === 'red' ? [name] : []));
+    if (red.length > 0) return run.notPassed(red.length, visible(red.join(', ')));
+  }
+  return runTitle(words, its);
 }
 
 /** The same on its card, where it is one of many. */
@@ -95,7 +114,7 @@ export function runLine(words: Words, { now, steps, ofPull }: RunState): string 
   if (now.is === 'sending' && now.waits) return sendingWaits(words, now.waits);
   if (now.is !== 'at work' && now.is !== 'sending') return undefined;
   const step = steps.find(({ is }) => is === 'running');
-  if (!step) return now.is === 'sending' ? run.sendingText : run.looks;
+  if (!step) return now.is === 'sending' ? run.sendingText : between(words, steps);
   const name = runStepName(words, step);
   return step.ms === undefined ? name : `${name}, ${trial.took(step.ms)}`;
 }

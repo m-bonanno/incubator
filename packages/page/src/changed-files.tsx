@@ -50,13 +50,22 @@ export function LinesOf({ path, told, onLines }: Lines & { readonly path: string
 }
 
 /** What the program saw that changed, and not what Claude said. */
-export function ChangedFiles({ files, ...lines }: Lines & { readonly files: RunState['files'] }) {
+export function ChangedFiles({
+  files,
+  isSoFar = false,
+  ...lines
+}: Lines & {
+  readonly files: RunState['files'];
+  /** It can still change them. */
+  readonly isSoFar?: boolean;
+}) {
   const { run: say } = useWords();
   if (files.length === 0) return null;
+  const title = isSoFar ? say.filesSoFar : say.files(files.length);
   return (
-    <Stack rowGap="m" render={<section aria-label={say.files(files.length)} />}>
+    <Stack rowGap="m" render={<section aria-label={title} />}>
       <Title size="5" render={<h2 />}>
-        {say.files(files.length)}
+        {title}
       </Title>
       <Stack rowGap="s" hPadding={[0, 0]} render={<ul />}>
         {files.map(({ path, is, odd, added, removed }) => (

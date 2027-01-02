@@ -12,7 +12,6 @@ import {
   Button,
   Checkbox,
   CheckboxGroup,
-  Chip,
   Disclosure,
   Fieldset,
   Stack,
@@ -23,10 +22,12 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Answer, EnvironmentAct } from './ask.ts';
 import { Environment } from './environment.tsx';
+import type { How } from './glance.ts';
 import type { Words } from './languages/english.ts';
 import { upperFirst } from './languages/formats.ts';
 import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
+import { HowChip } from './signs.tsx';
 import { Step } from './step.tsx';
 import { stepName, trialNow, trialTitle, whenOf } from './trial-words.ts';
 import { WholePage } from './whole-page.tsx';
@@ -170,17 +171,10 @@ function ToChoose({ repository, told, onLook, onConfirm }: TrialPageProps) {
   return <Choice own={own} confirmed={repository.ownChecks} onConfirm={onConfirm} />;
 }
 
-const CHIPS: Readonly<
-  Record<TrialStep['is'], 'green' | 'red' | 'yellow' | 'outline' | 'secondary'>
-> = {
-  waiting: 'outline',
-  running: 'secondary',
-  green: 'green',
-  red: 'red',
-  'too long': 'red',
-  stopped: 'yellow',
-  unclear: 'yellow',
-  'not run': 'outline',
+const HOW: Readonly<Record<TrialStep['is'], How>> = {
+  ...{ waiting: 'still', stopped: 'still', 'not run': 'still' },
+  ...{ running: 'going', green: 'well' },
+  ...{ red: 'broken', 'too long': 'broken', unclear: 'broken' },
 };
 
 function stepIs({ trial }: Words, isCheck: boolean, is: TrialStep['is']): string {
@@ -218,67 +212,57 @@ export function OneStep({
   name,
   isCheck,
   step: { is, ms, printed },
-  how,
+  noPrint,
 }: {
   readonly name: string;
   readonly isCheck: boolean;
-  /** In place of the word that its state has. */
-  readonly how?: string;
+  /** What is said of a bad one with nothing printed. */
+  readonly noPrint?: string;
   readonly step: Pick<TrialStep, 'is' | 'ms' | 'printed'>;
 }) {
   const words = useWords();
   const { trial: say } = words;
   const isBad = is === 'red' || is === 'too long' || is === 'unclear';
   return (
-    <Surface
-      border="all"
-      color={2}
-      radius="m"
-      hPadding="m"
-      vPadding="m"
-      // The number of its place would be outside the box, and the order is seen.
-      render={<Stack render={<li />} />}
-    >
-      <Stack rowGap="m">
-        <Stack
-          direction="row"
-          columnGap="m"
-          rowGap="s"
-          hAlign="space-between"
-          vAlign="safe center"
-          wrap
-        >
-          <Text weight="semibold">{name}</Text>
-          <Stack direction="row" columnGap="s" vAlign="safe center">
-            {ms !== undefined && (
-              <Text size="s" tone="muted">
-                {say.took(ms)}
-              </Text>
-            )}
-            {/* Nothing that moves: a small animation here took a third of a processor. */}
-            <Chip variant={CHIPS[is]}>{how ?? stepIs(words, isCheck, is)}</Chip>
-          </Stack>
+    <Stack rowGap="m">
+      <Stack
+        direction="row"
+        columnGap="m"
+        rowGap="s"
+        hAlign="space-between"
+        vAlign="safe center"
+        wrap
+      >
+        <Text weight="semibold">{name}</Text>
+        <Stack direction="row" columnGap="s" vAlign="safe center">
+          {ms !== undefined && (
+            <Text size="s" tone="muted">
+              {say.took(ms)}
+            </Text>
+          )}
+          {/* Nothing that moves: a small animation here took a third of a processor. */}
+          <HowChip how={HOW[is]}>{stepIs(words, isCheck, is)}</HowChip>
         </Stack>
-        {is === 'red' && isCheck && (
-          <Text size="s" tone="muted" maxWidth="72ch" render={<p />}>
-            {say.maybeClosed}
-          </Text>
-        )}
-        {printed !== undefined && (
-          <Disclosure defaultOpen={isBad}>
-            <Disclosure.Trigger radius="m">{say.printed}</Disclosure.Trigger>
-            <Disclosure.Panel>
-              <Printed printed={printed} />
-            </Disclosure.Panel>
-          </Disclosure>
-        )}
-        {printed === undefined && isBad && isCheck && (
-          <Text size="s" tone="muted" render={<p />}>
-            {say.printedNothing}
-          </Text>
-        )}
       </Stack>
-    </Surface>
+      {is === 'red' && isCheck && (
+        <Text size="s" tone="muted" maxWidth="72ch" render={<p />}>
+          {say.maybeClosed}
+        </Text>
+      )}
+      {printed !== undefined && (
+        <Disclosure defaultOpen={isBad}>
+          <Disclosure.Trigger radius="m">{say.printed}</Disclosure.Trigger>
+          <Disclosure.Panel>
+            <Printed printed={printed} />
+          </Disclosure.Panel>
+        </Disclosure>
+      )}
+      {printed === undefined && isBad && isCheck && (
+        <Text size="s" tone="muted" render={<p />}>
+          {noPrint ?? say.printedNothing}
+        </Text>
+      )}
+    </Stack>
   );
 }
 
@@ -317,12 +301,18 @@ function Run({
       )}
       <Stack rowGap="s" hPadding={[0, 0]} render={<ol />}>
         {steps.map((step) => (
-          <OneStep
+          <Surface
             key={`${step.what} ${step.name ?? ''}`}
-            name={stepName(words, step)}
-            isCheck={step.what === 'check'}
-            step={step}
-          />
+            border="all"
+            color={2}
+            radius="m"
+            hPadding="m"
+            vPadding="m"
+            // The number of its place would be outside the box, and the order is seen.
+            render={<Stack render={<li />} />}
+          >
+            <OneStep name={stepName(words, step)} isCheck={step.what === 'check'} step={step} />
+          </Surface>
         ))}
       </Stack>
       {is === 'running' && (
