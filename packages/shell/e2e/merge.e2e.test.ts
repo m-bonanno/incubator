@@ -107,6 +107,8 @@ async function withShop(says: Scenario): Promise<{ app: OpenedApp; page: Page }>
   await page.getByRole('option', { name: 'made-up-shop' }).click();
   await button(page, 'Conferma e aggiungi').click();
   await read(page).waitFor();
+  // What was merged is read after what is open, and says what usually comes out.
+  await station(page, 'Unite e rilasciate').getByText('PR 150').waitFor();
   return { app, page };
 }
 
