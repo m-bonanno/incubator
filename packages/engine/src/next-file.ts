@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import type { IssueRef, NextIssue, OpenIssue } from '@monster-oven/core';
+import type { IssueRef, NextIssue, OpenIssue, Size } from '@monster-oven/core';
 import { fields, flag, id, list, oneOf, text, type Shape } from './shapes.ts';
 import { openWhole, type WholeFile } from './whole-file.ts';
 
@@ -14,6 +14,8 @@ export interface KeptNext extends NextIssue {
 /** One whose text changed while it waited. */
 export interface KeptChanged extends OpenIssue, IssueRef {
   readonly nodeId: string;
+  /** Not there in a file of before it was kept. */
+  readonly size?: Size;
 }
 
 export interface KeptOrder {
@@ -25,15 +27,18 @@ export interface KeptOrder {
 
 export const NO_ORDER: KeptOrder = { version: 1, next: [], changed: [] };
 
+const size = oneOf('full', 'short');
 const isOurs = fields({
   version: oneOf(NO_ORDER.version),
   next: list(
     fields({
       ...{ repository: id, number: id, nodeId: text, title: text, url: text, body: text },
-      ...{ size: oneOf('full', 'short'), mine: flag },
+      ...{ size, mine: flag },
     }),
   ),
-  changed: list(fields({ repository: id, number: id, nodeId: text, title: text, url: text })),
+  changed: list(
+    fields({ repository: id, number: id, nodeId: text, title: text, url: text }, { size }),
+  ),
 }) as Shape<KeptOrder>;
 
 /** Apart from the journal, which never holds a text. */

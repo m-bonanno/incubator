@@ -43,6 +43,8 @@ export interface TrialPageProps {
   /** Of any repository too. */
   readonly cut?: CutTrial | undefined;
   readonly environment: Closed;
+  /** The person came from an issue, and goes back to it. */
+  readonly ofIssue?: boolean;
   /** What the person asked to see: otherwise it is the trial, or what comes before it. */
   readonly view?: 'choice' | 'ready' | undefined;
   /** Undefined while they are read. */
@@ -274,16 +276,21 @@ export function OneStep({
 
 function Run({
   trial,
+  ofIssue = false,
   onTry,
   onStop,
   onChange,
-}: Pick<TrialPageProps, 'onTry' | 'onStop' | 'onChange'> & { readonly trial: Trial }) {
+  onBack,
+}: Pick<TrialPageProps, 'ofIssue' | 'onTry' | 'onStop' | 'onChange' | 'onBack'> & {
+  readonly trial: Trial;
+}) {
   const words = useWords();
   const { trial: say } = words;
   const { is, steps, trouble, commit, base, at } = trial;
   const on = commit === undefined ? undefined : say.onCommit(commit.slice(0, 7), base);
   const started = on === undefined ? undefined : `${upperFirst(on)}.`;
   const where = resultOf(trial) ? say.tried(whenOf(words, at), on) : started;
+  const goesBack = ofIssue && resultOf(trial) === 'green';
   let line = trialNow(words, trial);
   if (trouble) {
     line = trouble.why === 'github' ? wordsOf(words, trouble.failure) : say.trouble[trouble.why];
@@ -318,8 +325,13 @@ function Run({
           <Acts key="stop" secondary act={say.stop} onAct={onStop} />
         </>
       )}
+      {goesBack && (
+        <Stack hAlign="start">
+          <Button onClick={onBack}>{say.toIssue}</Button>
+        </Stack>
+      )}
       {is === 'over' && (
-        <Acts key="again" act={say.again} onAct={onTry}>
+        <Acts key="again" secondary={goesBack} act={say.again} onAct={onTry}>
           <Button variant="secondary" onClick={onChange}>
             {say.change}
           </Button>

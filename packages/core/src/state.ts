@@ -5,7 +5,7 @@ import type { IdeaState, NewIdea } from './idea.ts';
 import type { JournalState } from './journal.ts';
 import type { MergeState } from './merging.ts';
 import type { Names } from './names.ts';
-import type { IssueRef, NextIssue, OpenIssue } from './next.ts';
+import type { NextIssue, OpenIssue } from './next.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
 import type { ReleaseState, Version } from './release.ts';
 import type { RunState, WhyNotStart } from './run.ts';
@@ -98,7 +98,7 @@ export interface State {
   /** What the person marked, in their order, which is one for all the repositories. */
   readonly next: readonly NextIssue[];
   /** Those that left it because their text is no longer the one that was read. */
-  readonly changedIssues: readonly (OpenIssue & IssueRef)[];
+  readonly changedIssues: readonly NextIssue[];
   /** The path of the file of both, when it cannot be read: then nothing is known of them. */
   readonly unreadableNext?: string;
   /** Whether Claude can be asked, and if not what is missing. */

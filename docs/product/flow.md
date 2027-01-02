@@ -30,7 +30,7 @@ The owner reads the title and the text of each one first. They create them all o
 - **Full**: everything, unless the owner says otherwise.
 - **Short**: a small fix. It skips Preparation. If it turns out to be larger, it stops and becomes full. So does one whose issue brings a change of behaviour, since decision 28 makes no exception for short work.
 
-The owner sets the size when marking the issue. An issue written by someone else is always full.
+The owner sets the size when marking the issue. An issue written by someone else is always full. **Today** "short" is chosen already, since Preparation is not there yet and a full one waits for it.
 
 **A PR that is sent back has a size of its own**, which the owner chooses each time, whatever the size of the issue. A small correction goes straight back to Work, with no new plan. A full round goes through requirements, plan and work again. Both have the proof, the review, the checks and a new yes to the merge. A small correction that turns out to be larger stops, and a plan is proposed.
 

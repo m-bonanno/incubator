@@ -167,13 +167,13 @@ describe('the yes to a green pull request', () => {
     expect(await station(page, 'Il tuo OK').innerText()).toContain('Nessuna PR aspetta te');
     await close(app);
 
-    const beta = {
-      ...{ name: 'v1.0.0-beta.2', commit: commitOf('c') },
-      ...{ at: minutesAgo(0), out: minutesAgo(0) },
-    };
+    const merged = ours('SUCCESS');
+    // The same date: a tag that is a millisecond older than its commit would not count.
+    const { commit, at } = merged;
+    const beta = { name: 'v1.0.0-beta.2', commit, at, out: at };
     const again = await openApp({
       userData: app.userData,
-      github: github({ merged: [ours('SUCCESS')], tags: [beta], more: isMerged }),
+      github: github({ merged: [merged], tags: [beta], more: isMerged }),
     });
     const next = await pageOf(again, NARROW);
     const title = 'È uscita la beta 1.0.0-beta.2 di made-up-shop';

@@ -435,3 +435,9 @@ Recommended answers of [issue 88](https://github.com/m-bonanno/monster-oven/issu
 265. **The page on what is defended is `docs/development/what-is-defended.md`.** `SECURITY.md` stays for who reports a problem, and the two are linked.
 266. **Nothing is built against a program with the owner's own account, or an administrator of the computer.** So what the app keeps in its folder is not encrypted.
 267. **Nothing is built for many users or for the internet**, until the phone comes ([issue 24](https://github.com/m-bonanno/monster-oven/issues/24)).
+
+## The first steps, 2 January 2027
+
+Recommended answers for [issue 107](https://github.com/m-bonanno/monster-oven/issues/107), which the owner has still to see.
+
+290. **"Short" is chosen already, until Preparation is there ([issue 15](https://github.com/m-bonanno/monster-oven/issues/15)).** It changes decision 157 only until then. Recommended, since a full one cannot start today: a new person had an issue in "Next" with no button to begin it. "Full" says beside itself that it waits. One that the person chose full stays full, also when its text changes on GitHub and it is read again, and one by somebody else is always full.

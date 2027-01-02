@@ -196,6 +196,8 @@ export function App({ first }: { readonly first: State | undefined }) {
       <IssueReader
         issue={issue}
         next={state.next}
+        changed={state.changedIssues}
+        closedBy={pullsThatClose(state.repositories, issue)}
         names={namesOf(state.repositories)}
         onLook={async () => {
           const answer = await readIssue(issue);
@@ -310,6 +312,7 @@ export function App({ first }: { readonly first: State | undefined }) {
         trial={state.trial}
         cut={state.cutTrial}
         environment={state.environment}
+        ofIssue={shown.from.page === 'start'}
         onLook={() => lookAtChecks(id)}
         onConfirm={(names) => done(confirmChecks(id, names))}
         onTry={() => done(tryChecks(id))}
