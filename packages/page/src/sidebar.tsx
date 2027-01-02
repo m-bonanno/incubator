@@ -29,6 +29,8 @@ export interface SidebarProps {
   readonly onAdd: () => void;
   readonly add: Ref<HTMLButtonElement>;
   readonly addFocused: boolean;
+  /** Of an installed app. */
+  readonly version: string | undefined;
 }
 
 interface Row {
@@ -130,7 +132,7 @@ function Choice({
 }
 
 export function Sidebar(props: SidebarProps) {
-  const { chosen, onChoose, onAdd, add, addFocused } = props;
+  const { chosen, onChoose, onAdd, add, addFocused, version } = props;
   const words = useWords();
   const { page } = words;
   const rows = rowsOf(words, props);
@@ -175,8 +177,15 @@ export function Sidebar(props: SidebarProps) {
             </>
           )}
         </Stack>
-        <Stack direction="row">
-          <LanguageMenu />
+        <Stack rowGap="s">
+          <Stack direction="row">
+            <LanguageMenu />
+          </Stack>
+          {version !== undefined && (
+            <Text size="s" tone="muted" render={<p />}>
+              {page.version(version)}
+            </Text>
+          )}
         </Stack>
       </Stack>
     </Surface>

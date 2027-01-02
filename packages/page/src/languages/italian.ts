@@ -24,6 +24,7 @@ export const italian: Words = {
     first: 'Aggiungi il primo repository',
     firstText:
       "Le sue issue (le cose da fare) e le sue PR (le modifiche proposte) compaiono qui. Da qui puoi anche trasformare un'idea in issue. Su GitHub non cambia niente finché non premi tu.",
+    version: (version) => `Versione ${version}`,
     notThere: "Questa parte non c'è ancora",
     notRead: 'Non ancora letto',
     notReadOf: (names) => `Non ancora letto: ${names}`,

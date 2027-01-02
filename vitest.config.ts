@@ -34,6 +34,18 @@ export default defineConfig({
         },
       },
       {
+        // Outside the gates, and in CI at each PR: it makes two installers, which takes minutes.
+        test: {
+          name: 'installer',
+          include: ['packages/shell/e2e/**/*.installer.test.ts'],
+          globalSetup: 'packages/shell/e2e/global-setup.ts',
+          expect: patient,
+          fileParallelism: false,
+          testTimeout: 5 * 60_000,
+          hookTimeout: 10 * 60_000,
+        },
+      },
+      {
         // Outside the gates: it needs a sign-in, and rests on settings that change on GitHub.
         test: {
           name: 'github',

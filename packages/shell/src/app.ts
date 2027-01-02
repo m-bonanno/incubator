@@ -144,6 +144,8 @@ function openApp(options: { readonly engineEntry: string }): void {
     void startEngine();
   });
 
+  // Started from the code it is no version: that of its package.json is made up.
+  ipcMain.handle('version', () => (app.isPackaged ? app.getVersion() : undefined));
   ipcMain.handle('language:now', () => language.now());
   ipcMain.handle('language:choose', (_event, chosen: unknown) => {
     language.choose(chosen);

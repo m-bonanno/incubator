@@ -28,6 +28,8 @@ import { YourTurn } from './your-turn.tsx';
 
 export interface FactoryProps {
   readonly state: State | undefined;
+  /** Of an installed app. */
+  readonly version?: string | undefined;
   /** Room for the sidebar, and for three stations side by side. */
   readonly wide: boolean;
   /** Undefined is all of them. */
@@ -200,6 +202,7 @@ export function Factory(props: FactoryProps) {
         yoursIn={yoursIn}
         chosen={shown.all ? undefined : one?.id}
         onChoose={onChoose}
+        version={props.version}
         {...addProps}
       />
       <Stack rowGap="l" hPadding="l" vPadding="l" render={<main />}>
