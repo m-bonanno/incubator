@@ -240,7 +240,8 @@ it('shows what Claude gave also when each look at how things are takes longer th
   // The page asks every two seconds.
   await page.route('**/api/state', async (route) => {
     await wait(3_000);
-    await route.continue();
+    // The app can have been closed meanwhile.
+    await route.continue().catch(() => undefined);
   });
   await button(page, 'Comincia le domande').click();
   await heading(page, '2 issue da leggere').waitFor();

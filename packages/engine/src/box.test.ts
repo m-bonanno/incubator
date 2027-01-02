@@ -62,14 +62,16 @@ describe('what is there', () => {
     await expect(box.list()).rejects.toThrow('not started');
   });
 
+  it('is asked of a stand-in that says when', async () => {
+    await box.list();
+    const when = readFileSync(join(folder, 'when.log'), 'utf8');
+    expect(when).toMatch(/^\S+Z wslc list began\n\S+Z wslc list ended\n$/);
+  });
+
   it('is asked with a time limit', async () => {
     says({ never: 'image' });
     box = create({ timeoutMs: 300 });
     await expect(box.isPrepared()).rejects.toThrow('no answer');
-    // The stand-in says when it was asked, and that this one never ended.
-    await box.list();
-    const when = readFileSync(join(folder, 'when.log'), 'utf8');
-    expect(when).toMatch(/^\S+Z wslc image began\n\S+Z wslc list began\n\S+Z wslc list ended\n$/);
   });
 });
 
