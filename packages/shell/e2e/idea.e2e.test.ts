@@ -1,5 +1,6 @@
 import { readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import type { Asked, Proposed } from '@monster-oven/core';
 import type { Page } from 'playwright-core';
 import { afterEach, expect, it } from 'vitest';
@@ -230,6 +231,20 @@ it('keeps the issues and the change while Claude is not ready, and makes it when
   await button(opened, 'Chiedi la modifica').click();
   await heading(opened, '1 issue da leggere').waitFor();
   expect((await claude.heard()).at(-1)).toContain('Fanne una sola');
+});
+
+it('shows what Claude gave also when each look at how things are takes longer than the next', async () => {
+  const { page } = await open([issues]);
+  await write(page);
+  await canBegin(page);
+  // The page asks every two seconds.
+  await page.route('**/api/state', async (route) => {
+    await wait(3_000);
+    // The app can have been closed meanwhile.
+    await route.continue().catch(() => undefined);
+  });
+  await button(page, 'Comincia le domande').click();
+  await heading(page, '2 issue da leggere').waitFor();
 });
 
 it('creates nothing of an idea whose repository is taken off, also after a kill', async () => {

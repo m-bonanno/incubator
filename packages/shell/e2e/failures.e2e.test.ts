@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { keep, watch, withoutPaths } from './failures.ts';
 import { cleanUp, newFolder, openApp, pageOf } from './open-app.ts';
+import { whenAsked } from './stand-in/make.ts';
 
 afterEach(cleanUp);
 
@@ -45,6 +46,17 @@ it('keeps a picture and what the page logged, with nothing of this computer', as
   // A short value, as "1", is in any text.
   const values = Object.values(process.env).filter((one = '') => one.length > 7);
   for (const value of [file, ...values]) expect(log + shown).not.toContain(value);
+});
+
+it('keeps when each thing was asked of a stand-in, and so what never ended', async () => {
+  const app = await openApp({ github: { mine: { never: true } } });
+  const page = await pageOf(app);
+  await page.getByRole('button', { name: 'Aggiungi un repository' }).click();
+  const watched = watch(app.electron, () => whenAsked(app.userData));
+  await expect.poll(() => watched.asked()).toHaveLength(1);
+  const to = join(await newFolder(), 'made-up');
+  await keep(watched, to);
+  expect(await readFile(`${to}.log`, 'utf8')).toMatch(/Z gh mine began\n.*Z the test failed\n$/);
 });
 
 it('says so when there is no window to take a picture of', async () => {
