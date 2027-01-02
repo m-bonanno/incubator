@@ -59,6 +59,10 @@ function answer(folder) {
 
   switch (args[0]) {
     case 'image':
+      if (args[1] === 'list') {
+        for (const one of says.images ?? []) console.log(JSON.stringify(one));
+        return;
+      }
       exit(says.prepared === false ? 1 : 0);
       return;
     case 'build':

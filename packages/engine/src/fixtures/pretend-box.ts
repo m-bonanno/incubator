@@ -24,6 +24,8 @@ export function pretendBox() {
     answer: (told: ToLead, run: PretendRun) => void;
     signedIn: boolean;
     prepared: boolean;
+    /** For another version. */
+    wasPrepared: boolean;
   } = {
     answer: ({ do: what }, run) => {
       if (what === 'begin') run.says({ is: 'ready' });
@@ -31,6 +33,7 @@ export function pretendBox() {
     },
     signedIn: true,
     prepared: true,
+    wasPrepared: false,
   };
 
   /** The same for a trial and for an issue. */
@@ -44,6 +47,7 @@ export function pretendBox() {
   const box = {
     canRun: vi.fn<Box['canRun']>(() => Promise.resolve(true)),
     isPrepared: vi.fn<Box['isPrepared']>(() => Promise.resolve(settings.prepared)),
+    wasPrepared: vi.fn<Box['wasPrepared']>(() => Promise.resolve(settings.wasPrepared)),
     prepare: vi.fn<Box['prepare']>(() => {
       settings.prepared = true;
       return Promise.resolve(true);

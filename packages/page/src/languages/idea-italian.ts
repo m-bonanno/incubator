@@ -167,7 +167,9 @@ export const ideaItalian: IdeaWords = {
       'no containers':
         "Claude lavora in un ambiente chiuso, fatto con WSL, una parte di Windows. Qui manca o è vecchia. In un terminale esegui wsl --update, o wsl --install se non c'è. Poi ricontrolla. Su Linux per ora le idee non ci sono.",
       'not prepared':
-        "Claude lavora in un ambiente chiuso su questo computer, dove vede un solo repository e nient'altro. Si prepara una volta: ci vogliono qualche minuto e circa 1 GB di disco.",
+        "Claude lavora in un ambiente chiuso su questo computer, dove vede un solo repository e nient'altro. Per prepararlo ci vogliono qualche minuto e circa 1 GB di disco. Dopo un aggiornamento di Monster Oven può servire rifarlo.",
+      'made for another':
+        "Un ambiente chiuso c'è già, ma per un'altra versione di Monster Oven: a questa ne serve uno nuovo. Ci vogliono qualche minuto e circa 1 GB di disco.",
       preparing: "Preparo l'ambiente chiuso. Può volerci qualche minuto.",
       'preparing failed':
         "L'ambiente chiuso non si è potuto preparare. Controlla la connessione e lo spazio sul disco, poi riprova.",

@@ -7,7 +7,7 @@ import { fromLead } from './from-lead.ts';
 import { markOf } from './lead.ts';
 import type { Given } from '../container/copies.ts';
 import { createTrialBox, type IssueBox, type TrialBox } from './trial-box.ts';
-import { BoxFailure, createWslc } from './wslc.ts';
+import { BoxFailure, createWslc, jsonLines } from './wslc.ts';
 
 /** A session as its container says it. */
 export interface Boxed {
@@ -36,6 +36,8 @@ export interface Box {
   /** Whether this computer has containers. */
   canRun(): Promise<boolean>;
   isPrepared(): Promise<boolean>;
+  /** Whether there is an image of another version. */
+  wasPrepared(): Promise<boolean>;
   /** Whether the image was made. It can take minutes. */
   prepare(): Promise<boolean>;
   isSignedIn(): Promise<boolean>;
@@ -61,6 +63,7 @@ export interface Box {
 }
 
 const FILES = join(import.meta.dirname, '../container');
+const VERSION = /^[0-9a-f]{12}$/;
 /** A change in any file of the container gives another image. */
 function versionOf(folder: string): string {
   const sum = createHash('sha256');
@@ -105,7 +108,8 @@ export function createBox(options: {
 }): Box {
   const { env, cwd, prefix = 'monster-oven', program = 'wslc', timeoutMs = MINUTE } = options;
   const { window = openWindow } = options;
-  const image = `${prefix}-session:${versionOf(FILES)}`;
+  const images = `${prefix}-session`;
+  const image = `${images}:${versionOf(FILES)}`;
   /** Two apps can be open, each with its data: they share the image and the sign-in alone. */
   const own = `${prefix}-${markOf(cwd).slice(0, 12)}`;
   const nameOf = (session: string) => `${own}-${session}`;
@@ -170,6 +174,15 @@ export function createBox(options: {
     },
 
     isPrepared: async () => (await wslc.run(['image', 'inspect', image])).code === 0,
+
+    async wasPrepared() {
+      const { code, out } = await wslc.run(['image', 'list', '--format', 'json']);
+      if (code !== 0) return false;
+      // One that was not made to its end has no version.
+      return jsonLines<{ Repository?: string; Tag?: string }>(out).some(
+        ({ Repository, Tag = '' }) => Repository === images && VERSION.test(Tag),
+      );
+    },
 
     async prepare() {
       const args = [

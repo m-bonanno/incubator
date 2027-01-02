@@ -533,3 +533,9 @@ These are recommended answers for what the drawings do not cover, which the owne
 332. **The time of a part is there only when each of its steps was done once.** Of one that is done again only the last time is known, and the sum would be too little.
 333. **What the program does not know is not on the page**: which pull request went in meanwhile, the first of two tries with its checks, how many things were not tried.
 334. **The text of the pull request is shown as GitHub draws it**, and not with its marks. What GitHub would hide, such as a comment, is shown all the same: it would go out.
+
+The first real update of a pull request in conflict ([issue 143](https://github.com/m-bonanno/monster-oven/issues/143)) gave these recommended answers, which the owner has still to see:
+
+335. **Claude's words on a solved conflict stay as they are**, and under them the page says that they are from before the second reading, with what that put right. Recommended over having Claude write them again: that is a step more for each conflict, and the words of the second reading are there already.
+336. **While something is in "Your turn", the page does not say to start with an issue.** That Claude is not at work is still said.
+337. **A closed environment that is there for another version is a state of its own**, and the page says why it asks to make it again. The old one is not deleted: another Monster Oven on the same computer can be using it.

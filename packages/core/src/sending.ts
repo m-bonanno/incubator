@@ -75,6 +75,8 @@ export interface Solved {
   readonly words: string;
   /** Those of the files that no mark has shown to be solved. Not there when there is none. */
   readonly apart?: readonly Apart[];
+  /** What the review that came after it put right, in its words: these are from before. */
+  readonly fixed?: readonly string[];
 }
 
 /** What became of a pull request after the person had opened it. */

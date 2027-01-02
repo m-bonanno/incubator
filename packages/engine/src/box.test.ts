@@ -56,6 +56,22 @@ describe('what is there', () => {
     expect(await box.isPrepared()).toBe(true);
   });
 
+  it('knows one that was made for another version', async () => {
+    const images = (...names: readonly [string, string][]) => {
+      says({ images: names.map(([Repository, Tag]) => ({ Repository, Tag })) });
+    };
+    const mine = 'monster-oven-session';
+    images([mine, '0123456789ab']);
+    expect(await box.wasPrepared()).toBe(true);
+    // Of a build that did not end, of a trial, and of another program.
+    images([mine, '<none>'], ['monster-oven-try-session', '0123456789ab'], ['node', '24']);
+    expect(await box.wasPrepared()).toBe(false);
+    says({});
+    expect(await box.wasPrepared()).toBe(false);
+    says({ fails: 'image' });
+    expect(await box.wasPrepared()).toBe(false);
+  });
+
   it('is nothing without the program', async () => {
     box = create({ program: join(cwd, 'not-there') });
     expect(await box.canRun()).toBe(false);
