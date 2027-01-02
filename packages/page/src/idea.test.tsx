@@ -111,7 +111,9 @@ describe('a new idea', () => {
   });
 
   it('asks again when the one it was for is not there any more', () => {
-    expect(fresh({ repository: 3 }).text).toContain('Per quale repository');
+    const { text } = fresh({ repository: 3, text: 'WRITTEN' });
+    expect(text).toContain('Per quale repository');
+    expect(text).toContain('Prima scegli un repository.');
   });
 
   it('has room for some lines, and can be made taller', () => {

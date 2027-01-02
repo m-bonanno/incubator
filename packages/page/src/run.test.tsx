@@ -6,7 +6,7 @@ import { question } from './fixtures/idea.ts';
 import { runIn } from './fixtures/run.ts';
 import { shown } from './fixtures/shown.tsx';
 import { RunPage, type RunPageProps } from './run-page.tsx';
-import { StartPage, type StartPageProps } from './start-page.tsx';
+import { StartPage, TO_READ_AGAIN, type StartPageProps } from './start-page.tsx';
 
 const shop = added(1, 'acme/shop', {
   open: open([issue(12, 'Title 12'), issue(11, 'Title 11'), issue(10, 'Title 10')]),
@@ -203,6 +203,12 @@ describe('before an issue starts', () => {
     expect(text).toMatch(/non è più in «Prossime»\. Rileggila /);
     expect(canBegin(html)).toBe(false);
     expect(page({ isNext: false }).text).not.toContain('Rileggila');
+  });
+
+  it('is read again when the choice made while reading cannot hold any more', () => {
+    for (const kind of ['has pull', 'text changed', 'read again', 'other order'] as const)
+      expect(TO_READ_AGAIN.has(kind)).toBe(true);
+    expect(TO_READ_AGAIN.has('broken')).toBe(false);
   });
 
   it('can start one that is not in "Next" yet, when the person has just read it', () => {

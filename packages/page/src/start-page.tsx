@@ -20,7 +20,9 @@ const OF_CHECKS: ReadonlySet<WhyNotStart> = new Set(['no checks', 'no test', 'al
 const OF_PROFILE: ReadonlySet<WhyNotStart> = new Set(['no names', 'to confirm']);
 
 /** Nothing starts until the person has read it once more. */
-const TO_READ_AGAIN: ReadonlySet<Problem['kind']> = new Set([
+export const TO_READ_AGAIN: ReadonlySet<Problem['kind']> = new Set([
+  // The place that they chose is not there any more, and it is chosen where the issue is read.
+  'other order',
   'has pull',
   'text changed',
   'read again',

@@ -63,7 +63,7 @@ export function NewIdea({
   if (one && isToConfirm(one)) missing = wordsOf(words, { kind: 'to confirm' });
   if (text.length > LONGEST_TEXT) missing = idea.missing.shorter;
   if (text.trim() === '') missing = idea.missing.text;
-  if (repository === undefined) missing = idea.missing.repository;
+  if (!one) missing = idea.missing.repository;
   if (environment !== 'ready') missing = idea.missing.claude;
 
   async function begin() {

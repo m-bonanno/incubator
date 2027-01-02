@@ -82,6 +82,11 @@ async function prepared(gives: readonly Gives[], says: Closed = { red }) {
 
 /** From its card to its page, by way of the checks that nobody has confirmed yet. */
 async function start(page: Page, tries = false): Promise<void> {
+  await toStart(page, tries);
+  await button(page, 'Sì, inizia').click();
+}
+
+async function toStart(page: Page, tries = false): Promise<void> {
   await button(page, `Leggi, poi inizia: ${TITLE}`).click();
   await button(page, 'Inizia…').click();
   await page.getByText('Nessuno ha ancora confermato quali controlli').waitFor();
@@ -93,7 +98,6 @@ async function start(page: Page, tries = false): Promise<void> {
     await heading(page, 'Tutti verdi');
   }
   await button(page, tries ? "Torna all'issue" : 'Indietro').click();
-  await button(page, 'Sì, inizia').click();
 }
 
 async function close(app: OpenedApp): Promise<void> {
@@ -277,12 +281,12 @@ it('can be stopped: its issue goes back, its work stays, and the person says whe
 
 it('does not start when the text has changed on GitHub', async () => {
   const { app, page, claude } = await prepared([TEST, CHANGE]);
+  await toStart(page);
   await app.github.says(shop('Other made-up words.'));
-  // The engine can see it before the press: then the issue goes back by itself.
-  await start(page).catch(() => undefined);
-  await expect
-    .poll(() => page.locator('main').innerText())
-    .toMatch(/testo è cambiato|Testo cambiato|non è più in «Prossime»/);
+  await button(page, 'Sì, inizia').click();
+  await page.getByText('Il suo testo è cambiato su GitHub').waitFor();
+  await button(page, 'Rileggila').click();
+  await page.getByText('Other made-up words.').waitFor();
   expect(await claude.heard()).toEqual([]);
 });
 
