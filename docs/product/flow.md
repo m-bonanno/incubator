@@ -133,7 +133,7 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 | A release is cancelled by a newer one             | Nothing: that is normal                                                                                                                                                                                     |
 | Something breaks after a merge                    | One issue, to be triaged, however often it repeats                                                                                                                                                          |
 
-Today a change is put on its base as it is now before its PR is opened, and Claude solves what is in conflict. A PR that is open already does not go back to Work yet ([issue 129](https://github.com/m-bonanno/monster-oven/issues/129)).
+Today a change is put on its base as it is now before its PR is opened, and Claude solves what is in conflict. One that was opened from here, and comes in conflict later, goes back to Work with a press, and the same PR is updated. A red one does not go back yet.
 
 Today an issue that changes once the work has begun stops it, and the owner reads the new text in "to triage": the work is then begun again.
 

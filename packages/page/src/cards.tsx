@@ -23,7 +23,7 @@ import type { Words } from './languages/english.ts';
 import { useWords } from './languages/speak.tsx';
 import { keyOf } from './next-order.ts';
 import { pullWords } from './open-words.ts';
-import { stopOf } from './stop-words.ts';
+import { stopOf, type Solving } from './stop-words.ts';
 
 /** The window opens it in the person's own browser. */
 export function Card({
@@ -163,6 +163,7 @@ export type Pull = OpenPull & {
 };
 
 interface PullActs {
+  readonly solving: Solving;
   readonly onRead: () => void;
   readonly onRules: () => void;
 }
@@ -194,6 +195,7 @@ export function PullCard({
   whole,
   forYou,
   focused,
+  solving,
   onRead,
   onRules,
 }: CardProps<Pull> & PullActs & { readonly forYou: boolean; readonly focused: boolean }) {
@@ -230,7 +232,12 @@ export function PullCard({
       />
     );
   }
-  const { label, why } = pullWords(words, of);
+  const { ofPull } = words.run;
+  // The list is from before.
+  const isUpdated = solving === 'just updated';
+  const { label, why } = isUpdated
+    ? { label: words.pull.unknownYet, why: ofPull.justUpdated }
+    : pullWords(words, of);
   const toConfirm = forYou && isToConfirm(its);
   const short = its.name.slice(its.name.lastIndexOf('/') + 1);
   const yours = toConfirm
@@ -238,7 +245,10 @@ export function PullCard({
     : forYou || merge
       ? yoursOf(words, of, why)
       : { why };
-  const red = conflict === 'yes' || state?.is === 'red';
+  const isClashing = conflict === 'yes' && !isUpdated;
+  const red = !isUpdated && (isClashing || state?.is === 'red');
+  const canSolve = isClashing && solving === 'can';
+  const below = isClashing && solving === 'at work' ? ofPull.atWork : yours.why;
 
   function act() {
     if (of.waits === 'your approval' && !toConfirm) {
@@ -255,7 +265,7 @@ export function PullCard({
         </ButtonLink>
       );
     }
-    const does = toConfirm ? say.seeRules : say.read;
+    const does = toConfirm ? say.seeRules : canSolve ? ofPull.toSolve : say.read;
     return (
       <Button
         size="s"
@@ -274,13 +284,13 @@ export function PullCard({
       of={of}
       whole={whole}
       line={line}
-      below={yours.why}
-      act={forYou && <Stack direction="row">{act()}</Stack>}
+      below={below}
+      act={(forYou || canSolve) && <Stack direction="row">{act()}</Stack>}
       above={
         <Stack direction="row" columnGap="xs" rowGap="xs" wrap>
           <Chip
-            variant={red ? 'red' : state ? PULL_CHIPS[state.is] : 'secondary'}
-            {...(red && { addon: conflict === 'yes' ? <GitMerge /> : <TriangleAlert /> })}
+            variant={red ? 'red' : state && !isUpdated ? PULL_CHIPS[state.is] : 'secondary'}
+            {...(red && { addon: isClashing ? <GitMerge /> : <TriangleAlert /> })}
           >
             {label}
           </Chip>

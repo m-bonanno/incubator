@@ -69,6 +69,8 @@ describe('a pull request, before the yes', () => {
         name="orto"
         number={62}
         told={{ value: look(change) }}
+        {...{ solving: 'cannot', environment: 'ready' }}
+        {...{ onEnvironment: vi.fn(), onSolve: vi.fn() }}
         onMerge={vi.fn()}
         onAgain={vi.fn()}
         onRules={vi.fn()}

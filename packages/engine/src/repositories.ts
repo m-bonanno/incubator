@@ -34,6 +34,7 @@ import { readPull, type OnePull, type ReadPull } from './read-open.ts';
 import { readMine, type Mine } from './read-mine.ts';
 import { readBranches, readProfile, readSeen, type Ids } from './read-profile.ts';
 import { createReading, type Known } from './reading.ts';
+import { without } from './without.ts';
 
 export class Refusal extends Error {
   readonly kind: Refused;
@@ -298,7 +299,7 @@ export async function createRepositories(options: {
       await noteRules(before, { ...rules, turn });
       const one = added(id);
       if (one?.profile !== before.profile) throw new Refusal('look again');
-      const { is, ...known } = pullsOf(one, rules.mayGoRound)(pull);
+      const { is, ...known } = pullsOf(one, rules.mayGoRound)(without(pull, 'branch'));
       const { commit, base, account } = known;
       const facts = one.now ?? one.profile.facts;
       const { upToDate } = facts;

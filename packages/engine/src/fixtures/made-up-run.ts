@@ -4,6 +4,7 @@ import { createNext } from '../next.ts';
 import { openNextFile } from '../next-file.ts';
 import { openRunFile } from '../run-file.ts';
 import { createRuns } from '../runs.ts';
+import { allWritten } from '../whole-file.ts';
 import { createWork } from '../work.ts';
 import { issueReply, repository, type MadeUpIssue } from './made-up-github.ts';
 import type { pretendBox, PretendRun } from './pretend-box.ts';
@@ -63,6 +64,7 @@ export async function openRuns(options: {
     repositories: {
       state: () => ({ repositories: now.repositories, mine: [] }) as never,
       idsOf: (id) => ({ id, nodeId: `R_${String(id)}` }),
+      readSoon: () => undefined,
     },
     trial: () => now.trial,
   });
@@ -75,6 +77,8 @@ export async function openRuns(options: {
       sessions.stop();
       acts.stop();
       await journal.stop();
+      // The next one has the same files: a write that is still on its way would go over its own.
+      await allWritten();
     },
   };
 }
@@ -103,6 +107,8 @@ export const WROTE: FromLead = {
   is: 'wrote',
   written: { title: 'fix: made-up title', body: 'Made-up words', language: 'en' },
 };
+/** What who solves a conflict says of it. */
+export const KEPT: FromLead = { is: 'solved', words: 'Made up: both are kept' };
 /** What a review says of one thing. */
 export const found = (more: Partial<Finding> = {}): Finding => ({
   ...{ where: 'src/seed.ts:3', what: 'Made-up fault', serious: false, is: 'fixed' },

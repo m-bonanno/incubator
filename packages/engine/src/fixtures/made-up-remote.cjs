@@ -31,7 +31,10 @@ const onlyHas = (what, ...names) => Object.keys(what).every((name) => names.incl
 
 function changedIn(state, sha) {
   const { parents, files } = state.commits[sha];
-  const before = state.commits[parents[0]]?.files ?? {};
+  return changedBetween(state.commits[parents[0]]?.files ?? {}, files);
+}
+
+function changedBetween(before, files) {
   return [...new Set([...Object.keys(before), ...Object.keys(files)])].flatMap((filename) => {
     const [was, is] = [before[filename], files[filename]];
     if (was?.sha === is?.sha) return [];
@@ -113,14 +116,98 @@ function sent(state, { id, ref: qualified, branch }) {
   return { body: { data: { viewer: { login: state.account ?? 'made-up-person' }, node } } };
 }
 
-/** How the last commit of a branch is to another one. */
-function compared(state, commit, branch) {
-  const last = state.refs[branch];
-  if (!last || !state.commits[commit]) return missing;
-  const before = (one) => [one, ...(state.commits[one]?.parents ?? []).flatMap(before)];
-  const isBehind = before(commit).includes(last);
-  const status = before(last).includes(commit) ? 'ahead' : isBehind ? 'behind' : 'diverged';
-  return { body: { status: last === commit ? 'identical' : status } };
+/** A commit and all those before it, the nearest first. */
+function until(state, last) {
+  const all = [last];
+  for (const one of all) {
+    for (const parent of state.commits[one].parents) if (!all.includes(parent)) all.push(parent);
+  }
+  return all;
+}
+
+/** How `later` is to `first`, and what it changes since the two have gone apart. */
+function compared(state, first, later) {
+  const [from, to] = [first, later].map((one) => state.refs[one.replace('refs/heads/', '')] ?? one);
+  if (!state.commits[from] || !state.commits[to]) return missing;
+  const isBehind = until(state, from).includes(to);
+  const status = until(state, to).includes(from) ? 'ahead' : isBehind ? 'behind' : 'diverged';
+  const both = until(state, to).find((one) => until(state, from).includes(one));
+  return {
+    body: {
+      status: from === to ? 'identical' : status,
+      merge_base_commit: { sha: both },
+      files: changedBetween(state.commits[both]?.files ?? {}, state.commits[to].files),
+    },
+  };
+}
+
+const isTreeOf = (files) => createHash('sha1').update(JSON.stringify(Object.entries(files).sort()));
+const treeSha = (files) => isTreeOf(files).digest('hex');
+
+/** The same, for objects that no branch has yet: GitHub gives them to nobody. */
+function createObject(state, what, sentBody) {
+  state.loose ??= { blobs: {}, trees: {} };
+  const { blobs, trees } = state.loose;
+  const made = (sha) => ({ status: 201, body: { sha } });
+  if (what === 'blobs') {
+    const sha = blobOf(Buffer.from(sentBody.content, sentBody.encoding));
+    blobs[sha] = true;
+    return made(sha);
+  }
+  if (what === 'trees') {
+    const on = Object.values(state.commits).find(
+      ({ files }) => treeSha(files) === sentBody.base_tree,
+    );
+    if (!on) return { status: 422, body: { message: 'base_tree is not a valid tree oid' } };
+    const all = new Map(Object.entries(on.files));
+    for (const { path, mode, type, sha } of sentBody.tree) {
+      if (type !== 'blob' || mode !== '100644') return no('tree.type is not as made up');
+      if (sha === null && !all.has(path)) return no('GitRPC::BadObjectState');
+      if (sha !== null && !blobs[sha]) return no(`tree.sha ${sha} is not a valid blob`);
+      if (sha === null) all.delete(path);
+      else all.set(path, { mode, sha });
+    }
+    const files = Object.fromEntries(all);
+    trees[treeSha(files)] = files;
+    return made(treeSha(files));
+  }
+  const { message, tree, parents } = sentBody;
+  if (!message || !trees[tree]) return no('Tree SHA does not exist');
+  if (!parents.every((one) => state.commits[one])) return no('Parent SHA does not exist');
+  const sha = createHash('sha1')
+    .update(JSON.stringify([message, tree, parents]))
+    .digest('hex');
+  state.commits[sha] = { parents, files: trees[tree], message: { headline: message } };
+  return made(sha);
+}
+
+function moveRef(state, name, { sha, force }) {
+  if (!state.refs[name]) return { status: 422, body: { message: 'Reference does not exist' } };
+  if (!state.commits[sha]) return { status: 422, body: { message: 'Object does not exist' } };
+  if (state.isLinear && state.commits[sha].parents.length > 1) {
+    return { status: 422, body: { message: 'This branch must not contain merge commits.' } };
+  }
+  if (!force && !until(state, sha).includes(state.refs[name])) {
+    return { status: 422, body: { message: 'Update is not a fast forward' } };
+  }
+  state.refs[name] = sha;
+  return { body: { ref: `refs/heads/${name}`, object: { sha } } };
+}
+
+/** Only one of which it is said whether it is in conflict. */
+function pullOf(state, { id, number }) {
+  const one = state.pulls.find((pull) => pull.number === number);
+  if (id !== state.nodeId || one?.conflict === undefined) return undefined;
+  const { title, body, head, base, conflict } = one;
+  const nodes = [{ commit: { oid: state.refs[head], committedDate: '2027-01-01T09:00:00Z' } }];
+  const pullRequest = {
+    ...{ number, title, body, state: one.state.toUpperCase(), url: `https://github.com/${number}` },
+    ...{ isDraft: false, mergeable: conflict ? 'CONFLICTING' : 'MERGEABLE', baseRefName: base },
+    ...{ headRefName: head, changedFiles: 1, viewerMergeHeadlineText: title, commits: { nodes } },
+    ...{ mergeStateStatus: conflict ? 'DIRTY' : 'CLEAN', viewerDidAuthor: true },
+  };
+  const viewer = { login: state.account ?? 'made-up-person' };
+  return { body: { data: { viewer, node: { databaseId: state.id, pullRequest } } } };
 }
 
 const folderSha = (commit, path) => createHash('sha1').update(`${commit} ${path}`).digest('hex');
@@ -162,16 +249,34 @@ function answerOf(state, args, input) {
     const { query, variables } = sentBody;
     if (/^query sent\b/.test(query)) return sent(state, variables);
     if (/^query issue\b/.test(query)) return issueOf(state, variables);
+    if (/^query pull\b/.test(query)) return pullOf(state, variables);
     return /^mutation createCommit\b/.test(query) ? createCommit(state, variables) : undefined;
   }
   const [, id, path = ''] = /^repositories\/(\d+)\/(.*)$/.exec(args.at(-1)) ?? [];
   if (Number(id) !== state.id) return undefined;
   if (args.includes('POST')) {
     if (path === 'git/refs') return createRef(state, sentBody);
+    const [, object] = /^git\/(blobs|trees|commits)$/.exec(path) ?? [];
+    if (object) return createObject(state, object, sentBody);
     return path === 'pulls' ? createPull(state, sentBody) : undefined;
   }
-  const [, first, base] = /^compare\/(\w+)\.\.\.([^?]+)/.exec(path) ?? [];
-  if (first) return compared(state, first, decodeURIComponent(base).replace('refs/heads/', ''));
+  if (args.includes('PATCH')) {
+    const [, name] = /^git\/refs\/heads\/(.+)$/.exec(path) ?? [];
+    return name && moveRef(state, decodeURIComponent(name), sentBody);
+  }
+  const [, first, later] = /^compare\/([^.]+)\.\.\.([^?]+)/.exec(path) ?? [];
+  if (first) return compared(state, decodeURIComponent(first), decodeURIComponent(later));
+  const [, number] = /^pulls\/(\d+)$/.exec(path) ?? [];
+  if (number) {
+    const one = state.pulls.find((pull) => pull.number === Number(number));
+    if (!one) return undefined;
+    return { body: { state: one.state, base: { ref: one.base }, merged: false } };
+  }
+  const [, bare] = /^git\/commits\/(\w+)$/.exec(path) ?? [];
+  if (bare) {
+    const one = state.commits[bare];
+    return one ? { body: { sha: bare, tree: { sha: treeSha(one.files) } } } : missing;
+  }
   const [, what, sha] = /^(git\/trees|commits)\/(\w+)/.exec(path) ?? [];
   if (what === undefined) return undefined;
   if (what === 'git/trees' && !path.endsWith('?recursive=1')) {

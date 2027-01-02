@@ -132,7 +132,7 @@ export const english = {
     whenRed:
       'When one is red, open it on GitHub: there you see what the check printed, and can run it again, put it right or close it. For now Monster Oven does not put it right by itself.',
     whenConflict:
-      'No check starts on a PR in conflict, so there is nothing to wait for. For now I cannot have Claude solve it from here.',
+      'No check starts on a PR in conflict, so there is nothing to wait for. If I opened it from here, Claude can solve it: on its card there is the button.',
     whenNotStarted:
       'When a check has not started after a few minutes, look at why on GitHub: it may never start by itself.',
     /** What is still missing when its checks are over. */

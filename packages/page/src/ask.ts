@@ -121,6 +121,10 @@ export const lookAtPull = ({ repository, number }: IssueRef) =>
 export const mergePull = ({ repository, number }: IssueRef, press: Press) =>
   ask<undefined>('/api/pull/merge', { repository, number, ...press });
 
+/** The press that has Claude solve its conflict. `account`: that the person saw. */
+export const solvePull = ({ repository, number }: IssueRef, account: string) =>
+  ask<undefined>('/api/pull/solve', { repository, number, account });
+
 /** What it changed, with the lines. */
 export const changesOf = (run: string) => ask<readonly ChangedFile[]>('/api/run/changes', { run });
 

@@ -9,6 +9,7 @@ import {
   change,
   changed,
   ISSUE,
+  KEPT,
   onGitHub,
   openRuns,
   pretendWork,
@@ -159,7 +160,7 @@ describe('a base that moved while Claude was at work', () => {
 
   it('has a conflict solved by another session, and then reviewed as any change', async () => {
     made.box.issues.bring.mockResolvedValue(brought(MARKED, 'src/seed.ts'));
-    claude.gives({ does: SOLVED });
+    claude.gives({ does: SOLVED, says: [KEPT] });
     movesMeanwhile();
     await begin();
     await until('ready');
@@ -184,7 +185,7 @@ describe('a conflict', () => {
   });
 
   it('goes back once to who left its marks, and then to the person, who can have it tried again', async () => {
-    claude.gives({ does: MARKED }, { does: MARKED }, { does: SOLVED });
+    claude.gives({ does: MARKED }, { does: MARKED }, { does: SOLVED, says: [KEPT] });
     await begin();
     expect(await held('failed twice')).toMatchObject({ of: 'still in conflict' });
     expect(claude.heard[3]).toContain('src/seed.ts');
@@ -195,7 +196,7 @@ describe('a conflict', () => {
 
   it('asks the person which of two to keep, and goes on with the answer', async () => {
     const asked = { title: 'Made up', question: 'Which of the two?', why: 'Made up', options: [] };
-    claude.gives({ says: [{ is: 'asked', asked }] }, { does: SOLVED });
+    claude.gives({ says: [{ is: 'asked', asked }] }, { does: SOLVED, says: [KEPT] });
     await begin();
     const { question } = await until('question');
     await opened.runs.answer({ run: id(), question: question.id, text: 'The first' });
@@ -205,7 +206,7 @@ describe('a conflict', () => {
 
   it('can be tried again whatever the reason for which Claude gave up', async () => {
     const gaveUp = { why: 'no test', words: 'Made-up words' } as const;
-    claude.gives({ says: [{ is: 'gave up', gaveUp }] }, { does: SOLVED });
+    claude.gives({ says: [{ is: 'gave up', gaveUp }] }, { does: SOLVED, says: [KEPT] });
     await begin();
     expect(await held('gave up')).toMatchObject({ gaveUp: { words: 'Made-up words' } });
     await again();
@@ -214,7 +215,7 @@ describe('a conflict', () => {
 
   it('stops for a file that Claude must not touch, and not for what the base brought', async () => {
     const more = change(3, ...SOLVED.files, changed('package.json'));
-    claude.gives({ does: more }, { does: SOLVED });
+    claude.gives({ does: more }, { does: SOLVED, says: [KEPT] });
     await begin();
     expect(await held('protected')).toMatchObject({ files: ['package.json'] });
     await again();
@@ -357,7 +358,7 @@ describe('the press that sends', () => {
   it('waits for another one after Claude has solved a conflict', async () => {
     await ready();
     made.box.issues.bring.mockResolvedValue(brought(MARKED, 'src/seed.ts'));
-    claude.gives({ does: SOLVED });
+    claude.gives({ does: SOLVED, says: [KEPT] });
     baseAt(FIRST, SECOND);
     await send();
     await waitFor(() => {
@@ -372,7 +373,7 @@ describe('the press that sends', () => {
   it('has Claude put right what is red only with the two together', async () => {
     await ready();
     claude.red[SAME.tree] = ['lint'];
-    claude.gives({ does: SOLVED });
+    claude.gives({ does: SOLVED, says: [KEPT] });
     baseAt(FIRST, SECOND);
     await send();
     await waitFor(() => {
@@ -432,7 +433,7 @@ describe('the press that sends', () => {
   it('has the solved change read by one that is not told what the review before had found', async () => {
     await ready();
     made.box.issues.bring.mockResolvedValue(brought(MARKED, 'src/seed.ts'));
-    claude.gives({ does: SOLVED });
+    claude.gives({ does: SOLVED, says: [KEPT] });
     baseAt(FIRST, SECOND);
     await send();
     await waitFor(() => {

@@ -319,6 +319,19 @@ describe('the stations', () => {
     expect(station(page, 'Issue')).toContain('Qui ci sono le 2 più nuove su 8');
   });
 
+  it('keep out the issue of a pull request that is back at Work, and count it once', () => {
+    const list = [issue(26, 'Three'), issue(24, 'Two')];
+    const clash = pull(62, { closes: [24], conflict: 'yes' });
+    const many = open(list, [clash], { issues: { total: 10, list } });
+    const back = runIn({ is: 'at work' }, { number: 62, ofPull: true });
+    const page = factory({
+      repositories: [added(1, 'acme/shop', { open: many })],
+      runs: [back],
+    });
+    expect(station(page, 'Issue')).not.toContain('Two');
+    expect(station(page, 'Issue')).toContain('più nuova su 9');
+  });
+
   it('do not say that no issue is open when all of them have a pull request', () => {
     const all = open([issue(24, 'Two')], [pull(62, { closes: [24] })]);
     const page = factory({ repositories: [added(1, 'acme/shop', { open: all })] });

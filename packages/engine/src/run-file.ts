@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { SEND_STEPS } from '@monster-oven/core';
+import { SEND_STEPS, UPDATE_STEPS } from '@monster-oven/core';
 import type {
   ChangedFile,
   IdeaQuestion,
@@ -10,6 +10,8 @@ import type {
   Review,
   RunStep,
   RunTrouble,
+  Solved,
+  Updated,
 } from '@monster-oven/core';
 import { isReview } from './from-lead.ts';
 import type { KeptOut } from './run-sending.ts';
@@ -65,6 +67,17 @@ export interface KeptRun extends OpenIssue, IssueRef {
   readonly pull?: PullText;
   /** The files with both, for who solves them. None when it is only the checks that are red. */
   readonly conflicts?: readonly string[];
+  /** Those of them where git could put no marks, and whether the base as it is now has them. */
+  readonly apart?: readonly { readonly path: string; readonly inBase: boolean }[];
+  /** What Claude says that it kept of each, before the program has looked at it. */
+  readonly solution?: string;
+  /** Those that were solved, and seen to be. */
+  readonly solved?: readonly Solved[];
+  /**
+   * It is a pull request that is open, and no issue: the number, the title and the text are its own.
+   * What is done goes in its branch, after `head`, the last commit there when it was copied.
+   */
+  readonly onto?: { readonly branch: string; readonly head: string };
   /** It goes to GitHub by itself once it is on the new base, if it is still what the person read. */
   readonly press?: Press;
   /** Of the files as they came, by the name that they had before any code of theirs ran. */
@@ -86,11 +99,16 @@ export interface Press {
   readonly times: number;
 }
 
+/** A pull request that was put on its base again, for who reads it before it is merged. */
+export type KeptUpdate = IssueRef & Updated;
+
 export interface KeptRuns {
   readonly version: 1;
   readonly runs: readonly KeptRun[];
   /** Thrown away: what is theirs is still to be deleted. */
   readonly gone: readonly { readonly id: string; readonly repository: number }[];
+  /** As long as they are open. */
+  readonly updated?: readonly KeptUpdate[];
 }
 
 export const NO_RUNS: KeptRuns = { version: 1, runs: [], gone: [] };
@@ -100,7 +118,7 @@ const isStep = fields(
   {
     what: oneOf(
       ...['copy', 'packages', 'before', 'test', 'fails', 'change', 'after', 'base', 'solve'],
-      ...['review', 'fails again', 'last', 'text', ...SEND_STEPS],
+      ...['review', 'fails again', 'last', 'text', ...SEND_STEPS, ...UPDATE_STEPS],
     ),
     is: oneOf(
       ...['waiting', 'running', 'green', 'red', 'too long', 'stopped', 'unclear', 'not run'],
@@ -132,6 +150,9 @@ const isOut = fields(
   },
 );
 
+const areSolved = list(
+  fields({ files: names, words: text }, { apart: list(fields({ path: text, stays: flag })) }),
+);
 const PLACES = ['before', 'test', 'change', 'base', 'solve', 'review', 'text', 'ready', 'moved'];
 const isRun = fields(
   {
@@ -145,6 +166,8 @@ const isRun = fields(
     ...{ stopped: oneOf('leaving', 'kept'), isOld: flag, accepted: flag, cut: flag },
     ...{ names: oneOf('conventional', 'free'), session: uuid, review: isReview },
     ...{ pull: fields({ title: text, body: text }), out: isOut, conflicts: names },
+    ...{ apart: list(fields({ path: text, inBase: flag })) },
+    ...{ solution: text, solved: areSolved, onto: fields({ branch: text, head: isTree }) },
     press: fields({
       account: text,
       notPrivate: flag,
@@ -164,11 +187,17 @@ const isRun = fields(
     ),
   },
 );
-const isOurs = fields({
-  version: oneOf(NO_RUNS.version),
-  runs: list(isRun),
-  gone: list(fields({ id: uuid, repository: id })),
-}) as Shape<KeptRuns>;
+const isUpdate = fields({
+  ...{ repository: id, number: id, at: time, solved: areSolved, left: names },
+});
+const isOurs = fields(
+  {
+    version: oneOf(NO_RUNS.version),
+    runs: list(isRun),
+    gone: list(fields({ id: uuid, repository: id })),
+  },
+  { updated: list(isUpdate) },
+) as Shape<KeptRuns>;
 
 /** Apart from the journal, which never holds a text. */
 export const openRunFile = (dataDir: string): Promise<WholeFile<KeptRuns>> =>

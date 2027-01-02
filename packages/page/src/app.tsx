@@ -29,6 +29,7 @@ import {
   remove,
   retryJournal,
   setJournalAside,
+  solvePull,
   stopChecks,
   toEnvironment,
   toIdea,
@@ -51,6 +52,7 @@ import { pullsThatClose } from './open-words.ts';
 import { RunReader } from './run-page.tsx';
 import { namesOf } from './shown-repositories.ts';
 import { StartPage } from './start-page.tsx';
+import { solvingOf } from './stop-words.ts';
 import { TrialReader } from './trial-page.tsx';
 import type { Problem } from './words.ts';
 
@@ -252,6 +254,14 @@ export function App({ first }: { readonly first: State | undefined }) {
         names={names}
         number={pulled.number}
         merges={state.merges}
+        solving={solvingOf(state, pulled)}
+        environment={state.environment}
+        onEnvironment={onEnvironment}
+        onSolve={async (account) => {
+          const problem = await done(solvePull(pulled, account));
+          if (!problem) setShown({ page: 'run', issue: pulled });
+          return problem;
+        }}
         onLook={() => lookAtPull(pulled)}
         onMerge={({ pull: { commit }, round, account }) =>
           done(mergePull(pulled, { commit, round, account }))

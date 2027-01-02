@@ -293,6 +293,7 @@ export async function readOpen(
 export interface OnePull extends ReadPull, PullToRead {
   readonly is: ToPress['is'];
   readonly commit: string;
+  readonly branch: string;
   /** The name on GitHub of who asked for it. */
   readonly account: string;
   /** The first line of the commit that a squash makes. */
@@ -314,6 +315,7 @@ export async function readPull(
           readonly state: string;
           readonly body: string;
           readonly changedFiles: number;
+          readonly headRefName: string;
           readonly viewerMergeHeadlineText: string;
         })
       | null;
@@ -326,7 +328,8 @@ export async function readPull(
   if (commit === undefined || account === undefined) throw new GhFailure('unexpected');
   const is = STATES[one.state] ?? 'closed';
   return {
-    ...{ ...pull, commit, account, is, headline: one.viewerMergeHeadlineText },
+    ...{ ...pull, commit, account, is, branch: one.headRefName },
+    headline: one.viewerMergeHeadlineText,
     ...{
       body: plain(one.body),
       files: one.changedFiles,

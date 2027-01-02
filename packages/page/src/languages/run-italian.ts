@@ -134,12 +134,15 @@ export const runItalian: RunWords = {
       `Non posso mandare file che sono programmi o collegamenti: ${files}. Su GitHub non è andato niente. Fai questa issue a mano, oppure buttala.`,
     rewritten: (files) =>
       `GitHub ha questi file diversi da come me li ha dati: ${files}. Mandarli cancellerebbe qualcosa, quindi non è andato niente. Fai questa issue a mano, oppure buttala.`,
+    unfit: (files) =>
+      `Per ora non posso dare questa pull request a Claude: cambia file delle regole, dei pacchetti o che non sono testo: ${files}. Su GitHub non è andato niente. Butta questo lavoro: la pull request resta com'è.`,
   },
   notTaken: {
     branch:
       'GitHub non ha voluto il ramo, quindi non è andato niente. Sotto leggi il nome che avrà al prossimo tentativo.',
     commit: 'GitHub non ha voluto il commit. Il ramo è già lì, senza la modifica.',
     pull: 'GitHub non ha voluto la pull request. Il ramo con la modifica è già lì.',
+    update: "GitHub non ha voluto l'aggiornamento, quindi la pull request è com'era.",
   },
   gitHubSays: (words) => `Dice: «${words}».`,
   notTakenNext: 'Quando hai sistemato, riprendi: quello che è già lì non lo faccio due volte.',
@@ -157,6 +160,7 @@ export const runItalian: RunWords = {
     branch: 'Creo il ramo su GitHub',
     commit: 'Ci metto la modifica, in un commit',
     pull: 'Apro la pull request',
+    update: 'Aggiorno la pull request, con un commit in più',
   },
   checkBefore: (name) => `${name}, senza cambiare niente`,
   checkAfter: (name) => `${name}, con la modifica`,
@@ -238,9 +242,55 @@ export const runItalian: RunWords = {
       "Intanto nel repository è arrivato tutto quello che faceva questa modifica, quindi non c'è niente da mandare. Butta il lavoro, e chiudi l'issue se è fatta.",
     'base moves':
       "Due volte ho messo la modifica sul repository com'era, e ogni volta altri l'hanno cambiato mentre facevo girare i controlli. Su GitHub non è andato niente. Riprendi per riprovare.",
+    'branch moved':
+      "Qualcuno ha messo dell'altro in questa pull request, e non ci scrivo sopra. Riprendi: ricomincio da quello che c'è adesso.",
+    'pull closed':
+      'La pull request su GitHub non è più aperta: è stata unita o chiusa. Quindi non è andato niente. Butta questo lavoro.',
+    'no conflict':
+      "La pull request non è più in conflitto, quindi non c'è niente da risolvere. Butta questo lavoro: su GitHub resta com'è.",
     'change too large':
       "La modifica è più grande di un'issue piccola: più di 10 file o di 400 righe. Leggila, poi buttala e rendi l'issue più piccola.",
   },
+  ofPull: {
+    toSolve: 'Falla risolvere a Claude…',
+    solve: 'Falla risolvere a Claude',
+    solveText: (account) =>
+      `Claude mette insieme le due modifiche su questo computer, e ti fa una domanda quando non può sapere che cosa tenere. Un altro Claude rilegge, e io faccio girare tutti i controlli. Poi aggiorno questa stessa PR, con l'account di GitHub «${account}»: la legge chiunque veda il repository. Niente si unisce senza di te.`,
+    uses: 'Usa il tuo piano Claude. Puoi metterla in pausa in ogni momento.',
+    cannotSolve:
+      'Per ora posso dare a Claude solo le PR che ho aperto da qui, verso il ramo di base del repository.',
+    atWork: 'Claude ci sta lavorando: la trovi nel «Lavoro».',
+    justUpdated: "L'ho appena aggiornata. I suoi controlli li leggo tra circa un minuto.",
+    opened: 'La sua pull request è aggiornata',
+    openedText:
+      'Ora GitHub fa girare i suoi controlli. Tra circa un minuto la trovi nei «Controlli», e quando sono verdi in «Il tuo OK». Prima che la unisci, la sua pagina dice che cosa ha tenuto Claude.',
+    readyText:
+      "La modifica è sul repository com'è adesso, e lì ho visto passare tutti i controlli. Su GitHub non è ancora andato niente.",
+    send: 'Aggiorna la pull request',
+    notPrivate: 'Non è privato: aggiorna la pull request',
+    sendText: (branch, account) =>
+      `Con l'account di GitHub «${account}», nel ramo ${branch} va un commit in più, dopo quelli che ci sono: lo legge chiunque veda il repository. Niente si unisce senza di te.`,
+    pauseOnly: "La pausa lascia il posto a un'altra issue, e quello che è fatto resta.",
+    thrown: "La pull request resta aperta su GitHub, com'è.",
+    alreadyThere:
+      "Intanto nel repository è arrivato tutto quello che faceva questa modifica, quindi non c'è niente da aggiornare. Butta questo lavoro, e chiudi la pull request su GitHub se non ti serve.",
+    tooLarge:
+      "Con il conflitto risolto, la modifica è più grande di un'issue piccola: più di 10 file o di 400 righe. Su GitHub non è andato niente. Butta questo lavoro: la pull request resta com'è.",
+    mode: (files) =>
+      `Non posso mandare file che sono programmi o collegamenti: ${files}. Su GitHub non è andato niente. Butta questo lavoro: la pull request resta com'è.`,
+    rewritten: (files) =>
+      `GitHub ha questi file diversi da come me li ha dati: ${files}. Mandarli cancellerebbe qualcosa, quindi non è andato niente. Butta questo lavoro: la pull request resta com'è.`,
+    otherNow:
+      "Quello in cui va questa pull request non è più com'era quando ho iniziato, quindi quello che è fatto può essere sbagliato. Su GitHub non è andato niente. Butta questo lavoro, e ricomincia se è ancora in conflitto.",
+  },
+  solved: 'Come Claude ha risolto il conflitto',
+  solvedBy: 'Sono parole di Claude, che ha messo insieme le due modifiche.',
+  solvedIn: (files) => `Conflitto in: ${files}`,
+  solvedApart:
+    "In questi file non ho potuto mettere le due versioni una accanto all'altra: guarda se sono finiti come vuoi.",
+  staysThere: "c'è ancora",
+  goneNow: "non c'è più",
+  solvedChecks: 'Nessun file era in conflitto, ma con le due insieme i controlli non erano verdi',
   otherAccount: (account) =>
     `Adesso gh è collegato con l'account di GitHub «${account}», e non con quello che avevi letto qui. Quindi non è andato altro. Se va bene così, riprendi. Se no, cambia account con gh auth switch.`,
   limit:

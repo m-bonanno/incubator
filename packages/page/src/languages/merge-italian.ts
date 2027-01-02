@@ -39,6 +39,12 @@ export const mergeItalian: MergeWords = {
       isToday(at) ? `Ultima modifica oggi alle ${time(at)}` : `Ultima modifica ${when(at)}`,
     git: (commit, branch, way) =>
       `Per chi usa git: commit ${commit}, nel ramo «${branch}»${way === undefined ? '' : `, con «${way}»`}`,
+    updated: "Aggiornata dopo che l'hai aperta",
+    updatedText: (at, branch) =>
+      `L'ho rimessa su «${branch}» ${when(at)}, perché era in conflitto. Quindi può avere righe diverse da quelle che avevi letto.`,
+    noneSolved:
+      "Alla fine le due modifiche andavano insieme senza cambiarne nessuna, e Claude non l'ha toccata. I controlli sono passati di nuovo.",
+    left: "Che cosa ha lasciato com'è la seconda lettura",
     text: 'Il testo di chi ha scritto la modifica',
     noText: 'Chi ha scritto la modifica non ha lasciato un testo.',
     seeChanges: 'Vedi che cosa cambia, su GitHub',
@@ -136,7 +142,7 @@ export const mergeItalian: MergeWords = {
     otherStateText: 'I suoi controlli non sono più verdi, o così non si può unire.',
     conflict: "È in conflitto con un'altra modifica",
     conflictText: (branch) =>
-      `Toccano le stesse parti. L'altra è già in «${branch}», e GitHub non sa quale tenere. Finché non è risolto, lì non parte nessun controllo. Per ora da qui non posso farlo risolvere a Claude.`,
+      `Toccano le stesse parti. L'altra è già in «${branch}», e GitHub non sa quale tenere. Finché non è risolto, lì non parte nessun controllo.`,
     update: 'Prima va aggiornata',
     updateText: (branch) =>
       `Intanto in ${branch} è entrata un'altra modifica, e GitHub vuole che siano provate insieme. Apri la PR e premi «Update branch»: i controlli ripartono, poi torna qui per il tuo OK.`,

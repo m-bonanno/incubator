@@ -60,6 +60,27 @@ They follow one yes of the person, `send change`, which has in the journal the f
 
 These three never change, move or delete what is on GitHub. So a branch stays there when the commit after it is refused, and the page says so.
 
+### A pull request that comes in conflict later
+
+Its copies are deleted by then, so the work begins again from its branch. Only a pull request that the journal says this program has opened can be given to Claude: the branch of another is its author's to touch. On its page the person presses, and that is the only yes: nothing else is asked before it is updated, but what Claude cannot know, and what may be private.
+
+- **The files come as the first ones did**, from GitHub's archives: the last commit of the branch, the commit where the two parted, and the base as it is now. What differs between the first two has to be, file by file, what GitHub says that the pull request changes. Else an archive has left something out, and the work stops and names it. Then it goes on as a base that has moved ([ADR 0008](./0008-an-issue-done-by-claude.md)), and all the same limits hold, against the new base.
+- **One that has a file of the rules, of the packages or that is not text is not given to Claude.** In a conflict git would keep the file of the base and say nothing, and the one of the pull request would be undone. One with a program or a link stops there too, and not only at the end: every file goes out as a plain one.
+- **If nothing is in conflict by then, no Claude is used**: only the checks.
+
+It follows a yes of its own, `solve pull`, and then `update pull`, which has in the journal what `send change` has, and the last commit of the branch. There is one act:
+
+| Act             | Call                                                                                                             | It is there when                                                                                            |
+| --------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `update branch` | `PATCH /git/refs`, with `force: false`, after `POST` of the files, of their folders and of the commit of the two | The last commit of the branch comes after the one that was there and after the base, with exactly our files |
+
+- **One commit more, and no history written again.** It has two before it: the last one of the branch, and the base. `createCommitOnBranch` makes commits with one alone, and the two would stay in conflict.
+- **No commit of somebody else can be lost.** The branch is looked at just before. If one came between that look and the call, ours does not come after it, and GitHub refuses it: it is asked with `force: false`, always. Then the work stops and says it, and a press begins again from what is there.
+- **What was made before the last call is seen by nobody.** Cut there, GitHub has some objects that no branch names, and the next try makes them again.
+- **Just before it the program reads again** the pull request, in place of the issue: merged, closed or into another branch, nothing leaves. The base and the account are read as for the others.
+- **Its title and its text stay as they are.** What Claude kept of the two goes to the person: it is kept with the work, and then for as long as the pull request is open. The page before the merge says that it was updated after they had opened it, what Claude kept of each side, and what the review left.
+- **It can be paused and thrown away, and not stopped**: there is no issue that goes back to triage.
+
 ### Afterwards
 
 The card of the work goes from Work to Checks, with a link. When GitHub gives the pull request, open or already merged, its own card takes its place, and goes to "Your OK" when its checks are green. Then the issue leaves "next", and the two volumes, the session and what was kept of the work are deleted: all of it is on GitHub.
@@ -81,7 +102,11 @@ With the real one, in a trial repository, with the three acts of this program an
 - A write took from 4 to 20 seconds. After 30 there is no answer, and GitHub is asked what it has.
 - From the window of the app, with one press: the checks started by themselves, and the card went from "Checks" to "Your OK" in less than a minute. The change was made by hand, not by Claude.
 
+The update of one that is open was tried with a made-up GitHub alone, which refuses as the documents of the real one say: killed at each of its 23 steps, and with each answer lost, there was one commit more and no other. The whole work on it was killed at each of its 43 steps. With a commit of somebody else that came first, before or after the last look, nothing was written.
+
 ## To see in the first real run
+
+- The update of a pull request that is open, on the real GitHub.
 
 - The whole way in the window, with a real turn of Claude.
 - The words of a refusal for a rule of the branch, or for an account that cannot write.
@@ -90,7 +115,8 @@ With the real one, in a trial repository, with the three acts of this program an
 ## Consequences
 
 - **A file that is a program cannot be changed by a small issue.** It stops at the end of the work, when Claude has done it already.
-- A base that moves once the pull request is there can still put it in conflict. The card says so, and for now nothing can be done about it from the app: that is the second part of [issue 129](https://github.com/m-bonanno/monster-oven/issues/129).
+- A pull request in conflict that this program has not opened cannot be given to Claude. The same is true of one that it opened, when the journal was lost.
+- The commit that updates one may not be "Verified", as those of `createCommitOnBranch` are. A repository that asks for signed commits can then refuse it, and the page shows its words.
 - The account on the page is the one of the last read of GitHub, at most about a minute old. With none read yet there is no button.
 - Between the last look and the write there are still some tenths of a second.
 - A work that was sent in part and then thrown away leaves its branch on GitHub.

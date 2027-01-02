@@ -21,6 +21,7 @@ import { ReleaseNotice } from './release-notice.tsx';
 import { newsOf } from './releases.ts';
 import { namesOf, shownOf } from './shown-repositories.ts';
 import { Sidebar, TopBar } from './sidebar.tsx';
+import { solvingOf } from './stop-words.ts';
 import { TrialNotice } from './trial-notice.tsx';
 
 export interface FactoryProps {
@@ -249,6 +250,7 @@ export function Factory(props: FactoryProps) {
               merging={{
                 ...{ merges: state.merges, focused: came === 'now' ? ofPull : undefined },
                 ...{ onOpen: props.onPull, onRules: onProfile },
+                solvingOf: (pull) => solvingOf(state, pull),
               }}
               waiting={{
                 ...props.issues,

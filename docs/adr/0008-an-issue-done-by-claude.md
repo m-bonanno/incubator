@@ -43,7 +43,10 @@ Two issues of one repository, one after the other, often touch the same files. S
 - **With no conflict no Claude is used.** At the press the program sees the tests fail again without the change, and all the checks pass with it.
 - **A conflict is solved by Claude, never by the person.** It is a new session, with the model, the skill and the limits of the change, and a third task in its plan. In each file it finds the repository as it is now, what was there before, and the change. It can ask the person which of two behaviours to keep. The same session is for a change that goes together for git, and whose checks are red on the new base.
 - **What it gives is looked at as any other change**, against the new base. What others have put there is not Claude's, and does not stop the work. What Claude writes while it solves does: the files that it must not touch, the limit of a small issue, and the marks of a conflict that are left. Then come all the checks, a review that is told nothing of the one before, and a new text.
+- **Git can put no marks in some files**, such as one that a side has deleted. There it keeps one of the two, and nothing would show that it was never looked at. So Claude is told which they are, and which side it finds there. At the end the page names them, and says whether each is still there, which the program has seen.
 - **When it does not manage, it says why, and can always be asked again**, whatever the reason that it gave.
+- **When it is done it says what it kept of each side**, with a tool of its own, `give_solution`. The program gives the work back once if that is missing. It is Claude's word, and the page shows it as that.
+- **The same is done for a pull request that is open**, from what is in its branch ([ADR 0010](./0010-a-change-goes-to-github.md#a-pull-request-that-comes-in-conflict-later)).
 
 ### The review and the text
 

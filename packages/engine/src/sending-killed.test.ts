@@ -9,6 +9,15 @@ import type { Call } from './calls.ts';
 import { killChildren, startChild } from './fixtures/child.ts';
 import { filesOf, toldOf } from './fixtures/made-up-objects.cjs';
 import { answerOf, remoteWith, type Remote } from './fixtures/made-up-remote.cjs';
+import {
+  BRANCH as OPEN,
+  FILES,
+  HEAD,
+  NOW,
+  remoteInConflict,
+  TO_UPDATE,
+  TOLD,
+} from './fixtures/made-up-update.ts';
 import { sendChange } from './fixtures/send-change.ts';
 import { GhFailure, type Answer } from './gh.ts';
 
@@ -29,8 +38,19 @@ afterAll(async () => {
   for (const one of folders) rmSync(one, { recursive: true, force: true, maxRetries: 10 });
 });
 
+interface World {
+  readonly dataDir: string;
+  readonly remote: Remote;
+}
+/** The same for a pull request that is open, and in conflict. */
+function inConflict(): World {
+  const dataDir = newFolder();
+  writeFileSync(join(dataDir, 'change.json'), JSON.stringify({ what: TO_UPDATE, told: TOLD }));
+  return { dataDir, remote: remoteInConflict() };
+}
+
 /** The data of a program that has a change to send, and its GitHub. */
-function world(): { dataDir: string; remote: Remote } {
+function world(): World {
   const dataDir = newFolder();
   const { told, tree } = toldOf(BEFORE, AFTER);
   const files = filesOf(AFTER);
@@ -52,8 +72,7 @@ const askOf = (remote: Remote) => (call: Call) => {
 };
 
 /** What a program leaves that is killed at this step: its data, and what GitHub has. */
-async function killedAt(step: number): Promise<{ dataDir: string; remote: Remote }> {
-  const { dataDir, remote } = world();
+async function killedAt(step: number, { dataDir, remote }: World): Promise<World> {
   // GitHub, outside the process that is killed.
   const server = createServer((request, response) => {
     let sent = '';
@@ -109,7 +128,7 @@ describe.concurrent('a change that goes out', () => {
   it.each(Array.from({ length: STEPS }, (_, at) => at + 1))(
     'is made once when its program is killed at step %i, and no further when it is not wanted',
     async (step) => {
-      const { dataDir, remote } = await killedAt(step);
+      const { dataDir, remote } = await killedAt(step, world());
       const copy = newFolder();
       cpSync(dataDir, copy, { recursive: true });
       const before = structuredClone(remote);
@@ -136,4 +155,46 @@ describe.concurrent('a change that goes out', () => {
     expect(await sendChange({ dataDir, ask })).toBe('sent');
     expectOnce(remote);
   });
+});
+
+/** One commit more in its branch, after the one that was there and after the base. */
+function expectUpdated({ refs, commits, pulls }: Remote): void {
+  expect(Object.keys(refs)).toEqual(['main', OPEN]);
+  const { parents, files } = commits[refs[OPEN] ?? ''] ?? {};
+  expect(parents).toEqual([HEAD, NOW]);
+  expect(files).toEqual(filesOf(FILES.both));
+  expect(pulls).toHaveLength(1);
+}
+const TO_ONE_COMMIT = 23;
+
+describe.concurrent('a pull request that is updated', () => {
+  it('has as many steps as those that are tried here', async () => {
+    const { dataDir, remote } = inConflict();
+    let steps = 0;
+    const ask = async (call: Call) => {
+      steps += 2;
+      return askOf(remote)(call);
+    };
+    expect(await sendChange({ dataDir, ask, onFiles: () => (steps += 1) })).toBe('sent');
+    expect(steps).toBe(TO_ONE_COMMIT);
+    expectUpdated(remote);
+  });
+
+  it.each(Array.from({ length: TO_ONE_COMMIT }, (_, at) => at + 1))(
+    'has one commit more when its program is killed at step %i, and none when it is not wanted',
+    async (step) => {
+      const { dataDir, remote } = await killedAt(step, inConflict());
+      const copy = newFolder();
+      cpSync(dataDir, copy, { recursive: true });
+      const other = structuredClone(remote);
+
+      expect(await sendChange({ dataDir, ask: askOf(remote) })).toBe('sent');
+      expectUpdated(remote);
+
+      const { refs } = structuredClone(other);
+      const end = await sendChange({ dataDir: copy, ask: askOf(other), isWanted: false });
+      if (end === 'sent') expectUpdated(other);
+      expect(other.refs).toEqual(refs);
+    },
+  );
 });

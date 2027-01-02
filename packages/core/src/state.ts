@@ -5,7 +5,7 @@ import type { IdeaState, NewIdea } from './idea.ts';
 import type { JournalState } from './journal.ts';
 import type { MergeState } from './merging.ts';
 import type { Names } from './names.ts';
-import type { ListedIssue, NextIssue, OpenIssue } from './next.ts';
+import type { IssueRef, ListedIssue, NextIssue, OpenIssue } from './next.ts';
 import type { Choices, Facts, Profile, Release } from './profile.ts';
 import type { ReleaseState, Version } from './release.ts';
 import type { RunState, WhyNotStart } from './run.ts';
@@ -113,6 +113,8 @@ export interface State {
   readonly runs: readonly RunState[];
   /** The path of their file, when it cannot be read. */
   readonly unreadableRun?: string;
+  /** The pull requests in conflict that this program has opened, and that are not at work. */
+  readonly toSolve: readonly IssueRef[];
   /** What the person asked to merge, until the list of GitHub says the same. */
   readonly merges: readonly MergeState[];
 }

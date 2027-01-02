@@ -2,15 +2,14 @@ import { canGoOn, type ChangedFile, type Closed, type RunState } from '@monster-
 import { Button, ButtonLink, Stack, Text, Title } from '@viraui/react';
 import { useEffect, useRef, useState } from 'react';
 import type { Answer, EnvironmentAct, RunAct } from './ask.ts';
-import { nameOf } from './cards.tsx';
 import { ChangedFiles, type Lines } from './changed-files.tsx';
 import { Environment } from './environment.tsx';
 import { Question } from './idea-question.tsx';
 import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
-import { Found, PullWords } from './review-found.tsx';
+import { Found, PullWords, SolvedWords } from './review-found.tsx';
 import { IsOpened, Send, Sending } from './run-out.tsx';
-import { runStepName, runTitle, runTrouble } from './run-words.ts';
+import { runName, runStepName, runTitle, runTrouble } from './run-words.ts';
 import { Limits } from './start-page.tsx';
 import { Step } from './step.tsx';
 import { Sure } from './sure.tsx';
@@ -62,7 +61,7 @@ function AtWork({ run: { now, steps, again } }: NowProps) {
 }
 
 function Held({
-  run: { out },
+  run: { out, ofPull },
   trouble,
   environment,
   onEnvironment,
@@ -78,7 +77,7 @@ function Held({
   return (
     <>
       <Text maxWidth="72ch" render={<p role="alert" />}>
-        {runTrouble(words, trouble)}
+        {runTrouble(words, trouble, ofPull)}
       </Text>
       {claude !== '' && (
         <Stack rowGap="s">
@@ -93,7 +92,7 @@ function Held({
       {isMissing && (
         <Environment environment={environment} words={say.environment} onAct={onEnvironment} />
       )}
-      {out && canGoOn(trouble) && <Send again out={out} onAct={onAct} />}
+      {out && canGoOn(trouble) && <Send again {...{ out, ofPull, onAct }} />}
       {!isMissing && !out && canGoOn(trouble) && (
         <Stack direction="row" columnGap="m" rowGap="s" wrap>
           <Acts
@@ -109,19 +108,23 @@ function Held({
   );
 }
 
-/** A pause keeps its card in Work, and a stop sends its issue back. Neither deletes. */
-function Leave({ run: { now }, onAct }: Pick<NowProps, 'run' | 'onAct'>) {
+/**
+ * A pause keeps its card in Work, and a stop sends its issue back. Neither deletes. What is done for
+ * a pull request has no issue that goes back: it is paused, or thrown away.
+ */
+function Leave({ run: { now, ofPull }, onAct }: Pick<NowProps, 'run' | 'onAct'>) {
   const { run: say } = useWords();
   const canPause = now.is === 'at work' || now.is === 'waiting';
   if (['pausing', 'stopping', 'stopped', 'opened'].includes(now.is)) return undefined;
+  if (ofPull && !canPause) return undefined;
   return (
     <Stack rowGap="s">
       <Stack direction="row" columnGap="m" rowGap="s" wrap>
         {canPause && <Acts secondary act={say.pause} onAct={() => onAct({ act: 'pause' })} />}
-        <Acts secondary act={say.stop} onAct={() => onAct({ act: 'stop' })} />
+        {!ofPull && <Acts secondary act={say.stop} onAct={() => onAct({ act: 'stop' })} />}
       </Stack>
       <Text size="s" tone="muted" maxWidth="72ch" render={<p />}>
-        {canPause ? say.pauseOrStop : say.stopOnly}
+        {ofPull ? say.ofPull.pauseOnly : canPause ? say.pauseOrStop : say.stopOnly}
       </Text>
     </Stack>
   );
@@ -129,7 +132,7 @@ function Leave({ run: { now }, onAct }: Pick<NowProps, 'run' | 'onAct'>) {
 
 function Now(props: NowProps) {
   const { run, environment, onEnvironment, onAct } = props;
-  const { now } = run;
+  const { now, ofPull } = run;
   const words = useWords();
   const { run: say } = words;
   const [problem, setProblem] = useState<Problem>();
@@ -156,21 +159,21 @@ function Now(props: NowProps) {
     );
   }
   return (
-    <Step title={runTitle(words, now)}>
+    <Step title={runTitle(words, run)}>
       {now.is === 'held' && <Held {...props} trouble={now.trouble} />}
       {now.is === 'ready' && (
         <Text maxWidth="72ch" render={<p />}>
-          {say.readyText}
+          {ofPull ? say.ofPull.readyText : say.readyText}
         </Text>
       )}
-      {now.is === 'ready' && isMoved && (
+      {now.is === 'ready' && isMoved && !ofPull && (
         <Text maxWidth="72ch" render={<p />}>
           {isDone('solve') ? say.solvedText : say.movedText}
         </Text>
       )}
-      {now.is === 'ready' && run.out && <Send out={run.out} onAct={onAct} />}
+      {now.is === 'ready' && run.out && <Send {...{ out: run.out, ofPull, onAct }} />}
       {now.is === 'sending' && <Sending now={now} />}
-      {now.is === 'opened' && <IsOpened now={now} />}
+      {now.is === 'opened' && <IsOpened now={now} ofPull={ofPull} />}
       {now.is === 'stopped' && (
         <Text maxWidth="72ch" render={<p />}>
           {say.stoppedText}
@@ -199,7 +202,7 @@ export function RunPage(props: RunPageProps) {
   return (
     <WholePage
       title={visible(run.title)}
-      sentence={say.sentence(nameOf(name, run.number))}
+      sentence={say.sentence(runName(name, run))}
       beside={<Limits />}
       actions={
         <Stack direction="row" columnGap="s" rowGap="s" wrap>
@@ -221,7 +224,7 @@ export function RunPage(props: RunPageProps) {
             text={
               run.now.is === 'stopped'
                 ? say.throwAwayText
-                : `${say.throwAwayText} ${say.andToTriage}`
+                : `${say.throwAwayText} ${run.ofPull ? say.ofPull.thrown : say.andToTriage}`
             }
             act={say.throwAwayAct}
             open={throwing && isStill}
@@ -240,8 +243,9 @@ export function RunPage(props: RunPageProps) {
             {say.filesOld}
           </Text>
         )}
+        {run.solved && <SolvedWords solved={run.solved} />}
         {run.review && <Found review={run.review} />}
-        {run.pull && <PullWords pull={run.pull} />}
+        {run.pull && !run.ofPull && <PullWords pull={run.pull} />}
         <ChangedFiles files={run.files} told={told} onLines={onLines} />
         {run.steps.length > 0 && (
           <Stack rowGap="m" render={<section aria-label={say.steps} />}>
