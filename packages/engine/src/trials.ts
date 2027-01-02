@@ -176,9 +176,13 @@ export function createTrials(options: {
     const { id, steps, stop } = running;
     const { signal } = stop;
     void sweep();
-    void keep({ ...NO_TRIAL, running: { repository: running.repository, at: running.at } });
+    // On the disk before anything of it begins: a program that is killed then can tell its cut.
+    const written = keep({
+      ...NO_TRIAL,
+      running: { repository: running.repository, at: running.at },
+    });
     for (const step of steps) {
-      const is = await perform(step, { signal }, work(running, step));
+      const is = await perform(step, { signal }, () => written.then(work(running, step)));
       // A red check says nothing of those after it. Without the packages none can run.
       if (is === 'stopped' || (step.what !== 'check' && is !== 'green')) break;
     }

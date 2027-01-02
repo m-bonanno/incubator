@@ -22,6 +22,8 @@ const trials = createTrials({
   gh: { ask: pretendAsk(repository({ id: 7 })), fetch: () => Promise.resolve(Buffer.from('x')) },
   journal,
   box: box.trials,
+  // The engine gives up after three seconds: here it is what it takes away that counts.
+  endMs: 30_000,
   file: await openTrialFile(dataDir),
   sessions: { environment: () => 'ready' },
   repositories: {

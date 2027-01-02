@@ -31,7 +31,7 @@ afterEach(async () => {
 });
 
 it.each([
-  ['its files are copied', { trialMs: 3_000 }, 'running running waiting waiting'],
+  ['its files are copied', { trial: { copy: { waits: true } } }, 'running running waiting waiting'],
   ['its packages come', { trial: { packages: { waits: true } } }, 'running green running waiting'],
   ['a check runs', { trial: { lint: { waits: true } } }, 'running green green running'],
   [

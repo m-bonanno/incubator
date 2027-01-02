@@ -1,3 +1,4 @@
+import { setTimeout as wait } from 'node:timers/promises';
 import type { Choices, Closed } from '@monster-oven/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GhFailure } from './gh.ts';
@@ -360,6 +361,19 @@ describe('a trial that was cut', () => {
     end.resolve(GREEN);
     await over();
     expect(kept).toEqual({ version: 1 });
+  });
+
+  it('is known whenever it is cut: nothing of it begins before that is on the disk', async () => {
+    const written = Promise.withResolvers<undefined>();
+    write.mockReturnValueOnce(written.promise);
+    await trials.begin({ id: 7 });
+    await wait(50);
+    expect(steps()?.[0]).toEqual(['copy', 'running']);
+    expect(gh.ask).not.toHaveBeenCalled();
+    expect(box.trials.copy).not.toHaveBeenCalled();
+    written.resolve(undefined);
+    await over();
+    expect(steps()?.[3]).toEqual(['test', 'green']);
   });
 
   it('is not one that the person stopped', async () => {
