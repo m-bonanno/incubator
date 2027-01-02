@@ -293,7 +293,7 @@ export const runEnglish = {
     uses: 'It uses your Claude plan. You can pause it at any time.',
     cannotSolve:
       'For now I can give Claude only the PRs that I have opened from here, into the base branch of the repository.',
-    atWork: 'Claude is at work on it: you find it in “Work”.',
+    atWork: 'Its conflict is in “Work”: you see there how it goes.',
     justUpdated: 'I have just updated it. I read its checks in about a minute.',
     opened: 'Its pull request is updated',
     openedText:

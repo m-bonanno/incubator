@@ -15,8 +15,8 @@ describe('the state of a pull request, in words', () => {
   const words = (state: PullState) => pullWords(italian, pull(1, { state }));
 
   it.each<[PullState, string, string | undefined]>([
-    [{ is: 'green', skipped: [] }, 'Verde', undefined],
-    [{ is: 'green', skipped: ['Site', 'Docs'] }, 'Verde', 'Saltati: Site, Docs'],
+    [{ is: 'green', skipped: [] }, 'Controlli passati', undefined],
+    [{ is: 'green', skipped: ['Site', 'Docs'] }, 'Controlli passati', 'Saltati: Site, Docs'],
     [
       {
         is: 'red',
@@ -26,14 +26,18 @@ describe('the state of a pull request, in words', () => {
           { name: 'New', word: 'A_NEW_WORD' },
         ],
       },
-      'Rossa',
+      '3 controlli falliti',
       'Tests (fallito), Build (tempo scaduto), New (A_NEW_WORD)',
     ],
-    [{ is: 'waiting', running: ['Tests'], notStarted: [] }, 'In attesa', 'Non finiti: Tests'],
+    [
+      { is: 'waiting', running: ['Tests'], notStarted: [] },
+      'Controlli in corso',
+      'Non finiti: Tests',
+    ],
     [{ is: 'waiting', running: [], notStarted: ['Tests'] }, 'In attesa', 'Non partiti: Tests'],
     [
       { is: 'waiting', running: ['Tests', 'Lint'], notStarted: ['Build'] },
-      'In attesa',
+      'Controlli in corso',
       'Non finiti: Tests, Lint. Non partiti: Build',
     ],
     [{ is: 'no required check' }, 'Nessun controllo richiesto', undefined],
@@ -73,14 +77,14 @@ describe('the state of a pull request, in words', () => {
       'your ok, with no approval',
     ] as const;
     const all = waits.map((one) => pullWords(italian, pull(1, { waits: one })));
-    for (const { label } of all) expect(label).toBe('Verde');
+    for (const { label } of all) expect(label).toBe('Controlli passati');
     expect(new Set(all.map(({ why }) => why)).size).toBe(waits.length);
     const state = { is: 'green', skipped: ['Site'] } as const;
     expect(pullWords(italian, pull(1, { state, waits: 'an update' })).why).toBe(
       'Saltati: Site. Prima va aggiornata con il ramo di base',
     );
     for (const one of ['your ok', 'its state'] as const)
-      expect(pullWords(italian, pull(1, { waits: one }))).toEqual({ label: 'Verde' });
+      expect(pullWords(italian, pull(1, { waits: one }))).toEqual({ label: 'Controlli passati' });
   });
 
   it('says the conflict first, and never looks ready', () => {
@@ -105,7 +109,7 @@ describe('the state of a pull request, in words', () => {
   it('says that the conflict is not known yet, once', () => {
     const conflict = 'not known yet';
     const red = pullWords(italian, pull(1, { conflict, state: { is: 'red', failed: [] } }));
-    expect(red.label).toBe('Rossa');
+    expect(red.label).toBe('Un controllo è fallito');
     expect(red.why).toContain('Se è in conflitto non si sa ancora');
     const state = { is: 'unknown', why: 'merge not ready' } as const;
     expect(pullWords(italian, pull(1, { conflict, state })).why).not.toContain('conflitto');
@@ -142,8 +146,8 @@ describe('how many are open, in words', () => {
 
 describe('when it was read', () => {
   it('has the time, and the day too when it is not today', () => {
-    expect(readAt(italian, AT)).toBe('Letto alle 14:32');
-    expect(readAt(italian, AT - 86_400_000)).toBe('Letto il 30/12 alle 14:32');
+    expect(readAt(italian, AT)).toBe('Aggiornato alle 14:32');
+    expect(readAt(italian, AT - 86_400_000)).toBe('Aggiornato il 30/12 alle 14:32');
   });
 });
 

@@ -4,7 +4,7 @@ import { Factory } from './factory.tsx';
 import { added, AT, issue, marked, NOTHING, open } from './fixtures/open.ts';
 import { question } from './fixtures/idea.ts';
 import { runIn } from './fixtures/run.ts';
-import { shown } from './fixtures/shown.tsx';
+import { shown, turnsOf } from './fixtures/shown.tsx';
 import { RunPage, type RunPageProps } from './run-page.tsx';
 import { StartPage, TO_READ_AGAIN, type StartPageProps } from './start-page.tsx';
 
@@ -24,7 +24,9 @@ const factory = (told: Partial<State>, chosen?: number) => {
   );
   const [before = '', after = ''] = text.split('Un passo alla volta, sempre provato');
   const [work = ''] = after.split('Le modifiche proposte (PR)');
-  return { html, text, before, work };
+  // What is before the work, without the box that tells of all.
+  const turns = turnsOf(html);
+  return { html, text, turns, before: before.replace(turns, ''), work };
 };
 
 describe('the button that starts an issue', () => {
@@ -46,9 +48,10 @@ describe('the issue that Claude does, among the stations', () => {
 
   it('is in Work and nowhere else, with the step that is happening and its time', () => {
     const run = runIn({ is: 'at work' }, { title: 'Title 12', steps: running });
-    const { before, work } = factory({ next, runs: [run] });
+    const { turns, before, work } = factory({ next, runs: [run] });
+    expect(turns).toMatch(/Intanto In corso Title 12 Apri$/);
     expect(work).toBe(
-      ' In corso Title 12 shop #12 Claude scrive il test, 1 min e 5 s Apri se è rosso Controlli ',
+      ' 1 in corso In corso Title 12 shop #12 Claude scrive il test, 1 min e 5 s Apri se è rosso Controlli ',
     );
     // Said there as what the others wait for, and not as one of them.
     expect(before).not.toContain('Title 12 #12');
@@ -61,12 +64,15 @@ describe('the issue that Claude does, among the stations', () => {
     const run = runIn({ is: 'at work' }, { steps: running.slice(0, 1) });
     expect(factory({ runs: [run] }).work).toContain('Guardo cosa ha cambiato Claude.');
     expect(factory({ runs: [runIn({ is: 'waiting' })] }).work).toContain('Aspetta il suo turno');
-    expect(factory({ runs: [runIn({ is: 'ready' })] }).work).toContain('Pronta da leggere');
+    expect(factory({ runs: [runIn({ is: 'ready' })] }).work).toContain('Tocca a te Finita');
   });
 
   it('shows the question that waits, as text', () => {
-    const { html, work } = factory({ runs: [runIn({ is: 'question', question })] });
-    expect(work).toContain('Una domanda per te');
+    const { html, turns, work } = factory({ runs: [runIn({ is: 'question', question })] });
+    expect(turns).toMatch(/Ti fa una domanda TITLE «ASKED <b>now<\/b>» #12, nel «Lavoro» Rispondi/);
+    expect(work).toContain('Tocca a te Ti fa una domanda');
+    // The way to it is once, at the top.
+    expect(work).not.toMatch(/Rispondi|Apri/);
     expect(html).toContain('ASKED &lt;b&gt;now&lt;/b&gt;');
   });
 

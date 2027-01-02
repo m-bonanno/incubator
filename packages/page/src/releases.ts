@@ -72,14 +72,14 @@ const NEWS_MS = 12 * LATE_MS;
 export const newsKey = ({ id }: RepositoryState, { release }: MergedPull): string =>
   release.is === 'out' ? `${String(id)} ${release.version.name}` : '';
 
-/** What the first page tells at its top. A version only for a while, and until it was seen. */
+/** What the first page tells at its top: a version, for a while, and until it was seen. */
 export function newsOf(
   repository: RepositoryState,
   now: number,
   seen: ReadonlySet<string>,
 ): MergedPull | undefined {
   const last = lastTold(repository);
-  if (last?.release.is !== 'out') return last;
+  if (last?.release.is !== 'out') return undefined;
   const { at = 0 } = last.release.version;
   return now - at < NEWS_MS && !seen.has(newsKey(repository, last)) ? last : undefined;
 }

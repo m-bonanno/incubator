@@ -22,7 +22,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import type { Answer } from './ask.ts';
 import { nameOf } from './cards.tsx';
-import type { Issue } from './issue-lists.tsx';
+import type { Issue } from './to-start.ts';
 import { useWords } from './languages/speak.tsx';
 import { Named } from './named.tsx';
 import { before, keyOf, visible } from './next-order.ts';

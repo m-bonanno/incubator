@@ -14,6 +14,7 @@ import {
 import { filesWith } from './files.ts';
 import { cleanUp, NARROW, newFolder, openApp, pageOf, type OpenedApp } from './open-app.ts';
 import { killAtOnce, leftAfter } from './processes.ts';
+import { atTop } from './press.ts';
 import { prepareClaude, type Closed, type Gives, type Scenario } from './stand-in/make.ts';
 
 afterEach(cleanUp);
@@ -58,7 +59,12 @@ const QUESTION = {
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const heading = (page: Page, name: string) =>
   page.getByRole('heading', { name, exact: true }).waitFor({ timeout: 40_000 });
-const open = (page: Page) => button(page, `Apri il lavoro su «${TITLE}»`);
+/** Whatever it is at: where it waits for the person or goes on. */
+const open = (page: Page) =>
+  atTop(
+    page,
+    new RegExp(`^(Apri il lavoro su «${TITLE}»|(Rispondi|Leggi, poi mandala): ${TITLE})$`),
+  );
 const inList = (page: Page, name: string) =>
   page.getByRole('list', { name, exact: true }).getByRole('link').allInnerTexts();
 
@@ -204,7 +210,7 @@ it('asks the person, and goes on with the same session from the answer', async (
   await heading(page, QUESTION.question);
   const session = await volumes();
   await button(page, 'Indietro').click();
-  await page.getByText('Una domanda per te').waitFor();
+  await page.getByText(`«${QUESTION.question}»`).waitFor();
   await open(page).click();
   await page.getByRole('radio', { name: 'To the right' }).click();
   await button(page, 'Manda la risposta').click();

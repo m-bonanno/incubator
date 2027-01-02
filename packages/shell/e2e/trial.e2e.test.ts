@@ -139,7 +139,7 @@ it('shows what runs now, and stops it when it is asked to', async () => {
 
   // It goes on while the person is elsewhere, and the stations say so.
   await button(page, 'Indietro').click();
-  await page.getByText('In corso. Adesso: lint').waitFor();
+  await page.getByText('I controlli di made-up-shop. Adesso: lint').waitFor();
   await button(page, 'Vedili: I controlli di made-up-shop').click();
   await button(page, 'Ferma').click();
   await heading(page, 'Fermati');

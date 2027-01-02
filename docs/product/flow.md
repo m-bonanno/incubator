@@ -105,9 +105,16 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 
 **Today** the program merges, and nothing more: the update from the base is done on GitHub, the program does not look at whether the base is red, and it does not know yet whether an issue has a text that was not read, or whether a PR changes the rules of the work. All that is the rest of [issue 18](https://github.com/m-bonanno/monster-oven/issues/18).
 
+## The first page
+
+- **"Your turn"** is at the top, always in the same place: each thing that waits for the owner, with its button. First the questions, then what broke, then what is ready. Under it, **"Meanwhile"** has what goes on by itself.
+- Below are the stations. A diamond and "Your turn" mark what waits for the owner. A colour says how it goes, always with an icon and words: yellow goes on, red broke, green went well. A station has the colour of its worst card.
+- One place in the code decides whose turn it is and the colour, so that the top, the stations, the cards and the sidebar cannot say different things ([`glance.ts`](../../packages/page/src/glance.ts)).
+- When something could not be read, the page says so, and never that nothing waits.
+
 ## Several repositories
 
-- A sidebar with each repository, its version, and how many things wait. "All" shows them together. Today, in place of what waits, it counts the PRs that are red or in conflict and the releases that failed, and has no version.
+- A sidebar with each repository, its version, and how many things wait. "All" shows them together. Today it has no version.
 - Today one issue at a time is done, for all the repositories. One that is paused, that asks, or that is ready leaves the place to another. The places at work will be shared: two to begin with ([open](./roadmap.md#open-for-the-owner)). Heavy test suites run one at a time on the computer.
 - Each repository has a **profile**, read from GitHub when it is added and confirmed by the owner. No two repositories are taken to be the same. It holds:
   - what the owner confirms or changes: the base branch, the way of merging, what makes a release, and the checks that count beside those that GitHub requires;
@@ -129,7 +136,7 @@ Questions can arrive in between. A session that waits for an answer holds no pla
 | The journal cannot be used                        | Starts nothing, and says why above the stations. What is only read is still shown. A damaged one can be set aside, and is kept                                                                              |
 | The PR conflicts with the base                    | Back to Work. No check runs on a PR in conflict, so waiting would never end                                                                                                                                 |
 | A check that never started                        | "Blocked", not red. Until [issue 17](https://github.com/m-bonanno/monster-oven/issues/17) builds it, the PR waits and the check is named                                                                    |
-| A release fails                                   | Says so above the stations, with a link to run it again on GitHub, and opens "New idea" for a repair. A change whose release failed is out when a later version holds it                                    |
+| A release fails                                   | Says so in "Your turn", with a link to run it again on GitHub, and opens "New idea" for a repair. A change whose release failed is out when a later version holds it                                        |
 | A release is cancelled by a newer one             | Nothing: that is normal                                                                                                                                                                                     |
 | Something breaks after a merge                    | One issue, to be triaged, however often it repeats                                                                                                                                                          |
 

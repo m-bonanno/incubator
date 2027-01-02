@@ -12,14 +12,16 @@ import { Button, ButtonLink, Chip, Disclosure, Stack, Surface, Text, Title } fro
 import { Lock } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Answer, EnvironmentAct } from './ask.ts';
-import { PULL_CHIPS, pullLine, pullName } from './cards.tsx';
+import { pullLine, pullName } from './cards.tsx';
 import { Environment } from './environment.tsx';
+import { howOf } from './glance.ts';
 import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
 import { stateWords } from './open-words.ts';
 import { ReleasePage } from './release-page.tsx';
 import { forAllOf, lastFailed, otherMerge, shortOf } from './releases.ts';
 import { Part, Said, SolvedWords } from './review-found.tsx';
+import { HowChip } from './signs.tsx';
 import { stopOf, type Solving, type Stop } from './stop-words.ts';
 import { Acts } from './trial-page.tsx';
 import { WholePage } from './whole-page.tsx';
@@ -179,7 +181,7 @@ function Checks({ look }: { readonly look: PullLook }) {
           {say.checks}
         </Title>
         <Stack direction="row" columnGap="s" rowGap="s" vAlign="safe center" wrap>
-          <Chip variant={state ? PULL_CHIPS[state.is] : 'secondary'}>{label}</Chip>
+          <HowChip how={howOf(state)}>{label}</HowChip>
           {round && !pull.mine && <Chip variant="outline">{card.noApproval}</Chip>}
           <Line>{line()}</Line>
         </Stack>

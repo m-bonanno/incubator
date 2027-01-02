@@ -1,9 +1,9 @@
 import type { Trial } from '@monster-oven/core';
 import { Button, Stack, Surface, Text, Title } from '@viraui/react';
 import { useWords } from './languages/speak.tsx';
-import { trialNow, trialTitle } from './trial-words.ts';
+import { trialTitle } from './trial-words.ts';
 
-/** On the stations: the checks go on while the person is here. */
+/** Above the stations: how the checks ended, until the person has seen them. */
 export function TrialNotice({
   trial,
   name,
@@ -18,11 +18,6 @@ export function TrialNotice({
   const words = useWords();
   const { trial: say } = words;
   const title = say.title(name);
-  const now = trialNow(words, trial);
-  const line =
-    trial.is === 'running' && now !== undefined
-      ? `${say.is.running}. ${now}`
-      : trialTitle(words, trial);
   return (
     <Surface border="all" color={1} radius="l" hPadding="l" vPadding="l" render={<section />}>
       <Stack
@@ -38,7 +33,7 @@ export function TrialNotice({
             {title}
           </Title>
           <Text size="s" tone="muted" render={<p role="status" />}>
-            {line}
+            {trialTitle(words, trial)}
           </Text>
         </Stack>
         <Button

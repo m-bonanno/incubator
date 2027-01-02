@@ -50,3 +50,7 @@ export async function pressWhereDrawn(
   await page.mouse.click(at.x, at.y);
   return at;
 }
+
+/** In the box at the top of the first page, where what waits for the person has its button. */
+export const atTop = (page: Page, name: string | RegExp, box = 'Tocca a te'): Locator =>
+  page.getByRole('region', { name: box, exact: true }).getByRole('button', { name, exact: true });

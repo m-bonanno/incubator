@@ -1,11 +1,10 @@
 import type { IdeaState, IssueRef, RepositoryState } from '@monster-oven/core';
-import { Button, ButtonLink, Chip, IconButton, Menu, Stack, Text, Title } from '@viraui/react';
-import { ArrowDown, Ellipsis, Lightbulb } from 'lucide-react';
+import { Button, IconButton, Menu, Stack, Text, Title } from '@viraui/react';
+import { Ellipsis, Lightbulb } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useWords } from './languages/speak.tsx';
 import { readAt } from './open-words.ts';
 import { countsOf } from './shown-repositories.ts';
-import { YOUR_OK } from './stations.ts';
 import { Sure } from './sure.tsx';
 import type { Problem } from './words.ts';
 
@@ -95,11 +94,14 @@ export function Heading({
   repositories,
   all,
   names,
+  hasTurns,
   ideaFocused,
   titleFocused,
   onIdea,
   ...acts
 }: Acts & {
+  /** Something waits for the person: that comes before a new idea. */
+  readonly hasTurns: boolean;
   readonly ideaFocused: boolean;
   readonly titleFocused: boolean;
   readonly onIdea: () => void;
@@ -114,7 +116,7 @@ export function Heading({
     if (titleFocused) title.current?.focus();
   }, [titleFocused]);
   const [one] = repositories;
-  const { issues, pulls, look = 0, yours = 0, readAt: at, notRead } = countsOf(repositories);
+  const { issues, pulls, readAt: at, notRead } = countsOf(repositories);
   return (
     <Stack
       direction="row"
@@ -142,12 +144,6 @@ export function Heading({
               {page.open(issues, pulls)}
             </Text>
           )}
-          {look > 0 && <Chip variant="red">{page.look(look)}</Chip>}
-          {yours > 0 && (
-            <ButtonLink size="s" variant="secondary" addon={<ArrowDown />} href={`#${YOUR_OK}`}>
-              {words.merge.news.yourOk(yours)}
-            </ButtonLink>
-          )}
           {at !== undefined && (
             <Text size="s" tone="muted" lineHeight="m">
               {readAt(words, at)}
@@ -163,7 +159,12 @@ export function Heading({
         </Stack>
       </Stack>
       <Stack direction="row" columnGap="s" vAlign="safe center">
-        <Button addon={<Lightbulb />} autoFocus={ideaFocused} onClick={onIdea}>
+        <Button
+          variant={hasTurns ? 'secondary' : 'primary'}
+          addon={<Lightbulb />}
+          autoFocus={ideaFocused}
+          onClick={onIdea}
+        >
           {words.idea.new}
         </Button>
         {!all && one && <Actions key={one.id} repository={one} {...acts} />}

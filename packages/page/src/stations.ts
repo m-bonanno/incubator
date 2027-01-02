@@ -3,7 +3,7 @@ export const STATIONS = ['issues', 'preparation', 'work', 'checks', 'your ok', '
 
 export type StationName = (typeof STATIONS)[number];
 
-/** Where the page goes to, from its title. */
-export const YOUR_OK = 'your-ok';
+/** Where the page goes to, from its top. */
+export const placeOf = (name: StationName): string => name.replace(' ', '-');
 
 export const NOT_THERE: ReadonlySet<StationName> = new Set(['preparation']);

@@ -145,7 +145,7 @@ it.each([
 ] as const)(
   'goes from the first page to the beta with an issue that Claude has done, in a %s window and in %s',
   async (_, __, size, words) => {
-    const { page: w, form, idea, next, cards: list, trial, run, merge, station } = words;
+    const { page: w, form, idea, next, cards: list, trial, run, merge, station, glance } = words;
     const userData = await newFolder();
     const gives = [who, pay, proposed, TEST, CHANGE];
     const claude = await prepareClaude(await newFolder(), userData, gives, { red, outgoing: told });
@@ -208,7 +208,7 @@ it.each([
     // GitHub is read at each start, and then once a minute: too long for a test to wait.
     const withNew = shopWith([...NEW, ...OLD]);
     ({ app, page } = await open(withNew));
-    await pressWhereDrawn(page, 'button', list.rest(3));
+    await pressWhereDrawn(page, 'button', list.rest(2));
     await page.getByRole('dialog').waitFor();
     await pressWhereDrawn(page, 'button', `${next.readStart}: ${INVITE}`);
     await heading(page, INVITE);
@@ -240,15 +240,17 @@ it.each([
     ({ app, page } = await open(withNew));
     await heading(page, 'made-up-shop');
     await expect.poll(() => cards(page, words.station.work)).toEqual([INVITE]);
-    await page.getByText(run.is.ready, { exact: true }).waitFor();
+    await page.getByText(glance.readSendText, { exact: true }).waitFor();
     // What Claude does is on the disk, the others come from GitHub a moment later.
-    await expect.poll(() => cards(page, next.triage)).toEqual([LIST, 'Mend the roof']);
-    expect(await page.getByText(idea.list).count()).toBe(0);
+    await expect
+      .poll(() => cards(page, next.triage))
+      .toEqual([LIST, 'Mend the roof', 'Sweep the yard']);
+    expect(await page.getByText(glance.idea).count()).toBe(0);
     await pressWhereDrawn(page, 'button', idea.new);
     expect(await page.getByRole('textbox', { name: idea.yours }).inputValue()).toBe(HALF);
     await pressWhereDrawn(page, 'button', w.back);
 
-    await pressWhereDrawn(page, 'button', run.openOf(INVITE));
+    await pressWhereDrawn(page, 'button', `${glance.readSend}: ${INVITE}`);
     await pressWhereDrawn(page, 'button', run.send);
     await heading(page, run.is.opened);
     const { refs, pulls } = await app.github.remote();
@@ -286,7 +288,9 @@ it.each([
     const others = [...NEW.filter(({ title }) => title !== INVITE), ...OLD];
     ({ page } = await open(shopWith(others, { release: 'SUCCESS' })));
     await page.getByText('1.0.0-beta.1').first().waitFor();
-    await expect.poll(() => cards(page, next.triage)).toEqual([LIST, 'Mend the roof']);
+    await expect
+      .poll(() => cards(page, next.triage))
+      .toEqual([LIST, 'Mend the roof', 'Sweep the yard']);
     expect(await times()).toBe(1);
     expect(await page.getByText(INVITE, { exact: true }).count()).toBe(0);
   },

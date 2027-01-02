@@ -91,19 +91,22 @@ describe('what is open on GitHub', () => {
     );
     const heading = await page.locator('header').innerText();
     expect(heading).toMatch(
-      /118 issue aperte, 8 PR aperte\s+2 da guardare\s+1 PR aspetta il tuo OK\s+Letto alle \d\d:\d\d\s+Nuova idea$/,
+      /118 issue aperte, 8 PR aperte\s+Aggiornato alle \d\d:\d\d\s+Nuova idea$/,
     );
-    expect((await page.locator('body').innerText()).match(/Letto alle/g)).toHaveLength(1);
+    expect((await page.locator('body').innerText()).match(/Aggiornato alle/g)).toHaveLength(1);
 
-    expect(await cardsOf(station(page, 'Controlli'))).toHaveLength(5);
-    await page.getByRole('button', { name: 'Mostra le altre 2' }).click();
+    expect(await cardsOf(station(page, 'Controlli'))).toHaveLength(3);
+    await page.getByRole('button', { name: 'Mostra le altre 4' }).click();
 
     const by = (number: number, author = 'made-up-person') => `PR ${String(number)}, di ${author}`;
     const some: unknown = expect.any(String);
     expect(await cardsOf(page.getByRole('dialog', { name: 'PR aperte' }))).toEqual([
-      ['Rossa', 'It breaks', by(199), 'Tests (fallito)'],
-      ['In conflitto', 'It clashes', by(194), 'Così non si può unire. I controlli sono passati'],
-      ['In attesa', 'Bozza', 'Half way', by(198), 'Non finiti: Tests. Non partiti: Build'],
+      ['Tocca a te', 'Un controllo è fallito', 'It breaks', by(199), 'Tests (fallito)'],
+      [
+        ...['Tocca a te', 'In conflitto', 'It clashes', by(194)],
+        'Così non si può unire. I controlli sono passati',
+      ],
+      ['Controlli in corso', 'Bozza', 'Half way', by(198), 'Non finiti: Tests. Non partiti: Build'],
       ['In attesa', 'Update a tool', by(197, 'dependabot'), 'Non partiti: Build'],
       ['Non si sa', 'Not all told', by(196), some],
       ['Non si sa ancora', 'Still tried', by(195), some],
@@ -111,7 +114,7 @@ describe('what is open on GitHub', () => {
     ]);
     await page.keyboard.press('Escape');
     expect(await cardsOf(station(page, 'Il tuo OK'))).toEqual([
-      ['Verde', 'Made-up title of a change', by(200), 'Leggi, poi unisci'],
+      ['Tocca a te', 'Controlli passati', 'Made-up title of a change', by(200)],
     ]);
   });
 
@@ -178,11 +181,17 @@ it('puts each pull request where it waits, in place of the issue that it closes'
   await confirm(page);
   await page.getByRole('link', { name: 'Paint the wall' }).waitFor();
   const cards = async (name: string) =>
-    (await cardsOf(station(page, name))).map(([, title, , why]) => [title, why]);
+    (await cardsOf(station(page, name)))
+      .map((card) => card.filter((line) => !['Tocca a te', 'Controlli passati'].includes(line)))
+      .map(([title, , why]) => [title, why]);
   expect(await cards('Il tuo OK')).toEqual([
-    ['Close the door', 'Leggi, poi unisci'],
+    ['Close the door', undefined],
     ['To be read by you', "Su GitHub manca un'approvazione: puoi darla tu. Poi la unisci da qui"],
   ]);
+  const top = page.getByRole('region', { name: 'Tocca a te' });
+  await top.getByRole('button', { name: 'Leggi, poi unisci: PR 200' }).waitFor();
+  await top.getByRole('link', { name: 'Approvala su GitHub: PR 198' }).waitFor();
+  expect(await top.getByRole('listitem').count()).toBe(2);
   expect(await cards('Controlli')).toEqual([
     ['Not read by others', "Aspetta l'approvazione di un'altra persona"],
     ['Too old', 'Prima va aggiornata con il ramo di base'],
@@ -202,10 +211,10 @@ describe('when GitHub cannot be read any more', () => {
     await page.getByText('GitHub non si raggiunge').waitFor();
     for (const name of ['Issue', 'Controlli'])
       expect(await station(page, name).innerText()).toMatch(/Non ancora letto$/);
-    expect(await page.locator('main').innerText()).not.toMatch(/Nessuna|Letto alle/);
+    expect(await page.locator('main').innerText()).not.toMatch(/Nessuna|Aggiornato alle/);
     await page.getByRole('button', { name: /^Tutti/ }).click();
     expect(await page.locator('header').innerText()).toMatch(
-      /Letto alle \d\d:\d\d\s+Non ancora letto: made-up-site\s+Nuova idea$/,
+      /Aggiornato alle \d\d:\d\d\s+Non ancora letto: made-up-site\s+Nuova idea$/,
     );
     expect(await page.locator('main').innerText()).not.toContain('Nessuna');
     await page.getByRole('link', { name: 'Made-up title of an issue' }).waitFor();
@@ -219,7 +228,7 @@ describe('when GitHub cannot be read any more', () => {
     expect(await opened.locator('header').innerText()).toContain(
       'Non ancora letto: made-up-shop, made-up-site',
     );
-    expect(await opened.locator('main').innerText()).not.toMatch(/Nessuna|Letto alle/);
+    expect(await opened.locator('main').innerText()).not.toMatch(/Nessuna|Aggiornato alle/);
   });
 });
 
@@ -263,7 +272,9 @@ describe('the place of the stations', () => {
     ]);
     expect(wide.checks.y).toBeGreaterThan(wide.work.y + wide.work.height);
     // A hundred long titles, and what is under them is one short scroll away.
-    expect(wide.checks.y).toBeLessThan(1.5 * (await page.evaluate(() => innerHeight)));
+    expect(wide.checks.y - wide.issue.y).toBeLessThan(
+      1.5 * (await page.evaluate(() => innerHeight)),
+    );
 
     const fits = () =>
       page.evaluate(() => document.documentElement.scrollWidth <= document.body.clientWidth);
@@ -280,7 +291,7 @@ describe('the place of the stations', () => {
     const add = await page.getByRole('button', { name: 'Aggiungi un repository' }).boundingBox();
     expect((list?.x ?? 0) + (list?.width ?? 0)).toBeLessThan(add?.x ?? 0);
 
-    await page.getByRole('button', { name: 'Mostra le altre 98' }).click();
+    await page.getByRole('button', { name: 'Mostra le altre 97' }).click();
     const panel = page.getByRole('dialog', { name: 'Da valutare' });
     await expect.poll(() => panel.getByRole('link').count()).toBe(100);
     // It stays in sight at the end of the list, and gives the focus back.
@@ -292,7 +303,7 @@ describe('the place of the stations', () => {
     await panel.waitFor({ state: 'hidden' });
     await expect
       .poll(() => page.evaluate(() => document.activeElement?.textContent))
-      .toBe('Mostra le altre 98');
+      .toBe('Mostra le altre 97');
   });
 
   it('changes with the repository that is chosen, from the sidebar and from the list', async () => {

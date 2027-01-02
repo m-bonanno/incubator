@@ -1,28 +1,19 @@
 import {
+  isForYou,
   isToConfirm,
   type IssueRef,
   type MergeState,
   type OpenIssue,
   type OpenPull,
-  type PullState,
-  type RepositoryState,
 } from '@monster-oven/core';
-import {
-  Button,
-  ButtonLink,
-  Chip,
-  ClampText,
-  Stack,
-  Surface,
-  Text,
-  type ChipProps,
-} from '@viraui/react';
-import { GitMerge, TriangleAlert } from 'lucide-react';
+import { Button, Chip, ClampText, Stack, Surface, Text } from '@viraui/react';
 import type { ReactNode } from 'react';
+import { lookOfPull, type Pull } from './glance.ts';
 import type { Words } from './languages/english.ts';
 import { useWords } from './languages/speak.tsx';
 import { keyOf } from './next-order.ts';
 import { pullWords } from './open-words.ts';
+import { Chips, HowChip, YoursChip } from './signs.tsx';
 import { stopOf, type Solving } from './stop-words.ts';
 
 /** The window opens it in the person's own browser. */
@@ -134,14 +125,6 @@ export function IssueCard({
   );
 }
 
-export const PULL_CHIPS = {
-  green: 'green',
-  red: 'red',
-  waiting: 'yellow',
-  'no required check': 'secondary',
-  unknown: 'secondary',
-} as const satisfies Readonly<Record<PullState['is'], ChipProps['variant']>>;
-
 export const pullName = (number: number): string => `PR ${String(number)}`;
 
 /** Which one it is, and whose. */
@@ -156,26 +139,14 @@ export const pullLine = (
     mine ? merge.yours : author === undefined ? say.noAuthor : say.by(author),
   ].join(', ');
 
-/** With its repository, and what the person has asked for it. */
-export type Pull = OpenPull & {
-  readonly in: RepositoryState;
-  readonly merge?: MergeState | undefined;
-};
-
-interface PullActs {
-  readonly solving: Solving;
-  readonly onRead: () => void;
-  readonly onRules: () => void;
-}
-
-/** What the card says and offers, when the next step is of the person. */
+/** What the card says beside its state, when it waits for the person or was not merged. */
 function yoursOf(words: Words, { in: { name }, merge, ...pull }: Pull, why: string | undefined) {
   const { card: say } = words.merge;
   const { waits, mine, url, base } = pull;
   const short = name.slice(name.lastIndexOf('/') + 1);
   if (merge?.is === 'not merged') {
     const { title } = stopOf(words, merge.trouble, { url, repository: short, base, pull });
-    return { why: say.notMerged(title) };
+    return { label: words.glance.notMerged, why: say.notMerged(title) };
   }
   if (waits === 'your ok, with no approval') {
     return mine ? { why: say.withoutApproval } : { why, chip: say.noApproval };
@@ -189,114 +160,77 @@ function mergeWords({ merge: { card: say } }: Words, merge: MergeState) {
   return { label: say.merging, why: merge.since === undefined ? say.yes : say.yesAt(merge.since) };
 }
 
+interface Said {
+  readonly label: string;
+  readonly why?: string | undefined;
+  /** Of an approval that is missing. */
+  readonly chip?: string;
+}
+
+/** The words of an open pull request, on its card and where it waits for the person. */
+export function pullSaid(words: Words, pull: Pull, solving: Solving): Said {
+  const { merge, conflict, waits, in: its } = pull;
+  const { ofPull } = words.run;
+  if (merge && merge.is !== 'not merged') return mergeWords(words, merge);
+  // The list is from before.
+  if (solving === 'just updated') return { label: words.pull.unknownYet, why: ofPull.justUpdated };
+  const said = pullWords(words, pull);
+  if (conflict === 'yes' && solving === 'at work') return { ...said, why: ofPull.atWork };
+  const isForThem = isForYou(waits) || merge !== undefined;
+  if (isForThem && isToConfirm(its)) {
+    const short = its.name.slice(its.name.lastIndexOf('/') + 1);
+    return { ...said, why: words.merge.card.rulesChanged(short) };
+  }
+  return isForThem ? { ...said, ...yoursOf(words, pull, said.why) } : said;
+}
+
 export function PullCard({
   of,
   repository,
   whole,
-  forYou,
   focused,
   solving,
   onRead,
-  onRules,
-}: CardProps<Pull> & PullActs & { readonly forYou: boolean; readonly focused: boolean }) {
-  const { draft, conflict, state, merge, in: its } = of;
+}: CardProps<Pull> & {
+  readonly solving: Solving;
+  readonly focused: boolean;
+  readonly onRead: () => void;
+}) {
   const words = useWords();
-  const { card: say } = words.merge;
+  const { seeAtWork } = words.merge.merged;
+  const { how, turn } = lookOfPull(of, solving);
+  const { label, why, chip } = pullSaid(words, of, solving);
   const closed = of.closes?.map((one) => nameOf(undefined, one)).join(', ');
   const closes = closed === undefined ? [] : [words.pull.closes(closed)];
-  const line = [pullLine(words, repository, of), ...closes].join(', ');
-  const named = (act: string) => `${act}: ${pullName(of.number)}`;
-  if (merge && merge.is !== 'not merged') {
-    const { label, why } = mergeWords(words, merge);
-    return (
-      <Card
-        {...{ of, whole, line, below: why }}
-        above={
-          <Stack direction="row">
-            <Chip variant="secondary">{label}</Chip>
-          </Stack>
-        }
-        act={
-          <Stack direction="row">
-            <Button
-              size="s"
-              variant="secondary"
-              aria-label={named(words.merge.merged.seeAtWork)}
-              autoFocus={focused}
-              onClick={onRead}
-            >
-              {words.merge.merged.seeAtWork}
-            </Button>
-          </Stack>
-        }
-      />
-    );
-  }
-  const { ofPull } = words.run;
-  // The list is from before.
-  const isUpdated = solving === 'just updated';
-  const { label, why } = isUpdated
-    ? { label: words.pull.unknownYet, why: ofPull.justUpdated }
-    : pullWords(words, of);
-  const toConfirm = forYou && isToConfirm(its);
-  const short = its.name.slice(its.name.lastIndexOf('/') + 1);
-  const yours = toConfirm
-    ? { why: say.rulesChanged(short) }
-    : forYou || merge
-      ? yoursOf(words, of, why)
-      : { why };
-  const isClashing = conflict === 'yes' && !isUpdated;
-  const red = !isUpdated && (isClashing || state?.is === 'red');
-  const canSolve = isClashing && solving === 'can';
-  const below = isClashing && solving === 'at work' ? ofPull.atWork : yours.why;
-
-  function act() {
-    if (of.waits === 'your approval' && !toConfirm) {
-      return (
-        <ButtonLink
-          size="s"
-          variant="secondary"
-          href={of.url}
-          target="_blank"
-          rel="noreferrer"
-          aria-label={named(say.approve)}
-        >
-          {say.approve}
-        </ButtonLink>
-      );
-    }
-    const does = toConfirm ? say.seeRules : canSolve ? ofPull.toSolve : say.read;
-    return (
-      <Button
-        size="s"
-        variant="secondary"
-        aria-label={named(does)}
-        autoFocus={focused}
-        onClick={toConfirm ? onRules : onRead}
-      >
-        {does}
-      </Button>
-    );
-  }
-
+  const isAsked = of.merge !== undefined && of.merge.is !== 'not merged';
   return (
     <Card
       of={of}
       whole={whole}
-      line={line}
-      below={below}
-      act={(forYou || canSolve) && <Stack direction="row">{act()}</Stack>}
+      line={[pullLine(words, repository, of), ...closes].join(', ')}
+      below={why}
       above={
-        <Stack direction="row" columnGap="xs" rowGap="xs" wrap>
-          <Chip
-            variant={red ? 'red' : state && !isUpdated ? PULL_CHIPS[state.is] : 'secondary'}
-            {...(red && { addon: isClashing ? <GitMerge /> : <TriangleAlert /> })}
-          >
-            {label}
-          </Chip>
-          {draft && <Chip variant="outline">{words.pull.draft}</Chip>}
-          {'chip' in yours && <Chip variant="outline">{yours.chip}</Chip>}
-        </Stack>
+        <Chips>
+          {turn && <YoursChip>{words.glance.yours}</YoursChip>}
+          <HowChip how={how}>{label}</HowChip>
+          {of.draft && <Chip variant="outline">{words.pull.draft}</Chip>}
+          {chip !== undefined && <Chip variant="outline">{chip}</Chip>}
+        </Chips>
+      }
+      act={
+        isAsked && (
+          <Stack direction="row">
+            <Button
+              size="s"
+              variant="secondary"
+              aria-label={`${seeAtWork}: ${pullName(of.number)}`}
+              autoFocus={focused}
+              onClick={onRead}
+            >
+              {seeAtWork}
+            </Button>
+          </Stack>
+        )
       }
     />
   );

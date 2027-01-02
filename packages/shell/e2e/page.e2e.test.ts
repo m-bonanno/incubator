@@ -34,7 +34,9 @@ describe('the page of the real app', () => {
     ).toBe(true);
     const stations = await page.locator('ol > li').allInnerTexts();
     expect(stations.map((text) => text.split(/\s*\n\s*/)[0])).toEqual(NAMES);
-    expect(await page.locator('body').innerText()).not.toMatch(/Niente qui|Nessun|Letto/);
+    expect(await page.locator('body').innerText()).not.toMatch(
+      /Niente qui|Nessun|Aggiornato|Tocca a te/,
+    );
     const controls = page.locator('button, a, input, select, textarea, [tabindex]');
     const names = await controls.evaluateAll((all) =>
       all.map((one) => one.getAttribute('aria-label') ?? one.textContent),

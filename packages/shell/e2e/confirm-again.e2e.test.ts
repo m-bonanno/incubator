@@ -35,7 +35,11 @@ const github = (...all: MadeUp[]): Scenario => ({
 const NO_NETWORK: Scenario = { '*': { exit: 1, stderr: 'made up' } };
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const held = (page: Page) => page.getByRole('region', { name: 'Regole da riconfermare' });
+const held = (page: Page) =>
+  page
+    .getByRole('region', { name: 'Tocca a te' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Regole da riconfermare' });
 const title = (page: Page) => page.getByRole('heading', { level: 1 }).innerText();
 const station = (page: Page, name: string) =>
   page.getByRole('list', { name: 'Stazioni' }).getByRole('listitem', { name, exact: true });
@@ -67,7 +71,7 @@ async function confirmed(...all: MadeUp[]): Promise<string> {
   const page = await pageOf(app);
   for (const { name = '' } of all) await add(page, name.replace('acme/', ''));
   await yours(page)
-    .getByText(/Verde|Nessuna PR aspetta te/)
+    .getByText(/Controlli passati|Nessuna PR aspetta te/)
     .waitFor();
   expect(await page.locator('body').innerText()).not.toMatch(/riconfermare/i);
   await close(app);
@@ -99,9 +103,9 @@ describe('a repository whose rules changed on GitHub', () => {
     expect(await list.innerText()).toMatch(/made-up-shop\s*, regole da riconfermare/);
     // Before the person confirms: a green one would not be true any more.
     await checks(page).getByText('Non partiti: Scan').waitFor();
-    expect(await page.getByText('Verde', { exact: true }).count()).toBe(0);
+    expect(await page.getByText('Controlli passati', { exact: true }).count()).toBe(0);
 
-    await button(page, 'Leggi cosa è cambiato').click();
+    await button(page, 'Leggi cosa è cambiato: made-up-shop').click();
     await page.getByText('1 regola cambiata').waitFor();
     expect(await title(page)).toBe('Le regole di acme/made-up-shop sono cambiate');
     expect(await page.locator('main').innerText()).toMatch(
@@ -129,7 +133,7 @@ describe('a repository whose rules changed on GitHub', () => {
     await close(second.app);
 
     const { page } = await openAgain(userData, github(shop()));
-    await yours(page).getByText('Verde').waitFor();
+    await yours(page).getByText('Controlli passati').waitFor();
     await expect.poll(() => held(page).count(), { timeout: 5_000 }).toBe(0);
   });
 
@@ -138,7 +142,7 @@ describe('a repository whose rules changed on GitHub', () => {
     const { app, page } = await openAgain(userData, github(shop(SCAN)));
     await held(page).waitFor();
     await app.github.says(github(shop()));
-    await button(page, 'Leggi cosa è cambiato').click();
+    await button(page, 'Leggi cosa è cambiato: made-up-shop').click();
     await page.getByText('Su GitHub è tornato tutto come lo avevi confermato').waitFor();
     await button(page, 'Indietro').click();
     await expect.poll(() => held(page).count(), { timeout: 5_000 }).toBe(0);
@@ -148,7 +152,7 @@ describe('a repository whose rules changed on GitHub', () => {
     const userData = await confirmed(shop());
     const workflows = { 'release.yml': 'on: {push: {branches: [main]}}' };
     const { page } = await openAgain(userData, github(shop({ workflows })));
-    await button(page, 'Leggi cosa è cambiato').click();
+    await button(page, 'Leggi cosa è cambiato: made-up-shop').click();
     await page.getByText("C'è qualcosa di nuovo che può rilasciare: release.yml").waitFor();
     const confirm = button(page, 'Conferma le regole nuove');
     expect(await confirm.getAttribute('aria-disabled')).toBe('true');
@@ -166,7 +170,7 @@ describe('a repository whose rules changed on GitHub', () => {
     const userData = await confirmed(shop());
     const moved = shop({}, { defaultBranch: 'trunk', branches: { trunk: MAIN }, ...more });
     const { page } = await openAgain(userData, github(moved));
-    await button(page, 'Leggi cosa è cambiato').click();
+    await button(page, 'Leggi cosa è cambiato: made-up-shop').click();
     await page.getByText(words, { exact: true }).waitFor();
     expect(await page.locator('main').innerText()).not.toContain('Il ramo non ha protezioni');
     if (words.startsWith('Non')) {
@@ -179,7 +183,7 @@ describe('a repository whose rules changed on GitHub', () => {
     await button(page, 'Conferma le regole nuove').click();
     await expect.poll(() => title(page)).toBe('made-up-shop');
     expect(await held(page).count()).toBe(0);
-    await yours(page).getByText('Verde').waitFor();
+    await yours(page).getByText('Controlli passati').waitFor();
   });
 
   it('is marked in a narrow page too, by its name among others, with nothing out of sight', async () => {
@@ -187,18 +191,18 @@ describe('a repository whose rules changed on GitHub', () => {
     const { page } = await openAgain(userData, github(shop(SCAN), SITE), NARROW);
     const fits = () =>
       page.evaluate(() => document.documentElement.scrollWidth <= document.body.clientWidth);
-    const notice = page.getByRole('region', { name: 'made-up-shop: regole da riconfermare' });
+    const notice = held(page).filter({ hasText: 'made-up-shop' });
 
     await notice.waitFor();
     expect(await fits()).toBe(true);
     await page.getByRole('combobox', { name: 'Repository' }).click();
     expect(await page.getByRole('option').allInnerTexts()).toEqual([
       expect.stringMatching(/^Tutti/),
-      'made-up-shop, regole da riconfermare',
-      'made-up-site',
+      'made-up-shop, regole da riconfermare, Tocca a te: 1 cosa',
+      expect.stringMatching(/^made-up-site(, Tocca a te: 1 cosa)?$/),
     ]);
     await page.keyboard.press('Escape');
-    await notice.getByRole('button', { name: 'Leggi cosa è cambiato' }).click();
+    await notice.getByRole('button', { name: 'Leggi cosa è cambiato: made-up-shop' }).click();
     await page.getByText('1 regola cambiata').waitFor();
     expect(await fits()).toBe(true);
   });

@@ -1,5 +1,4 @@
-import { isForYou, type OpenPull, type RepositoryState } from '@monster-oven/core';
-import { lastFailed } from './releases.ts';
+import { type OpenPull, type RepositoryState } from '@monster-oven/core';
 
 type Repositories = readonly RepositoryState[];
 
@@ -62,9 +61,6 @@ export interface Counts {
   /** Not there when nothing was read. */
   readonly issues?: number;
   readonly pulls?: number;
-  readonly look?: number;
-  /** Those that wait for the person. */
-  readonly yours?: number;
   readonly readAt?: number;
   readonly notRead: readonly number[];
 }
@@ -78,10 +74,6 @@ export function countsOf(repositories: Repositories): Counts {
   return {
     issues: sum(({ issues }) => issues.total),
     pulls: sum(({ pulls }) => pulls.total),
-    look:
-      sum(({ pulls }) => pulls.list.filter(needsLook).length) +
-      repositories.filter((one) => lastFailed(one)).length,
-    yours: repositories.flatMap(pullsOf).filter(({ waits }) => isForYou(waits)).length,
     readAt: Math.min(...read.map(({ readAt }) => readAt)),
     notRead,
   };

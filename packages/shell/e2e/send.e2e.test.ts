@@ -107,7 +107,7 @@ it('sends a change with one press, from Work to Your OK, and back to Work when i
   const { userData, volumes } = await prepared('Made-up words.\n\nCloses #100\n');
   const app = await openApp({ github: shop(), userData });
   const page = await pageOf(app);
-  await button(page, `Apri il lavoro su «${TITLE}»`).click();
+  await button(page, `Leggi, poi mandala: ${TITLE}`).click();
   await page
     .getByText(`Con l'account di GitHub «made-up-person», su GitHub vanno il ramo ${BRANCH}`)
     .waitFor();
@@ -163,7 +163,7 @@ it('asks about what is private before anything leaves, in a narrow window too', 
   const { userData } = await prepared('Ask mail@made-up.org\n\nCloses #100\n');
   const app = await openApp({ github: shop(), userData });
   const page = await pageOf(app, NARROW);
-  await button(page, `Apri il lavoro su «${TITLE}»`).press('Enter');
+  await button(page, `Leggi, poi mandala: ${TITLE}`).press('Enter');
   await button(page, 'Apri la pull request').press('Enter');
   await page.getByText('Ho trovato un dato privato').waitFor({ timeout: 40_000 });
   await page.getByText('Un indirizzo email: mail@made-up.org').waitFor();

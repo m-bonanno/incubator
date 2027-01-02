@@ -3,9 +3,7 @@ import {
   isSameIssue,
   type IssueRef,
   type NextIssue,
-  type OpenIssue,
   type RepositoryState,
-  type State,
 } from '@monster-oven/core';
 import { Button, Chip, IconButton, Menu, Stack, Text, Title } from '@viraui/react';
 import { Ellipsis } from 'lucide-react';
@@ -13,13 +11,11 @@ import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { CardList } from './card-list.tsx';
 import { IssueCard } from './cards.tsx';
 import { useWords } from './languages/speak.tsx';
-import { keyOf, step, waitingIn } from './next-order.ts';
+import { keyOf, step } from './next-order.ts';
 import { brief, closedByWords, pullsThatClose } from './open-words.ts';
 import { overPanels } from './panels.ts';
-import { withPull } from './shown-repositories.ts';
+import type { Issue, Order, ToStart } from './to-start.ts';
 import { problem as wordsOf, type Problem } from './words.ts';
-
-export type Issue = OpenIssue & IssueRef;
 
 /** What the person does with an issue. Undefined when it was done. */
 export interface IssueActs {
@@ -31,14 +27,13 @@ export interface IssueActs {
 }
 
 export interface Waiting extends IssueActs {
-  readonly order: Pick<State, 'next' | 'changedIssues' | 'unreadableNext' | 'runs'>;
+  readonly order: Order;
+  readonly toStart: ToStart;
   /** The issue that the person comes back from: the focus goes to its menu. */
   readonly focused?: IssueRef | undefined;
   /** The one that they have just put among those that come next. */
   readonly put?: Issue | undefined;
 }
-
-const MOST = 2;
 
 function Acts({ name, children }: { readonly name: string; readonly children: ReactNode }) {
   return (
@@ -88,7 +83,7 @@ const Said = ({ children }: { readonly children: string }) => (
 export function IssueLists({
   repositories,
   names,
-  waiting: { order, focused, put, onRead, onStart, onMove, onTriage },
+  waiting: { order, toStart, focused, put, onRead, onStart, onMove, onTriage },
 }: {
   readonly repositories: readonly RepositoryState[];
   /** When the repositories are more than one. */
@@ -98,10 +93,8 @@ export function IssueLists({
   const words = useWords();
   const { next: say, page, empty } = words;
   const { unreadableNext } = order;
-  const inWork = order.runs.filter(({ now }) => now.is !== 'stopped');
+  const { next, here, changed: changedIssues } = toStart;
   const atWork = order.runs.find(({ now }) => hasPlace(now))?.title;
-  const next = waitingIn(order.next, order.runs);
-  const changedIssues = waitingIn(order.changedIssues, order.runs);
   const heading = useRef<HTMLElement>(null);
   /** What was done last, or why it was not. */
   const [said, setSaid] = useState<{ readonly of: IssueRef; readonly words: string } | undefined>(
@@ -125,28 +118,7 @@ export function IssueLists({
     setSaid({ of, words: problem ? wordsOf(words, problem) : done });
   }
 
-  const ids = new Set(repositories.map(({ id }) => id));
-  const here = next.filter(({ repository }) => ids.has(repository));
-  const triage = repositories.flatMap((its) => {
-    const { id, open } = its;
-    const pulled = withPull(its);
-    const changed = changedIssues.filter(
-      ({ repository, number }) => repository === id && !pulled.has(number),
-    );
-    if (!open && changed.length === 0) return [];
-    const own = here.filter(({ repository }) => repository === id);
-    const read = (open?.issues.list ?? []).map((issue): Issue => ({ ...issue, repository: id }));
-    const others = waitingIn(read, order.runs)
-      .filter((issue) => !pulled.has(issue.number))
-      .filter((issue) => ![...own, ...changed].some((one) => isSameIssue(one, issue)));
-    // GitHub gives the newest alone, and a changed one can be older.
-    const list = [...changed, ...others];
-    // The number of a pull request is not one of the issues.
-    const worked = inWork.filter(({ repository, ofPull }) => repository === id && !ofPull);
-    const taken = new Set([...pulled, ...[...own, ...worked].map(({ number }) => number)]);
-    const total = Math.max((open?.issues.total ?? 0) - taken.size, list.length);
-    return [{ id, name: names?.get(id), open: { total, list } }];
-  });
+  const triage = toStart.triage.map((one) => ({ ...one, name: names?.get(one.id) }));
   /** The person wants it all the same. */
   const closedBy = (issue: IssueRef) => closedByWords(words, pullsThatClose(repositories, issue));
   const belowOf = (issue: NextIssue) => {
@@ -198,7 +170,6 @@ export function IssueLists({
         {here.length > 0 && (
           <CardList
             title={say.title}
-            most={MOST}
             groups={[{ id: 0, name: undefined, open: { total: here.length, list: here } }]}
             card={({ of, whole }) => {
               const steps = { up: step(next, here, of, 'up'), down: step(next, here, of, 'down') };
@@ -270,7 +241,6 @@ export function IssueLists({
         {isLeft ? (
           <CardList
             title={say.triage}
-            most={MOST}
             groups={triage}
             order={changedFirst}
             card={(card) => {
@@ -284,7 +254,7 @@ export function IssueLists({
                   above={
                     hasChanged && (
                       <Stack direction="row">
-                        <Chip variant="yellow">{say.changed}</Chip>
+                        <Chip variant="outline">{say.changed}</Chip>
                       </Stack>
                     )
                   }

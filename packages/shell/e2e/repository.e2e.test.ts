@@ -142,7 +142,7 @@ describe('adding a repository', () => {
     await page.getByRole('checkbox', { name: 'Coverage' }).click();
     await button(page, 'Conferma e aggiungi').click();
     await line(page, 'made-up-shop').waitFor();
-    await page.getByText('Letto alle').waitFor();
+    await page.getByText('Aggiornato alle').waitFor();
     expect(await page.getByRole('heading', { level: 1 }).innerText()).toBe('made-up-shop');
     expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('H1');
     const boxes = page.getByRole('list', { name: 'Stazioni' }).getByRole('listitem');

@@ -4,8 +4,8 @@ import { Factory } from './factory.tsx';
 import { ideaIn, question } from './fixtures/idea.ts';
 import { added, AT, issue, marked, NOTHING, open, pull } from './fixtures/open.ts';
 import { runIn } from './fixtures/run.ts';
-import { shown, textOf } from './fixtures/shown.tsx';
-import type { Issue } from './issue-lists.tsx';
+import { shown, textOf, turnsOf } from './fixtures/shown.tsx';
+import type { Issue } from './to-start.ts';
 
 const NAMES = ['Issue', 'Preparazione', 'Lavoro', 'Controlli', 'Il tuo OK', 'Unite e rilasciate'];
 const CONTROLS = /<(button|a|input|select|textarea)[ >]/g;
@@ -65,6 +65,7 @@ function factory(
     text,
     nav: textOf(nav),
     header: textOf(header),
+    turns: turnsOf(html),
     controls: html.match(CONTROLS)?.length ?? 0,
     // Each has one heading, and lists of its own inside. What is hidden is only drawn.
     stations: list
@@ -100,8 +101,8 @@ describe('the checks that run', () => {
 
   it('are told on the board, also of another repository, with a way to them', () => {
     for (const chosen of [1, 2]) {
-      const { html, text } = factory({ repositories, trial }, { chosen });
-      expect(text).toContain('I controlli di shop In corso. Adesso: lint Vedili');
+      const { html, turns } = factory({ repositories, trial }, { chosen });
+      expect(turns).toMatch(/Intanto In corso I controlli di shop.*lint Vedili/);
       expect(html).toContain('aria-label="Vedili: I controlli di shop"');
     }
   });
@@ -150,10 +151,10 @@ describe('the factory with no repository', () => {
 });
 
 describe('the sidebar', () => {
-  it('has all, each repository, and how many of its pull requests need a look', () => {
+  it('has all, each repository, and how many things wait for the person there', () => {
     const page = factory({ repositories: [shop, site] });
     expect(page.nav).toBe(
-      'Monster Oven Tutti 1 , 1 da guardare shop site 1 , 1 da guardare Aggiungi un repository Italiano',
+      'Monster Oven Tutti 2 , Tocca a te: 2 cose shop 1 , Tocca a te: 1 cosa site 1 , Tocca a te: 1 cosa Aggiungi un repository Italiano',
     );
     expect(page.html.match(/aria-current="page"/g)).toHaveLength(1);
   });
@@ -168,7 +169,7 @@ describe('the sidebar', () => {
 
   it('has no "Tutti" with one repository', () => {
     expect(factory({ repositories: [shop] }).nav).toBe(
-      'Monster Oven shop Aggiungi un repository Italiano',
+      'Monster Oven shop 1 , Tocca a te: 1 cosa Aggiungi un repository Italiano',
     );
   });
 
@@ -180,19 +181,17 @@ describe('the sidebar', () => {
 });
 
 describe('the heading', () => {
-  it('says which one it is, how many are open, what needs a look and when it was read', () => {
+  it('says which one it is, how many are open and when it was read', () => {
     const page = factory({ repositories: [shop, site] }, { chosen: 2 });
     expect(page.html).toMatch(/<h1[^>]*>site<\/h1>/);
-    expect(page.header).toBe(
-      'site 1 issue aperta, 1 PR aperta 1 da guardare Letto alle 14:32 Nuova idea',
-    );
+    expect(page.header).toBe('site 1 issue aperta, 1 PR aperta Aggiornato alle 14:32 Nuova idea');
     expect(page.html).toMatch(/aria-label="Azioni per acme\/site"/);
   });
 
   it('is of all together until one is chosen, with no profile to open', () => {
     const page = factory({ repositories: [shop, site] });
     expect(page.header).toBe(
-      'Tutti i repository 3 issue aperte, 2 PR aperte 1 da guardare 1 PR aspetta il tuo OK Letto alle 14:32 Nuova idea',
+      'Tutti i repository 3 issue aperte, 2 PR aperte Aggiornato alle 14:32 Nuova idea',
     );
     expect(page.html).not.toContain('Azioni per');
   });
@@ -213,10 +212,10 @@ describe('the stations', () => {
       NAMES.map((name) => name.split(' ')[0]),
     );
     expect(station(page, 'Issue')).toBe(
-      "Issue Quello che c'è da fare Prossime Ancora nessuna. Scegline una qui sotto. Da valutare Leggine una: da lì la inizi, o la metti in «Prossime». Fix <b>it</b> #25 Leggi, poi inizia Add it #24 Leggi, poi inizia",
+      "Issue Quello che c'è da fare 2 non iniziate Prossime Ancora nessuna. Scegline una qui sotto. Da valutare Leggine una: da lì la inizi, o la metti in «Prossime». Fix <b>it</b> #25 Leggi, poi inizia Add it #24 Leggi, poi inizia",
     );
     expect(station(page, 'Il tuo OK')).toBe(
-      'Il tuo OK Niente si unisce senza di te Verde Change 62 PR 62, di made-up-person Leggi, poi unisci ' +
+      'Il tuo OK Niente si unisce senza di te 1 per te Tocca a te Controlli passati Change 62 PR 62, di made-up-person ' +
         'Secondo le regole che hai confermato e quelle che GitHub ha adesso, rilette circa ogni cinque minuti.',
     );
     expect(page.html).toMatch(/<a[^>]* href="https:\/\/github.com\/acme\/shop\/issues\/25"/);
@@ -259,7 +258,7 @@ describe('the stations', () => {
       'Fix <b>it</b> shop #25 Leggi, poi inizia Draw it site #3 Leggi, poi inizia Add it',
     );
     expect(station(page, 'Controlli')).toMatch(/In conflitto .*site, PR 9/);
-    expect(station(page, 'Il tuo OK')).toMatch(/Verde .*shop, PR 62/);
+    expect(station(page, 'Il tuo OK')).toMatch(/Controlli passati .*shop, PR 62/);
     expect(station(factory({ repositories: [shop, site] }, { chosen: 1 }), 'Issue')).not.toMatch(
       /shop|Draw it/,
     );
@@ -361,30 +360,30 @@ describe('the stations', () => {
   it('say that a pull request is a draft, or of an account that is gone', () => {
     const pulls = [pull(1, { draft: true }), pull(2, { author: undefined, conflict: 'yes' })];
     const page = factory({ repositories: [added(1, 'acme/shop', { open: open([], pulls) })] });
-    expect(station(page, 'Controlli')).toContain('Verde Bozza Change 1');
+    expect(station(page, 'Controlli')).toContain('Controlli passati Bozza Change 1');
     expect(station(page, 'Controlli')).toContain('PR 2, account cancellato');
     expect(page.text.match(/Bozza/g)).toHaveLength(1);
   });
 
-  it('show two of a hundred, how many are left, and how many GitHub has', () => {
+  it('show three of a hundred, how many are left, and how many GitHub has', () => {
     const list = Array.from({ length: 100 }, (_, at) => issue(200 - at, `Title ${String(at)}`));
     const many = open(list, [], { issues: { total: 1118, list } });
     const text = station(
       factory({ repositories: [added(1, 'acme/shop', { open: many })] }),
       'Issue',
     );
-    expect(text.match(/Title/g)).toHaveLength(2);
-    expect(text).toContain('Mostra le altre 98');
+    expect(text.match(/Title/g)).toHaveLength(3);
+    expect(text).toContain('Mostra le altre 97');
     expect(text).toContain('Qui ci sono le 100 più nuove su 1.118');
   });
 
-  it('show one more when it is the only one left, with no button for it', () => {
-    const issues = [3, 2, 1].map((number) => issue(number, `Title ${String(number)}`));
-    const pulls = [6, 5, 4, 3, 2, 1].map((number) => pull(number, { draft: true }));
+  it('have a button also when one alone is left', () => {
+    const issues = [4, 3, 2, 1].map((number) => issue(number, `Title ${String(number)}`));
+    const pulls = [3, 2, 1].map((number) => pull(number, { draft: true }));
     const page = factory({ repositories: [added(1, 'acme/shop', { open: open(issues, pulls) })] });
     expect(station(page, 'Issue').match(/Title/g)).toHaveLength(3);
-    expect(station(page, 'Controlli').match(/Change/g)).toHaveLength(6);
-    expect(page.text).not.toContain('Mostra');
+    expect(station(page, 'Controlli').match(/Change/g)).toHaveLength(3);
+    expect(page.text.match(/Mostra[^A-Z]*/g)).toEqual(["Mostra l'altra "]);
   });
 
   it('are the same, in the same order, when the window is narrow', () => {
@@ -404,7 +403,7 @@ describe('the issues that come next', () => {
 
   it('are first, in their order with no number, and only the short one can start', () => {
     expect(station(factory(state), 'Issue')).toBe(
-      "Issue Quello che c'è da fare Prossime Quelle che hai scelto, nel tuo ordine. Claude ne fa una alla volta, e nessuna parte da sola. " +
+      "Issue Quello che c'è da fare 3 non iniziate Prossime Quelle che hai scelto, nel tuo ordine. Claude ne fa una alla volta, e nessuna parte da sola. " +
         "Breve Draw it site #3 Inizia… Con un piano Fix <b>it</b> shop #25 Aspetta la Preparazione, che non c'è ancora " +
         'Da valutare Leggine una: da lì la inizi, o la metti in «Prossime». Add it shop #24 Leggi, poi inizia',
     );
@@ -506,7 +505,7 @@ describe('the issues that come next', () => {
     );
     expect(text.match(/Testo cambiato/g)).toHaveLength(2);
     expect(text).toContain('Testo cambiato An old one #7');
-    expect(text).toContain('Mostra le altre 99');
+    expect(text).toContain('Mostra le altre 98');
     const unread = { repositories: [added(1, 'acme/shop')], changedIssues };
     expect(station(factory(unread), 'Issue')).toContain('Testo cambiato The last #101');
   });
@@ -559,7 +558,7 @@ describe('when something cannot be read', () => {
     const { text } = factory({ ...state, failure: { kind: 'no network' } });
     expect(text.match(/GitHub non si raggiunge/g)).toHaveLength(1);
     expect(text).toContain('Fix <b>it</b>');
-    expect(text).toContain('Letto alle 14:32');
+    expect(text).toContain('Aggiornato alle 14:32');
     expect(factory({ ...state, restsUntil: AT }).text).toContain('Restano poche letture');
   });
 
@@ -603,7 +602,7 @@ describe('a repository whose rules are to be confirmed again', () => {
     expect(page.nav).toMatch(/shop ?, regole da riconfermare/);
     expect(page.nav).not.toContain('site, regole');
     expect(page.text).toContain(
-      'Regole da riconfermare Su GitHub sono cambiate 2 regole. Finché non confermi, qui non parte niente di nuovo e niente si unisce. Leggi cosa è cambiato',
+      'Regole da riconfermare Su GitHub sono cambiate 2 regole. Finché non confermi, qui non parte niente di nuovo e niente si unisce. shop Leggi cosa è cambiato',
     );
     expect(page.text.indexOf('Leggi cosa è cambiato')).toBeLessThan(
       page.text.indexOf("Quello che c'è"),
@@ -613,8 +612,12 @@ describe('a repository whose rules are to be confirmed again', () => {
   it('is named when all are shown, and each has its own', () => {
     const one = { ...site, changes: changes.slice(0, 1) };
     const { text } = factory({ repositories: [marked, one] });
-    expect(text).toContain('shop: regole da riconfermare Su GitHub sono cambiate 2 regole.');
-    expect(text).toContain('site: regole da riconfermare Su GitHub è cambiata 1 regola.');
+    expect(text).toMatch(
+      /Su GitHub sono cambiate 2 regole\.[^A-Z]*[^.]*\. shop Leggi cosa è cambiato/,
+    );
+    expect(text).toMatch(
+      /Su GitHub è cambiata 1 regola\.[^A-Z]*[^.]*\. site Leggi cosa è cambiato/,
+    );
     expect(factory({ repositories: [marked, one] }, { chosen: 2 }).text).not.toContain('2 regole');
   });
 
@@ -638,15 +641,22 @@ describe('the ideas in progress', () => {
   ];
 
   it('are listed with where each one is, and with its repository when all are shown', () => {
-    const page = factory({ repositories: [shop, site], ideas });
-    expect(page.text).toContain('Idee in corso TITLE shop. Si è fermata Apri TITLE Una domanda');
+    const more = [...ideas, ideaIn({ is: 'working', waits: false, first: false }, { id: 'c' })];
+    const { turns, text } = factory({ repositories: [shop, site], ideas: more });
+    expect(turns).toMatch(/Ti fa una domanda TITLE «ASKED <b>now<\/b>» [^ ]*, Un'idea Rispondi/);
+    expect(turns).toMatch(/Intanto In corso Un'idea: TITLE Apri/);
+    // Not twice: the list apart is for those that neither wait nor go on.
+    expect(text).not.toContain('Idee in corso');
   });
 
   it('are those of the repository that is shown, and of one that was taken off', () => {
     const page = factory({ repositories: [shop, site], ideas }, { chosen: 2 });
     expect(page.text).not.toContain('Si è fermata');
-    expect(page.text).toContain('Una domanda ti aspetta');
-    expect(factory({ ideas }).text).toContain('Si è fermata');
+    expect(page.turns).toContain('Ti fa una domanda');
+    expect(factory({ ideas }).turns).toContain('Si è fermata');
+    // The number beside its name is the one of its box.
+    expect(page.nav).toContain('site 2 , Tocca a te: 2 cose');
+    expect(page.turns).toMatch(/^Tocca a te: 2 cose/);
     expect(factory({ repositories: [shop] }).text).not.toContain('Idee in corso');
   });
 

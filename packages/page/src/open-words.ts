@@ -25,7 +25,7 @@ export function stateWords(say: Words['pull'], state: PullState): PullWords {
       };
     case 'red':
       return {
-        label: say.red,
+        label: say.red(state.failed.length),
         why: listed(state.failed.map(({ name, word }) => `${name} (${failed[word] ?? word})`)),
       };
     case 'waiting': {
@@ -34,7 +34,7 @@ export function stateWords(say: Words['pull'], state: PullState): PullWords {
         ...(running.length > 0 ? [say.notFinished(listed(running))] : []),
         ...(notStarted.length > 0 ? [say.notStarted(listed(notStarted))] : []),
       ];
-      return { label: say.waiting, why: sentences(why) };
+      return { label: running.length > 0 ? say.running : say.waiting, why: sentences(why) };
     }
     case 'no required check':
       return { label: say.noCheck };

@@ -40,7 +40,7 @@ import {
 } from './ask.ts';
 import { Factory, type FactoryProps } from './factory.tsx';
 import { IdeaPage } from './idea-page.tsx';
-import type { Issue } from './issue-lists.tsx';
+import type { Issue } from './to-start.ts';
 import { IssueReader, type Choice } from './issue-page.tsx';
 import { createKeeper } from './keeper.ts';
 import { draftFor, NewIdea } from './new-idea.tsx';

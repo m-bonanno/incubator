@@ -1,23 +1,12 @@
-import { isSameIssue, type IssueRef, type RunNow, type RunState } from '@monster-oven/core';
-import { Button, Chip, Stack, Text, Title, type ChipProps } from '@viraui/react';
+import { isSameIssue, type IssueRef, type RunState } from '@monster-oven/core';
+import { Button, Stack, Text, Title } from '@viraui/react';
 import { useEffect, useRef } from 'react';
 import { CardList } from './card-list.tsx';
 import { Card } from './cards.tsx';
+import { lookOfRun } from './glance.ts';
 import { useWords } from './languages/speak.tsx';
-import { runLine, runName, runTitle } from './run-words.ts';
-
-const VARIANTS = {
-  'at work': 'secondary',
-  pausing: 'secondary',
-  stopping: 'secondary',
-  waiting: 'outline',
-  question: 'yellow',
-  held: 'yellow',
-  ready: 'green',
-  sending: 'secondary',
-  opened: 'green',
-  stopped: 'outline',
-} as const satisfies Readonly<Record<RunNow['is'], ChipProps['variant']>>;
+import { runLine, runName, runState } from './run-words.ts';
+import { Chips, HowChip, YoursChip } from './signs.tsx';
 
 export interface Running {
   readonly runs: readonly RunState[];
@@ -29,8 +18,6 @@ export interface Running {
   readonly focused?: IssueRef | undefined;
   readonly onOpen: (run: RunState) => void;
 }
-
-const MOST = 3;
 
 function RunCard({
   run,
@@ -51,7 +38,7 @@ function RunCard({
   useEffect(() => {
     if (focused) open.current?.focus();
   }, [focused]);
-  const { is } = run.now;
+  const { how, turn } = lookOfRun(run);
   return (
     <Card
       of={run}
@@ -59,23 +46,27 @@ function RunCard({
       line={runName(name, run)}
       above={
         // Nothing that moves, as in the trials: it took a third of a processor.
-        <Stack direction="row">
-          <Chip variant={VARIANTS[is]}>{runTitle(words, run)}</Chip>
-        </Stack>
+        <Chips>
+          {turn && <YoursChip>{words.glance.yours}</YoursChip>}
+          <HowChip how={how}>{runState(words, run)}</HowChip>
+        </Chips>
       }
       below={runLine(words, run)}
       act={
-        <Stack direction="row">
-          <Button
-            ref={open}
-            size="s"
-            variant={is === 'question' || is === 'ready' ? 'primary' : 'secondary'}
-            aria-label={say.openOf(run.title)}
-            onClick={onOpen}
-          >
-            {say.open}
-          </Button>
-        </Stack>
+        // What waits for the person is opened from where all of it is.
+        !turn && (
+          <Stack direction="row">
+            <Button
+              ref={open}
+              size="s"
+              variant="secondary"
+              aria-label={say.openOf(run.title)}
+              onClick={onOpen}
+            >
+              {say.open}
+            </Button>
+          </Stack>
+        )
       }
     />
   );
@@ -91,7 +82,6 @@ function Cards({
   return (
     <CardList
       title={title}
-      most={MOST}
       groups={[{ id: 0, name: undefined, open: { total: runs.length, list: runs } }]}
       card={({ of, whole }) => (
         <RunCard

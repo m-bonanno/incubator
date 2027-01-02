@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { facts } from '../../core/src/fixtures/facts.ts';
 import { Factory } from './factory.tsx';
 import { added, AT, merged, NOTHING, open, pull } from './fixtures/open.ts';
-import { shown } from './fixtures/shown.tsx';
+import { shown, turnsOf } from './fixtures/shown.tsx';
 import { english } from './languages/english.ts';
 import { PullPage } from './pull-page.tsx';
 import { ReleasePage } from './release-page.tsx';
@@ -85,7 +85,7 @@ describe('a pull request, before the yes', () => {
       'Promemoria orto, PR 62, tua',
       "Che cosa contiene Chiude l'issue #44 «Ricordami» 7 file cambiati Ultima modifica oggi alle 14:20",
       'Per chi usa git: commit a1b2c3d, nel ramo «develop», con «Squash and merge»',
-      'Controlli Verde 5 controlli richiesti: 4 passati, 1 saltato Vedi i 5 controlli',
+      'Controlli Controlli passati 5 controlli richiesti: 4 passati, 1 saltato Vedi i 5 controlli',
       'Saltato: Phone. Non è stato provato, ma GitHub lo conta come passato.',
       'Una volta unita, da qui non si annulla. Unisci Il tuo sì vale solo per quello che vedi qui.',
     ]) {
@@ -176,7 +176,7 @@ describe('a pull request, before the yes', () => {
     expect(other.text).toContain(
       "Manca l'approvazione di un'altra persona La chiede una regola di orto",
     );
-    expect(other.text).toContain('Verde Approvazione mancante');
+    expect(other.text).toContain('Controlli passati Approvazione mancante');
     expect(page().text).not.toContain('approvazione di');
   });
 
@@ -245,7 +245,9 @@ describe('a pull request, before the yes', () => {
     it('says it also of one that was read like this, by what was read', () => {
       const { text } = page({ whyNot: 'its state', pull: own(red) });
       expect(text).toContain('Che cosa contiene');
-      expect(text).toContain('Controlli Rossa 5 controlli richiesti. Non passati: Tests');
+      expect(text).toContain(
+        'Controlli Un controllo è fallito 5 controlli richiesti. Non passati: Tests',
+      );
       expect(text).toContain('Un controllo non è più verde');
       expect(text).not.toContain('Una volta unita');
     });
@@ -314,7 +316,7 @@ describe('the release of one that is merged', () => {
     ).html;
     for (const [page, title] of [
       [html, 'Il rilascio è in corso'],
-      [first, 'Il rilascio di orto è in corso'],
+      [first, 'In quello che ho potuto leggere, niente tocca a te'],
     ] as const) {
       expect(page).not.toMatch(/<h\d[^>]* role=/);
       expect(page).toMatch(new RegExp(`<div[^>]* role="status"[^>]*>.*<h2[^>]*>${title}<`));
@@ -383,7 +385,7 @@ describe('the release of one that is merged', () => {
         'Apri il rilascio su GitHub',
         'Nuova idea',
       ],
-      'Beta non uscita feat: made up PR 62, tua È unita, ma il rilascio è fallito alle 14:32 Vedi che cosa fare',
+      'Tocca a te Rilascio fallito feat: made up PR 62, tua È unita, ma il rilascio è fallito alle 14:32',
     ],
     [
       'failed half way',
@@ -394,7 +396,7 @@ describe('the release of one that is merged', () => {
         'Rifarlo partire può non bastare',
         'Nuova idea',
       ],
-      'Rilascio fallito a metà feat: made up PR 62, tua È unita, ma il rilascio è fallito alle 14:32 Vedi che cosa fare',
+      'Tocca a te Rilascio fallito a metà feat: made up PR 62, tua È unita, ma il rilascio è fallito alle 14:32',
     ],
     [
       'replaced',
@@ -524,35 +526,45 @@ describe('the stations', () => {
     text.slice(text.indexOf('provate da GitHub'), text.indexOf('Niente si unisce senza di te'));
   const one = (change: Parameters<typeof pull>[1] = {}) => open([], [pull(62, change)]);
 
-  it.each<[string, Parameters<typeof pull>[1], string]>([
+  it.each<[string, Parameters<typeof pull>[1], string, string]>([
     [
       'the own, with no approval',
       { mine: true, waits: 'your ok, with no approval' },
-      "Verde Change 62 PR 62, tua Si unisce senza l'approvazione di un altro Leggi, poi unisci",
+      "Tocca a te Controlli passati Change 62 PR 62, tua Si unisce senza l'approvazione di un altro",
+      'Leggi, poi unisci',
     ],
     [
       'of another, with no approval',
       { waits: 'your ok, with no approval' },
-      'Verde Approvazione mancante Change 62 PR 62, di made-up-person Su GitHub manca',
+      'Controlli passati Approvazione mancante Change 62 PR 62, di made-up-person Su GitHub manca',
+      'Leggi, poi unisci',
     ],
     [
       'that the person can approve',
       { waits: 'your approval' },
-      "manca un'approvazione: puoi darla tu. Poi la unisci da qui Approvala su GitHub",
+      "manca un'approvazione: puoi darla tu. Poi la unisci da qui",
+      'Approvala su GitHub',
     ],
-  ])('have one %s', (_, change, words) => {
-    expect(ok(page(orto({ open: one(change) })).text)).toContain(words);
+  ])('have one %s', (_, change, words, act) => {
+    const { html, text } = page(orto({ open: one(change) }));
+    expect(ok(text)).toContain(words);
+    // The way to it is once, at the top.
+    expect(ok(text)).not.toContain(act);
+    expect(turnsOf(html)).toContain(`PR 62, in «Il tuo OK» ${act}`);
   });
 
   it('send to the rules that have to be confirmed again', () => {
     const changes: readonly Change[] = [
       { point: 'account', before: 'administrator', after: 'write' },
     ];
-    const { text } = page(orto({ open: one(), changes }));
+    const { html, text } = page(orto({ open: one(), changes }));
     expect(ok(text)).toContain(
-      'Le regole di orto sono cambiate su GitHub: riconfermale, poi la unisci Rivedi le regole',
+      'Le regole di orto sono cambiate su GitHub: riconfermale, poi la unisci',
     );
-    expect(ok(text)).not.toContain('Leggi, poi unisci');
+    expect(turnsOf(html)).toMatch(
+      /^Tocca a te: 1 cosa Regole da riconfermare .* Leggi cosa è cambiato/,
+    );
+    expect(text).not.toContain('Leggi, poi unisci');
   });
 
   it.each<[Partial<MergeState>, string]>([
@@ -584,8 +596,10 @@ describe('the stations', () => {
 
   it('say why the last yes merged nothing, and let the person read it again', () => {
     const merges = [{ ...MERGE, is: 'not merged', trouble: { why: 'other commit' } } as MergeState];
-    const { text } = page(orto({ open: one() }), { merges });
-    expect(ok(text)).toContain("Non l'ho unita. È cambiata dopo che l'hai letta Leggi, poi unisci");
+    const { html } = page(orto({ open: one() }), { merges });
+    expect(turnsOf(html)).toContain(
+      "Non unita Change 62 Non l'ho unita. È cambiata dopo che l'hai letta PR 62, in «Il tuo OK» Leggi, poi unisci",
+    );
   });
 
   it('have one that is merged in one place alone', () => {
@@ -594,26 +608,29 @@ describe('the stations', () => {
     expect(ok(text)).toContain('Nessuna PR aspetta te');
   });
 
-  it('say above how many wait for the person, and count a release that failed', () => {
+  it('say above what waits for the person, also a release that failed', () => {
     const failed = merged(61, { is: 'failed', url: RUN, at: AT });
     const { text, html } = page(orto({ open: one(), merged: [failed] }));
-    expect(text).toContain('1 da guardare 1 PR aspetta il tuo OK');
-    expect(html).toContain('href="#your-ok"');
-    expect(html).toContain('<li id="your-ok"');
-    expect(page(orto({ open: open() })).text).not.toMatch(/aspetta il tuo OK|da guardare/);
+    expect(text).toContain('Monster Oven orto 2 , Tocca a te: 2 cose');
+    expect(turnsOf(html)).toMatch(
+      /^Tocca a te: 2 cose Rilascio fallito Change 61 .* PR 61, in «Unite e rilasciate» Vedi che cosa fare Controlli passati Change 62 È pronta: manca solo il tuo sì/,
+    );
+    const none = page(orto({ open: open(), merged: [] }));
+    expect(turnsOf(none.html)).toMatch(/^Adesso niente tocca a te/);
+    expect(none.text).not.toMatch(/Tocca a te|per te/);
   });
 
   it.each<[string, ReleaseState, readonly string[]]>([
     [
       'at work',
       { is: 'at work', url: RUN, since: AT },
-      ['Il rilascio di orto è in corso Porta la PR 62, «Change 62» A che punto è'],
+      ['Intanto 1 rilascio in corso', 'Rilascio in corso Change 62'],
     ],
     [
       'out',
       { is: 'out', version: version('v1.5.0-beta.3') },
       [
-        'È uscita la beta 1.5.0-beta.3 di orto È da provare, e porta la PR 62, «Change 62». Per tutti resta la 1.4.0. Vedi che cosa è uscito',
+        "È uscita la beta 1.5.0-beta.3 di orto Di nuovo c'è «Change 62». Per provarla aprila su GitHub: quello che c'è da scaricare è lì. Chi non prova le beta resta sulla 1.4.0. Apri la beta su GitHub Vedi che cosa è uscito",
       ],
     ],
     [
@@ -624,13 +641,13 @@ describe('the stations', () => {
     [
       'failed',
       { is: 'failed', url: RUN, at: AT },
-      ['di orto non è uscita La PR 62, «Change 62», è unita ma non è ancora in nessuna versione.'],
+      ['Rilascio fallito Change 62 È unita, ma il rilascio è fallito alle 14:32 PR 62, in'],
     ],
     [
       'failed half way',
       { is: 'failed', url: RUN, at: AT, version: version('v1.5.0-beta.3') },
       [
-        'Il rilascio di orto è fallito a metà La PR 62, «Change 62», è nella 1.5.0-beta.3, ma può mancare qualcosa. Vedi che cosa fare',
+        'Rilascio fallito a metà Change 62 È unita, ma il rilascio è fallito alle 14:32 PR 62, in «Unite e rilasciate» Vedi che cosa fare',
       ],
     ],
   ])('tell above them of a release: %s', (_, release, lines) => {
@@ -643,6 +660,13 @@ describe('the stations', () => {
     const repository = orto({ open: open(), merged: [merged(62, release)] });
     expect(page(repository, {}, new Set(['1 v2.0.0'])).text).not.toContain('È uscita');
   });
+
+  it('have a place that the counts at the top lead to', () => {
+    const release: ReleaseState = { is: 'at work', url: RUN, since: AT };
+    const { html } = page(orto({ open: open(), merged: [merged(62, release)] }));
+    expect(html).toContain('href="#merged"');
+    expect(html).toMatch(/<li[^>]* id="merged"/);
+  });
 });
 
 it('is said in English too', () => {
@@ -651,7 +675,7 @@ it('is said in English too', () => {
     <Factory {...FACTORY} state={{ ...NOTHING, repositories: [repository] }} />,
     english,
   );
-  expect(text).toContain('1 PR waits for your OK');
+  expect(text).toContain('Your turn: 1 thing');
   expect(text).toContain('Read it, then merge');
   expect(text).toContain('Over: no versions come out here');
 });
