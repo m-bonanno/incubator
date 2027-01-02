@@ -6,17 +6,21 @@
 // 105. The log is public: it says names of programs and numbers, and never a command line.
 import { execFile, spawn } from 'node:child_process';
 import { freemem, totalmem } from 'node:os';
-import { setTimeout as wait } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
 const NAMES = /^(node|electron|gh)(\.exe)?$/i;
 const LISTING =
   'Get-CimInstance Win32_Process | Where-Object CreationDate | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $([int]((Get-Date) - $_.CreationDate).TotalSeconds) $([int](($_.KernelModeTime + $_.UserModeTime) / 1e7)) $($_.Name)" }';
 
-async function listAll() {
-  const { stdout } = await promisify(execFile)('powershell', ['-NoProfile', '-Command', LISTING], {
-    timeout: 30_000,
-  });
+/**
+ * On GitHub's Windows the list takes half a second when the processors are free, and up to 30 when they
+ * are full, whatever asks for it (issue 134). The limits of the gates leave it this much.
+ */
+const LIST_MS = 90_000;
+
+async function listAll(signal) {
+  const asked = ['-NoProfile', '-Command', LISTING];
+  const { stdout } = await promisify(execFile)('powershell', asked, { signal });
   return stdout
     .split('\n')
     .filter((line) => line.trim() !== '')
@@ -39,8 +43,21 @@ function treeOf(root, all) {
   return tree;
 }
 
+/** What `list` gives in time, or why not. Never the words of an error: they can hold a command line. */
+async function askFor(list, listMs) {
+  const over = AbortSignal.timeout(listMs);
+  const late = new Promise((_, reject) => over.addEventListener('abort', reject));
+  try {
+    const all = await Promise.race([list(over), late]);
+    return all.length > 0 ? { all } : { all, why: 'it named none' };
+  } catch (error) {
+    const why = over.aborted ? `no answer in ${listMs / 1000} s` : `it ended with ${error.code}`;
+    return { all: [], why };
+  }
+}
+
 /** `list` can stand still as well: what holds the command up can hold up whoever looks at it. */
-export function endWithin(minutes, command, list = listAll, listMs = 30_000) {
+export function endWithin(minutes, command, { list = listAll, listMs = LIST_MS } = {}) {
   // npm is a script on Windows, and only a shell starts it. What it says goes through here, so that
   // a program that is left does not hold the step open.
   const child = spawn(command, { shell: true, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -51,8 +68,8 @@ export function endWithin(minutes, command, list = listAll, listMs = 30_000) {
     console.error(`\nStood still for ${minutes} minutes. What still runs:`);
     const gib = (bytes) => (bytes / 2 ** 30).toFixed(1);
     console.error(`Free memory: ${gib(freemem())} of ${gib(totalmem())} GiB`);
-    const all = (await Promise.race([list().catch(() => undefined), wait(listMs)])) ?? [];
-    if (all.length === 0) console.error('The programs could not be listed');
+    const { all, why } = await askFor(list, listMs);
+    if (why) console.error(`The programs could not be listed: ${why}`);
     const tree = treeOf(child.pid, all);
     const nameOf = (id) => all.find(({ pid }) => pid === id)?.name ?? 'one that ended';
     for (const one of all)
