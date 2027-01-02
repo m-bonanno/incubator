@@ -313,7 +313,7 @@ describe('the stations', () => {
 
   it('keep out the issue of a pull request that is back at Work, and count it once', () => {
     const list = [issue(26, 'Three'), issue(24, 'Two')];
-    const clash = pull(62, { closes: [24], conflict: true });
+    const clash = pull(62, { closes: [24], conflict: 'yes' });
     const many = open(list, [clash], { issues: { total: 10, list } });
     const back = runIn({ is: 'at work' }, { number: 62, ofPull: true });
     const page = factory({
