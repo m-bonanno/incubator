@@ -329,8 +329,19 @@ describe.concurrent('a hint after two tries that were not good', () => {
   const hints = (one: ReturnType<typeof world>) =>
     one.heard().filter(({ text }) => text.includes('> Made-up hint'));
 
-  it('has as many steps as are killed here', async () => {
+  let stopped: Promise<World> | undefined;
+  const begun = async () => world(RED, await (stopped ??= twice()));
+  /** Stopped after two tries, with the words of Claude. */
+  async function twice(): Promise<World> {
     const one = world(RED);
+    const engine = one.start();
+    await engine.said((line) => line.startsWith('steps: '));
+    await engine.kill();
+    return one;
+  }
+
+  it('has as many steps as are killed here', async () => {
+    const one = await begun();
     const engine = one.start('', 'hint');
     await engine.said((line) => line === 'words: Made up: it is red');
     expect(await engine.said((line) => line.startsWith('steps: '))).toBe(
@@ -361,7 +372,7 @@ describe.concurrent('a hint after two tries that were not good', () => {
   it.each(Array.from({ length: 6 }, (_, at) => at + 1))(
     'is killed at step %i, and Claude is given it, a second time only as what it was told last',
     async (step) => {
-      const one = world(RED);
+      const one = await begun();
       const engine = one.start(String(step), 'hint');
       const where = await engine.said((line) => line.startsWith('stopped '));
       await engine.kill();

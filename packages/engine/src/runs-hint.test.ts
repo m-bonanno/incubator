@@ -102,6 +102,33 @@ describe('after two tries that were not good', () => {
     expect(why()?.is).toBe('stopped');
   });
 
+  it('does not end what the person has begun again, once its own time is over', async () => {
+    const time = new AbortController();
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(time.signal);
+    await stoppedTwice();
+    claude.gives({ stays: true });
+    await again(HINT);
+    await waitFor(() => {
+      expect(claude.heard.at(-1)).toContain(HINT);
+    });
+    const ends = made.box.end.mock.calls.length;
+    time.abort();
+    await allWritten();
+    expect(made.box.end.mock.calls).toHaveLength(ends);
+    expect(run()?.now.is).toBe('at work');
+  });
+
+  it('has said it, when it is paused only after that', async () => {
+    claude.whys({ says: [{ is: 'told why', words: WHY }], stays: true });
+    await twice();
+    await waitFor(() => {
+      expect(claude.others.why.heard).toHaveLength(1);
+    });
+    await opened.runs.pause({ run: id() });
+    expect((await until('held')).trouble).toMatchObject({ words: WHY });
+    expect(why()?.is).toBe('green');
+  });
+
   it('makes nothing up when Claude does not say it', async () => {
     claude.whys({});
     expect(await stoppedTwice()).toEqual({ why: 'failed twice', of: 'checks red' });
@@ -183,12 +210,14 @@ describe('a hint that is being written', () => {
     await write(HINT);
     await opened.runs.stop({ run: id() });
     await until('stopped');
+    // The last of what was typed can come after the press.
+    await write(`${HINT}, at the end`);
     const { seen } = await opened.next.read({ id: 7, nodeId: 'R_7' }, 12);
     await opened.next.mark({ seen, size: 'short', after: null });
     claude.gives({ does: WHOLE });
     await opened.runs.begin({ ...ISSUE, from: 'there' });
     await until('ready');
-    expect(claude.heard.at(-1)).toContain(`> ${HINT}`);
+    expect(claude.heard.at(-1)).toContain(`> ${HINT}, at the end`);
   });
 });
 

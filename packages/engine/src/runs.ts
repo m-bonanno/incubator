@@ -915,10 +915,14 @@ export async function createRuns(options: {
         await turn;
         return { is: words === undefined ? 'stopped' : 'green', printed: '' };
       });
+      // What it gave is good, however its turn ended.
+      if (words !== undefined) step.is = 'green';
       // Who goes on with the task has other tools.
       await sessions.end(thing);
     }
     now.waits = false;
+    // Its time goes on, and the session can be at work again by then.
+    over.removeEventListener('abort', onOver);
     if (!isClosed()) await note(id, words === undefined ? {} : { trouble: { ...trouble, words } });
   }
 
@@ -1631,7 +1635,7 @@ export async function createRuns(options: {
       inTurn(async () => {
         const run = runOf(id);
         // What was written before a press can come after it.
-        if (!run?.trouble || isActive(id) || run.stopped || !takesHint(run.trouble)) return;
+        if (!run?.trouble || isActive(id) || !takesHint(run.trouble)) return;
         await change(run, { hint: text.trim() === '' ? undefined : text });
       }),
 
