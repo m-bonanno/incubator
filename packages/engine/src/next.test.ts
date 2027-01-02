@@ -177,6 +177,15 @@ describe('an issue that an open pull request closes', () => {
     expect(order()).toEqual([]);
   });
 
+  it('does not start with another text, whatever pull request the person knew of', async () => {
+    onGitHub(1, { closedBy: [{ number: 15 }] });
+    const { seen } = await next.read(SHOP, 1);
+    await next.mark({ seen, size: 'short', after: null, allTheSame: true });
+    onGitHub(1, { closedBy: [{ number: 15 }], body: 'Another text' });
+    await expect(next.toStart(SHOP, 1)).rejects.toMatchObject({ kind: 'text changed' });
+    expect([order(), changed()]).toEqual([[], [1]]);
+  });
+
   it('stays while Claude is at work on it: its text has still to be followed', async () => {
     await mark(1);
     inWork = [1];

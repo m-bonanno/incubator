@@ -446,7 +446,7 @@ Recommended answers for [issue 107](https://github.com/m-bonanno/monster-oven/is
 
 Recommended answers for [issue 130](https://github.com/m-bonanno/monster-oven/issues/130), which the owner has still to see.
 
-300. **While an open pull request closes an issue, the issue is neither in "to triage" nor in "next".** Its card is the one of the pull request, which says which issues it closes. Recommended: in both places the same work could be done twice. The number of open issues at the top stays the one that GitHub counts.
+300. **While an open pull request closes an issue, the issue is neither in "to triage" nor in "next".** Its card is the one of the pull request, which says which issues it closes. Recommended: in both places the same work could be done twice. It holds for a pull request by anybody, so on a public repository a stranger can take an issue out of the lists until theirs is closed. The number of open issues at the top stays the one that GitHub counts.
 301. **When that pull request is closed without a merge, the issue is to triage again**, also if it was in "next": it does not go back there by itself.
 302. **Who wants it all the same says so once, when they put it in "next"**: the page names what is open, and the button says "all the same". Another pull request, opened after, takes it out again.
 303. **An issue that Claude is at work on stays where it is** when somebody else opens a pull request for it. Recommended over stopping it: the person decides.

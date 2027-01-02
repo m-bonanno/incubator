@@ -133,7 +133,8 @@ it('sends a change with one press, from Work to Checks and to Your OK', async ()
   await atRed.getByText('Se una è rossa, aprila su GitHub').waitFor();
   await expect.poll(() => atRed.getByText('PR appena aperte').count()).toBe(0);
   await expect.poll(volumes, { timeout: 20_000 }).toEqual([]);
-  await atRed.getByText("C'è già una PR aperta che la chiude: PR 300").waitFor();
+  await atRed.getByText('chiude #100').waitFor();
+  expect(await atRed.getByRole('link', { name: TITLE }).count()).toBe(0);
   await red.closeWindow();
 
   const atGreen = await pageOf(await openApp({ github: with300('SUCCESS'), userData }));

@@ -187,6 +187,7 @@ export async function createNext(options: {
   }
 
   const marked = (what: IssueRef) => kept.next.find((one) => isSameIssue(one, what));
+  const hasChanged = (what: IssueRef) => kept.changed.some((one) => isSameIssue(one, what));
 
   return {
     state: () => ({
@@ -258,13 +259,14 @@ export async function createNext(options: {
 
     async toStart(ids, number) {
       const { closedBy } = await read(ids, number);
-      const one = marked({ repository: ids.id, number });
-      if (!one) throw new Refusal(closedBy ? 'has pull' : 'text changed');
+      const what = { repository: ids.id, number };
+      const one = marked(what);
+      if (!one) throw new Refusal(closedBy && !hasChanged(what) ? 'has pull' : 'text changed');
       return one;
     },
 
     marked,
-    hasChanged: (what) => kept.changed.some((one) => isSameIssue(one, what)),
+    hasChanged,
 
     toTriage: (what) =>
       choose((now) => ({ ...now, next: now.next.filter((one) => !isSameIssue(one, what)) })),
