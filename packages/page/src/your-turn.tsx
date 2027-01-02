@@ -278,6 +278,17 @@ function Goes({
   );
 }
 
+const MEANWHILE = 'meanwhile';
+
+/** How many things go on by themselves. */
+const goingOf = ({ meanwhile: { runs, ideas, trial }, stations }: Glance): number =>
+  runs.length +
+  ideas.length +
+  (trial ? 1 : 0) +
+  stations.checks.going +
+  stations['your ok'].going +
+  stations.merged.going;
+
 /** What goes on by itself, said once. */
 function Meanwhile({ glance, nameOfTrial, canStart, focused, ...acts }: YourTurnProps) {
   const words = useWords();
@@ -290,7 +301,7 @@ function Meanwhile({ glance, nameOfTrial, canStart, focused, ...acts }: YourTurn
     { station: 'merged', many: stations.merged.going, of: say.releasesGoing },
   ] as const;
   const some = counted.filter(({ many }) => many > 0);
-  if (runs.length + ideas.length + some.length === 0 && !trial) {
+  if (goingOf(glance) === 0) {
     // What cannot be read can be at work.
     if (!glance.isWhole) return null;
     return (
@@ -300,7 +311,7 @@ function Meanwhile({ glance, nameOfTrial, canStart, focused, ...acts }: YourTurn
     );
   }
   return (
-    <Stack rowGap="s">
+    <Stack rowGap="s" render={<div id={MEANWHILE} />}>
       <Title size="6" render={<h3 />}>
         {say.meanwhile}
       </Title>
@@ -311,6 +322,7 @@ function Meanwhile({ glance, nameOfTrial, canStart, focused, ...acts }: YourTurn
             title={run.title}
             act={ofRun.open}
             actOf={ofRun.openOf(run.title)}
+            focused={focused.run !== undefined && isSameIssue(focused.run, run)}
             onAct={() => {
               acts.onRun(run);
             }}
@@ -363,6 +375,7 @@ export function YourTurn(props: YourTurnProps) {
   const { glance: say } = words;
   const items = glance.turns.map((one) => itemOf(words, props, one));
   const many = items.length;
+  const going = goingOf(glance);
   const none = glance.isWhole ? say.none : say.noneRead;
   return (
     <Surface
@@ -375,12 +388,25 @@ export function YourTurn(props: YourTurnProps) {
     >
       <Stack rowGap="m">
         <Stack rowGap="s">
-          {/* Told also to who does not look at the page when it changes. */}
-          <Stack direction="row" columnGap="s" vAlign="safe center" render={<div role="status" />}>
-            <Diamond isEmpty={many === 0} />
-            <Title size="4" render={<h2 />}>
-              {many === 0 ? none : say.title(many)}
-            </Title>
+          <Stack direction="row" columnGap="m" rowGap="s" vAlign="safe center" wrap>
+            {/* Told also to who does not look at the page when it changes. */}
+            <Stack
+              direction="row"
+              columnGap="s"
+              vAlign="safe center"
+              render={<div role="status" />}
+            >
+              <Diamond isEmpty={many === 0} />
+              <Title size="4" render={<h2 />}>
+                {many === 0 ? none : say.title(many)}
+              </Title>
+            </Stack>
+            {/* What waits comes before it, and can fill the first screen. */}
+            {many > 0 && going > 0 && (
+              <ButtonLink size="s" variant="secondary" addon={<ArrowDown />} href={`#${MEANWHILE}`}>
+                {say.going(going)}
+              </ButtonLink>
+            )}
           </Stack>
           {many === 0 && (
             <Text size="s" tone="muted" lineHeight="m" render={<p />}>

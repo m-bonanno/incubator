@@ -504,3 +504,17 @@ What follows is what the designer chose, so it is the owner's by that sentence. 
 One is a recommended answer, which the owner has still to see:
 
 317. **The card of an issue by somebody else says "Read, then choose"**, and not "Read, then start": without Preparation it cannot start. So GitHub is asked who wrote each issue of the list, in the read that was there already.
+
+The second part is the first page ([issue 138](https://github.com/m-bonanno/monster-oven/issues/138)). The designer chose, under the same sentence:
+
+318. **What waits for the person is at the top of the first page, always in the same place, also when nothing does.** First the questions, then what broke, then what is ready. Three at most, then a button for the others. The full buttons are only there: the cards below say "Your turn" and have none, and "New idea" is grey while something waits.
+319. **Two signs, kept apart.** A diamond and "Your turn" say that it waits for the person. Yellow, red and green, each with its own icon and words, say how it goes. A station has the colour of its worst card, and counts what is in it. The diamond of "Your OK" is empty when nothing waits there.
+320. **What goes on by itself is said under it, once, as "Meanwhile"**, with the way to it. It takes the place of the notices of decision 278 for a release at work, and "Your turn" that of the one for a release that failed. The notice of a version that is out stays, and says how to try a beta.
+321. **Every list shows three cards, and then a button**, also when one alone is left.
+
+These are recommended answers for what the drawings do not cover, which the owner has still to see:
+
+322. **Ideas are there too**: one that asks, that stopped or that is to be read is in "Your turn", and one that Claude is at is in "Meanwhile".
+323. **Rules to confirm again are there once for each repository**, and not once for each of its pull requests.
+324. **The number beside a repository is the one of its "Your turn"**, with the diamond, in place of the red count of what was broken. What is broken and not for the person, such as a pull request where the account cannot write, is not in it: it is the first card of its station, which is red and counts it.
+325. **When something could not be read, the page never says that nothing is up to the person**: it says so only of what it could read.

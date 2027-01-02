@@ -1,9 +1,15 @@
-import { type IssueRef, type RepositoryState, type RunState, type State } from '@monster-oven/core';
+import {
+  isSameIssue,
+  type IssueRef,
+  type RepositoryState,
+  type RunState,
+  type State,
+} from '@monster-oven/core';
 import { Stack, Text } from '@viraui/react';
 import { useEffect, useRef, useState } from 'react';
 import { Floor } from './floor.tsx';
 import { Heading, type Remove } from './heading.tsx';
-import { glanceOf, lookOfIdea } from './glance.ts';
+import { glanceOf, lookOfIdea, lookOfRun } from './glance.ts';
 import { IdeaList } from './idea-list.tsx';
 import type { IssueActs } from './issue-lists.tsx';
 import { JournalNotice, type JournalAct } from './journal-notice.tsx';
@@ -126,9 +132,10 @@ export function Factory(props: FactoryProps) {
   const { ideas, runs } = parts;
   const backTo = typeof back === 'object' ? back : undefined;
   const ofPull = backTo && 'pull' in backTo ? backTo.pull : undefined;
-  const ofGone = ofPull && came === 'to none';
   const ofIssue = backTo && !('pull' in backTo) ? backTo : undefined;
   const comesFrom = ofIssue && 'run' in ofIssue ? ofIssue.run : undefined;
+  // It can be gone by now, or be among those in the panel.
+  const ofGone = (ofPull ?? comesFrom) !== undefined && came === 'to none';
   const glance = state && glanceOf({ state, ...parts });
   const toStart = state && toStartOf(shown.repositories, state);
   /** As many as the box says when that one is chosen. */
@@ -141,11 +148,16 @@ export function Factory(props: FactoryProps) {
     const { how, turn } = lookOfIdea(idea);
     return !turn && how !== 'going';
   });
+  const atTop = runs.some((run) => {
+    const { how, turn } = lookOfRun(run);
+    return comesFrom && isSameIssue(run, comesFrom) && (turn !== undefined || how === 'going');
+  });
   const running = {
     runs,
     isKnown: state?.unreadableRun === undefined,
     repositoryOf: (run: RunState) => names.get(run.repository) ?? run.name,
-    focused: comesFrom,
+    // What waits or goes on has its button at the top: the focus goes there, where the page begins.
+    focused: atTop ? undefined : comesFrom,
     onOpen: props.onRun,
   };
   const { trial } = state ?? {};
@@ -239,7 +251,7 @@ export function Factory(props: FactoryProps) {
               // The notice that the person came from can be gone.
               focused={back === one.id || (back === 'trial' && !tried && !glance.meanwhile.trial)}
               ideaFocused={back === 'idea'}
-              titleFocused={back === 'added' || ofGone === true}
+              titleFocused={back === 'added' || ofGone}
               onIdea={props.onNewIdea}
               onProfile={onProfile}
               onChecks={onChecks}

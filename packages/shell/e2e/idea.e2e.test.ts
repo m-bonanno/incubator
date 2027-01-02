@@ -140,7 +140,7 @@ it('has Claude ask in the language of the app, also when it is changed between t
   await button(page, 'Indietro').click();
   await pressWhereDrawn(page, 'button', 'Lingua: Italiano');
   await pressWhereDrawn(page, 'menuitemradio', 'English');
-  await button(page, `Open: ${who.title}`).click();
+  await button(page, `Answer: ${who.title}`).click();
   await page.getByRole('radio', { name: 'Solo chi inviti tu (recommended)' }).click();
   await button(page, 'Send the answer').click();
   await heading(page, pay.question).waitFor();
@@ -156,8 +156,8 @@ it('has the same question when the app is closed and opened again, and goes on',
 
   const again = await openApp({ github, userData });
   const opened = await pageOf(again);
-  await opened.getByText('Una domanda ti aspetta').waitFor();
-  await opened.getByRole('button', { name: `Apri: ${who.title}` }).click();
+  await opened.getByText(`«${who.question}»`).waitFor();
+  await button(opened, `Rispondi: ${who.title}`).click();
   await heading(opened, who.question).waitFor();
   await button(opened, 'Prepara le issue').click();
   await heading(opened, '2 issue da leggere').waitFor();
@@ -165,7 +165,7 @@ it('has the same question when the app is closed and opened again, and goes on',
   await button(opened, "Butta l'idea…").click();
   await opened.getByRole('dialog').getByRole('button', { name: 'Butta' }).click();
   await button(opened, 'Nuova idea').waitFor();
-  expect(await opened.getByText('Idee in corso').count()).toBe(0);
+  expect(await opened.getByText(who.title).count()).toBe(0);
   expect(await created(again)).toEqual([]);
   await expect.poll(() => readdir(join(userData, 'ideas'))).toEqual([]);
 });
@@ -198,7 +198,7 @@ it('loses nothing of what is written, with "Back" and when it is killed', async 
   await page.getByRole('radio', { name: 'Chi abita vicino' }).click();
   await words(page, 'La tua risposta').fill('ma solo se ha un or');
   await button(page, 'Indietro').click();
-  await page.getByRole('button', { name: `Apri: ${who.title}` }).click();
+  await page.getByRole('button', { name: `Rispondi: ${who.title}` }).click();
   expect(await words(page, 'La tua risposta').inputValue()).toBe('ma solo se ha un or');
 
   await button(page, 'Indietro').click();
@@ -212,7 +212,7 @@ it('loses nothing of what is written, with "Back" and when it is killed', async 
   await button(opened, 'Nuova idea').click();
   expect(await words(opened, 'La tua idea').inputValue()).toBe("Un'altra idea scritta a me");
   await button(opened, 'Indietro').click();
-  await opened.getByRole('button', { name: `Apri: ${who.title}` }).click();
+  await opened.getByRole('button', { name: `Rispondi: ${who.title}` }).click();
   expect(await words(opened, 'La tua risposta').inputValue()).toBe('ma solo se ha un or');
   expect(await opened.getByRole('radio', { name: 'Chi abita vicino' }).isChecked()).toBe(true);
 });
@@ -229,7 +229,8 @@ it('keeps the issues and the change while Claude is not ready, and makes it when
   const claude = await prepareClaude(await newFolder(), userData, [changed], { signedIn: false });
   const again = await openApp({ github, userData });
   const opened = await pageOf(again);
-  const toIssues = () => opened.getByRole('button', { name: `Apri: ${issues.title}` }).click();
+  const toIssues = () =>
+    opened.getByRole('button', { name: `Leggi, poi crea: ${issues.title}` }).click();
   await toIssues();
   await words(opened, 'Vuoi cambiare qualcosa?').fill('Fanne una sola');
   await button(opened, 'Chiedi a Claude di cambiarle').click();

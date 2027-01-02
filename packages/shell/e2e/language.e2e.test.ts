@@ -100,8 +100,8 @@ it('adds, shows and takes off a repository in English, and leaves what GitHub wr
   await button(page, 'Confirm and add').click();
   await page.getByRole('link', { name: 'Un titolo inventato' }).waitFor();
   const all = await page.locator('body').innerText();
-  expect(all).toMatch(/Read at \d\d:\d\d/);
-  expect(all).not.toMatch(/Letto|aperte|Controlli/);
+  expect(all).toMatch(/Updated at \d\d:\d\d/);
+  expect(all).not.toMatch(/Aggiornato|aperte|Controlli/);
 
   await pressWhereDrawn(page, 'button', /^Actions for/);
   await pressWhereDrawn(page, 'menuitem', 'Remove');
