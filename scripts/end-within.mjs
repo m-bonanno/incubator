@@ -1,9 +1,9 @@
 // node scripts/end-within.mjs <minutes> <command>: runs the command, and ends it when it stands still.
 // For Windows, the only system where the gates were seen to.
 //
-// GitHub keeps no log of a step that it cannot cancel itself, and on Windows it was seen not to manage
-// to (issue 105). This ends the step while GitHub still listens. The log is public: it says names of
-// programs and numbers, and never a command line.
+// GitHub keeps no log of a step that it cannot cancel itself. This ends the step while GitHub still
+// listens, and says what ran. It is of no help when the whole computer stands still, as it did in issue
+// 105. The log is public: it says names of programs and numbers, and never a command line.
 import { execFile, spawn } from 'node:child_process';
 import { freemem, totalmem } from 'node:os';
 import { setTimeout as wait } from 'node:timers/promises';

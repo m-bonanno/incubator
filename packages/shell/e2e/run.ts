@@ -13,8 +13,6 @@ export async function beginRun(waiting: () => void): Promise<() => Promise<void>
   const folder = await mkdtemp(join(tmpdir(), 'monster-oven-app-'));
   process.env.APP_TESTS_FOLDER = folder;
   const paths = await makePaths(folder);
-  for (const real of (process.env.TRIAL_REAL ?? '').split(' ').filter(Boolean))
-    await rm(join(paths.with, `${real}.exe`));
   process.env.APP_TESTS_PATH_WITH_GH = paths.with;
   process.env.APP_TESTS_PATH_WITHOUT_GH = paths.without;
   return async () => {

@@ -50,8 +50,8 @@ export interface Command {
 
 /**
  * Starts a program as a person would, with nothing between it and the test. But for `gh` and `wslc`,
- * which are the stand-ins: an app with other data takes away the containers of the person's own app,
- * and on GitHub's Windows the real `wslc` stopped the whole computer (issue 105).
+ * which are the stand-ins: no test may touch the person's own containers, and with the real `wslc`
+ * GitHub's Windows stood still, with no log (issue 105).
  */
 export function runCommand(
   program: string,
