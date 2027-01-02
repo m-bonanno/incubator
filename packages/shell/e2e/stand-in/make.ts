@@ -1,18 +1,10 @@
 import { existsSync } from 'node:fs';
-import {
-  appendFile,
-  copyFile,
-  link,
-  mkdir,
-  readFile,
-  rename,
-  symlink,
-  writeFile,
-} from 'node:fs/promises';
+import { appendFile, copyFile, link, mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import type { Remote } from '../../../engine/src/fixtures/made-up-remote.cjs';
 import type { Told } from '../../../engine/src/outgoing.ts';
+import { writeWhole } from '../../../engine/src/whole-file.ts';
 import type {
   Asked,
   Ended,
@@ -135,7 +127,7 @@ export async function prepareClaude(
     ),
   );
   const write = (next: Closed) =>
-    writeFile(join(folder, 'says.json'), JSON.stringify({ trees, ...next, session }));
+    writeWhole(join(folder, 'says.json'), { trees, ...next, session });
   const linesOf = async (name: string) =>
     (await readFile(join(folder, name), 'utf8'))
       .split('\n')
@@ -189,10 +181,7 @@ export async function prepareStandIn(
   userData: string,
   scenario: Scenario,
 ): Promise<StandIn> {
-  const says = async (next: Scenario) => {
-    await writeFile(join(folder, 'scenario.new'), JSON.stringify(next));
-    await rename(join(folder, 'scenario.new'), join(folder, 'scenario.json'));
-  };
+  const says = (next: Scenario) => writeWhole(join(folder, 'scenario.json'), next);
   addFolder(userData, folder);
   await says(scenario);
   // Kept, when it is the folder of an app that was open before.
