@@ -290,7 +290,14 @@ describe('the press of the person', () => {
     choices = { way: 'squash', release: { how: 'by itself', workflow: 'release.yml' } };
     dataDir = await mkdtemp(join(tmpdir(), 'monster-oven-merging-'));
     const box = createBox({ env: {}, cwd: dataDir, program: 'made-up-and-not-there' });
-    work = createWork({ dataDir, gh, box, quietMs: 50, log: () => undefined });
+    work = createWork({
+      dataDir,
+      gh,
+      box,
+      language: () => 'en',
+      quietMs: 50,
+      log: () => undefined,
+    });
     readSoon.mockReset();
     merges = createMerges({
       ...work,

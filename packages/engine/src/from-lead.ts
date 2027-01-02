@@ -37,19 +37,25 @@ const isProposed = fields({
   none: textOf(0, LIMITS.why),
 });
 
-export const isReview = fields({
-  findings: upTo(
-    LIMITS.findings,
-    fields({
-      where: textOf(1, LIMITS.where),
-      what: textOf(1, LIMITS.why),
-      serious: flag,
-      is: oneOf('fixed', 'left'),
-      why: textOf(1, LIMITS.why),
-    }),
-  ),
-  notTried: textOf(0, LIMITS.why),
-});
+export const isReview = fields(
+  {
+    findings: upTo(
+      LIMITS.findings,
+      fields(
+        {
+          where: textOf(1, LIMITS.where),
+          what: textOf(1, LIMITS.why),
+          serious: flag,
+          is: oneOf('fixed', 'left'),
+          why: textOf(1, LIMITS.why),
+        },
+        { inPull: textOf(0, LIMITS.why) },
+      ),
+    ),
+    notTried: textOf(0, LIMITS.why),
+  },
+  { notTriedInPull: textOf(0, LIMITS.why) },
+);
 
 const SHAPES: readonly ((value: unknown) => boolean)[] = [
   fields({ is: oneOf('ready') }),

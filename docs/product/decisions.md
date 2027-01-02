@@ -255,7 +255,7 @@ Asked after the drawings of the page were tried with three simulated users, who 
 143. **"Nuova idea" is beside the name of the repository, and the ideas in progress are above the stations.** Recommended over a station of their own: there is a card only once there is an issue.
 144. **Several ideas can be open, and Claude works on one at a time.** The others wait, and say so.
 145. **The person can stop the questions when they want**, and read the issues made with what was decided until then. What was not confirmed is marked as provisional in the issue.
-146. **The questions are in the language of the idea, and the issues in the one of the repository's own issues.** The person can ask for another in words.
+146. **The questions are in the language of the idea, and the issues in the one of the repository's own issues.** The person can ask for another in words. The first half is not so any more: decision 291.
 147. **What was said is kept on this computer until the idea is done or thrown away.** Recommended over keeping it for later: the issue holds what was decided.
 148. **When private data is found, nothing is created, and the page offers to take it out or to say that it is not private.** The yes counts for that text only.
 149. **When GitHub refuses an issue, the ones before it stay, and the ones after it wait.** The button creates those that are missing.
@@ -441,3 +441,14 @@ Recommended answers of [issue 88](https://github.com/m-bonanno/monster-oven/issu
 Recommended answers for [issue 107](https://github.com/m-bonanno/monster-oven/issues/107), which the owner has still to see.
 
 290. **"Short" is chosen already, until Preparation is there ([issue 15](https://github.com/m-bonanno/monster-oven/issues/15)).** It changes decision 157 only until then. Recommended, since a full one cannot start today: a new person had an issue in "Next" with no button to begin it. "Full" says beside itself that it waits. One that the person chose full stays full, also when its text changes on GitHub and it is read again, and one by somebody else is always full.
+
+## The language Claude speaks, 2 January 2027
+
+Seen by the owner in the first whole run, with the app in English and an idea written in Italian ([issue 127](https://github.com/m-bonanno/monster-oven/issues/127)): "continua a parlarmi in ita se ho selezionato inglese? dobbiamo trovare il modo di fare un pre-prompt ogni volta dove gli si dice che deve parlarci inglese se selezioniamo inglese o viceversa", and "non mischierei italiano e inglese".
+
+291. **Claude speaks to the person in the language chosen in the app**, whatever that of the idea, of the issue or of the repository. It is told at each turn. It takes the place of the first half of decision 146.
+
+The next two are recommended answers, which the owner has still to see.
+
+292. **What goes to GitHub stays in the language of the repository**: the issues, and the text of the pull request. So the review says twice what it left and what it did not try: once for the person, and once for the pull request.
+293. **A question that is on the page already stays in the language in which it was asked** when another is chosen. The next one is in the new language. Recommended over asking it again, which would use the plan and could change the question.

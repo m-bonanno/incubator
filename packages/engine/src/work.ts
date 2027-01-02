@@ -1,3 +1,4 @@
+import type { Language } from '@monster-oven/core';
 import { createActs, type ActKind, type Acts } from './acts.ts';
 import type { Box } from './box.ts';
 import type { Gh } from './gh.ts';
@@ -27,10 +28,11 @@ export function createWork(options: {
   readonly dataDir: string;
   readonly gh: Gh;
   readonly box: Box;
+  readonly language: () => Language;
   readonly quietMs?: number;
   readonly log?: (line: string) => void;
 }): Work {
-  const { dataDir, gh, box, ...more } = options;
+  const { dataDir, gh, box, language, ...more } = options;
   const drafts = createDrafts();
   const kinds = sessionKinds(box);
   const issue = issueKind({ gh, drafts });
@@ -53,7 +55,7 @@ export function createWork(options: {
     },
   });
   const acts = createActs({ journal, kinds: all, ...more });
-  const sessions = createSessions({ box, kinds, acts });
+  const sessions = createSessions({ box, kinds, acts, language });
   return {
     journal,
     acts,

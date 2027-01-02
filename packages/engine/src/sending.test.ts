@@ -218,7 +218,14 @@ describe('a change that the person sends', () => {
 
   async function open() {
     work = createWork({
-      ...{ dataDir, gh, box: boxWith(AFTER), quietMs: 20, log: () => undefined },
+      ...{
+        dataDir,
+        gh,
+        box: boxWith(AFTER),
+        language: () => 'en',
+        quietMs: 20,
+        log: () => undefined,
+      },
     });
     work.sendings.of = (run) => (run === RUN ? { ...what, isWanted } : undefined);
     await work.journal.start();

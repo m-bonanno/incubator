@@ -90,6 +90,16 @@ it.each([
   expect(pullOf(written({ body }), { ...OF, review }).body.split('\n\n##')[0]).toBe(left);
 });
 
+it('says what was left in the language of the repository, when the review gives it', () => {
+  const review = {
+    findings: [{ ...left, what: 'Troppo lento', inPull: 'Too slow' }],
+    ...{ notTried: 'La pagina', notTriedInPull: 'The page' },
+  };
+  const { body } = pullOf(written(), { ...OF, review });
+  expect(body).toContain('- Left as it is, src/a.ts:1: Too slow\n- The page\n');
+  expect(body).not.toMatch(/Troppo|La pagina/);
+});
+
 const NONE = { findings: [], notTried: '' };
 const bodyOf = (body: string) =>
   pullOf(written({ body }), { ...OF, review: NONE }).body.split('\n\n## How')[0];

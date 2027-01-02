@@ -28,7 +28,13 @@ export async function sendChange(options: {
     return Promise.resolve(told);
   };
   const box = { ...real, issues: { ...real.issues, outgoing } };
-  const { journal, acts, sendings } = createWork({ dataDir, gh, box, quietMs: 50 });
+  const { journal, acts, sendings } = createWork({
+    dataDir,
+    gh,
+    box,
+    language: () => 'en',
+    quietMs: 50,
+  });
   sendings.of = () => ({ ...what, isWanted });
   await journal.start();
   try {

@@ -94,6 +94,21 @@ describe('the program that leads a session', () => {
     expect(start).toHaveBeenCalledOnce();
   });
 
+  it('tells Claude at each turn the language of the person, when there is one', async () => {
+    const { lead, heard } = made();
+    lead.hear(BEGIN);
+    lead.hear({ do: 'say', text: '/grill-me Un’idea', language: 'en' });
+    lead.hear({ do: 'say', text: 'due', language: 'it' });
+    lead.hear({ do: 'say', text: '/handover' });
+    await vi.waitFor(() => {
+      expect(heard).toHaveLength(3);
+    });
+    expect(heard[0]).toMatch(/^\/grill-me Un’idea\n\n.*\bin English\b/);
+    expect(heard[0]).not.toContain('Italian');
+    expect(heard[1]).toMatch(/^due\n\n.*\bin Italian\b/);
+    expect(heard[2]).toBe('/handover');
+  });
+
   const signedOut = { type: 'assistant', error: 'authentication_failed' };
   const failed = { type: 'result', is_error: true };
   const rejected = { type: 'rate_limit_event', rate_limit_info: { status: 'rejected' } };
