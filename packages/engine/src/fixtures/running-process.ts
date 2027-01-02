@@ -97,7 +97,7 @@ const sessions: typeof work.sessions = {
 };
 const order = await openNextFile(dataDir);
 const nextFile = then === '' ? order : stepping(order, 'write');
-const next = await createNext({ gh, file: nextFile, journal });
+const next = await createNext({ gh, file: nextFile, journal, isInWork: () => false });
 await next.only([7]);
 const file = await openRunFile(dataDir);
 const shop = {

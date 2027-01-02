@@ -25,6 +25,7 @@ export const runItalian: RunWords = {
   toChecks: 'Vedi i suoi controlli',
   toProfile: 'Apri il suo profilo',
   gone: 'Questa issue non è più in «Prossime».',
+  readAgain: 'Rileggila',
 
   there: "C'è già un lavoro",
   thereText: (files) =>
@@ -266,6 +267,10 @@ export const runItalian: RunWords = {
       "Intanto nel repository è arrivato tutto quello che faceva questa modifica, quindi non c'è niente da aggiornare. Butta questo lavoro, e chiudi la pull request su GitHub se non ti serve.",
     tooLarge:
       "Con il conflitto risolto, la modifica è più grande di un'issue piccola: più di 10 file o di 400 righe. Su GitHub non è andato niente. Butta questo lavoro: la pull request resta com'è.",
+    mode: (files) =>
+      `Non posso mandare file che sono programmi o collegamenti: ${files}. Su GitHub non è andato niente. Butta questo lavoro: la pull request resta com'è.`,
+    rewritten: (files) =>
+      `GitHub ha questi file diversi da come me li ha dati: ${files}. Mandarli cancellerebbe qualcosa, quindi non è andato niente. Butta questo lavoro: la pull request resta com'è.`,
     otherNow:
       "Quello in cui va questa pull request non è più com'era quando ho iniziato, quindi quello che è fatto può essere sbagliato. Su GitHub non è andato niente. Butta questo lavoro, e ricomincia se è ancora in conflitto.",
   },

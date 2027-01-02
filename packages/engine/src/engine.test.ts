@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import type * as files from 'node:fs/promises';
 import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
@@ -10,13 +11,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startEngine, type Engine } from './engine.ts';
 import { GhFailure, type Answer as GitHubAnswer, type Gh } from './gh.ts';
 import { at, begin, id, kinds } from './fixtures/entries.ts';
-import { issueReply, mineOf as mineReply, repository } from './fixtures/made-up-github.ts';
+import {
+  issueReply,
+  mineOf as mineReply,
+  repository,
+  withNext,
+} from './fixtures/made-up-github.ts';
 import { noWork } from './fixtures/no-work.ts';
 import { pretendGh } from './fixtures/pretend-gh.ts';
 import { waitFor } from './fixtures/wait-for.ts';
 import { seal } from './journal-file.ts';
 import { createJournal } from './journal.ts';
 import { takeLead } from './lead.ts';
+import { openNextFile } from './next-file.ts';
+import { openRunFile, type KeptRun } from './run-file.ts';
 import type { Work } from './work.ts';
 
 vi.mock('node:fs/promises', async (original) => {
@@ -298,6 +306,40 @@ describe('a repository, asked rightly', () => {
 
     expect((await post('/api/remove', { id: 7 })).status).toBe(204);
     expect(await state()).toEqual(NOTHING);
+  });
+
+  it('keeps in "next" the issue that Claude is at work on, whoever opens a pull request', async () => {
+    const { engine, post } = await ready();
+    const { seen } = JSON.parse((await post('/api/look', { id: 7 })).body) as Looked;
+    await post('/api/confirm', { id: 7, seen, choices: CHOICES });
+    await ask(engine, 'POST', '/api/stop', withSecret(engine));
+    await engine.stopped;
+
+    const issue = (number: number) => ({
+      ...{ repository: 7, number, title: 'Made-up issue', body: 'Made-up text' },
+      url: `https://github.com/acme/made-up-7/issues/${String(number)}`,
+    });
+    const next = [100, 99].map((number) => ({
+      ...{ ...issue(number), nodeId: `I_7_${String(number)}`, size: 'short' as const, mine: true },
+    }));
+    await (await openNextFile(dataDir)).write({ version: 1, next, changed: [] });
+    const run: KeptRun = {
+      ...{ ...issue(100), id: randomUUID(), name: 'acme/made-up-7', base: 'main' },
+      ...{ checks: ['test'], at: 'before', steps: [], files: [], missed: 0 },
+      ...{ filled: false, begun: false, told: false, trouble: { why: 'paused' } },
+    };
+    await (await openRunFile(dataDir)).write({ version: 1, runs: [run], gone: [] });
+
+    const open = { pulls: [{ title: 'Made-up change', closes: [100, 99] }] };
+    const both = [{ number: 100 }, { number: 99 }];
+    gh.ask.mockImplementation(pretendGh(withNext(repository({ id: 7, open }), 7, both)).ask);
+    const again = await start();
+    await waitFor(async () => {
+      const { body } = await ask(again, 'GET', '/api/state', withSecret(again));
+      const state = JSON.parse(body) as State;
+      expect(state.repositories[0]?.open?.pulls.total).toBe(1);
+      expect(state.next.map(({ number }) => number)).toEqual([100]);
+    });
   });
 
   it.each([

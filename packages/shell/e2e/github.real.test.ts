@@ -271,7 +271,11 @@ it('reads one issue, and follows those that wait in the same query as what is op
 
     const { next, rate } = await readOpen(real, ids, [one.nodeId, 'I_made_up']);
     expect(next).toEqual([
-      { nodeId: one.nodeId, is: 'open', title: one.title, body: one.body },
+      // Its pull requests, as the issue says them and as they say it.
+      {
+        ...{ nodeId: one.nodeId, is: 'open', title: one.title, body: one.body },
+        ...(one.closedBy && { closedBy: one.closedBy }),
+      },
       { nodeId: 'I_made_up', is: 'gone' },
     ]);
     expect(rate?.cost).toBeLessThanOrEqual(2);

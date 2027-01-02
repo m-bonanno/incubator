@@ -203,7 +203,6 @@ export function App({ first }: { readonly first: State | undefined }) {
         issue={issue}
         next={state.next}
         changed={state.changedIssues}
-        closedBy={pullsThatClose(state.repositories, issue)}
         names={namesOf(state.repositories)}
         onLook={async () => {
           const answer = await readIssue(issue);
@@ -301,6 +300,9 @@ export function App({ first }: { readonly first: State | undefined }) {
           const problem = await done(beginRun(shown.issue, from));
           if (!problem) setShown({ page: 'run', issue: shown.issue });
           return problem;
+        }}
+        onRead={() => {
+          setShown({ page: 'issue', issue: shown.issue });
         }}
         onChecks={() => {
           setShown({ page: 'checks', id, from: shown });

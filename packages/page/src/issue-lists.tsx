@@ -15,6 +15,7 @@ import { useWords } from './languages/speak.tsx';
 import { keyOf, placeIn, step } from './next-order.ts';
 import { closedByWords, pullsThatClose } from './open-words.ts';
 import { overPanels } from './panels.ts';
+import { withPull } from './shown-repositories.ts';
 import { problem as wordsOf, type Problem } from './words.ts';
 
 export type Issue = OpenIssue & IssueRef;
@@ -122,29 +123,37 @@ export function IssueLists({
 
   const ids = new Set(repositories.map(({ id }) => id));
   const here = next.filter(({ repository }) => ids.has(repository));
-  const triage = repositories.flatMap(({ id, open }) => {
-    const changed = changedIssues.filter(({ repository }) => repository === id);
+  const triage = repositories.flatMap((its) => {
+    const { id, open } = its;
+    const pulled = withPull(its);
+    const changed = changedIssues.filter(
+      ({ repository, number }) => repository === id && !pulled.has(number),
+    );
     if (!open && changed.length === 0) return [];
     const own = here.filter(({ repository }) => repository === id);
     const read = (open?.issues.list ?? []).map((issue): Issue => ({ ...issue, repository: id }));
     const others = read
-      .filter(isWaiting)
+      .filter((issue) => isWaiting(issue) && !pulled.has(issue.number))
       .filter((issue) => ![...own, ...changed].some((one) => isSameIssue(one, issue)));
     // GitHub gives the newest alone, and a changed one can be older.
     const list = [...changed, ...others];
-    const taken = own.length + inWork.filter(({ repository }) => repository === id).length;
-    const total = Math.max((open?.issues.total ?? 0) - taken, list.length);
+    // The number of a pull request is not one of the issues.
+    const worked = inWork.filter(({ repository, ofPull }) => repository === id && !ofPull);
+    const taken = new Set([...pulled, ...[...own, ...worked].map(({ number }) => number)]);
+    const total = Math.max((open?.issues.total ?? 0) - taken.size, list.length);
     return [{ id, name: names?.get(id), open: { total, list } }];
   });
-  /** Somebody can be at work on it already. */
+  /** The person wants it all the same. */
   const closedBy = (issue: IssueRef) => closedByWords(words, pullsThatClose(repositories, issue));
   const isChanged = (issue: Issue) => changedIssues.some((one) => isSameIssue(one, issue));
   const changedFirst = (list: readonly Issue[]) =>
     list.toSorted((one, other) => Number(isChanged(other)) - Number(isChanged(one)));
   const isRead = repositories.every(({ open }) => open);
   const isLeft = triage.some(({ open }) => open.total > 0);
+  // Those that are elsewhere are open all the same.
+  const isElsewhere = isRead && repositories.some(({ open }) => (open?.issues.total ?? 0) > 0);
 
-  if (here.length === 0 && !isLeft && unreadableNext === undefined) {
+  if (here.length === 0 && !isLeft && !isElsewhere && unreadableNext === undefined) {
     return <Said>{isRead ? empty.issues : page.notRead}</Said>;
   }
   return (
@@ -245,11 +254,7 @@ export function IssueLists({
               return (
                 <IssueCard
                   {...card}
-                  below={
-                    [hasChanged ? say.changedText : undefined, closedBy(of)]
-                      .filter(Boolean)
-                      .join(' ') || undefined
-                  }
+                  below={hasChanged ? say.changedText : undefined}
                   above={
                     hasChanged && (
                       <Stack direction="row">

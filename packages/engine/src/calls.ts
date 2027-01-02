@@ -248,10 +248,13 @@ const CONTEXTS = `contexts(first:100){totalCount nodes{
     checkSuite{app{databaseId} workflowRun{runNumber event workflow{databaseId}}}}
   ... on StatusContext{context state}}}`;
 
+const CLOSING = `closingIssuesReferences(first:10){nodes{
+  number title state repository{databaseId}}}`;
+
 /** What is asked of a pull request, in a list and alone. */
 const PULL = `number title url isDraft mergeable baseRefName author{login}
   mergeStateStatus reviewDecision viewerDidAuthor viewerLatestReview{state}
-  closingIssuesReferences(first:10){nodes{number title repository{databaseId}}}
+  ${CLOSING}
   commits(last:1){nodes{commit{oid committedDate statusCheckRollup{${CONTEXTS}}}}}
   potentialMergeCommit{statusCheckRollup{state}}`;
 
@@ -262,7 +265,7 @@ const OPEN = `query open($id:ID!,$next:[ID!]!){${RATE} viewer{login}
       totalCount nodes{number title url}}
     pullRequests(states:OPEN,first:50,orderBy:{field:CREATED_AT,direction:DESC}){
       totalCount nodes{${PULL}}}}}
-  nodes(ids:$next){... on Issue{id title body state repository{databaseId}}}}`;
+  nodes(ids:$next){... on Issue{id number title body state repository{databaseId}}}}`;
 
 /** As many as GitHub gives by their `node_id` in one query. */
 export const MOST_NEXT = 100;
@@ -273,7 +276,8 @@ export const open = (nodeId: string, next: readonly string[]): Call =>
 
 const ISSUE = `query issue($id:ID!,$number:Int!){${RATE}
   node(id:$id){... on Repository{databaseId issue(number:$number){
-    id number title body url state viewerDidAuthor author{login}}}}}`;
+    id number title body url state viewerDidAuthor author{login}
+    closedByPullRequestsReferences(first:20){nodes{number state repository{databaseId}}}}}}}`;
 
 export const issue = (nodeId: string, number: number): Call =>
   graphql('issue', ISSUE, { id: nodeId, number });
@@ -319,7 +323,7 @@ const MERGED = `query merged($id:ID!,$base:String!){${RATE}
   node(id:$id){... on Repository{databaseId nameWithOwner
     pullRequests(states:MERGED,baseRefName:$base,first:10,
       orderBy:{field:UPDATED_AT,direction:DESC}){nodes{
-      number title url mergedAt author{login} viewerDidAuthor
+      number title url mergedAt author{login} viewerDidAuthor ${CLOSING}
       mergeCommit{oid committedDate checkSuites(first:30){totalCount nodes{
         status conclusion createdAt updatedAt workflowRun{url event runNumber file{path}}}}}}}
     releases(first:20,orderBy:{field:CREATED_AT,direction:DESC}){nodes{tagName publishedAt}}

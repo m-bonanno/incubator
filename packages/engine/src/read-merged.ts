@@ -7,8 +7,9 @@ import {
 } from '@monster-oven/core';
 import * as calls from './calls.ts';
 import { GhFailure, type Gh } from './gh.ts';
-import { nodeOf } from './graphql.ts';
+import { nodeOf, withoutFaultsOn } from './graphql.ts';
 import { graphqlRate, type Rate } from './rate.ts';
+import { closedBy, type Closing } from './read-open.ts';
 import type { Ids } from './read-profile.ts';
 
 type Run = NonNullable<ToldRelease['run']> & { readonly path: string };
@@ -44,7 +45,7 @@ interface MergedNode {
   readonly databaseId: number;
   readonly nameWithOwner: string;
   readonly pullRequests: {
-    readonly nodes: readonly {
+    readonly nodes: readonly (Closing & {
       readonly number: number;
       readonly title: string;
       readonly url: string;
@@ -59,7 +60,7 @@ interface MergedNode {
             } | null;
           })
         | null;
-    }[];
+    })[];
   };
   readonly releases: {
     readonly nodes: readonly { readonly tagName: string; readonly publishedAt: string | null }[];
@@ -137,7 +138,8 @@ export function createReadMerged(gh: Pick<Gh, 'ask'>) {
     readonly versions: LastVersions;
     readonly rate: Rate | undefined;
   }> => {
-    const answer = await gh.ask(calls.merged(nodeId, base));
+    const told = await gh.ask(calls.merged(nodeId, base));
+    const answer = withoutFaultsOn('closingIssuesReferences', told);
     const node = nodeOf(answer) as MergedNode;
     if (node.databaseId !== id) throw new GhFailure('not found');
     const read = (node.refs?.nodes ?? [])
@@ -185,17 +187,20 @@ export function createReadMerged(gh: Pick<Gh, 'ask'>) {
     }
 
     const last = node.pullRequests.nodes
-      .flatMap(({ mergeCommit, mergedAt, number, title, url, author, viewerDidAuthor }) =>
-        mergeCommit
+      .flatMap((pull) => {
+        const { mergeCommit, mergedAt, number, title, url, author, viewerDidAuthor } = pull;
+        const closes = closedBy(pull, id).map((one) => one.number);
+        return mergeCommit
           ? [
               {
                 ...{ number, title, url, at: Date.parse(mergedAt), mergeCommit },
                 ...(author && { author: author.login }),
                 ...(viewerDidAuthor && { mine: true as const }),
+                ...(closes.length > 0 && { closes }),
               },
             ]
-          : [],
-      )
+          : [];
+      })
       .sort((one, other) => other.at - one.at)
       .slice(0, MOST);
     const list: ReadMerged[] = [];

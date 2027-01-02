@@ -327,7 +327,6 @@ describe('the press that sends', () => {
   it('sends one of an older version from the commit that it has', async () => {
     await ready();
     await opened.close();
-    // What is still being written would take the place of what follows.
     await allWritten();
     const file = join(dataDir, 'run.json');
     const old = JSON.parse(readFileSync(file, 'utf8')) as { runs: { copied?: string }[] };

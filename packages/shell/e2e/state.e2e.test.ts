@@ -157,7 +157,7 @@ describe('what is open on GitHub', () => {
   });
 });
 
-it('puts each pull request where it waits, and says which issue has one already', async () => {
+it('puts each pull request where it waits, in place of the issue that it closes', async () => {
   const shop: MadeUp = {
     ...{ ...SHOP, permission: 'WRITE' },
     open: {
@@ -174,7 +174,7 @@ it('puts each pull request where it waits, and says which issue has one already'
   const page = await pageOf(app);
   await openForm(page, 'made-up-shop');
   await confirm(page);
-  await page.getByRole('link', { name: 'Fix the door' }).waitFor();
+  await page.getByRole('link', { name: 'Paint the wall' }).waitFor();
   const cards = async (name: string) =>
     (await cardsOf(station(page, name))).map(([, title, , why]) => [title, why]);
   expect(await cards('Il tuo OK')).toEqual([
@@ -186,9 +186,9 @@ it('puts each pull request where it waits, and says which issue has one already'
     ['Too old', 'Prima va aggiornata con il ramo di base'],
   ]);
   const issues = await station(page, 'Issue').innerText();
-  expect(issues).toMatch(
-    /#100\s+C'è già una PR aperta che la chiude: PR 200\s+Paint the wall\s+#99$/,
-  );
+  expect(issues).toMatch(/Paint the wall\s+#99$/);
+  expect(issues).not.toContain('Fix the door');
+  expect(await station(page, 'Il tuo OK').innerText()).toContain('chiude #100');
 });
 
 describe('when GitHub cannot be read any more', () => {

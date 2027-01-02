@@ -123,7 +123,9 @@ export const fingerprint = (
 };
 
 const PLAIN = '100644';
-const contentsOf = ({ before, after }: Outgoing) => [before, after].filter((one) => !!one);
+/** A program or a link, before or after. GitHub would have it as a file like the others. */
+export const isNotPlain = ({ before, after }: Outgoing): boolean =>
+  [before, after].some((one) => one !== undefined && one.mode !== PLAIN);
 
 /**
  * The files of a change as the program checked them, each proven, or why they cannot go out. What
@@ -141,7 +143,7 @@ export async function checkedFiles(
   if (same(out) !== same(files)) throw new Error('Not what was shown');
   const untouchable = pathsOf(out.filter(isProtected));
   if (untouchable.length > 0) return { trouble: { why: 'protected', files: untouchable } };
-  const odd = pathsOf(out.filter((one) => contentsOf(one).some(({ mode }) => mode !== PLAIN)));
+  const odd = pathsOf(out.filter(isNotPlain));
   if (odd.length > 0) return { trouble: { why: 'cannot send', of: 'mode', files: odd } };
   return { files: out };
 }

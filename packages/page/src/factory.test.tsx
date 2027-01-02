@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Factory } from './factory.tsx';
 import { ideaIn, question } from './fixtures/idea.ts';
 import { added, AT, issue, marked, NOTHING, open, pull } from './fixtures/open.ts';
+import { runIn } from './fixtures/run.ts';
 import { shown, textOf } from './fixtures/shown.tsx';
 
 const NAMES = ['Issue', 'Preparazione', 'Lavoro', 'Controlli', 'Il tuo OK', 'Unite e rilasciate'];
@@ -282,17 +283,61 @@ describe('the stations', () => {
     expect(station(page, 'Controlli')).toMatch(/Aperte ma non lette: 2$/);
   });
 
-  it('say of an issue which open pull request closes it, in both of its lists', () => {
-    const pulls = [pull(62, { closes: [24, 25] }), pull(61, { closes: [24] })];
+  it('do not offer an issue that an open pull request closes: its card is that one', () => {
+    const pulls = [pull(62, { closes: [24, 23] }), pull(61, { closes: [24] })];
     const two = added(1, 'acme/shop', { open: open(read.issues.list, pulls) });
     const other = added(2, 'acme/site', { open: open([issue(24, 'Not this one')]) });
-    const page = factory({ repositories: [two, other], next: [marked(25)] });
-    const text = station(page, 'Issue');
-    expect(text).toContain("Posto 1, shop #25 C'è già una PR aperta che la chiude: PR 62");
-    expect(text).toContain(
-      'Add it shop #24 Ci sono già delle PR aperte che la chiudono: PR 62, PR 61',
+    const changedIssues = [marked(23, { title: 'Changed' })];
+    const page = factory({ repositories: [two, other], changedIssues });
+    expect(station(page, 'Issue')).not.toMatch(/Add it|Changed/);
+    expect(station(page, 'Issue')).toMatch(/Fix <b>it<\/b> shop #25 Not this one site #24$/);
+    expect(station(page, 'Il tuo OK')).toMatch(/shop, PR 62, [^,]*, chiude #24, #23/);
+    // Still open on GitHub, and counted so.
+    expect(page.text).toMatch(/3 issue aperte/);
+    expect(station(factory({ repositories: [two], changedIssues }), 'Issue')).not.toContain(
+      'più nuove',
     );
-    expect(text).toMatch(/Not this one site #24$/);
+  });
+
+  it('count those that are left as GitHub does, without the ones that have a pull request', () => {
+    const list = [issue(26, 'Three'), issue(25, 'One'), issue(24, 'Two')];
+    const pulls = [pull(62, { closes: [24, 3] })];
+    const many = open(list, pulls, { issues: { total: 10, list } });
+    const page = factory({
+      repositories: [added(1, 'acme/shop', { open: many })],
+      // Counted once, though it is at two of them.
+      next: [marked(24)],
+    });
+    expect(station(page, 'Issue')).toContain('Qui ci sono le 2 più nuove su 8');
+  });
+
+  it('keep out the issue of a pull request that is back at Work, and count it once', () => {
+    const list = [issue(26, 'Three'), issue(24, 'Two')];
+    const clash = pull(62, { closes: [24], conflict: true });
+    const many = open(list, [clash], { issues: { total: 10, list } });
+    const back = runIn({ is: 'at work' }, { number: 62, ofPull: true });
+    const page = factory({
+      repositories: [added(1, 'acme/shop', { open: many })],
+      runs: [back],
+    });
+    expect(station(page, 'Issue')).not.toContain('Two');
+    expect(station(page, 'Issue')).toContain('più nuove su 9');
+  });
+
+  it('do not say that no issue is open when all of them have a pull request', () => {
+    const all = open([issue(24, 'Two')], [pull(62, { closes: [24] })]);
+    const page = factory({ repositories: [added(1, 'acme/shop', { open: all })] });
+    expect(station(page, 'Issue')).not.toContain('Nessuna issue aperta');
+    expect(station(page, 'Issue')).toMatch(/Niente da valutare$/);
+  });
+
+  it('name the pull request of one that the person wants all the same', () => {
+    const pulls = [pull(62, { closes: [25] })];
+    const two = added(1, 'acme/shop', { open: open(read.issues.list, pulls) });
+    const page = factory({ repositories: [two], next: [marked(25)] });
+    expect(station(page, 'Issue')).toContain(
+      "Posto 1, #25 C'è già una PR aperta che la chiude: PR 62",
+    );
   });
 
   it('say once by which rules a pull request is green, and only where one has a state', () => {

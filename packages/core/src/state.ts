@@ -26,7 +26,7 @@ export interface OpenPull extends OpenIssue {
   /** Only for the base branch of the profile: of another one the rules are not known. */
   readonly state?: PullState;
   readonly waits: WaitsFor;
-  /** The issues of the same repository that are closed when it is merged. */
+  /** The open issues of the same repository that are closed when it is merged. */
   readonly closes?: readonly number[];
 }
 
@@ -49,6 +49,8 @@ export interface Open {
 export interface MergedPull extends OpenIssue, Pick<OpenPull, 'author' | 'mine'> {
   /** When, in milliseconds. */
   readonly at: number;
+  /** The issues of the same repository that it closes. */
+  readonly closes?: readonly number[];
   readonly release: ReleaseState;
 }
 
@@ -159,6 +161,8 @@ export type Refused =
   | 'not saved'
   /** The issue was closed, or is not there any more. */
   | 'not open'
+  /** An open pull request closes it already. */
+  | 'has pull'
   /** The text that was read is not known any more. */
   | 'read again'
   /** The order is not the one that the page showed. */

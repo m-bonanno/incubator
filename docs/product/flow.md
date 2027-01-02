@@ -78,6 +78,8 @@ Each move is in the card's menu, for the mouse, the keyboard and the phone. Drag
 | Your OK                 | Work                                 | A small correction: asks what to change. No new plan                                         |
 | Your OK                 | Preparation                          | A full round: asks what to change. The answer becomes requirements, then plan and work again |
 
+An issue that an open pull request closes is in neither list: its card is that of the pull request. When that one is closed without a merge, the issue is to triage again.
+
 A move never approves by itself: it opens what there is to read. Nothing else can be moved, because the program would have to lie about work that was not done. For the rest there are buttons: answer, pause, resume, stop, try again, close as not to be done.
 
 - **Pause** frees the place, so another piece of work can take it. After "resume", the session goes on as soon as there is a place.

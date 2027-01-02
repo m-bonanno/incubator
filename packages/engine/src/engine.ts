@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { Failure, Refused, State } from '@monster-oven/core';
+import { isSameIssue, type Failure, type Refused, type State } from '@monster-oven/core';
 import { GhFailure, type Gh } from './gh.ts';
 import { hasEngineHost, isAllowed } from './guard.ts';
 import { createIdeas, isWords, type Ideas } from './ideas.ts';
@@ -60,6 +60,7 @@ const REFUSED: Readonly<Record<Refused, number>> = {
   private: 409,
   'not saved': 500,
   'not open': 409,
+  'has pull': 409,
   full: 409,
   'at work': 409,
   'no test': 409,
@@ -116,9 +117,10 @@ const isStart = fields(issue, { from: oneOf('there', 'zero') }) as OfRun<'begin'
 /** Nothing is before the first place. */
 const isAfter = (value: unknown) => value === null || isIssue(value);
 const isMove = fields({ ...issue, after: isAfter }) as OfNext<'move'>;
-const isMark = fields({
-  ...{ seen: uuid, size: oneOf('full', 'short'), after: isAfter },
-}) as OfNext<'mark'>;
+const isMark = fields(
+  { seen: uuid, size: oneOf('full', 'short'), after: isAfter },
+  { allTheSame: flag },
+) as OfNext<'mark'>;
 
 const isPull = isIssue as Shape<Parameters<Merges['look']>[0]>;
 const isSolve = fields({ ...issue, account: text }) as OfRun<'solve'>;
@@ -160,7 +162,12 @@ export async function startEngine(options: {
   const { gh, own } = options;
   const { journal, acts, sessions, drafts, sendings, merging, trialBox, issueBox } = options.work;
   const page = await readPage(options.pageDir);
-  const next = await createNext({ gh, file: await openNextFile(options.dataDir), journal });
+  const next = await createNext({
+    ...{ gh, journal },
+    file: await openNextFile(options.dataDir),
+    isInWork: (issue) =>
+      runs.state().runs.some((run) => isSameIssue(run, issue) && run.now.is !== 'stopped'),
+  });
   const repositories = await createRepositories({
     gh,
     file: await openProfilesFile(options.dataDir),

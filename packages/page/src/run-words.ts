@@ -42,6 +42,9 @@ export function runTrouble(words: Words, trouble: RunTrouble, ofPull?: RunState[
     if (trouble.why === 'already there') return run.ofPull.alreadyThere;
     if (trouble.why === 'change too large') return run.ofPull.tooLarge;
     if (trouble.why === 'other now') return run.ofPull.otherNow;
+    if (trouble.why === 'cannot send' && trouble.of !== 'unfit') {
+      return run.ofPull[trouble.of](visible(trouble.files.join(', ')));
+    }
   }
   switch (trouble.why) {
     case 'github':

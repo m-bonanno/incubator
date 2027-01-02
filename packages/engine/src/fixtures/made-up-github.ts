@@ -154,7 +154,9 @@ export interface MadeUpPull {
   readonly mine?: boolean;
   readonly approvedByMe?: boolean;
   /** The issues that it closes, of this repository or of the one with that number. */
-  readonly closes?: readonly (number | { readonly number: number; readonly of: number })[];
+  readonly closes?: readonly (
+    number | { readonly number: number; readonly of?: number; readonly open?: boolean }
+  )[];
   readonly body?: string;
   readonly files?: number;
   /** When its last commit was made. */
@@ -176,6 +178,12 @@ export interface MadeUpIssue {
   readonly open?: boolean;
   readonly mine?: boolean;
   readonly author?: string | null;
+  /** The pull requests that close it, with the state of each in GitHub's words. */
+  readonly closedBy?: readonly {
+    readonly number: number;
+    readonly state?: 'OPEN' | 'CLOSED' | 'MERGED';
+    readonly of?: number;
+  }[];
 }
 
 const issueIdOf = (repository: number, number: number) =>
@@ -191,6 +199,11 @@ export function issueReply(repository: number, number: number, one: MadeUpIssue 
     state: open ? 'OPEN' : 'CLOSED',
     viewerDidAuthor: mine,
     author: author === null ? null : { login: author },
+    closedByPullRequestsReferences: {
+      nodes: (one.closedBy ?? []).map(({ number: pull, state = 'OPEN', of = repository }) => ({
+        ...{ number: pull, state, repository: { databaseId: of } },
+      })),
+    },
   };
   return {
     [`issue ${nodeIdOf(repository)} ${String(number)}`]: {
@@ -209,13 +222,22 @@ export function withNext(
   const { data } = replies[name]?.body as { data: object };
   const nodes = issues.map(
     ({ number, title = 'Made-up issue', body = 'Made-up text', ...one }) => ({
-      ...{ id: issueIdOf(repository, number), title, body },
+      ...{ id: issueIdOf(repository, number), number, title, body },
       state: (one.open ?? true) ? 'OPEN' : 'CLOSED',
       repository: { databaseId: one.movedTo ?? repository },
     }),
   );
   return { ...replies, [name]: { body: { data: { ...data, nodes } } } };
 }
+
+const closingNodes = (repository: number, closes: MadeUpPull['closes'] = []) =>
+  closes.map((closed) => {
+    const all = typeof closed === 'number' ? { number: closed } : closed;
+    const { number, of = repository, open = true } = all;
+    const title = `Made-up issue ${String(number)}`;
+    const state = open ? 'OPEN' : 'CLOSED';
+    return { number, title, state, repository: { databaseId: of } };
+  });
 
 function pullNode(one: MadeUp, pull: MadeUpPull, number: number) {
   const { checks, mergeable = 'MERGEABLE', author = 'made-up-person' } = pull;
@@ -234,14 +256,7 @@ function pullNode(one: MadeUp, pull: MadeUpPull, number: number) {
     viewerMergeHeadlineText: `${pull.title} (#${String(number)})`,
     body: pull.body ?? 'Made-up text',
     changedFiles: pull.files ?? 1,
-    closingIssuesReferences: {
-      nodes: (pull.closes ?? []).map((closed) => {
-        const { number: issue, of } =
-          typeof closed === 'number' ? { number: closed, of: one.id } : closed;
-        const closing = `Made-up issue ${String(issue)}`;
-        return { number: issue, title: closing, repository: { databaseId: of } };
-      }),
-    },
+    closingIssuesReferences: { nodes: closingNodes(one.id, pull.closes) },
     author: author === null ? null : { login: author },
     commits: {
       nodes: [
@@ -300,6 +315,7 @@ export interface MadeUpMerged {
   }[];
   readonly totalRuns?: number;
   readonly mine?: boolean;
+  readonly closes?: MadeUpPull['closes'];
 }
 export interface MadeUpTag {
   readonly name: string;
@@ -337,9 +353,11 @@ export function mergedReply(
                   runs = [],
                   totalRuns,
                   mine = false,
+                  closes,
                 }) => ({
                   ...{ number, title, url: `${url}/pull/${String(number)}`, mergedAt: at },
                   ...{ author: { login: 'made-up-person' }, viewerDidAuthor: mine },
+                  closingIssuesReferences: { nodes: closingNodes(one.id, closes) },
                   mergeCommit: {
                     ...{ oid: commit, committedDate: at },
                     checkSuites: {

@@ -52,6 +52,7 @@ export const runEnglish = {
   toChecks: 'See its checks',
   toProfile: 'Open its profile',
   gone: 'This issue is no longer in “Next”.',
+  readAgain: 'Read it again',
 
   /** For one that was stopped, and is in “Next” again. */
   there: 'There is work already',
@@ -299,6 +300,10 @@ export const runEnglish = {
       'Meanwhile the repository got all that this change did, so there is nothing to update. Throw this work away, and close the pull request on GitHub if you do not need it.',
     tooLarge:
       'With the conflict solved, the change is larger than a small issue: more than 10 files or 400 lines. Nothing went to GitHub. Throw this work away: the pull request stays as it is.',
+    mode: (files: string) =>
+      `I cannot send files that are programs or links: ${files}. Nothing went to GitHub. Throw this work away: the pull request stays as it is.`,
+    rewritten: (files: string) =>
+      `GitHub has these files otherwise than it gave them to me: ${files}. To send them would undo something, so nothing went. Throw this work away: the pull request stays as it is.`,
     otherNow:
       'What this pull request goes into is no longer as it was when I began, so what was done can be wrong. Nothing went to GitHub. Throw this work away, and begin again if it is still in conflict.',
   },

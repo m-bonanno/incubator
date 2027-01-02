@@ -135,7 +135,8 @@ it('sends a change with one press, from Work to Your OK, and back to Work when i
   await atRed.getByText('Se una è rossa, aprila su GitHub').waitFor();
   await expect.poll(() => atRed.getByText('PR appena aperte').count()).toBe(0);
   await expect.poll(volumes, { timeout: 20_000 }).toEqual([]);
-  await atRed.getByText("C'è già una PR aperta che la chiude: PR 300").waitFor();
+  await atRed.getByText('chiude #100').waitFor();
+  expect(await atRed.getByRole('link', { name: TITLE }).count()).toBe(0);
   await red.closeWindow();
 
   const green = await openApp({ github: with300('SUCCESS'), userData });
@@ -144,7 +145,7 @@ it('sends a change with one press, from Work to Your OK, and back to Work when i
   await button(atGreen, 'Leggi, poi unisci: PR 300').waitFor();
   await green.closeWindow();
 
-  const clash = { number: 300, title: PULL, mergeable: 'CONFLICTING' } as const;
+  const clash = { number: 300, title: PULL, mergeable: 'CONFLICTING', closes: [100] } as const;
   for (const one of pulls) one.conflict = true;
   const atClash = await pageOf(await openApp({ github: shopOf(remote, clash), userData }));
   await button(atClash, 'Falla risolvere a Claude…: PR 300').click();
@@ -154,6 +155,8 @@ it('sends a change with one press, from Work to Your OK, and back to Work when i
   await atClash.getByText('made-up-shop, PR 300. Puoi uscire').waitFor();
   await button(atClash, 'Indietro').click();
   await expect.poll(() => inList(atClash, 'Lavoro')).toEqual([PULL]);
+  // Its pull request still closes the issue, so nobody is asked to do it again.
+  expect(await button(atClash, `Cosa fare di «${TITLE}»`).count()).toBe(0);
 });
 
 it('asks about what is private before anything leaves, in a narrow window too', async () => {

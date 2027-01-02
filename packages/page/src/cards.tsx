@@ -202,7 +202,9 @@ export function PullCard({
   const { draft, conflict, state, merge, in: its } = of;
   const words = useWords();
   const { card: say } = words.merge;
-  const line = pullLine(words, repository, of);
+  const closed = of.closes?.map((one) => nameOf(undefined, one)).join(', ');
+  const closes = closed === undefined ? [] : [words.pull.closes(closed)];
+  const line = [pullLine(words, repository, of), ...closes].join(', ');
   const named = (act: string) => `${act}: ${pullName(of.number)}`;
   if (merge && merge.is !== 'not merged') {
     const { label, why } = mergeWords(words, merge);

@@ -182,6 +182,13 @@ describe('the work on it', () => {
     );
   });
 
+  it.each(['mode', 'rewritten'] as const)('never says to do it by hand: %s', (of) => {
+    const text = page({ is: 'held', trouble: { why: 'cannot send', of, files: ['run.sh'] } });
+    expect(text).toContain('run.sh');
+    expect(text).toContain("la pull request resta com'è");
+    expect(text).not.toContain('a mano');
+  });
+
   it('says what stands in the way when Claude may not touch a file of it', () => {
     const trouble = { why: 'cannot send', of: 'unfit', files: ['door.png'] } as const;
     const text = page({ is: 'held', trouble });

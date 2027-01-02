@@ -92,6 +92,7 @@ export const markIssue = (what: {
   readonly seen: string;
   readonly size: Size;
   readonly after: IssueRef | null;
+  readonly allTheSame: boolean;
 }) => ask<undefined>('/api/issue/mark', { ...what, after: refOf(what.after) });
 
 export const moveIssue = (issue: IssueRef, after: IssueRef | null) =>

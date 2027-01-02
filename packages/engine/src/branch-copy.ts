@@ -3,7 +3,7 @@ import { copyCommit, ofGitHub, type Copying } from './base-copy.ts';
 import * as calls from './calls.ts';
 import { GhFailure, type Gh } from './gh.ts';
 import { proven } from './outgoing.ts';
-import { changedBy, type CommitFile } from './sending.ts';
+import { changedBy, isNotPlain, type CommitFile } from './sending.ts';
 import { isSha } from './shapes.ts';
 import type { Held, IssueBox } from './trial-box.ts';
 
@@ -47,6 +47,11 @@ export async function copyBranch({
   const told = await box.outgoing(id, tree);
   const out = proven(told, tree);
   const here = new Map(out.map(({ path, after }) => [path, after?.blob]));
+  // Here and not at the end of the work: every file goes to GitHub as a plain one.
+  const odd = out.filter(isNotPlain);
+  if (odd.length > 0) {
+    return { trouble: { why: 'cannot send', of: 'mode', files: odd.map(({ path }) => path) } };
+  }
   // In a conflict git keeps one side of such a file, with no mark, and nobody would see the other go.
   const unfit = out.filter((one) => isProtected(one) || one.after?.bytes.includes(0));
   if (unfit.length > 0) {

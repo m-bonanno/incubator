@@ -65,7 +65,7 @@ These three never change, move or delete what is on GitHub. So a branch stays th
 Its copies are deleted by then, so the work begins again from its branch. Only a pull request that the journal says this program has opened can be given to Claude: the branch of another is its author's to touch. On its page the person presses, and that is the only yes: nothing else is asked before it is updated, but what Claude cannot know, and what may be private.
 
 - **The files come as the first ones did**, from GitHub's archives: the last commit of the branch, the commit where the two parted, and the base as it is now. What differs between the first two has to be, file by file, what GitHub says that the pull request changes. Else an archive has left something out, and the work stops and names it. Then it goes on as a base that has moved ([ADR 0008](./0008-an-issue-done-by-claude.md)), and all the same limits hold, against the new base.
-- **One that has a file of the rules, of the packages or that is not text is not given to Claude.** In a conflict git would keep the file of the base and say nothing, and the one of the pull request would be undone.
+- **One that has a file of the rules, of the packages or that is not text is not given to Claude.** In a conflict git would keep the file of the base and say nothing, and the one of the pull request would be undone. One with a program or a link stops there too, and not only at the end: every file goes out as a plain one.
 - **If nothing is in conflict by then, no Claude is used**: only the checks.
 
 It follows a yes of its own, `solve pull`, and then `update pull`, which has in the journal what `send change` has, and the last commit of the branch. There is one act:

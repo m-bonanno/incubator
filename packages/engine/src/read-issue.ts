@@ -1,7 +1,9 @@
 import * as calls from './calls.ts';
 import type { Gh } from './gh.ts';
-import { nodeOf, type Fault } from './graphql.ts';
+import { nodeOf, withoutFaultsOn, type Fault } from './graphql.ts';
 import type { Ids } from './read-profile.ts';
+
+const PULLS = 'closedByPullRequestsReferences';
 
 interface Node {
   readonly id: string;
@@ -12,6 +14,13 @@ interface Node {
   readonly state: string;
   readonly viewerDidAuthor: boolean;
   readonly author: { readonly login: string } | null;
+  readonly [PULLS]: {
+    readonly nodes: readonly ({
+      readonly number: number;
+      readonly state: string;
+      readonly repository: { readonly databaseId: number };
+    } | null)[];
+  } | null;
 }
 
 export interface ReadIssue {
@@ -22,6 +31,8 @@ export interface ReadIssue {
   readonly url: string;
   readonly mine: boolean;
   readonly author?: string;
+  /** The open pull requests of its repository that close it. Not there when none does. */
+  readonly closedBy?: readonly number[];
 }
 
 /** GitHub changes the ends of the lines by itself: that is not another text. */
@@ -33,7 +44,7 @@ export async function readIssue(
   { id, nodeId }: Ids,
   number: number,
 ): Promise<ReadIssue | undefined> {
-  const answer = await gh.ask(calls.issue(nodeId, number));
+  const answer = withoutFaultsOn(PULLS, await gh.ask(calls.issue(nodeId, number)));
   const { data, errors = [] } = (answer.body ?? {}) as {
     data?: { node?: { issue?: unknown } | null };
     errors?: readonly Fault[];
@@ -44,8 +55,13 @@ export async function readIssue(
   const node = nodeOf(answer) as { readonly databaseId: number; readonly issue: Node };
   const { id: own, title, body, url, state, viewerDidAuthor: mine, author } = node.issue;
   if (node.databaseId !== id || state !== 'OPEN') return undefined;
+  // Of another repository the number would be a false one.
+  const closedBy = (node.issue[PULLS]?.nodes ?? []).flatMap((one) =>
+    one?.state === 'OPEN' && one.repository.databaseId === id ? [one.number] : [],
+  );
   return {
     ...{ nodeId: own, number, title, body: plain(body), url, mine },
     ...(author ? { author: author.login } : {}),
+    ...(closedBy.length > 0 ? { closedBy } : {}),
   };
 }

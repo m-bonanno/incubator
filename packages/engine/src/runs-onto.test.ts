@@ -457,9 +457,11 @@ describe('what cannot be updated', () => {
   });
 
   it.each([
-    ['a file of the rules', { 'package.json': '{}\n' }, 'package.json'],
-    ['a picture', { 'door.png': 'a\0b' }, 'door.png'],
-  ])('has %s, of which git would keep one side and say nothing', async (_, more, path) => {
+    ['a file of the rules', { 'package.json': '{}\n' }, 'package.json', 'unfit'],
+    ['a picture', { 'door.png': 'a\0b' }, 'door.png', 'unfit'],
+    ['a program', { 'run.sh': { mode: '100755', text: 'x' } }, 'run.sh', 'mode'],
+    ['a link', { link: { mode: '120000', text: 'a.ts' } }, 'link', 'mode'],
+  ])('has %s, which would not go out as it is', async (_, more, path, of) => {
     const head = { ...FILES.head, ...more };
     const ours = toldOf(FILES.began, head);
     remote.commits[HEAD] = { parents: [BEGAN], files: filesOf(head) };
@@ -467,7 +469,7 @@ describe('what cannot be updated', () => {
     made.box.issues.keep.mockReset().mockResolvedValueOnce(ours.tree).mockResolvedValue(CAME);
     await solve();
     expect(await held('cannot send')).toEqual({
-      ...{ why: 'cannot send', of: 'unfit', files: [path] },
+      ...{ why: 'cannot send', of, files: [path] },
     });
     expect(made.box.issues.bring).not.toHaveBeenCalled();
   });
