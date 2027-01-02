@@ -211,6 +211,7 @@ describe('a session', () => {
     ['issue', 'execute-plan-tasks'],
     ['review', 'self-review'],
     ['text', 'handover'],
+    ['why', 'execute-plan-tasks'],
   ] as const)('is ready for the %s of an issue, with its skill', async (does, skill) => {
     await box.fill(id(4), await archive());
     const { said, led } = await begun(id(4), { does, skill });

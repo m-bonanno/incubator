@@ -282,6 +282,39 @@ it('goes back to how it was before what was asked, with nothing on GitHub', asyn
     .toBe('Paint the wall too');
 });
 
+it('says in the words of Claude what does not go after two tries, and goes on with a hint', async () => {
+  const words = 'The door <b>sticks</b>: I planed it, and it still does.';
+  const twice = { red: { ...red, ['2'.repeat(40)]: ['test'] }, others: { why: [{ words }] } };
+  const fixed = left('4', 'src/door.test.ts', 'src/door.ts');
+  const { app, page, userData, claude } = await prepared([TEST, CHANGE, CHANGE, fixed], twice);
+  await start(page);
+  await heading(page, 'Il controllo «test» non passa');
+  await page.getByText(words).waitFor();
+  const hint = (on: Page) =>
+    on.getByRole('textbox', { name: 'Un suggerimento per Claude, se ne hai uno' });
+  await hint(page).fill('Oil the hinge');
+  await expect
+    .poll(() => readFile(join(userData, 'run.json'), 'utf8').catch(String))
+    .toContain('Oil the hinge');
+  await killAtOnce([app.pid, (await app.enginePid()) ?? 0]);
+
+  const again = await pageOf(await openApp({ github: shop(), userData }));
+  await open(again).click();
+  await expect.poll(() => hint(again).inputValue()).toBe('Oil the hinge');
+  await again.getByText(words).waitFor();
+  await again.setViewportSize(NARROW);
+  const fits = await again.evaluate(
+    () => document.documentElement.scrollWidth <= document.body.clientWidth,
+  );
+  expect(fits).toBe(true);
+  await button(again, 'Riprendi').press('Enter');
+  await heading(again, 'Leggila, poi decidi');
+  const heard = await claude.heard();
+  expect(heard).toHaveLength(4);
+  expect(heard[3]).toContain('> Oil the hinge');
+  expect((await claude.heardByOthers()).map(({ does }) => does)).toEqual(['why', 'review', 'text']);
+});
+
 it('asks the person, and goes on with the same session from the answer', async () => {
   const { page, claude, volumes } = await prepared([QUESTION, TEST, CHANGE]);
   await start(page);

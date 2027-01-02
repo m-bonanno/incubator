@@ -877,8 +877,9 @@ export async function createRuns(options: {
    * the work has stopped is written already: cut here, it is as if Claude had not said it.
    */
   async function askWhy(run: KeptRun, now: Drive): Promise<void> {
-    const { id, repository, at, owed, trouble } = run;
-    if (trouble?.why !== 'failed twice' || owed === undefined || !(at in JOBS)) return;
+    const { id, repository, at, owed, trouble, begun } = run;
+    if (trouble?.why !== 'failed twice' || owed === undefined) return;
+    if (!begun || !(at in JOBS)) return;
     const thing = { repository, session: sessionOf(run) };
     const live = liveOf(id);
     const step: Live<RunStep> = { what: 'why', is: 'waiting' };

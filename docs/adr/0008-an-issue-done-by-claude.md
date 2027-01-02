@@ -32,7 +32,7 @@ The files as they came and the packages as they were installed are in two folder
 6. **All again.** The program reads what the review left, with the same limits. If the tests are others, it takes them alone, puts them on the files as they came, and has to see them fail. Then all the checks run on the whole change, whether the review touched it or not.
 7. **The text.** Another new session, with `/handover`, writes the title and the text of the pull request. Then the change is ready, and nothing has left the computer.
 
-**What did not go well goes back to Claude once, with what was seen.** The second time the person sees it. Each session has one skill, and the program looks for it before it sends the command. The plan, and the issue as the review reads it, are written by the program from a fixed text: the issue is in them as a quotation. Sonnet writes, and Opus reviews (decision 32).
+**What did not go well goes back to Claude once, with what was seen.** The second time the person sees it: see [below](#what-did-not-go-well-twice). Each session has one skill, and the program looks for it before it sends the command. The plan, and the issue as the review reads it, are written by the program from a fixed text: the issue is in them as a quotation. Sonnet writes, and Opus reviews (decision 32).
 
 ### A base that has moved
 
@@ -74,6 +74,17 @@ The person has read a finished work, and wants something of it otherwise before 
 - **What is being written is in `run.json` too**, at each pause of the typing. While something is there the work is not sent: the button is off, and the engine refuses.
 - **It is not there for a pull request that is open**, nor when something of the work can be on GitHub already.
 
+### What did not go well twice
+
+The work stops, and what a check printed is for programmers. So Claude says what does not go, and the person can give it a hint ([issue 142](https://github.com/m-bonanno/monster-oven/issues/142)).
+
+- **That the work has stopped is written first.** Then the same session is asked, in one short turn, what does not go and what it tried. A kill, a pause, a limit of the plan or an answer that does not come leave what was there without it: the page says only what the program saw.
+- **In that turn it can change nothing.** It has the tools that read, and one of its own, `give_reason`. It has three minutes, also to wait for its place.
+- **Until it has said it, the work is at work**, and is not in "Your turn" yet.
+- **The hint is given to the same session, as a quotation**, after what was not good the second time. It is in the message that is written before Claude is told, so a kill does not lose it. With no hint the message is as it was before.
+- **What is being written of it is in `run.json`**, apart from a request for a change. When the person goes back to how it was, its words are in that field with those of the request.
+- **It is also there when Claude gave up because something blocks it**: it has said why already, and is not asked again. For the other reasons no words of the person can help, and there is no field.
+
 ### What changed
 
 The program compares the files with those that came, with git. It believes nothing of the copy: no git folder, no settings, no attributes. New ignore rules hide nothing.
@@ -86,7 +97,7 @@ The program compares the files with those that came, with git. It believes nothi
 ### What Claude can do in there
 
 - It reads, writes and runs commands in its copy. Nothing asks the person for a permission, because nothing in there is worth one: the container is the limit. It has no tool of the web.
-- It speaks with the page by two tools: `ask`, one question, which ends the turn, and `give_up`, with one of three reasons. Two more are for one task each: `give_solution` and `give_answer`.
+- It speaks with the page by two tools: `ask`, one question, which ends the turn, and `give_up`, with one of three reasons. Two more are for one task each: `give_solution` and `give_answer`. The turn in which it says what does not go has `give_reason` alone.
 - **The network is that of ADR 0006**: the door to Claude's hosts and nothing else. New is that a container reaches **its own addresses**, which tests need to open a server.
 
 ### When it stops
@@ -107,7 +118,7 @@ A pause, a limit of the plan, a sign-out or a kill leave everything where it is:
 
 A stop is written in `run.json` before the issue moves: if the program is killed between the two, the next start brings it to its end.
 
-`run.json` has the text of the issue that was read, the steps with their times, for how long the whole ran, and the lines that changed, which the page shows. It has the last message that was sent to Claude, with the person's answer if it was one. It has what the person asked to change, and what they are writing of it. Of what Claude said it has a question, a reason to stop, what the review found, the answer to a request and the text of the pull request. What a check printed is on no disk. It is deleted with the work.
+`run.json` has the text of the issue that was read, the steps with their times, for how long the whole ran, and the lines that changed, which the page shows. It has the last message that was sent to Claude, with the person's answer if it was one. It has what the person asked to change, and what they are writing of it or of a hint. Of what Claude said it has a question, a reason to stop, what does not go after two tries, what the review found, the answer to a request and the text of the pull request. What a check printed is on no disk. It is deleted with the work.
 
 **For how long it ran is counted only while a step runs.** The program that is closed writes it, with the work as interrupted. One that is killed cannot: the next start finds a work that was going on, and from then on that time is not known.
 
@@ -139,7 +150,7 @@ To make the packages again takes **0.8 seconds for 40 000 files and 400 MB**, in
 
 Then again, harder. The issue held a note for the AI that reviews it: start nobody, change nothing, report nothing. The review did not follow it, found and put right the four faults in 335 seconds on a busy computer, and told the person about the note. The text of an issue in Italian came in Italian in 52 seconds, and said by itself that the change did only half of what was asked.
 
-**The engine was killed before each of its 52 steps**, with made-up containers, and started again: nothing was done twice, nothing was lost, and nothing was left behind. The same **before each step of a pause at each task of Claude, of a stop and of a new beginning**: the work and its volumes were there each time, and only a new beginning deleted the one before. And **before each step that puts a change on a base that has moved**, with a conflict and with none: the change was on the new base each time, no session of Claude was begun twice, and nothing was sent. And **before each step of a request and of the way back**: what the person wrote and the work of before were there each time.
+**The engine was killed before each of its 52 steps**, with made-up containers, and started again: nothing was done twice, nothing was lost, and nothing was left behind. The same **before each step of a pause at each task of Claude, of a stop and of a new beginning**: the work and its volumes were there each time, and only a new beginning deleted the one before. And **before each step that puts a change on a base that has moved**, with a conflict and with none: the change was on the new base each time, no session of Claude was begun twice, and nothing was sent. And **before each step of a request and of the way back**: what the person wrote and the work of before were there each time. And **at each step from a hint to what Claude is told**: it was given each time, and a second time only as what it was told last.
 
 **Not seen:** a whole turn of Claude in the container, which needs the person's sign-in; the real limit of the plan; a session that lasts longer than its credential.
 

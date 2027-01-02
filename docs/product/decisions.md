@@ -558,3 +558,12 @@ After two real works went to GitHub ([issue 145](https://github.com/m-bonanno/mo
 
 346. **The page of a work that went out stays until the person leaves it**, as it was when the pull request was opened, with its number and its lines. Recommended over going to the page of the pull request by itself: nobody is taken away from what they are reading. "Back" leads to the card of the pull request.
 347. **The page says "that you had read" only to who had pressed to send the work before.** Only then it is known that there was something to read.
+
+The second part of [issue 142](https://github.com/m-bonanno/monster-oven/issues/142) is a hint for Claude. The designer chose, under the same sentence as for 338:
+
+348. **A work that stopped after two tries takes a hint for Claude**, in one field above "Resume", and so does one that Claude stopped because something blocks it. Left empty, all is as before.
+349. **Above it is what does not go, in Claude's own words.** When Claude does not say it, the box is left out, and the steps say that it did not.
+
+This is a recommended answer, which the owner has still to see:
+
+350. **The program spends one short turn of Claude to have it say so**, of three minutes at the most, in which it can read and change nothing. Nobody can give a hint without knowing what does not go, and what a check prints is for programmers.
