@@ -16,15 +16,9 @@ concurrency:
 # The jobs' names are required checks of main and develop: renaming one blocks every PR until the
 # branch protection changes with it (docs/development/git-flow.md).
 jobs:
-  gates:
-    name: Gates (${{ matrix.name }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: Ubuntu, os: ubuntu-latest }
-          - { name: Windows, os: windows-latest }
-    runs-on: ${{ matrix.os }}
+  ubuntu:
+    name: Gates (Ubuntu)
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,10 +30,9 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
 
-      # The README's own remedy, on the system that needs it. The setting that restricts every program is
-      # only read here, to show that it does not change.
+      # The README's own remedy. The setting that restricts every program is only read here, to show
+      # that it does not change.
       - name: Let this checkout's Electron use its sandbox
-        if: runner.os == 'Linux'
         run: |
           restriction() { sysctl -n kernel.apparmor_restrict_unprivileged_userns; }
           before="$(restriction)"
@@ -52,16 +45,10 @@ jobs:
       # The tests of the real app need a screen, a window manager to minimise and focus a window, and
       # xprop to read the icon of a window.
       - name: Install a window manager and xprop
-        if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends openbox x11-utils
 
       - name: Gates
-        if: runner.os == 'Linux'
         run: xvfb-run -a sh -c 'openbox & npm run gates'
-      - name: Gates
-        if: runner.os == 'Windows'
-        # Before the job's own limit, which leaves no log here, with the time to say what ran. See the script.
-        run: node scripts/end-within.mjs 23.5 npm run gates
 
       # Made-up data, with no path of the computer: anybody can download it from the run.
       - name: Keep the pictures and the logs of the tests of the app that failed
@@ -69,7 +56,56 @@ jobs:
         if: failure() || cancelled()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: test-failures-${{ matrix.name }}
+          name: test-failures-Ubuntu
           path: test-failures/
           if-no-files-found: ignore
           retention-days: 14
+
+  # Together the parts are `npm run gates`. Vitest divides the files of the tests of the app by itself:
+  # for one more part, divide by three here, and not a list of files.
+  windows-part:
+    name: Windows, ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: checks, run: npm run checks }
+          - { part: app-1, run: npm run test:app -- --shard=1/2 }
+          - { part: app-2, run: npm run test:app -- --shard=2/2 }
+    runs-on: windows-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # Before the job's own limit, which leaves no log here, with the time to say what ran. See the script.
+      - run: node scripts/end-within.mjs 16 ${{ matrix.run }}
+      # As on Ubuntu.
+      - name: Keep the pictures and the logs of the tests of the app that failed
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-failures-Windows-${{ matrix.part }}
+          path: test-failures/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  windows:
+    name: Gates (Windows)
+    needs: windows-part
+    # A required check that is skipped counts as passed: this one always runs, and looks.
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every part is green
+        env:
+          PARTS: ${{ needs.windows-part.result }}
+        run: |
+          echo "The parts: $PARTS"
+          [ "$PARTS" = success ]
