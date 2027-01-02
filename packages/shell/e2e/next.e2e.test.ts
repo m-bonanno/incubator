@@ -103,11 +103,15 @@ async function openMenu(page: Page): Promise<void> {
 }
 
 /** With the mouse: the first test is the one that proves the keyboard. */
-async function put(page: Page, title: string, short = false): Promise<void> {
+async function put(
+  page: Page,
+  title: string,
+  size: 'Breve' | 'Completa' = 'Completa',
+): Promise<void> {
   await pressWhereDrawn(page, 'button', `Cosa fare di «${title}»`);
   await pressWhereDrawn(page, 'menuitem', 'Leggi e metti in «Prossime»…');
   await page.getByRole('heading', { name: 'La tua scelta' }).waitFor();
-  if (short) await page.getByRole('radio', { name: 'Breve' }).click();
+  await page.getByRole('radio', { name: size }).click();
   await button(page, 'Metti in «Prossime»').click();
   await button(page, 'Indietro').waitFor({ state: 'detached' });
 }
@@ -125,13 +129,16 @@ it('chooses what comes next, its size and its order, by keyboard alone', async (
   await page.getByRole('heading', { level: 1, name: 'Fix the door' }).waitFor();
   await page.getByText('Made-up words of the door.').waitFor();
   const size = page.getByRole('radiogroup', { name: 'Misura' });
-  expect(await size.getByRole('radio', { name: 'Completa' }).isChecked()).toBe(true);
+  const isChosen = (name: string) => size.getByRole('radio', { name }).isChecked();
+  expect(await isChosen('Breve')).toBe(true);
   for (let presses = 0; presses < 10; presses += 1) {
     if (await page.evaluate(() => document.activeElement?.role === 'radio')) break;
     await press(page, 'Tab');
   }
+  await press(page, 'ArrowUp');
+  await expect.poll(() => isChosen('Completa')).toBe(true);
   await press(page, 'ArrowDown');
-  await expect.poll(() => size.getByRole('radio', { name: 'Breve' }).isChecked()).toBe(true);
+  await expect.poll(() => isChosen('Breve')).toBe(true);
   await tabTo(page, 'Metti in «Prossime»');
   await press(page, 'Enter');
   await expect.poll(() => focused(page)).toBe('Cosa fare di «Fix the door», posto 1');
@@ -186,7 +193,7 @@ it('chooses what comes next, its size and its order, by keyboard alone', async (
 
 it('is there when the app is opened again, and follows what changes on GitHub', async () => {
   const first = await withShop([DOOR, ASKED, WALL]);
-  await put(first.page, WALL.title, true);
+  await put(first.page, WALL.title, 'Breve');
   await put(first.page, DOOR.title);
   await put(first.page, ASKED.title);
   const order = [WALL.title, DOOR.title, ASKED.title];

@@ -115,6 +115,7 @@ function Row({
   origin,
   optional = false,
   line,
+  more = [],
   children,
 }: {
   readonly name: string;
@@ -122,6 +123,8 @@ function Row({
   /** Nothing has to be chosen: it does not ask for attention. */
   readonly optional?: boolean;
   readonly line?: string | undefined;
+  /** What each of the choices does. */
+  readonly more?: readonly string[];
   readonly children: (nameId: string) => ReactNode;
 }) {
   const { form } = useWords();
@@ -138,11 +141,11 @@ function Row({
               {form.origin[origin]}
             </Chip>
           </Stack>
-          {line !== undefined && (
-            <Text size="s" tone="muted" render={<p />}>
-              {line}
+          {[...(line === undefined ? [] : [line]), ...more].map((one) => (
+            <Text key={one} size="s" tone="muted" render={<p />}>
+              {one}
             </Text>
-          )}
+          ))}
         </Stack>
       </Grid.Item>
       <Grid.Item column="-2 / -1">{children(nameId)}</Grid.Item>
@@ -211,6 +214,7 @@ function WayRow(props: ProfileFormProps) {
       name={form.way}
       origin={originOf(draft.way, undefined, confirmedOf(props)?.way)}
       line={whole ? form.waysAllowed(list.length) : form.waysPerhaps(list.length)}
+      more={list.map((way) => form.wayDoes(form.ways[way], form.waysDo[way]))}
     >
       {(nameId) => (
         <Select

@@ -277,6 +277,15 @@ describe('another base, while it is read', () => {
 });
 
 describe('the way of merging', () => {
+  it('says what each of those that GitHub allows does, and of no other', () => {
+    const { text } = page(of({ ways: { list: ['squash', 'merge'], whole: true } }));
+    expect(text).toContain(
+      'GitHub permette 2 modi. «Un commit per PR»: tutta la modifica diventa un commit solo. ' +
+        '«Commit di unione»: restano tutti i suoi commit, più uno che li unisce.',
+    );
+    expect(text).not.toContain('«Tutti i commit, in fila»');
+  });
+
   it('is told by GitHub when one alone is left, or none', () => {
     const one = page(of({ ways: { list: ['rebase'], whole: true } }));
     expect(one.asked).not.toContain('Come si unisce');

@@ -1,4 +1,5 @@
 import type { IssueToRead, NextIssue } from '@monster-oven/core';
+import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Answer } from './ask.ts';
 import { issue, marked } from './fixtures/open.ts';
@@ -11,7 +12,11 @@ const READ: IssueToRead = {
   ...{ seen: 'made-up', body: 'One\n\n<script>alert(1)</script> <!-- hidden -->', mine: true },
 };
 
-const page = (told: Answer<IssueToRead> | undefined, next: readonly NextIssue[] = []) =>
+const page = (
+  told: Answer<IssueToRead> | undefined,
+  next: readonly NextIssue[] = [],
+  more: Partial<ComponentProps<typeof IssuePage>> = {},
+) =>
   shown(
     <IssuePage
       issue={HERE}
@@ -21,10 +26,19 @@ const page = (told: Answer<IssueToRead> | undefined, next: readonly NextIssue[] 
       onChoose={vi.fn()}
       onAgain={vi.fn()}
       onBack={vi.fn()}
+      changed={[]}
+      closedBy={[]}
+      {...more}
     />,
   );
-const read = (change: Partial<IssueToRead> = {}, next?: readonly NextIssue[]) =>
-  page({ value: { ...READ, ...change } }, next);
+const read = (
+  change: Partial<IssueToRead> = {},
+  next?: readonly NextIssue[],
+  more?: Parameters<typeof page>[2],
+) => page({ value: { ...READ, ...change } }, next, more);
+/** The size that is chosen, when there is a choice. */
+const sizeIn = (html: string) =>
+  [...html.matchAll(/role="radio"[^>]*/g)].map(([one]) => one.includes('aria-checked="true"'));
 
 describe('the page where an issue is read', () => {
   it('says that it reads, and then why it could not', () => {
@@ -45,15 +59,34 @@ describe('the page where an issue is read', () => {
     expect(read({ body: ' ' }).text).toContain('Non ha un testo, solo il titolo.');
   });
 
-  it('lets the person choose the size of their own, full at first', () => {
+  it('lets the person choose the size of their own, at first the one that can start', () => {
     const { html, text } = read();
-    expect(html.match(/role="radio"/g)).toHaveLength(2);
-    expect(html).toMatch(/aria-checked="true"[^>]*>.*Completa/);
+    expect(sizeIn(html)).toEqual([false, true]);
+    expect(text).toContain(
+      "Completa: aspetta la Preparazione, che non c'è ancora Prima Claude scrive cosa fare",
+    );
     expect(text).toContain(
       'Breve Per una correzione piccola: salta la Preparazione, e la fai partire con il suo bottone.',
     );
     expect(text).toContain('Metti in «Prossime»');
-    expect(text).toContain("Le complete aspettano: la Preparazione non c'è ancora.");
+  });
+
+  it('never lowers one that the person chose full', () => {
+    expect(sizeIn(read({}, [marked(25, { size: 'full' })]).html)).toEqual([true, false]);
+    const was = (size: 'full' | 'short', repository = 1) => ({
+      changed: [{ ...HERE, repository, size }],
+    });
+    expect(sizeIn(read({}, [], was('full')).html)).toEqual([true, false]);
+    expect(sizeIn(read({}, [], was('short')).html)).toEqual([false, true]);
+    expect(sizeIn(read({}, [], was('full', 2)).html)).toEqual([false, true]);
+  });
+
+  it('says before the choice that an open pull request closes it already', () => {
+    expect(read().text).not.toContain('PR aperta');
+    expect(read({}, [], { closedBy: [15] }).text).toContain(
+      "La tua scelta C'è già una PR aperta che la chiude: PR 15. Misura",
+    );
+    expect(read({ mine: false }, [], { closedBy: [15, 16] }).text).toContain('PR 15, PR 16. ');
   });
 
   it.each([
@@ -63,6 +96,7 @@ describe('the page where an issue is read', () => {
     const { html, text } = read({ mine: false, ...(author === undefined ? {} : { author }) });
     expect(html).not.toContain('role="radio"');
     expect(text).toContain("Sempre completa, perché non l'hai scritta tu.");
+    expect(text).toContain("Per ora aspetta: la Preparazione non c'è ancora.");
     expect(text).toContain(sentence);
   });
 

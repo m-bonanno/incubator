@@ -308,6 +308,12 @@ export const english = {
       merge: 'Merge commit',
       rebase: 'All the commits, in a row',
     } satisfies Each<Way>,
+    wayDoes: (way: string, does: string) => `“${way}”: ${does}`,
+    waysDo: {
+      squash: 'the whole change becomes one commit.',
+      merge: 'all its commits stay, and one more joins them.',
+      rebase: 'all its commits stay, one after the other, with none that joins them.',
+    } satisfies Each<Way>,
     waysAllowed: (many: number) => `GitHub allows ${String(many)} ways.`,
     waysPerhaps: (many: number) =>
       `The repository allows ${String(many)} ways, but this branch may forbid some.`,
