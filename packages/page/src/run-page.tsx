@@ -214,7 +214,7 @@ function Now(props: NowProps) {
       )}
       {now.is === 'ready' && isMoved && !ofPull && (
         <Text maxWidth="72ch" render={<p />}>
-          {isDone('solve') ? say.solvedText : say.movedText}
+          {isDone('solve') ? say.solvedText(run.wasRead) : say.movedText(run.wasRead)}
         </Text>
       )}
       {now.is === 'ready' && run.out && (

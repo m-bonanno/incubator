@@ -73,6 +73,9 @@ const heading = (page: Page, name: string) =>
 const inList = (page: Page, name: string) =>
   page.getByRole('list', { name, exact: true }).getByRole('link').allInnerTexts();
 
+const inFile = async (userData: string) =>
+  (JSON.parse(await readFile(join(userData, 'run.json'), 'utf8')) as { runs: object[] }).runs;
+
 /** As the person does on the page of the checks, which has tests of its own. */
 async function confirmChecks(userData: string): Promise<void> {
   const path = join(userData, 'profiles.json');
@@ -155,6 +158,65 @@ it('sends a change with one press, from Work to Your OK, and back to Work when i
   await expect.poll(() => inList(atClash, 'Lavoro')).toEqual([PULL]);
   // Its pull request still closes the issue, so nobody is asked to do it again.
   expect(await button(atClash, `Cosa fare di «${TITLE}»`).count()).toBe(0);
+});
+
+it('stays on the page of what went out when GitHub lists it, and then leads to its card', async () => {
+  const { userData } = await prepared('Made-up words.\n\nCloses #100\n');
+  // In the list from the start: the work leaves as soon as it is there.
+  const github = shop({
+    number: 300,
+    title: PULL,
+    mine: true,
+    closes: [100],
+    checks: [answered('Tests')],
+  });
+  const page = await pageOf(await openApp({ github, userData }), NARROW);
+  await button(page, `Leggi, poi mandala: ${TITLE}`).press('Enter');
+  await button(page, 'Mandala su GitHub').press('Enter');
+  const isThere = page.getByRole('heading', { name: 'La sua pull request è aperta', exact: true });
+  await isThere.waitFor({ timeout: 40_000 });
+  await expect.poll(() => inFile(userData), { timeout: 20_000 }).toEqual([]);
+  // The page asks for the state every two seconds.
+  await page.waitForTimeout(5_000);
+  expect(await isThere.evaluate((one) => one === document.activeElement)).toBe(true);
+  await page.getByText('È la PR 300 su GitHub').waitFor();
+  expect(await page.getByRole('link', { name: 'Apri su GitHub: PR 300' }).count()).toBe(1);
+  await button(page, 'Le righe di src/door.ts').press('Enter');
+  await page.getByText('+right').waitFor();
+  await button(page, 'Indietro').press('Enter');
+  const card = button(page, 'Leggi, poi unisci: PR 300');
+  await expect.poll(() => card.evaluate((one) => one === document.activeElement)).toBe(true);
+});
+
+it('stays too on that of a pull request in conflict that was updated', async () => {
+  const { userData } = await prepared('Made-up words.\n\nCloses #100\n');
+  const first = await openApp({ github: shop(), userData });
+  const before = await pageOf(first);
+  await button(before, `Leggi, poi mandala: ${TITLE}`).click();
+  await button(before, 'Mandala su GitHub').click();
+  await heading(before, 'La sua pull request è aperta');
+  const remote = await first.github.remote();
+  await first.closeWindow();
+
+  const head = remote.refs[BRANCH] ?? '';
+  const solved = [
+    { files: ['src/door.ts'], words: 'Made up: both are kept', fixed: ['One', 'Two'] },
+  ];
+  const update = { ...ready('Made-up words.'), number: 300, title: PULL, solved };
+  const runs = [{ ...update, onto: { branch: BRANCH, head } }];
+  await writeFile(join(userData, 'run.json'), JSON.stringify({ version: 1, runs, gone: [] }));
+  // In the list as it is once it is updated.
+  const listed = { number: 300, title: PULL, mine: true, closes: [100], commit: 'b'.repeat(40) };
+  const github = shopOf(remote, { ...listed, checks: [answered('Tests')] });
+  const page = await pageOf(await openApp({ github, userData }));
+  await button(page, `Leggi, poi mandala: ${PULL}`).click();
+  await button(page, 'Aggiorna la pull request').click();
+  await heading(page, 'La sua pull request è aggiornata');
+  await expect.poll(() => inFile(userData), { timeout: 20_000 }).toEqual([]);
+  await page.waitForTimeout(5_000);
+  await page.getByText('È la PR 300 su GitHub').waitFor();
+  await button(page, 'Indietro').click();
+  await button(page, 'Leggi, poi unisci: PR 300').waitFor();
 });
 
 it('asks about what is private before anything leaves, in a narrow window too', async () => {

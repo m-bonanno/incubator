@@ -539,3 +539,8 @@ The first real update of a pull request in conflict ([issue 143](https://github.
 335. **Claude's words on a solved conflict stay as they are**, and under them the page says that they are from before the second reading, with what that put right. Recommended over having Claude write them again: that is a step more for each conflict, and the words of the second reading are there already.
 336. **While something is in "Your turn", the page does not say to start with an issue.** That Claude is not at work is still said.
 337. **A closed environment that is there for another version is a state of its own**, and the page says why it asks to make it again. The old one is not deleted: another Monster Oven on the same computer can be using it.
+
+After two real works went to GitHub ([issue 145](https://github.com/m-bonanno/monster-oven/issues/145)), these are recommended answers, which the owner has still to see. Numbers 338 to 345 are those of [issue 142](https://github.com/m-bonanno/monster-oven/issues/142):
+
+346. **The page of a work that went out stays until the person leaves it**, as it was when the pull request was opened, with its number and its lines. Recommended over going to the page of the pull request by itself: nobody is taken away from what they are reading. "Back" leads to the card of the pull request.
+347. **The page says "that you had read" only to who had pressed to send the work before.** Only then it is known that there was something to read.

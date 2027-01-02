@@ -157,11 +157,11 @@ export const runEnglish = {
     'Claude has finished, and I saw all the checks pass. At the end you decide whether to send it to GitHub.',
   toSending: 'Go to sending',
   /** When nothing was in conflict. */
-  movedText:
-    'Meanwhile others have changed the repository: the change is now on it as it is today, and the checks passed there. It may have other lines than those you had read, so it waits for your yes.',
+  movedText: (wasRead?: boolean) =>
+    `Meanwhile others have changed the repository: the change is now on it as it is today, and the checks passed there.${wasRead ? ' It may have other lines than those you had read, so it waits for your yes.' : ''}`,
   /** When Claude had to solve a conflict. */
-  solvedText:
-    'Others had changed the same parts of the repository, and Claude has put the two together. So the change may not be the one that you had read.',
+  solvedText: (wasRead?: boolean) =>
+    `Others had changed the same parts of the repository, and Claude has put the two together.${wasRead ? ' So the change may not be the one that you had read.' : ''}`,
 
   sendTitle: 'Do you send it to GitHub?',
   toKnow: (list: string) => `To know first: ${list}.`,
@@ -188,8 +188,8 @@ export const runEnglish = {
   sendingText: 'I look once more that all is as it was when I tried the checks, then I send it.',
   sendingWaits:
     'A request had already left. I keep asking by myself whether it arrived, so that nothing is made twice.',
-  openedText:
-    'It is on GitHub, which now runs its checks. In about a minute you find it in “Checks”, and once they are green in “Your OK”.',
+  openedText: (pull: number) =>
+    `It is PR ${String(pull)} on GitHub, which runs its checks. You find it in “Checks” as soon as I read it there, usually within a minute, and once they are green in “Your OK”.`,
   justOpened: 'PRs just opened',
   justOpenedText: 'GitHub has just received it. I read its checks in about a minute.',
   cannotSend: {
@@ -342,8 +342,8 @@ export const runEnglish = {
     atWork: 'Its conflict is in “Work”: you see there how it goes.',
     justUpdated: 'I have just updated it. I read its checks in about a minute.',
     opened: 'Its pull request is updated',
-    openedText:
-      'GitHub now runs its checks. In about a minute you find it in “Checks”, and once they are green in “Your OK”. Before you merge it, its page says what Claude has kept.',
+    openedText: (pull: number) =>
+      `It is PR ${String(pull)} on GitHub, which runs its checks. You find it in “Checks” as soon as I read it there, usually within a minute, and once they are green in “Your OK”. Before you merge it, its page says what Claude has kept.`,
     readyText:
       'The change is on the repository as it is now, and I saw all the checks pass there. Nothing went to GitHub yet.',
     sendTitle: 'Do you update the pull request?',
