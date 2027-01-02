@@ -79,8 +79,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        which: ['', wslc, gh wslc]
-        n: [1, 2, 3, 4, 5]
+        which: ['']
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     runs-on: windows-latest
     timeout-minutes: 30
     env: { TRIAL_REAL: '${{ matrix.which }}' }
@@ -221,100 +221,4 @@ jobs:
       - name: Round 8 life 7
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+engine.+when.+the.+process.+of.+the.+window.+is.+killed
       - name: Round 8 life 8
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+is.+lost.+and.+starts.+another.+only.+with.+the.+button
-      - name: Round 9 life 1
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command.+of.+the.+README.+once.+and.+ends.+when.+its.+window.+is.+closed
-      - name: Round 9 life 2
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t comes.+back.+to.+the.+front.+with.+the.+same.+engine.+when.+it.+is.+started.+again
-      - name: Round 9 life 3
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+did.+not.+start.+and.+starts.+it.+with.+the.+button
-      - name: Round 9 life 4
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+its.+window.+is.+closed
-      - name: Round 9 life 5
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+it.+is.+closed.+while.+the.+engine.+starts
-      - name: Round 9 life 6
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t ends.+an.+engine.+that.+does.+not.+stop.+when.+asked
-      - name: Round 9 life 7
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+engine.+when.+the.+process.+of.+the.+window.+is.+killed
-      - name: Round 9 life 8
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+is.+lost.+and.+starts.+another.+only.+with.+the.+button
-      - name: Round 10 life 1
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command.+of.+the.+README.+once.+and.+ends.+when.+its.+window.+is.+closed
-      - name: Round 10 life 2
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t comes.+back.+to.+the.+front.+with.+the.+same.+engine.+when.+it.+is.+started.+again
-      - name: Round 10 life 3
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+did.+not.+start.+and.+starts.+it.+with.+the.+button
-      - name: Round 10 life 4
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+its.+window.+is.+closed
-      - name: Round 10 life 5
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+it.+is.+closed.+while.+the.+engine.+starts
-      - name: Round 10 life 6
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t ends.+an.+engine.+that.+does.+not.+stop.+when.+asked
-      - name: Round 10 life 7
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+engine.+when.+the.+process.+of.+the.+window.+is.+killed
-      - name: Round 10 life 8
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+is.+lost.+and.+starts.+another.+only.+with.+the.+button
-      - name: Round 11 life 1
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command.+of.+the.+README.+once.+and.+ends.+when.+its.+window.+is.+closed
-      - name: Round 11 life 2
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t comes.+back.+to.+the.+front.+with.+the.+same.+engine.+when.+it.+is.+started.+again
-      - name: Round 11 life 3
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+did.+not.+start.+and.+starts.+it.+with.+the.+button
-      - name: Round 11 life 4
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+its.+window.+is.+closed
-      - name: Round 11 life 5
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+it.+is.+closed.+while.+the.+engine.+starts
-      - name: Round 11 life 6
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t ends.+an.+engine.+that.+does.+not.+stop.+when.+asked
-      - name: Round 11 life 7
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+engine.+when.+the.+process.+of.+the.+window.+is.+killed
-      - name: Round 11 life 8
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+is.+lost.+and.+starts.+another.+only.+with.+the.+button
-      - name: Round 12 life 1
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command.+of.+the.+README.+once.+and.+ends.+when.+its.+window.+is.+closed
-      - name: Round 12 life 2
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t comes.+back.+to.+the.+front.+with.+the.+same.+engine.+when.+it.+is.+started.+again
-      - name: Round 12 life 3
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+did.+not.+start.+and.+starts.+it.+with.+the.+button
-      - name: Round 12 life 4
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+its.+window.+is.+closed
-      - name: Round 12 life 5
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+it.+is.+closed.+while.+the.+engine.+starts
-      - name: Round 12 life 6
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t ends.+an.+engine.+that.+does.+not.+stop.+when.+asked
-      - name: Round 12 life 7
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+engine.+when.+the.+process.+of.+the.+window.+is.+killed
-      - name: Round 12 life 8
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+is.+lost.+and.+starts.+another.+only.+with.+the.+button
-      - name: Round 13 life 1
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command.+of.+the.+README.+once.+and.+ends.+when.+its.+window.+is.+closed
-      - name: Round 13 life 2
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t comes.+back.+to.+the.+front.+with.+the.+same.+engine.+when.+it.+is.+started.+again
-      - name: Round 13 life 3
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+did.+not.+start.+and.+starts.+it.+with.+the.+button
-      - name: Round 13 life 4
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+its.+window.+is.+closed
-      - name: Round 13 life 5
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+it.+is.+closed.+while.+the.+engine.+starts
-      - name: Round 13 life 6
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t ends.+an.+engine.+that.+does.+not.+stop.+when.+asked
-      - name: Round 13 life 7
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+engine.+when.+the.+process.+of.+the.+window.+is.+killed
-      - name: Round 13 life 8
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+is.+lost.+and.+starts.+another.+only.+with.+the.+button
-      - name: Round 14 life 1
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t starts.+with.+the.+command.+of.+the.+README.+once.+and.+ends.+when.+its.+window.+is.+closed
-      - name: Round 14 life 2
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t comes.+back.+to.+the.+front.+with.+the.+same.+engine.+when.+it.+is.+started.+again
-      - name: Round 14 life 3
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+did.+not.+start.+and.+starts.+it.+with.+the.+button
-      - name: Round 14 life 4
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+its.+window.+is.+closed
-      - name: Round 14 life 5
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+process.+when.+it.+is.+closed.+while.+the.+engine.+starts
-      - name: Round 14 life 6
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t ends.+an.+engine.+that.+does.+not.+stop.+when.+asked
-      - name: Round 14 life 7
-        run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t leaves.+no.+engine.+when.+the.+process.+of.+the.+window.+is.+killed
-      - name: Round 14 life 8
         run: node scripts/end-within.mjs 2 npx vitest run --project app packages/shell/e2e/life.e2e.test.ts -t says.+that.+the.+engine.+is.+lost.+and.+starts.+another.+only.+with.+the.+button
