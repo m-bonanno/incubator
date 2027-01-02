@@ -138,6 +138,8 @@ export const answered = (
 
 export interface MadeUpPull {
   readonly title: string;
+  /** They go down from 200, as the newest is the first. */
+  readonly number?: number;
   readonly author?: string | null;
   readonly draft?: boolean;
   readonly mergeable?: 'MERGEABLE' | 'CONFLICTING' | 'UNKNOWN';
@@ -217,6 +219,7 @@ function openReply(one: MadeUp): Reply {
   return {
     body: {
       data: {
+        viewer: { login: 'made-up-person' },
         node: {
           databaseId: one.id,
           nameWithOwner: nameOf(one),
@@ -231,7 +234,7 @@ function openReply(one: MadeUp): Reply {
             totalCount: totalPulls ?? pulls.length,
             nodes: pulls.map((pull, at) => {
               const { checks, mergeable = 'MERGEABLE', author = 'made-up-person' } = pull;
-              const number = 200 - at;
+              const { number = 200 - at } = pull;
               return {
                 number,
                 title: pull.title,

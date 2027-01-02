@@ -77,7 +77,7 @@ function changesOf({ profile, now }: Kept): Pick<RepositoryState, 'changes'> {
 
 /** The state of a pull request is worked out here, not kept: it follows the profile. */
 function openOf(
-  { issues, pulls, readAt }: NonNullable<Known['open']>,
+  { issues, pulls, readAt, account: signedIn }: NonNullable<Known['open']>,
   { profile, now }: { readonly profile: Profile; readonly now?: Facts },
 ): Open {
   const required = requiredOf(profile, now);
@@ -89,7 +89,10 @@ function openOf(
     };
     return { ...known, waits: waitsFor({ ...known, merge, review }, account) };
   });
-  return { readAt, issues, pulls: { total: pulls.total, list } };
+  return {
+    ...{ readAt, issues, pulls: { total: pulls.total, list } },
+    ...(signedIn === undefined ? {} : { account: signedIn }),
+  };
 }
 
 /** More than a person can have open: the oldest is forgotten, and has to be looked at again. */

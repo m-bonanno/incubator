@@ -126,6 +126,10 @@ export const english = {
     rules:
       'By the rules you confirmed and those that GitHub has now, read again about every five minutes.',
     onGitHub: 'Open on GitHub',
+    whenRed:
+      'When one is red, open it on GitHub: there you see what the check printed, and can run it again, put it right or close it. For now Monster Oven does not put it right by itself.',
+    whenNotStarted:
+      'When a check has not started after a few minutes, look at why on GitHub: it may never start by itself.',
     mergeThere: 'For now you merge them yourself, on GitHub.',
     /** What is still missing when its checks are over. */
     waits: {
@@ -227,7 +231,7 @@ export const english = {
       'The journal cannot be used: to be safe, nothing starts. The first page says why.',
     'not ready': 'Claude is not ready on this computer yet.',
     'moved on': 'It has moved on meanwhile: here it is as it is now.',
-    private: 'There is private data in the issues: decide about it first.',
+    private: 'There is private data: decide about it first.',
     'not saved': 'It could not be written to the disk, and nothing has changed. Try again.',
     'not open': 'This issue is no longer open on GitHub: it was closed, deleted or moved.',
     'read again': 'This text has to be read again before you choose. Go back and open it again.',
@@ -425,7 +429,7 @@ export const english = {
     } satisfies Each<NotYet>,
     next: 'What happens next',
     nextText:
-      'You see its issues and PRs, and you can turn an idea into issues. Claude can do a short one on this computer. For now nothing of it goes to GitHub, and nothing is merged from here.',
+      'You see its issues and PRs, and you can turn an idea into issues. Claude can do a short one on this computer: it goes to GitHub only if you say so. Nothing is merged from here.',
     leave: 'If you leave now',
     leaveAdded: 'The profile you confirmed stays.',
     leaveNew: 'Nothing is added. Nothing changes on GitHub.',

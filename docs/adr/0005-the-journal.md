@@ -113,6 +113,10 @@ It is on an issue that has no number yet, by the id that Monster Oven gave to it
 
 What stays open: a person who takes the comment out of the issue within those seconds, while the program is killed, would see a second one.
 
+### A change that goes to GitHub
+
+Three acts after one yes: a branch, a commit and a pull request. They are on the work, by its id. What each asks the world is in [ADR 0010](./0010-a-change-goes-to-github.md#the-three-acts).
+
 ## Limits
 
 - **Many acts of one kind after one yes are not covered**, such as a commit for each task after the yes to a plan: the first one done would use up the yes. [Issue 16](https://github.com/m-bonanno/monster-oven/issues/16) says how it finds what is left to do.

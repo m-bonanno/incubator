@@ -77,9 +77,9 @@ beforeAll(async () => {
   real = await openRealBox();
   box = real.box.issues;
   expect(await box.copy(ISSUE, await archive(), on())).toBe('copied');
-  await box.keep(ISSUE, 'files');
+  await box.keep(ISSUE);
   expect(await box.packages(ISSUE, on())).toMatchObject({ is: 'green' });
-  await box.keep(ISSUE, 'packages');
+  await box.keepPackages(ISSUE);
   // The code of the repository has run before Claude has its copy: nothing of it is left there.
   expect(await box.check(ISSUE, 'build', on())).toMatchObject({ is: 'green' });
   expect(await box.check(ISSUE, 'spoil', on())).toMatchObject({ is: 'green' });
@@ -239,9 +239,9 @@ it('has its packages in both copies, and its settings, when they ask for links',
   const own = 'install-strategy=linked\n';
   const linked = id(9);
   expect(await box.copy(linked, await archive(own), on())).toBe('copied');
-  await box.keep(linked, 'files');
+  await box.keep(linked);
   expect(await box.packages(linked, on())).toMatchObject({ is: 'green' });
-  await box.keep(linked, 'packages');
+  await box.keepPackages(linked);
   expect(await real.box.fill(linked, { issue: linked, plan: [PLAN] })).toBe(true);
   const script = 'ls -A node_modules && cat .npmrc && npm run --silent runner && echo runs';
   const said = await asSession(linked, 'sh', '-c', script);

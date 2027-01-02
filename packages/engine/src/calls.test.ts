@@ -19,14 +19,27 @@ const every = (text: string): Call[] => [
   calls.issue(text, 7),
   calls.seenChecks(text, text),
   calls.manifest(text, text),
+  calls.tree(7, text),
+  calls.folder(7, text),
+  calls.compare(7, text, text),
+  calls.commit(7, text),
+  calls.sent(text, text),
+];
+
+/** All that can be written on GitHub. */
+const writing = (text: string): Call[] => [
+  calls.createIssue(7, text, text),
+  calls.createBranch(7, text, text),
+  calls.createCommit({ branch: text, after: text, title: text, files: [] }),
+  calls.openPull(7, { title: text, body: text, head: text, base: text }),
 ];
 
 describe('the closed list of calls', () => {
   it('has all of them in this test', () => {
     const made = Object.values(calls).filter((value) => typeof value === 'function');
-    // All but the one that writes, which has a test of its own.
-    expect(every('made-up')).toHaveLength(made.length - 1);
-    expect(new Set(every('made-up').map(({ name }) => name)).size).toBe(made.length - 1);
+    const all = [...every('made-up'), ...writing('made-up')];
+    expect(all).toHaveLength(made.length);
+    expect(new Set(all.map(({ name }) => name)).size).toBe(made.length);
   });
 
   it.each(NAMES)('only reads, and gives gh nothing of %s as an argument', (text) => {
@@ -57,13 +70,54 @@ describe('the closed list of calls', () => {
     }
   });
 
-  it.each(NAMES)('writes only an issue, with nothing of %s as an argument', (text) => {
-    const { args, input } = calls.createIssue(7, text, `${text} and more`);
-    expect(args).toEqual([
-      ...['api', '--include', '--hostname', 'github.com'],
-      ...['--method', 'POST', '--input', '-', 'repositories/7/issues'],
+  it.each(NAMES)(
+    'writes these four and nothing else, with nothing of %s as an argument',
+    (text) => {
+      const post = (path: string) => [
+        ...['api', '--include', '--hostname', 'github.com'],
+        ...['--method', 'POST', '--input', '-', `repositories/7/${path}`],
+      ];
+      const graphql = ['api', 'graphql', '--include', '--hostname', 'github.com', '--input', '-'];
+      expect(writing(text).map(({ name, args }) => [name, args])).toEqual([
+        ['create issue', post('issues')],
+        ['create branch', post('git/refs')],
+        ['create commit', graphql],
+        ['open pull', post('pulls')],
+      ]);
+    },
+  );
+
+  it('writes a branch, which never moves one that is there', () => {
+    const { input = '' } = calls.createBranch(7, 'fix/made-up', 'abc');
+    expect(JSON.parse(input)).toEqual({ ref: 'refs/heads/fix/made-up', sha: 'abc' });
+  });
+
+  it('writes a commit after the one that is expected, and only there', () => {
+    const files = [{ path: 'a.ts', bytes: Buffer.from([0, 255]) }, { path: 'b.ts' }];
+    const { input = '' } = calls.createCommit({
+      ...{ branch: 'REF_1', after: 'abc', title: 'fix: made up', files },
+    });
+    const { query, variables } = JSON.parse(input) as { query: string; variables: unknown };
+    expect(query.match(/\b(?:create|update|delete|merge|add)\w+(?=\()/g)).toEqual([
+      ...['createCommit', 'createCommitOnBranch'],
     ]);
-    expect(JSON.parse(input ?? '')).toEqual({ title: text, body: `${text} and more` });
+    expect(variables).toEqual({
+      input: {
+        branch: { id: 'REF_1' },
+        expectedHeadOid: 'abc',
+        message: { headline: 'fix: made up' },
+        fileChanges: {
+          additions: [{ path: 'a.ts', contents: 'AP8=' }],
+          deletions: [{ path: 'b.ts' }],
+        },
+      },
+    });
+  });
+
+  it('opens a pull request with what it is given, and nothing that it is not', () => {
+    const what = { title: 'fix: made up', body: 'Closes #7', head: 'fix/made-up', base: 'main' };
+    const { input = '' } = calls.openPull(7, { ...what, draft: true } as typeof what);
+    expect(JSON.parse(input)).toEqual(what);
   });
 
   it('asks for what changed since a time', () => {

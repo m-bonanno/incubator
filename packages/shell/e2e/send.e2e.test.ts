@@ -1,0 +1,161 @@
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { Page } from 'playwright-core';
+import { afterEach, expect, it } from 'vitest';
+import {
+  answered,
+  checksRule,
+  issueReply,
+  mineOf,
+  repository,
+  SHA,
+  withNext,
+  type MadeUp,
+  type MadeUpPull,
+} from '../../engine/src/fixtures/made-up-github.ts';
+import { toldOf } from '../../engine/src/fixtures/made-up-objects.cjs';
+import { remoteWith } from '../../engine/src/fixtures/made-up-remote.cjs';
+import { cleanUp, NARROW, newFolder, openApp, pageOf } from './open-app.ts';
+import { prepareClaude, type Scenario } from './stand-in/make.ts';
+
+afterEach(cleanUp);
+
+const TITLE = 'Fix the door';
+const PULL = 'fix: open the door to the right';
+const RUN = '3f9a1c2b-0000-4000-8000-000000000001';
+const BRANCH = '100-fix-open-the-door-to-the-right-3f9a1c2b';
+const BEFORE = { 'src/door.ts': 'left\n', 'README.md': 'Made up\n' };
+const { told, tree } = toldOf(BEFORE, { ...BEFORE, 'src/door.ts': 'right\n' });
+
+/** GitHub, with these pull requests open. */
+function shop(...pulls: readonly MadeUpPull[]): Scenario {
+  const one: MadeUp = {
+    ...{ id: 7, name: 'acme/made-up-shop', ways: ['squash'] },
+    branches: {
+      main: {
+        scripts: { lint: 'made-up-lint', test: 'made-up-test' },
+        rules: [checksRule(['Tests'])],
+      },
+    },
+    open: { issues: [TITLE], pulls },
+  };
+  const door = { title: TITLE, body: 'Made-up words of the door.' };
+  const remote = remoteWith({ id: 7, files: BEFORE });
+  return {
+    mine: mineOf(one),
+    ...withNext(repository(one), 7, [{ ...door, number: 100 }]),
+    ...issueReply(7, 100, door),
+    remote: { remote },
+  };
+}
+
+/** A change that is ready, as the app keeps it. */
+const ready = (body: string) => ({
+  ...{ id: RUN, repository: 7, number: 100, title: TITLE, name: 'acme/made-up-shop' },
+  ...{ url: 'https://github.com/acme/made-up-shop/issues/100', body: 'Made-up words of the door.' },
+  ...{ base: 'main', commit: SHA, checks: ['lint', 'test'], at: 'ready' },
+  steps: [
+    ...['copy', 'packages', 'before lint', 'before test', 'test', 'fails', 'change'],
+    ...['after lint', 'after test', 'review', 'fails again', 'last lint', 'last test', 'text'],
+  ].map((step) => {
+    const [, what = step, name] = /^(before|after|last) (.+)$/.exec(step) ?? [];
+    return { what, ...(name && { name }), is: 'green', ms: 1_000 };
+  }),
+  ...{ filled: true, begun: true, told: false, missed: 0, tree },
+  files: [{ path: 'src/door.ts', is: 'changed', added: 1, removed: 1, lines: '-left\n+right' }],
+  pull: { title: PULL, body },
+});
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const heading = (page: Page, name: string) =>
+  page.getByRole('heading', { name, exact: true }).waitFor({ timeout: 40_000 });
+const inList = (page: Page, name: string) =>
+  page.getByRole('list', { name, exact: true }).getByRole('link').allInnerTexts();
+
+/** As the person does on the page of the checks, which has tests of its own. */
+async function confirmChecks(userData: string): Promise<void> {
+  const path = join(userData, 'profiles.json');
+  const kept = JSON.parse(await readFile(path, 'utf8')) as { repositories: object[] };
+  const repositories = kept.repositories.map((one) => ({ ...one, ownChecks: ['lint', 'test'] }));
+  await writeFile(path, JSON.stringify({ ...kept, repositories }));
+}
+
+/** An app that has a repository, and there a change that is ready. */
+async function prepared(body: string) {
+  const userData = await newFolder();
+  await writeFile(join(userData, 'settings.json'), JSON.stringify({ language: 'it' }));
+  const folder = await newFolder();
+  await prepareClaude(folder, userData, [], { outgoing: told });
+  const first = await openApp({ github: shop(), userData });
+  const page = await pageOf(first);
+  await button(page, 'Aggiungi un repository').click();
+  await page.getByRole('combobox', { name: 'Repository' }).fill('made-up-shop');
+  await page.getByRole('option', { name: 'made-up-shop' }).click();
+  await button(page, 'Conferma e aggiungi').click();
+  await button(page, `Cosa fare di «${TITLE}»`).waitFor();
+  await first.closeWindow();
+  await confirmChecks(userData);
+  await writeFile(
+    join(userData, 'run.json'),
+    JSON.stringify({ version: 1, runs: [ready(body)], gone: [] }),
+  );
+  return { userData, volumes: () => readdir(join(folder, 'volumes')) };
+}
+
+it('sends a change with one press, from Work to Checks and to Your OK', async () => {
+  const { userData, volumes } = await prepared('Made-up words.\n\nCloses #100\n');
+  const app = await openApp({ github: shop(), userData });
+  const page = await pageOf(app);
+  await button(page, `Apri il lavoro su «${TITLE}»`).click();
+  await page.getByText(`Con l'account made-up-person, su GitHub vanno il ramo ${BRANCH}`).waitFor();
+  expect((await app.github.calls()).filter(({ args }) => args.includes('--method'))).toEqual([]);
+  await button(page, 'Apri la pull request').click();
+  await heading(page, 'La sua pull request è aperta');
+  const { refs, commits, pulls } = await app.github.remote();
+  expect(Object.keys(refs)).toEqual(['main', BRANCH]);
+  expect(commits[refs[BRANCH] ?? '']?.parents).toEqual([SHA]);
+  expect(pulls).toMatchObject([
+    { title: PULL, body: 'Made-up words.\n\nCloses #100\n', head: BRANCH, base: 'main' },
+  ]);
+  await button(page, 'Indietro').click();
+  expect(await inList(page, 'PR appena aperte')).toEqual([PULL, 'Apri su GitHub']);
+  await app.closeWindow();
+
+  // GitHub is read at each start, and then once a minute: too long for a test to wait.
+  const with300 = (word: string) =>
+    shop({ number: 300, title: PULL, checks: [answered('Tests', word)], closes: [100] });
+  const red = await openApp({ github: with300('FAILURE'), userData });
+  const atRed = await pageOf(red);
+  await expect.poll(() => inList(atRed, 'PR aperte')).toEqual([PULL]);
+  await atRed.getByText('Tests (fallito)').waitFor();
+  await atRed.getByText('Se una è rossa, aprila su GitHub').waitFor();
+  await expect.poll(() => atRed.getByText('PR appena aperte').count()).toBe(0);
+  await expect.poll(volumes, { timeout: 20_000 }).toEqual([]);
+  await atRed.getByText("C'è già una PR aperta che la chiude: PR 300").waitFor();
+  await red.closeWindow();
+
+  const atGreen = await pageOf(await openApp({ github: with300('SUCCESS'), userData }));
+  await expect.poll(() => inList(atGreen, 'PR che aspettano te')).toEqual([PULL, 'Apri su GitHub']);
+});
+
+it('asks about what is private before anything leaves, in a narrow window too', async () => {
+  const { userData } = await prepared('Ask mail@made-up.org\n\nCloses #100\n');
+  const app = await openApp({ github: shop(), userData });
+  const page = await pageOf(app, NARROW);
+  await button(page, `Apri il lavoro su «${TITLE}»`).press('Enter');
+  await button(page, 'Apri la pull request').press('Enter');
+  await page.getByText('Ho trovato un dato privato').waitFor({ timeout: 40_000 });
+  await page.getByText('Un indirizzo email: mail@made-up.org').waitFor();
+  await button(page, 'Non è privato: apri la pull request').waitFor();
+  expect(await page.getByText('prima decidi cosa farne').count()).toBe(0);
+  const writes = async () =>
+    (await app.github.calls()).filter(({ args }) => args.includes('--method'));
+  expect(await writes()).toEqual([]);
+  const fits = await page.evaluate(
+    () => document.documentElement.scrollWidth <= document.body.clientWidth,
+  );
+  expect(fits).toBe(true);
+  await button(page, 'Non è privato: apri la pull request').press('Enter');
+  await heading(page, 'La sua pull request è aperta');
+  expect(await writes()).toHaveLength(2);
+});

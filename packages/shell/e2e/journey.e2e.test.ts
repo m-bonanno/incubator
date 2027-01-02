@@ -9,6 +9,8 @@ import {
   withNext,
   type MadeUp,
 } from '../../engine/src/fixtures/made-up-github.ts';
+import { toldOf } from '../../engine/src/fixtures/made-up-objects.cjs';
+import { remoteWith } from '../../engine/src/fixtures/made-up-remote.cjs';
 import { english } from '../../page/src/languages/english.ts';
 import { italian } from '../../page/src/languages/italian.ts';
 import { savedNewIdea } from './files.ts';
@@ -44,15 +46,23 @@ const proposed: Proposed = { title: who.title, issues: NEW, existing: [], none: 
 /** What Claude leaves: a test that is red alone, and then the change too. */
 const left = (tree: string, ...paths: readonly string[]) => ({
   change: {
-    tree: tree.repeat(40),
+    tree,
     files: paths.map((path) => ({
       ...{ path, is: 'changed' as const, added: 1, removed: 1 },
       lines: '@@ -1 +1 @@\n-made-up before\n+made-up after',
     })),
   },
 });
-const TEST = left('1', 'src/invite.test.ts');
-const CHANGE = left('2', 'src/invite.test.ts', 'src/invite.ts');
+/** The files as they came, and as the change leaves them. */
+const BEFORE = { 'src/invite.test.ts': 'before\n', 'src/invite.ts': 'before\n' };
+const { told, tree } = toldOf(BEFORE, {
+  'src/invite.test.ts': 'after\n',
+  'src/invite.ts': 'after\n',
+});
+const TEST = left('1'.repeat(40), 'src/invite.test.ts');
+const CHANGE = left(tree, 'src/invite.test.ts', 'src/invite.ts');
+/** The title that the made-up Claude gives. */
+const PULL = 'fix: made-up title';
 const red = { ['1'.repeat(40)]: ['test'] };
 
 /** GitHub, with these issues open. */
@@ -72,6 +82,7 @@ function shopWith(issues: readonly { readonly title: string; readonly body: stri
     'repositories/7/tarball/main': { body: { made: 'up' } },
     [`repositories/7/tarball/${SHA}`]: { body: { made: 'up' } },
     'repositories/7/issues': { issues: true },
+    remote: { remote: remoteWith({ id: 7, files: BEFORE }) },
   };
 }
 
@@ -90,12 +101,12 @@ it.each([
   ['wide', 'Italian', WIDE, italian],
   ['narrow', 'English', NARROW, english],
 ] as const)(
-  'goes from the first page to an issue that Claude has done, in a %s window and in %s',
+  'goes from the first page to the pull request of an issue that Claude has done, in a %s window and in %s',
   async (_, __, size, words) => {
     const { page: w, form, idea, next, cards: list, trial, run } = words;
     const userData = await newFolder();
     const gives = [who, pay, proposed, TEST, CHANGE];
-    const claude = await prepareClaude(await newFolder(), userData, gives, { red });
+    const claude = await prepareClaude(await newFolder(), userData, gives, { red, outgoing: told });
     const open = async (github: Scenario) => {
       const app = await openApp({ github, userData });
       return { app, page: await pageOf(app, size) };
@@ -185,7 +196,7 @@ it.each([
     await expect.poll(() => savedNewIdea(userData)).toContain(HALF);
     await close(app);
 
-    ({ page } = await open(now));
+    ({ app, page } = await open(now));
     await heading(page, 'made-up-shop');
     await expect.poll(() => cards(page, words.station.work)).toEqual([INVITE]);
     await page.getByText(run.is.ready, { exact: true }).waitFor();
@@ -194,6 +205,17 @@ it.each([
     expect(await page.getByText(idea.list).count()).toBe(0);
     await pressWhereDrawn(page, 'button', idea.new);
     expect(await page.getByRole('textbox', { name: idea.yours }).inputValue()).toBe(HALF);
+    await pressWhereDrawn(page, 'button', w.back);
+
+    await pressWhereDrawn(page, 'button', run.openOf(INVITE));
+    await pressWhereDrawn(page, 'button', run.send);
+    await heading(page, run.is.opened);
+    const { refs, pulls } = await app.github.remote();
+    expect(Object.keys(refs)).toHaveLength(2);
+    expect(pulls).toMatchObject([{ title: PULL, base: 'main' }]);
+    await pressWhereDrawn(page, 'button', w.back);
+    await expect.poll(() => cards(page, run.justOpened)).toEqual([PULL, words.pull.onGitHub]);
+    expect(await page.getByRole('list', { name: words.station.work, exact: true }).count()).toBe(0);
   },
   120_000,
 );

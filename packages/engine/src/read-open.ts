@@ -82,6 +82,8 @@ export interface ReadPull
 
 export interface ReadOpen {
   readonly name: string;
+  /** Who `gh` is signed in to GitHub as. */
+  readonly account?: string;
   readonly issues: Newest<OpenIssue>;
   readonly pulls: Newest<ReadPull>;
 }
@@ -231,9 +233,13 @@ export async function readOpen(
   if (node.databaseId !== id) throw new GhFailure('not found');
 
   const { issues, pullRequests } = node;
+  const { nodes = [], viewer } = (
+    body as { data: { nodes?: NextNode[]; viewer?: { login: string } | null } }
+  ).data;
   return {
     answer: {
       name: node.nameWithOwner,
+      ...(viewer ? { account: viewer.login } : {}),
       issues: { total: issues.totalCount, list: issues.nodes.filter((one) => one !== null) },
       pulls: {
         total: pullRequests.totalCount,
@@ -242,7 +248,7 @@ export async function readOpen(
         ),
       },
     },
-    next: nextOf(id, next, (body as { data: { nodes?: NextNode[] } }).data.nodes ?? [], errors),
+    next: nextOf(id, next, nodes, errors),
     rate: graphqlRate(body),
   };
 }

@@ -33,6 +33,8 @@ export interface Newest<T> {
 /** What is open in a repository, as it was at `readAt`, in milliseconds. */
 export interface Open {
   readonly readAt: number;
+  /** That `gh` was signed in to then. */
+  readonly account?: string;
   readonly issues: Newest<OpenIssue>;
   readonly pulls: Newest<OpenPull>;
 }

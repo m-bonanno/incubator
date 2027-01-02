@@ -11,6 +11,8 @@ import {
 } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import type { Remote } from '../../../engine/src/fixtures/made-up-remote.cjs';
+import type { Told } from '../../../engine/src/outgoing.ts';
 import type {
   Asked,
   Ended,
@@ -45,7 +47,9 @@ export type Reply =
   | { readonly exit: number; readonly stderr?: string }
   | { readonly never: true }
   /** Those that the app creates, which are there from then on. */
-  | { readonly issues: true };
+  | { readonly issues: true }
+  /** Under the name `remote`: what is there and can be written, as it was at first. */
+  | { readonly remote: Remote };
 
 /** By the address, or by the query's name and what it is asked of. `*` is for every call. */
 export type Scenario = Readonly<Record<string, Reply>>;
@@ -69,6 +73,8 @@ export interface Closed {
   readonly trialMs?: number;
   /** The checks that are red, by the tree of the files that they are tried on. */
   readonly red?: Readonly<Record<string, readonly string[]>>;
+  /** The objects of git of a change that goes out. */
+  readonly outgoing?: Told;
   /** What each turn of the review, and of the text, gives. */
   readonly others?: {
     readonly review?: readonly ('nothing ever' | (Review & { readonly change?: ReadChange }))[];
@@ -138,6 +144,8 @@ export interface StandIn {
   /** Can be called while the app runs. */
   readonly says: (scenario: Scenario) => Promise<void>;
   readonly calls: () => Promise<Called[]>;
+  /** What was written on it until now. */
+  readonly remote: () => Promise<Remote>;
   /** The issues that the app has created, the newest first. */
   readonly created: () => Promise<Created[]>;
 }
@@ -168,6 +176,7 @@ export async function prepareStandIn(
   return {
     folder,
     says,
+    remote: async () => JSON.parse(await readFile(join(folder, 'remote.json'), 'utf8')) as Remote,
     created: async () => {
       const file = join(folder, 'issues.json');
       return existsSync(file) ? (JSON.parse(await readFile(file, 'utf8')) as Created[]) : [];
