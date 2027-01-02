@@ -116,6 +116,39 @@ describe('what was asked for', () => {
     expect(text).toContain('Se riprendi, fa altri due tentativi da qui.');
   });
 
+  it('has under the answer what was put right after it', () => {
+    const finding = { where: 'src/a.ts', why: 'WHY', serious: false } as const;
+    const review = {
+      findings: [
+        { ...finding, what: 'TOO PALE', is: 'fixed' },
+        { ...finding, what: 'TOO SLOW', is: 'left' },
+      ],
+      notTried: '',
+    } as const;
+    const { text } = page(READY, { ...ready, review, asked: [DONE] });
+    expect(text).toMatch(
+      /IT IS DARKER Queste parole sono di prima della seconda lettura, che poi ha messo a posto: TOO PALE Che cosa/,
+    );
+    // Then the work is as it was before, and what was put right is older than the answer.
+    expect(page(READY, { ...ready, review, asked: [NO] }).text).not.toContain('Queste parole');
+    expect(page(READY, { ...ready, asked: [DONE] }).text).not.toContain('Queste parole');
+  });
+
+  it('can make the work large, and then the page says how large', () => {
+    const large = { ...FILE, added: 1_200, removed: 50 };
+    const { text } = page(READY, { ...ready, files: [large, OTHER], asked: [DONE] });
+    expect(text).toContain(
+      'Il lavoro è diventato grande: 2 file e 1.252 righe cambiate. Leggilo tutto prima di mandarlo.',
+    );
+    const many = Array.from({ length: 11 }, () => ({ path: 'a.png', is: 'deleted' }) as const);
+    const one = page(READY, { ...ready, files: [...many, { ...FILE, added: 1, removed: 0 }] });
+    expect(one.text).toContain('12 file e 1 riga cambiata.');
+    for (const now of [{ is: 'at work' }, { is: 'pausing' }] as const) {
+      expect(page(now, { files: [large], asked: [WISH] }).text).not.toContain('diventato grande');
+    }
+    expect(page(READY, { ...ready, asked: [DONE] }).text).not.toContain('diventato grande');
+  });
+
   it('has those of before with how it was done', () => {
     const first = { ...DONE, text: 'FIRST WISH' };
     const { text } = page(READY, { ...ready, asked: [first, DONE], spent: 1 });

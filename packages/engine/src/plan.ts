@@ -14,6 +14,9 @@ const TASKS: Readonly<Record<Task, string>> = {
   asked: '1.4',
 };
 
+/** For the first work on an issue alone: what the person asks for, or has sent, can be more. */
+export const LIMIT = `The whole change stays within ${String(SMALL.files)} files and ${String(SMALL.lines)} lines. Never take a test away, or make it ask for less, to be within them.`;
+
 export const planName = (number: number): string => `${String(number)}.PLAN.md`;
 export const commandOf = (number: number, task: Task): string =>
   `/${RUN_SKILL} /work/plan/${planName(number)} ${TASKS[task]}`;
@@ -117,6 +120,7 @@ export function planOf({
   isPull = false,
   asked,
   isAsked = false,
+  isLimited = false,
 }: {
   readonly title: string;
   readonly body: string;
@@ -133,6 +137,8 @@ export function planOf({
   readonly asked?: readonly Request[] | undefined;
   /** It is to be done now, and not there already. */
   readonly isAsked?: boolean;
+  /** It has to be a small issue. */
+  readonly isLimited?: boolean;
 }): string {
   const isNow = isAsked && asked !== undefined;
   const more = isNow ? asking(asked, checks) : conflicts && solving(conflicts, apart, checks);
@@ -149,7 +155,7 @@ ${isNow ? '' : askedWords(asked)}
 
 - The test comes first and has to fail before the change: fail-first.
 - Nothing is committed.
-
+${isLimited ? `- ${LIMIT} If it cannot be done within them, give up with \`larger\`.\n` : ''}
 ## Steps
 
 1. Write the test, or the tests, of what the issue asks, where the repository keeps its tests. Change only files of tests. Run them, and see them fail because what the issue asks is not there yet.
@@ -181,6 +187,10 @@ export const answerWords = (question: string, answer: string): string =>
 export const interruptedWords = (owed: string): string =>
   `You were interrupted. What you did is still there. Go on from where you were with what you were told last:\n\n${owed}`;
 
+/** After whatever the program has told who changes what the person asks: its last answer is shown. */
+export const answerAsked = (request: string): string =>
+  `When it is done, say with \`give_answer\` what you did for what the person asked. They read that alone, and know nothing of what you were told since:\n\n${quoted(request)}`;
+
 export const GO_ON =
   'The person has read why you stopped, and asks you to go on with the same task.';
 
@@ -209,7 +219,7 @@ export function missedWords(missed: Missed, names: readonly string[]): string {
     case 'still in conflict':
       return `These files still have marks of a conflict: ${list}. Solve it, and take the marks out.`;
     case 'too large now':
-      return `The change is too large for the program: it stays within ${String(SMALL.files)} files and ${String(SMALL.lines)} lines. Keep only what the issue needs.`;
+      return `The change is too large for the program. ${LIMIT} Keep only what the issue needs. If nothing but a test could go, call \`give_up\`.`;
     case 'other title':
       return 'The title is not written by the rule that you were told. Give the title and the description again.';
     case 'checks red':
@@ -241,7 +251,7 @@ export function missedAsked(missed: Missed, names: readonly string[]): string {
     case 'nothing given':
       return 'The person has to know what you did for what they ask, or why you did nothing, and was not told. Say it with `give_answer`.';
     case 'checks red':
-      return `The program ran the checks on its own copy, with what you changed, and these are not green: ${names.join(', ')}. Before it they were. Find out why, and put it right. Then say with \`give_answer\` what you did, all of it.`;
+      return `The program ran the checks on its own copy, with what you changed, and these are not green: ${names.join(', ')}. Before it they were. Find out why, and put it right.`;
     default:
       return missedWords(missed, names);
   }
@@ -253,7 +263,7 @@ const AGAIN =
 export const correctWords = (left: readonly Finding[]): string =>
   `The person has read what you left that is serious, and wants it put right:\n\n${left.map(({ where, what }) => `- ${where}: ${what}`).join('\n')}\n\nDo it with the smallest safe change. ${AGAIN}`;
 /** What was there before it was good, and is not lost for what it added. */
-export const TOO_LARGE = `With your corrections the change is too large for the program: it stays within ${String(SMALL.files)} files and ${String(SMALL.lines)} lines. Take out the least important of what you added. ${AGAIN}`;
+export const TOO_LARGE = `With your corrections the change is too large for the program. ${LIMIT} Take out the least important of what you added. If nothing but a test could go, leave it as it is. ${AGAIN}`;
 /** As `undoWords`, to one that has no tool to give up with. */
 export const undoneReview = (files: readonly string[]): string =>
   `These files must stay as they were: ${files.join(', ')}. Put them back. What cannot be right without them is a finding that is left. ${AGAIN}`;

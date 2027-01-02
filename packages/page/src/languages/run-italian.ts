@@ -120,6 +120,8 @@ export const runItalian: RunWords = {
   },
   stoppedList: 'Fermate, con il lavoro rimasto qui',
   readyTitle: 'Leggila, poi decidi',
+  large: (files, lines) =>
+    `Il lavoro è diventato grande: ${number(files)} file e ${lines === 1 ? '1 riga cambiata' : `${number(lines)} righe cambiate`}. Leggilo tutto prima di mandarlo.`,
   readyText:
     'Claude ha finito, e ho visto passare tutti i controlli. In fondo decidi se mandarla su GitHub.',
   toSending: "Vai all'invio",
@@ -403,7 +405,7 @@ export const runItalian: RunWords = {
   },
   solved: 'Come Claude ha risolto il conflitto',
   solvedBy: 'Sono parole di Claude, che ha messo insieme le due modifiche.',
-  solvedBefore: 'Queste parole sono di prima della seconda lettura, che poi ha messo a posto:',
+  beforeReading: 'Queste parole sono di prima della seconda lettura, che poi ha messo a posto:',
   solvedIn: (files) => `Conflitto in: ${files}`,
   solvedApart:
     "In questi file non ho potuto mettere le due versioni una accanto all'altra: guarda se sono finiti come vuoi.",

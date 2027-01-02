@@ -49,6 +49,7 @@ const MARKED = change(
   changed('src/seed.test.ts'),
   changed('src/seed.ts', {
     lines: '@@ -1 +1,7 @@\n+<<<<<<< 1\n two\n+||||||| 2\n+one\n+=======\n+2\n+>>>>>>> 3',
+    marked: true,
   }),
 );
 const SOLVED = change(9, changed('src/seed.test.ts'), changed('src/seed.ts'));
@@ -198,6 +199,23 @@ describe('a conflict', () => {
     await until('ready');
   });
 
+  it('goes back for marks in a file that is too long to be shown, too', async () => {
+    const long = {
+      path: 'src/seed.ts',
+      is: 'changed',
+      added: 9,
+      removed: 1,
+      marked: true,
+    } as const;
+    claude.gives(
+      { does: change(3, changed('src/seed.test.ts'), long), says: [KEPT] },
+      { does: SOLVED, says: [KEPT] },
+    );
+    await begin();
+    await until('ready');
+    expect(claude.heard[3]).toContain('marks of a conflict: src/seed.ts');
+  });
+
   it('asks the person which of two to keep, and goes on with the answer', async () => {
     const asked = { title: 'Made up', question: 'Which of the two?', why: 'Made up', options: [] };
     claude.gives({ says: [{ is: 'asked', asked }] }, { does: SOLVED, says: [KEPT] });
@@ -315,6 +333,22 @@ describe('the press that sends', () => {
     ]);
     expect(claude.others.review.heard).toEqual([]);
     expect(kept()).toMatchObject({ commit: SECOND, tree: SAME.tree, copied: NOW });
+  });
+
+  it('waits for another when a file is too long for its lines to be compared', async () => {
+    const long = { path: 'src/seed.ts', is: 'changed', added: 1, removed: 1 } as const;
+    const unseen = change(7, changed('src/seed.test.ts'), long);
+    await begin();
+    await until('ready');
+    made.box.issues.bring.mockResolvedValue(brought(unseen));
+    for (const commits of [[SECOND], [SECOND, THIRD]]) {
+      baseAt(FIRST, ...commits);
+      await send();
+      await waitFor(() => {
+        expect(run()).toMatchObject({ now: { is: 'ready' }, commit: commits.at(-1) });
+      });
+    }
+    expect(made.box.issues.outgoing).not.toHaveBeenCalled();
   });
 
   it('does not begin while a trial of the checks is at work', async () => {

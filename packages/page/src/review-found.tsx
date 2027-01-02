@@ -48,6 +48,20 @@ export const SaidList = ({ list }: { readonly list: readonly string[] }) => (
   </Stack>
 );
 
+/** Claude said something, and the second reading put these right after it. */
+export function PutRightAfter({ list }: { readonly list: readonly string[] }) {
+  const { run: say } = useWords();
+  if (list.length === 0) return null;
+  return (
+    <>
+      <Text size="s" maxWidth="72ch" render={<p />}>
+        {say.beforeReading}
+      </Text>
+      <SaidList list={list} />
+    </>
+  );
+}
+
 function Findings({ findings }: { readonly findings: readonly Finding[] }) {
   const { run: say } = useWords();
   return (
@@ -135,14 +149,7 @@ export function SolvedWords({ solved }: { readonly solved: readonly Solved[] }) 
                 .join(', ')}
             </Text>
           )}
-          {fixed.length > 0 && (
-            <>
-              <Text size="s" maxWidth="72ch" render={<p />}>
-                {say.solvedBefore}
-              </Text>
-              <SaidList list={fixed} />
-            </>
-          )}
+          <PutRightAfter list={fixed} />
         </Stack>
       ))}
     </Part>

@@ -1,6 +1,7 @@
 // A session in the container of the stand-in: at each turn it gives the next thing of `gives.json`,
 // also when another container takes the session up again. With an issue at work what it leaves is in
-// the volume, and a turn can end with that alone. With `says.forEach` each session has them all. The
+// the volume, and a turn can end with that alone. With `says.forEach` each session has them all, and
+// with `says.work` beside it those of an issue at work have what is there for their task. The
 // review and the text of an issue have answers of their own, and so has why it stopped: with none
 // said, nothing is found, a text is written, and it says something.
 const { appendFileSync, existsSync, readFileSync, writeFileSync } = require('node:fs');
@@ -17,6 +18,14 @@ const SAID = {
   text: (written) => ({ is: 'wrote', written }),
   why: ({ words }) => ({ is: 'told why', words }),
 };
+
+/** Of the task that the session was told last, what the turn after as many others gives. */
+function ofWork(work, heard) {
+  const tasks = heard.map((text) => /^\/execute-plan-tasks \S+ (\S+)$/.exec(text)?.[1]);
+  const at = tasks.findLastIndex((task) => task !== undefined);
+  const all = work[tasks[at]] ?? [];
+  return all[heard.length - 1 - at] ?? all.at(-1);
+}
 
 module.exports = ({ folder, args }) => {
   const tell = (what) => process.stdout.write(`${JSON.stringify(what)}\n`);
@@ -49,11 +58,17 @@ module.exports = ({ folder, args }) => {
       answer(text);
       return;
     }
-    const { forEach } = JSON.parse(readFileSync(join(folder, 'says.json'), 'utf8'));
+    const { forEach, work } = JSON.parse(readFileSync(join(folder, 'says.json'), 'utf8'));
     const counted = forEach ? join(folder, `${mounted}.jsonl`) : heard;
     const turn = existsSync(counted) ? linesOf(counted).length : 0;
     for (const file of new Set([heard, counted])) appendFileSync(file, `${JSON.stringify(text)}\n`);
-    const given = JSON.parse(readFileSync(join(folder, 'gives.json'), 'utf8'))[turn];
+    const given =
+      work && does === 'issue'
+        ? ofWork(
+            work,
+            linesOf(counted).map((one) => JSON.parse(one)),
+          )
+        : JSON.parse(readFileSync(join(folder, 'gives.json'), 'utf8'))[turn];
     if (given === undefined || given === 'nothing ever') return;
     if (given.change) {
       writeFileSync(join(folder, 'volumes', mounted), JSON.stringify(given));

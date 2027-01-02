@@ -17,6 +17,8 @@ import type { Told } from '../src/outgoing.ts';
 /** More than what a small change has: of what goes beyond there is no need to see each line. */
 const MOST_SHOWN = 200_000;
 const PACKAGES = 'node_modules';
+/** With what was there before, git puts seven of each. */
+const MARKS = /^\+(?:<{7} |\|{7} |>{7} )/m;
 /** Without files: git reads from it how to treat each one, and not from the repository. */
 const EMPTY = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
@@ -141,12 +143,15 @@ export function createCopies({
         ...(isOdd && (before !== after || after === '120000') ? { odd: true as const } : {}),
       } as const;
       if (added === '-') return [file];
-      const counted = { ...file, added: Number(added), removed: Number(removed) };
-      if (shown > MOST_SHOWN) return [counted];
       const options = ['-p', '-r', '--no-renames', '--no-color', '--no-ext-diff', '--no-textconv'];
       const patch = git(['--literal-pathspecs', 'diff-tree', ...options, from, to, '--', path]);
       const begins = patch.indexOf('\n@@');
       const lines = begins === -1 ? '' : patch.slice(begins + 1).replace(/\n$/, '');
+      const counted = {
+        ...{ ...file, added: Number(added), removed: Number(removed) },
+        ...(MARKS.test(lines) && { marked: true as const }),
+      };
+      if (shown > MOST_SHOWN) return [counted];
       shown += lines.length;
       return [shown > MOST_SHOWN ? counted : { ...counted, lines }];
     });

@@ -1,8 +1,9 @@
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FromLead, RunNow, RunTrouble } from '@monster-oven/core';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Given } from '../container/copies.ts';
 import { baseReplies, issueReply } from './fixtures/made-up-github.ts';
 import {
   change,
@@ -13,6 +14,7 @@ import {
   onGitHub,
   openRuns,
   pretendWork,
+  REVIEWED,
   reviewed,
   TEST,
   WHOLE,
@@ -185,7 +187,9 @@ describe('a change that is asked of a finished work', () => {
         files: [{ path: file?.path, is: 'changed', added: 1, removed: 1 }],
       },
     ]);
-    expect(made.box.issues.between.mock.calls).toEqual([[id(), WHOLE.tree, DARKER.tree]]);
+    // For the second reading, and then for the person.
+    const both = [id(), WHOLE.tree, DARKER.tree];
+    expect(made.box.issues.between.mock.calls).toEqual([both, both]);
     expect(opened.runs.changes({ run: id(), since: true })).toEqual(SINCE);
     expect(opened.runs.changes({ run: id() })).toHaveLength(3);
     expect(run()?.pull?.body).toContain('Made up: not seen on a phone');
@@ -264,6 +268,180 @@ describe('a change that is asked of a finished work', () => {
     expect(step('asked')).toBeUndefined();
     expect(workOf()).toEqual(before);
     expect(claude.heard).toEqual([]);
+  });
+});
+
+describe('a request with which the work becomes large', () => {
+  const LARGE = change(5, ...WHOLE.files, changed('src/colour.ts', { added: 401 }));
+  const baseMoves = () => {
+    gh.says({
+      ...{ ...onGitHub(), ...baseReplies(7, 'main', FIRST, SECOND) },
+      'repositories/7/branches/main': { body: { commit: { sha: SECOND } } },
+    });
+  };
+  const asks = async () => {
+    claude.gives({ does: LARGE, says: [answered()] });
+    await ask();
+    await until('ready');
+  };
+
+  it('is shown, and Claude is not sent back to make it smaller', async () => {
+    await asks();
+    expect(claude.heard).toHaveLength(1);
+    expect(run()?.files).toHaveLength(3);
+    expect(run()?.asked?.[0]?.answer?.words).toBe('Made up: it is darker');
+    for (const [, files] of made.box.fill.mock.calls) {
+      expect(JSON.stringify(files)).not.toContain('400 lines');
+    }
+  });
+
+  it('is shown too when it is the second reading that makes it large', async () => {
+    claude.gives({ does: DARKER, says: [answered()] });
+    claude.reviews({ does: LARGE, says: [REVIEWED] });
+    await ask();
+    await until('ready');
+    expect(claude.others.review.heard).toHaveLength(1);
+  });
+
+  it('goes to GitHub with one press, also on a base that has moved', async () => {
+    await asks();
+    baseMoves();
+    made.box.issues.bring.mockResolvedValueOnce({ ...change(7, ...LARGE.files), conflicts: [] });
+    await send();
+    await waitFor(() => {
+      expect(made.box.issues.outgoing).toHaveBeenCalledWith(id(), change(7).tree);
+    });
+  });
+
+  it('can have a conflict solved', async () => {
+    await asks();
+    baseMoves();
+    const conflicts = ['src/colour.ts'];
+    made.box.issues.bring.mockResolvedValueOnce({ ...change(7, ...LARGE.files), conflicts });
+    claude.gives({ does: change(8, ...LARGE.files), says: [KEPT] });
+    await send();
+    await waitFor(() => {
+      expect(run()).toMatchObject({ now: { is: 'ready' }, solved: [{ files: conflicts }] });
+    });
+    expect(claude.heard).toHaveLength(2);
+  });
+});
+
+describe('a request that an older version had stopped for the limit', () => {
+  const OLD = 'Made up: keep only what the issue needs, within the limit';
+  beforeEach(async () => {
+    claude.red[DARKER.tree] = ['lint'];
+    claude.gives({ does: DARKER, says: [answered()] }, { does: DARKER });
+    await ask();
+    await held('failed twice');
+    await opened.close();
+    const path = join(dataDir, 'run.json');
+    const all = JSON.parse(readFileSync(path, 'utf8')) as { runs: object[] };
+    const trouble = { why: 'failed twice', of: 'too large now' };
+    Object.assign(all.runs[0] ?? {}, { owed: OLD, trouble });
+    writeFileSync(path, JSON.stringify(all));
+    claude.red[DARKER.tree] = [];
+    claude.heard.length = 0;
+    await open();
+  });
+
+  it('is looked at as it is, and Claude is not told of it again', async () => {
+    await opened.runs.again({ run: id() });
+    await until('ready');
+    expect(run()?.asked?.[0]?.files).toHaveLength(SINCE.length);
+    expect(claude.heard.join()).not.toContain(OLD);
+  });
+
+  it('gives Claude the hint alone, when there is one', async () => {
+    claude.gives({ says: [answered()] });
+    await opened.runs.again({ run: id(), hint: 'Made-up hint' });
+    await until('ready');
+    expect(claude.heard.join()).toContain('Made-up hint');
+    expect(claude.heard.join()).not.toContain(OLD);
+  });
+});
+
+describe('the answer to what was asked', () => {
+  /** What Claude has to answer, whatever the program has told it meanwhile. */
+  const isAskedAgain = (heard = '') => {
+    expect(heard).toContain(`> ${WISH}`);
+    expect(heard).toContain('`give_answer`');
+  };
+
+  it('is asked for again with the words of the person, when a check is red', async () => {
+    claude.red[DARKER.tree] = ['lint'];
+    claude.gives(
+      { does: DARKER, says: [answered()] },
+      { does: DARKEST, says: [answered('Made up: it is darker, as asked')] },
+    );
+    await ask();
+    await until('ready');
+    expect(claude.heard[0]).not.toContain(WISH);
+    isAskedAgain(claude.heard[1]);
+    expect(run()?.asked?.[0]?.answer?.words).toBe('Made up: it is darker, as asked');
+  });
+
+  it('stays the one of before, when Claude gives no other', async () => {
+    claude.red[DARKER.tree] = ['lint'];
+    claude.gives({ does: DARKER, says: [answered()] }, { does: DARKEST });
+    await ask();
+    await until('ready');
+    expect(run()?.asked?.[0]?.answer?.words).toBe('Made up: it is darker');
+  });
+
+  it('is asked for again after a question of its own, and after a hint', async () => {
+    const asked = { title: 'Made up', question: 'Which green?', why: 'x', options: [] };
+    claude.red[DARKER.tree] = ['lint'];
+    claude.gives(
+      { says: [{ is: 'asked', asked }] },
+      { does: DARKER, says: [answered()] },
+      { does: DARKER },
+      { does: DARKEST },
+    );
+    await ask();
+    const { question } = await until('question');
+    await opened.runs.answer({ run: id(), question: question.id, text: 'The dark one' });
+    await held('failed twice');
+    await waitFor(() => {
+      expect(opened.runs.isAtWork()).toBe(false);
+    });
+    await opened.runs.again({ run: id(), hint: 'Made-up hint' });
+    await until('ready');
+    isAskedAgain(claude.heard[1]);
+    expect(claude.heard[3]).toContain('> Made-up hint');
+    isAskedAgain(claude.heard[3]);
+  });
+});
+
+describe('the tests that the person had read', () => {
+  /** What the second reading found beside the repository. */
+  const given = (name: string) => {
+    const { plan } = made.box.fill.mock.calls[1]?.[1] as unknown as Given;
+    return plan.find((one) => one.name === name)?.text;
+  };
+
+  it('are given to the second reading, where a request has taken lines out of them', async () => {
+    const less = changed('src/seed.test.ts', { added: 0, lines: '@@ -1 +0,0 @@\n-a good test' });
+    const long = { path: 'src/long.test.ts', is: 'deleted', added: 0, removed: 9_000 } as const;
+    made.box.issues.between.mockResolvedValue([less, long, ...SINCE]);
+    claude.gives({ does: DARKER, says: [answered()] });
+    await ask();
+    await until('ready');
+    expect(made.box.issues.between.mock.calls[0]).toEqual([id(), WHOLE.tree, DARKER.tree]);
+    const text = given('12.TESTS.md');
+    expect(text).toContain('> -a good test');
+    expect(text).toMatch(/src\/long\.test\.ts, deleted\n\nLines taken out: 9000/);
+    expect(text).not.toContain('src/colour.ts');
+  });
+
+  it('are not spoken of when none has lost a line', async () => {
+    const more = changed('src/seed.test.ts', { removed: 0 });
+    made.box.issues.between.mockResolvedValue([more, ...SINCE]);
+    claude.gives({ does: DARKER, says: [answered()] });
+    await ask();
+    await until('ready');
+    expect(given('12.TICKET.md')).toContain(`> ${WISH}`);
+    expect(given('12.TESTS.md')).toBeUndefined();
   });
 });
 

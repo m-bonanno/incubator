@@ -32,7 +32,7 @@ const ASKED = { trial: { only: { prints: FIXED_TESTS }, between: BETWEEN } };
 const WISH = 'Made-up wish';
 
 describe.concurrent.each([
-  ['and is done', {}, 38, 28, READY_ASKED, [`${PLAN} 1.4`, '/self-review', '/handover']],
+  ['and is done', {}, 39, 29, READY_ASKED, [`${PLAN} 1.4`, '/self-review', '/handover']],
   ['and is not done', { no: true }, 12, 12, READY, [`${PLAN} 1.4`]],
 ] as const)(
   'a change that is asked of a finished work, %s',

@@ -1,4 +1,4 @@
-import type { Asked, Proposed } from '@monster-oven/core';
+import type { Asked, ChangedFile, Proposed } from '@monster-oven/core';
 import {
   answered,
   checksRule,
@@ -15,7 +15,7 @@ import {
   type MadeUpMerged,
   type MadeUpPull,
 } from '../../../engine/src/fixtures/made-up-github.ts';
-import type { Created, Merged, Scenario } from '../stand-in/make.ts';
+import type { Closed, Created, Gives, Merged, Scenario } from '../stand-in/make.ts';
 
 // The made-up GitHub and the made-up Claude of an app that a session tries as a person. What a
 // change needs to be tried and is not here is added here.
@@ -195,3 +195,50 @@ export const INTERVIEW: readonly (Asked | Proposed)[] = [
   ask('Is anything paid?', 'No, it is a swap'),
   proposed,
 ];
+
+const lines = (many: number, line: string) => Array.from({ length: many }, () => line).join('\n');
+const file = (path: string, added = 3, removed = 1): ChangedFile => ({
+  ...{ path, is: removed === 0 ? 'new' : 'changed', added, removed },
+  lines: [
+    `@@ -1,${String(removed)} +1,${String(added)} @@`,
+    ...(removed === 0 ? [] : [lines(removed, '-the door as it was')]),
+    lines(added, '+the door <b>closed</b>'),
+  ].join('\n'),
+});
+/** What an issue at work has in its copy. Another number is another content. */
+const has = (n: number, ...files: readonly ChangedFile[]) => ({
+  change: { tree: String(n).repeat(40), files },
+});
+const DOOR = [file('src/door.test.ts', 9), file('src/door.ts')];
+const answers = (words: string, notTried = ''): Extract<Gives, { answer: object }> => ({
+  answer: { words, notTried, notTriedInPull: notTried },
+});
+const fixed = { where: 'src/bell.ts:4', serious: false, is: 'fixed' } as const;
+/**
+ * What Claude does of an issue, whichever it is. What the person asks for makes the work large: one
+ * check is red the first time, and the second reading puts something right.
+ */
+export const AT_WORK: Closed = {
+  ...{ trialMs: 1_500, forEach: true },
+  work: {
+    '1.1': [has(1, file('src/door.test.ts', 9))],
+    '1.2': [has(2, ...DOOR)],
+    '1.4': [
+      { ...has(3, ...DOOR, file('src/bell.ts', 420, 0)), ...answers('A bell rings.') },
+      {
+        ...has(4, ...DOOR, file('src/bell.ts', 440, 0)),
+        ...answers('A bell rings when the door stays open.', 'How loud the bell is'),
+      },
+    ],
+  },
+  red: { ['1'.repeat(40)]: ['test'], ['3'.repeat(40)]: ['lint'] },
+  others: {
+    review: [
+      { findings: [], notTried: '' },
+      {
+        findings: [{ ...fixed, what: 'The bell never stopped', why: 'It does now' }],
+        notTried: '',
+      },
+    ],
+  },
+};

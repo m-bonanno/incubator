@@ -110,7 +110,7 @@ The update of one that is open was tried with a made-up GitHub alone, which refu
 
 - The whole way in the window, with a real turn of Claude.
 - The words of a refusal for a rule of the branch, or for an account that cannot write.
-- How large a commit GitHub takes in one call. A small issue is at most 10 files and 400 lines.
+- How large a commit GitHub takes in one call. A small issue is at most 10 files and 400 lines, and one for which the person has asked for more can be larger.
 
 ## Consequences
 

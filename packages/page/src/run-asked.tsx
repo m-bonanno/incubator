@@ -6,7 +6,7 @@ import { ChangedFiles, type Lines } from './changed-files.tsx';
 import { Environment } from './environment.tsx';
 import { useWords } from './languages/speak.tsx';
 import { isSendable, OwnWords } from './own-words.tsx';
-import { Part, Said } from './review-found.tsx';
+import { Part, PutRightAfter, Said } from './review-found.tsx';
 import { Sure } from './sure.tsx';
 import { Acts } from './trial-page.tsx';
 import type { Problem } from './words.ts';
@@ -48,12 +48,20 @@ export function Yours({ request: { text } }: { readonly request: Requested }) {
   );
 }
 
-function ClaudeSays({ request: { answer } }: { readonly request: Requested }) {
+function ClaudeSays({
+  request: { answer },
+  fixed,
+}: {
+  readonly request: Requested;
+  /** What the second reading put right after it. */
+  readonly fixed: readonly string[];
+}) {
   const { run } = useWords();
   return (
     answer && (
       <Part title={run.asked.answer}>
         <Said>{answer.words}</Said>
+        <PutRightAfter list={fixed} />
       </Part>
     )
   );
@@ -75,10 +83,13 @@ export function Answered({
   const one = requestOf(run);
   if (!one || one.is === 'going') return null;
   const { request, is } = one;
+  // With nothing changed the work is the one of before, and so is its second reading.
+  const found = is === 'changed' ? run.review?.findings : undefined;
+  const fixed = (found ?? []).filter((each) => each.is === 'fixed').map(({ what }) => what);
   return (
     <>
       <Yours request={request} />
-      <ClaudeSays request={request} />
+      <ClaudeSays request={request} fixed={fixed} />
       {is === 'unchanged' && (
         <Stack direction="row">
           <Button

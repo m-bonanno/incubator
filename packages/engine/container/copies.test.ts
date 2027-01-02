@@ -112,6 +112,16 @@ it('tells one that is not text with no lines, and only the first lines of very m
   ]);
 });
 
+it('tells of the marks of a conflict also in a file that is too long to be shown', () => {
+  const long = 'made-up line\n'.repeat(20_000);
+  write(mine, { 'b.txt': long + '<<<<<<< 1\n', 'c.txt': '>>>>>>> 3\n', 'd.txt': 'x <<<<<<< 1\n' });
+  expect(copies.read(mine).files).toEqual([
+    { path: 'b.txt', is: 'new', added: 20_001, removed: 0, marked: true },
+    { path: 'c.txt', is: 'new', added: 1, removed: 0, marked: true },
+    { path: 'd.txt', is: 'new', added: 1, removed: 0 },
+  ]);
+});
+
 it('puts a change where the checks run, with the packages that were there and nothing else', () => {
   write(mine, { 'src/a.ts': 'changed\n', 'new.ts': 'new\n', 'node_modules/p/index.js': 'lie\n' });
   rmSync(join(mine, 'src/b.ts'));

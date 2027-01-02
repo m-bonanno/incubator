@@ -248,6 +248,44 @@ it('is changed as the person asks, with what they wrote there after a kill too',
   expect(await field(again).inputValue()).toBe('');
 });
 
+/** A work from its start, and all of it again: alone it takes a third of this. */
+const TWO_ROUNDS_MS = 120_000;
+it(
+  'can become large with what was asked, and the answer is to the person',
+  async () => {
+    const large = (tree: string, words: string) => {
+      const { change } = left(tree, 'src/door.test.ts', 'src/door.ts');
+      const files = [...change.files, file('src/bell.ts', { is: 'new', added: 900, removed: 0 })];
+      return { change: { ...change, files }, ...answered(words) };
+    };
+    const gives = [TEST, CHANGE, large('3', 'I put the lint right.'), large('4', 'A bell rings.')];
+    const finding = { where: 'src/bell.ts', why: 'It stops now', serious: false } as const;
+    const bell = { ...finding, what: 'It never stopped', is: 'fixed' } as const;
+    const { page, claude } = await prepared(gives, {
+      red: { ...red, ['3'.repeat(40)]: ['lint'] },
+      others: {
+        review: ['', ''].map((notTried, at) => ({ findings: at ? [bell] : [], notTried })),
+      },
+    });
+    await start(page);
+    await heading(page, 'Leggila, poi decidi');
+    expect(await page.getByText('Il lavoro è diventato grande').count()).toBe(0);
+    await field(page).fill('Ring a bell');
+    await button(page, 'Chiedi la modifica').click();
+    await heading(page, 'Leggi che cosa è cambiato, poi decidi');
+    await page.getByText('Il lavoro è diventato grande: 3 file e 904 righe cambiate.').waitFor();
+    const answer = page.getByRole('region', { name: 'Claude risponde' });
+    expect(await answer.innerText()).toMatch(
+      /A bell rings\.\s+Queste parole sono di prima della seconda lettura.*\s+It never stopped/,
+    );
+    const heard = await claude.heard();
+    expect(heard).toHaveLength(4);
+    expect(heard[3]).toContain('> Ring a bell');
+    expect(await send(page).isEnabled()).toBe(true);
+  },
+  TWO_ROUNDS_MS,
+);
+
 it('goes back to how it was before what was asked, with nothing on GitHub', async () => {
   const no = answered('It is another work.');
   const { app, page } = await prepared([TEST, CHANGE, ASKED, no]);

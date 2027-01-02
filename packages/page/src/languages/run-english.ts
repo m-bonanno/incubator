@@ -154,6 +154,9 @@ export const runEnglish = {
   } satisfies Each<'asked' | Made>,
   stoppedList: 'Stopped, with their work kept',
   readyTitle: 'Read it, then decide',
+  /** More than a small issue, for what the person has asked for. */
+  large: (files: number, lines: number) =>
+    `The work has become big: ${number(files)} ${files === 1 ? 'file' : 'files'} and ${number(lines)} changed ${lines === 1 ? 'line' : 'lines'}. Read all of it before you send it.`,
   readyText:
     'Claude has finished, and I saw all the checks pass. At the end you decide whether to send it to GitHub.',
   toSending: 'Go to sending',
@@ -448,7 +451,8 @@ export const runEnglish = {
   /** What Claude did of a conflict, in its words. */
   solved: 'How Claude solved the conflict',
   solvedBy: 'These are the words of Claude, which put the two changes together.',
-  solvedBefore: 'These words are from before the second reading, which then put this right:',
+  /** Under words of Claude, with what was put right after them. */
+  beforeReading: 'These words are from before the second reading, which then put this right:',
   solvedIn: (files: string) => `Conflict in: ${files}`,
   /** What the program has seen, and not Claude’s word. */
   solvedApart:

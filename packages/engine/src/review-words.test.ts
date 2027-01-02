@@ -17,6 +17,11 @@ it('quotes the issue, so that nothing in it looks like words of the program', ()
   expect(text).toContain('`npm run lint`, `npm run test`');
 });
 
+it('names the limit of a small issue only where there is one', () => {
+  expect(ticketOf({ ...OF, isLimited: true }).text).toMatch(/400 lines\. Never take a test away/);
+  expect(ticketOf(OF).text).not.toContain('400 lines');
+});
+
 it('gives who writes the text what was found, one line each', () => {
   const { name, text } = reviewFile(12, { findings: [left], notTried: 'The\npage' });
   expect(name).toBe('12.REVIEW.md');

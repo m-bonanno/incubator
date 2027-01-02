@@ -91,6 +91,8 @@ export interface Closed {
   };
   /** Each session has all that Claude gives, from the first: else they go on from one to another. */
   readonly forEach?: boolean;
+  /** With `forEach`: what each turn of an issue at work gives, by its task. The last one stays. */
+  readonly work?: Readonly<Partial<Record<'1.1' | '1.2' | '1.3' | '1.4', readonly Gives[]>>>;
 }
 
 /** What a turn of the made-up Claude ends with. */
@@ -127,13 +129,16 @@ export async function prepareClaude(
   addFolder(userData, folder);
   const session = join(import.meta.dirname, 'interview.cjs');
   /** What a session that is given a change finds in its copy. */
-  const trees = Object.fromEntries(
-    gives.flatMap((one) =>
-      typeof one === 'object' && 'change' in one ? [[one.change.tree, one.change]] : [],
-    ),
-  );
-  const write = (next: Closed) =>
-    writeWhole(join(folder, 'says.json'), { trees, ...next, session });
+  const treesOf = (all: readonly Gives[]) =>
+    Object.fromEntries(
+      all.flatMap((one) =>
+        typeof one === 'object' && 'change' in one ? [[one.change.tree, one.change]] : [],
+      ),
+    );
+  const write = (next: Closed) => {
+    const trees = treesOf([...gives, ...Object.values(next.work ?? {}).flat()]);
+    return writeWhole(join(folder, 'says.json'), { trees, ...next, session });
+  };
   const linesOf = async (name: string) =>
     (await readFile(join(folder, name), 'utf8'))
       .split('\n')
