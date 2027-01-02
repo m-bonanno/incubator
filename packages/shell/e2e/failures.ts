@@ -41,15 +41,20 @@ interface Watched {
   readonly electron: ElectronApplication;
   /** What its pages logged. Not what the app itself did: that is about this computer. */
   readonly logged: string[];
+  /** What it asked its stand-ins for, and when: where the time went when a test waited in vain. */
+  readonly asked: () => Promise<readonly string[]>;
 }
 const watched: Watched[] = [];
 
 /** Of an app with made-up data: what it shows can be seen by anybody. */
-export function watch(electron: ElectronApplication): Watched {
+export function watch(
+  electron: ElectronApplication,
+  asked: Watched['asked'] = () => Promise.resolve([]),
+): Watched {
   const logged: string[] = [];
   electron.context().on('console', (one) => logged.push(`${one.type()}: ${one.text()}`));
   electron.context().on('weberror', (one) => logged.push(`not caught: ${String(one.error())}`));
-  const app = { electron, logged };
+  const app = { electron, logged, asked };
   watched.push(app);
   return app;
 }
@@ -60,8 +65,8 @@ async function pictureOf(page: Page | undefined): Promise<Buffer> {
   return page.screenshot();
 }
 
-export async function keep({ electron, logged }: Watched, to: string): Promise<void> {
-  const lines = [...logged];
+export async function keep({ electron, logged, asked }: Watched, to: string): Promise<void> {
+  const lines = [...logged, ...(await asked()), `${new Date().toISOString()} the test failed`];
   // A page that is stuck never answers, and its processes have still to be ended.
   const picture = await Promise.race([
     pictureOf(electron.windows()[0]).catch(() => undefined),

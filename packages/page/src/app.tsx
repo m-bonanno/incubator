@@ -85,15 +85,19 @@ export function App({ first }: { readonly first: State | undefined }) {
   const [draft, setDraft] = useState<IdeaDraft>();
   const [keeper] = useState(createKeeper);
   const wide = useBreakpoints('wide');
-  const latest = useRef(0);
+  const asked = useRef(0);
+  const taken = useRef(0);
 
   const refresh = useCallback(async () => {
-    latest.current += 1;
-    const turn = latest.current;
+    asked.current += 1;
+    const turn = asked.current;
     const next = await readState();
-    // One that was asked for before an act does not hide what the act did.
-    if (turn === latest.current)
+    // One that was asked for before an act does not hide what the act did. But not only the last is
+    // taken: when each takes longer than the time to the next, none would ever be.
+    if (turn > taken.current) {
+      taken.current = turn;
       setState((now) => (JSON.stringify(now) === JSON.stringify(next) ? now : next));
+    }
     return next;
   }, []);
 
