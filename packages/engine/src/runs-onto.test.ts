@@ -146,8 +146,11 @@ describe('a pull request in conflict', () => {
 
   it('says which files had no marks, and whether each is still there', async () => {
     made.box.issues.bring.mockResolvedValue({
-      ...change(8, changed('a.ts', MARKS), changed('d.ts', { is: 'new', removed: 0 })),
-      conflicts: ['a.ts', 'c.ts', 'd.ts', 'e.ts'],
+      ...change(8, changed('a.ts', MARKS), changed('d.ts', { is: 'new', removed: 0 }), {
+        // Too long: of its lines only the number comes.
+        ...{ path: 'long.ts', is: 'changed', added: 9, removed: 1 },
+      }),
+      conflicts: ['a.ts', 'c.ts', 'd.ts', 'e.ts', 'long.ts'],
     });
     solves();
     await solve();
@@ -157,7 +160,7 @@ describe('a pull request in conflict', () => {
     expect(plan).toContain('No mark is in `d.ts`: you find there what this change');
     expect(run()?.solved).toEqual([
       {
-        files: ['a.ts', 'c.ts', 'd.ts', 'e.ts'],
+        files: ['a.ts', 'c.ts', 'd.ts', 'e.ts', 'long.ts'],
         words: 'Made up: both are kept',
         apart: [
           { path: 'c.ts', stays: false },
@@ -230,6 +233,23 @@ describe('a pull request in conflict', () => {
     await open();
     expect(opened.runs.updatedOf(pull)).toEqual(updated);
     expect(opened.next.state()).toMatchObject({ next: [] });
+  });
+
+  it('says too what came of it the time before, which the person may not have read', async () => {
+    const before = { files: ['x.ts'], words: 'Made up: the first time' };
+    const updated = [{ ...pull, at: 1, solved: [before], left: ['Left the first time'] }];
+    await opened.close();
+    writeFileSync(
+      join(dataDir, 'run.json'),
+      JSON.stringify({ version: 1, runs: [], gone: [], updated }),
+    );
+    await open();
+    made.box.issues.bring.mockResolvedValue({ ...DONE, conflicts: [] });
+    await solve();
+    await until('opened');
+    expect(opened.runs.updatedOf(pull)).toMatchObject({
+      ...{ solved: [before], left: ['Left the first time'] },
+    });
   });
 
   it('goes to GitHub only once what Claude made of it has passed', async () => {

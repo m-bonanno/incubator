@@ -207,7 +207,10 @@ const afresh = (run: KeptRun, at: 'solve' | 'review' | 'text'): Patch => ({
 function apartOf(conflicts: readonly string[], files: readonly ChangedFile[]): KeptRun['apart'] {
   const all = conflicts.flatMap((path) => {
     const file = files.find((one) => one.path === path);
-    return MARKS.test(file?.lines ?? '') ? [] : [{ path, inBase: file?.is !== 'new' }];
+    // One that is too long to be shown has its lines counted alone: it can have marks.
+    const isUnseen = file?.added !== undefined && file.lines === undefined;
+    if (isUnseen || MARKS.test(file?.lines ?? '')) return [];
+    return [{ path, inBase: file?.is !== 'new' }];
   });
   return all.length > 0 ? all : undefined;
 }
@@ -407,8 +410,13 @@ export async function createRuns(options: {
   /** What the person reads before they merge it. */
   function updateOf({ repository, number, onto, out, solved = [], review }: KeptRun) {
     if (!onto || !out?.opened) return undefined;
-    const left = (review?.findings ?? []).filter(({ is }) => is === 'left').map(({ what }) => what);
-    return { repository, number, at: out.opened.at, solved, left } satisfies KeptUpdate;
+    // The person may not have read what came of it the last time.
+    const before = kept.updated?.find((one) => isSameIssue(one, { repository, number }));
+    const left = review
+      ? review.findings.filter(({ is }) => is === 'left').map(({ what }) => what)
+      : (before?.left ?? []);
+    const all = [...(before?.solved ?? []), ...solved];
+    return { repository, number, at: out.opened.at, solved: all, left } satisfies KeptUpdate;
   }
   /** What is not known to be over stays. */
   function isStillOpen({ repository, number }: IssueRef): boolean {

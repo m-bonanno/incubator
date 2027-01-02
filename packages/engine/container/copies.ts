@@ -226,7 +226,10 @@ export function createCopies({
       const out = git([...merge, '-z', '--name-only', '--no-messages', ...sides], {
         alsoOne: true,
       });
-      const [both = '', ...conflicts] = split(out);
+      const [both = '', ...names] = split(out);
+      // Git names too what a file was called before both have renamed it, which is nowhere now.
+      const there = new Set(split(git(['ls-tree', '-r', '-z', '--name-only', both])));
+      const conflicts = names.filter((name) => there.has(name));
       return { tree: both, files: filesOf('base', both), conflicts };
     },
 
