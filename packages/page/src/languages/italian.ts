@@ -104,6 +104,10 @@ export const italian: Words = {
     rules:
       'Secondo le regole che hai confermato e quelle che GitHub ha adesso, rilette circa ogni cinque minuti.',
     onGitHub: 'Apri su GitHub',
+    whenRed:
+      'Se una è rossa, aprila su GitHub: lì vedi cosa ha stampato il controllo, e puoi farlo ripartire, correggerla o chiuderla. Per ora Monster Oven non la corregge da solo.',
+    whenNotStarted:
+      'Se un controllo non parte entro qualche minuto, guarda perché su GitHub: da solo potrebbe non partire mai.',
     waits: {
       'its author': 'È una bozza: aspetta chi la scrive',
       'a change': 'Su GitHub qualcuno ha chiesto una modifica',
@@ -202,7 +206,7 @@ export const italian: Words = {
       'Il diario non si può usare: per sicurezza non parte nulla. La prima pagina dice perché.',
     'not ready': 'Claude non è ancora pronto su questo computer.',
     'moved on': "Intanto è andata avanti: eccola com'è adesso.",
-    private: "Nelle issue c'è un dato privato: prima decidi cosa farne.",
+    private: "C'è un dato privato: prima decidi cosa farne.",
     'not saved': 'Non si è potuto scrivere sul disco, e niente è cambiato. Riprova.',
     'not open': 'Su GitHub questa issue non è più aperta: è stata chiusa, cancellata o spostata.',
     'read again': "Questo testo va riletto prima di scegliere. Torna indietro e riapri l'issue.",
@@ -387,7 +391,7 @@ export const italian: Words = {
     },
     next: 'Cosa succede dopo',
     nextText:
-      "Vedi le sue issue e le sue PR, e puoi trasformare un'idea in issue. Claude può farne una breve su questo computer. Per ora su GitHub non ne va niente, e da qui non si unisce niente.",
+      "Vedi le sue issue e le sue PR, e puoi trasformare un'idea in issue. Claude può farne una breve su questo computer: va su GitHub solo se lo dici tu. Da qui non si unisce niente.",
     leave: 'Se esci adesso',
     leaveAdded: 'Resta il profilo che hai confermato.',
     leaveNew: 'Non si aggiunge niente. Su GitHub non cambia nulla.',

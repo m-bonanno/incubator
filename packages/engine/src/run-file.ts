@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { SEND_STEPS } from '@monster-oven/core';
 import type {
   ChangedFile,
   IdeaQuestion,
@@ -11,6 +12,7 @@ import type {
   RunTrouble,
 } from '@monster-oven/core';
 import { isReview } from './from-lead.ts';
+import type { KeptOut } from './run-sending.ts';
 import { fields, flag, id, list, oneOf, text, time, uuid, type Shape } from './shapes.ts';
 import { isReadChange, isTree } from './trial-box.ts';
 import { openWhole, type WholeFile } from './whole-file.ts';
@@ -56,8 +58,11 @@ export interface KeptRun extends OpenIssue, IssueRef {
   /** The person goes on with what the review left. */
   readonly accepted?: true;
   readonly pull?: PullText;
+  /** Of the files as they came, by the name that they had before any code of theirs ran. */
+  readonly copied?: string;
   /** Of the change that was seen to pass, or that the review has left. */
   readonly tree?: string;
+  readonly out?: KeptOut;
   readonly question?: IdeaQuestion;
   readonly trouble?: RunTrouble;
   /** By the person, for good. `leaving`: its issue has still to go back to triage. */
@@ -78,7 +83,7 @@ const isStep = fields(
   {
     what: oneOf(
       ...['copy', 'packages', 'before', 'test', 'fails', 'change', 'after'],
-      ...['review', 'fails again', 'last', 'text'],
+      ...['review', 'fails again', 'last', 'text', ...SEND_STEPS],
     ),
     is: oneOf(
       ...['waiting', 'running', 'green', 'red', 'too long', 'stopped', 'unclear', 'not run'],
@@ -87,6 +92,28 @@ const isStep = fields(
   { name: text, ms: (value) => value === 0 || time(value) },
 );
 const areFiles = (files: unknown) => isReadChange({ tree: 'a'.repeat(40), files });
+
+const isOut = fields(
+  {
+    branch: text,
+    files: list(fields({ path: text }, { blob: isTree })),
+    found: list(
+      fields(
+        {
+          where: oneOf('title', 'text', 'branch', 'file'),
+          found: list(fields({ kind: text, text })),
+        },
+        { path: text },
+      ),
+    ),
+  },
+  {
+    yes: uuid,
+    account: text,
+    made: oneOf('branch', 'commit'),
+    opened: fields({ number: id, at: time }),
+  },
+);
 
 const PLACES = ['before', 'test', 'change', 'review', 'text', 'ready'];
 const isRun = fields(
@@ -97,10 +124,10 @@ const isRun = fields(
     missed: (value) => value === 0 || value === 1,
   },
   {
-    ...{ commit: isTree, owed: text, tests: isTree, tree: isTree },
+    ...{ commit: isTree, owed: text, tests: isTree, tree: isTree, copied: isTree },
     ...{ stopped: oneOf('leaving', 'kept'), isOld: flag, accepted: flag, cut: flag },
     ...{ names: oneOf('conventional', 'free'), session: uuid, review: isReview },
-    pull: fields({ title: text, body: text }),
+    ...{ pull: fields({ title: text, body: text }), out: isOut },
     question: fields({
       ...{ id: uuid, title: text, question: text, why: text },
       options: list(fields({ label: text, description: text })),
@@ -108,7 +135,7 @@ const isRun = fields(
     trouble: fields(
       { why: text },
       {
-        ...{ until: time, names, files: names, of: text, than: text },
+        ...{ until: time, names, files: names, of: text, said: text, than: text, account: text },
         failure: fields({ kind: text }, { until: time }),
         gaveUp: fields({ why: text, words: text }),
       },

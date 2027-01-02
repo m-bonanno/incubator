@@ -72,7 +72,7 @@ export function StartPage(props: StartPageProps) {
     setProblem(await onBegin(from));
     return undefined;
   };
-  const cannot = there?.now.is === 'stopped' ? there.now.cannot : undefined;
+  const { cannot, onGitHub } = there?.now.is === 'stopped' ? there.now : {};
   const fromZero = (
     <Button
       variant="secondary"
@@ -84,7 +84,7 @@ export function StartPage(props: StartPageProps) {
     </Button>
   );
   const closed = closedByWords(words, props.closedBy);
-  const canBegin = isNext && whyNot === undefined;
+  const canBegin = isNext && whyNot === undefined && onGitHub !== 'asked';
   const happens = [...(checks.length > 0 ? [say.before(checks.join(', '))] : [])];
   happens.push(say.test, say.change, say.review, say.end);
   return (
@@ -104,6 +104,7 @@ export function StartPage(props: StartPageProps) {
           [
             there.isOld ? say.thereNotKnown : say.thereText(there.files.length),
             ...(cannot ? [say.cannot[cannot]] : []),
+            ...(onGitHub ? [say.stoppedOnGitHub[onGitHub]] : []),
           ].map((line) => (
             <Text key={line} maxWidth="72ch" render={<p />}>
               {line}

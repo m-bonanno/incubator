@@ -7,7 +7,7 @@
 
 The program will open PRs, merge them and create issues. It can be killed at any moment, also between asking GitHub for a merge and hearing that it was done. After that it must neither forget what the owner said yes to, nor do a thing twice. [The flow](../product/flow.md) answers with a journal on the computer, written before each act.
 
-This ADR says how the journal is made. The app starts with it since the second PR of issue 13. Its rules are proven with made-up acts. The real ones come one issue at a time: today [the start and the stop of a session](./0006-a-session-in-its-container.md#the-start-and-the-stop-are-acts-of-the-journal), [a new issue](#a-new-issue) and [a merge](#a-merge). The yes to the start of an issue is a decision of it too ([ADR 0008](./0008-an-issue-done-by-claude.md#when-it-stops)).
+This ADR says how the journal is made. The app starts with it since the second PR of issue 13. Its rules are proven with made-up acts. The real ones come one issue at a time: today [the start and the stop of a session](./0006-a-session-in-its-container.md#the-start-and-the-stop-are-acts-of-the-journal), [a new issue](#a-new-issue), [a change that goes to GitHub](./0010-a-change-goes-to-github.md) and [a merge](#a-merge). The yes to the start of an issue is a decision of it too ([ADR 0008](./0008-an-issue-done-by-claude.md#when-it-stops)).
 
 ## Decision
 
@@ -112,6 +112,10 @@ It is on an issue that has no number yet, by the id that Monster Oven gave to it
 - **One at a time, in order.** An issue that comes after another has its number in the text, so it waits for it. When one is refused, those after it wait for the person.
 
 What stays open: a person who takes the comment out of the issue within those seconds, while the program is killed, would see a second one.
+
+### A change that goes to GitHub
+
+Three acts after one yes: a branch, a commit and a pull request. They are on the work, by its id. What each asks the world is in [ADR 0010](./0010-a-change-goes-to-github.md#the-three-acts).
 
 ### A merge
 

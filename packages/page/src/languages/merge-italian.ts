@@ -120,7 +120,7 @@ export const mergeItalian: MergeWords = {
       'È stata aggiunta una modifica. Il tuo sì era per quella di prima: leggila di nuovo, poi decidi.',
     account: "L'account di GitHub non è più quello",
     accountText:
-      "Da quando l'hai letta, su questo computer è entrato un altro account di GitHub, e l'avrebbe unita lui. Rileggila: trovi il nome di chi la unisce.",
+      "Adesso gh è collegato con un altro account di GitHub, e non con quello che avevi letto qui. L'avrebbe unita lui. Rileggila: trovi il nome di chi la unisce. Se vuoi quello di prima, cambia account con gh auth switch.",
     seeDifferences: 'Vedi le modifiche su GitHub',
     red: 'Un controllo non è più verde',
     redText: (names) =>

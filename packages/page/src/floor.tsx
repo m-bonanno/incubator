@@ -1,5 +1,6 @@
 import {
   isForYou,
+  isListed,
   isSameIssue,
   type IssueRef,
   type MergeState,
@@ -15,6 +16,7 @@ import { useWords } from './languages/speak.tsx';
 import { MergedCard, type Merged } from './merged-card.tsx';
 import { doesWords } from './open-words.ts';
 import { RunList, type Running } from './run-card.tsx';
+import { JustOpened } from './run-out.tsx';
 import { byAttention, pullsOf } from './shown-repositories.ts';
 import { NOT_THERE, STATIONS, YOUR_OK, type StationName } from './stations.ts';
 
@@ -94,6 +96,16 @@ function Station({
   if (name === 'work') return <RunList {...running} />;
   if (name === 'merged') return <MergedList {...{ repositories, names, merging }} />;
   const forYou = name === 'your ok';
+  // Once GitHub gives it, it has its own card.
+  const justOpened = running.runs.filter(
+    ({ now, repository }) =>
+      name === 'checks' &&
+      now.is === 'opened' &&
+      !repositories.some((one) => one.id === repository && isListed(one, now.number)),
+  );
+  const opened = justOpened.length > 0 && (
+    <JustOpened runs={justOpened} repositoryOf={({ repository }) => names?.get(repository)} />
+  );
   const groups = (NOT_THERE.has(name) ? [] : repositories).flatMap((one) => {
     const { id, open } = one;
     if (!open) return [];
@@ -112,6 +124,7 @@ function Station({
     return [{ id, name: names?.get(id), open: { list: here, total: here.length + rest } }];
   });
   if (!groups.some(({ open }) => open.total > 0)) {
+    if (opened) return opened;
     const known = NOT_THERE.has(name) || repositories.every(({ open }) => open);
     const isElsewhere = !forYou && repositories.some(({ open }) => open && open.pulls.total > 0);
     const nothing =
@@ -124,6 +137,7 @@ function Station({
   }
   return (
     <Stack rowGap="m">
+      {opened}
       <CardList
         title={forYou ? cards.forYou : cards.pulls}
         most={MOST_PULLS}
@@ -143,6 +157,18 @@ function Station({
           />
         )}
       />
+      {groups.some(({ open }) => open.list.some(({ state }) => state?.is === 'red')) && (
+        <Text size="xs" lineHeight="m">
+          {pull.whenRed}
+        </Text>
+      )}
+      {groups.some(({ open }) =>
+        open.list.some(({ state }) => state?.is === 'waiting' && state.notStarted.length > 0),
+      ) && (
+        <Text size="xs" lineHeight="m">
+          {pull.whenNotStarted}
+        </Text>
+      )}
       {groups.some(({ open }) => open.list.some(({ state }) => state)) && (
         <Text size="xs" tone="muted" lineHeight="m">
           {pull.rules}

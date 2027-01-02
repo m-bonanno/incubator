@@ -1,9 +1,11 @@
 import { join } from 'node:path';
-import { app, BrowserWindow, ipcMain, session, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, session, shell, utilityProcess } from 'electron';
 import { engineEnv } from './engine-env.ts';
 import { followEngine, type Ending, type FollowedEngine } from './engine-process.ts';
+import { answer, waitForFolder, type Folder } from './folder.ts';
 import { openLanguage } from './language.ts';
 import { outsideAddress } from './outside.ts';
+import { STILL_CLOSING } from './still-closing.ts';
 
 const PAGE_DIR = join(import.meta.dirname, '../../page/dist');
 /** Only Windows reads an .ico, which has a picture for each size. */
@@ -11,6 +13,9 @@ const ICON = join(
   import.meta.dirname,
   process.platform === 'win32' ? '../icons/icon.ico' : '../icons/icon.png',
 );
+
+/** After the first question. Electron itself tries for 5 s before it says that a folder is held. */
+const QUIET_MS = 5_000;
 
 const ENDINGS: Readonly<Record<Ending, string>> = {
   asked: 'The engine stopped when asked',
@@ -20,21 +25,54 @@ const ENDINGS: Readonly<Record<Ending, string>> = {
 };
 
 /** `engineEntry` is read at each start of the engine: a test can give the real app another one. */
-export function startApp(options: { readonly engineEntry: string }): void {
+export async function startApp(options: { readonly engineEntry: string }): Promise<void> {
   if (app.commandLine.hasSwitch('no-sandbox')) {
     console.error('Monster Oven never runs without the sandbox: start it without --no-sandbox');
     app.exit(1);
     return;
   }
-  if (!app.requestSingleInstanceLock()) {
+  // Before Electron is ready, so that the data of an app that is open is not touched.
+  const folder = await firstAsk();
+  if (folder === 'open') {
     app.exit(0);
     return;
   }
   app.enableSandbox();
-  // Not awaited at the top of a module: Electron waits for the module before it is ready.
-  void app.whenReady().then(() => {
-    openApp(options);
+  // Not awaited: Electron waits for this function before it is ready.
+  void app.whenReady().then(async () => {
+    if (folder === 'taken' || (await askWithMessage()) === 'taken') openApp(options);
+    else app.exit(0);
   });
+}
+
+const question = () => join(app.getPath('userData'), 'question');
+const take = () => app.requestSingleInstanceLock();
+
+async function firstAsk(): Promise<Folder> {
+  if (take()) return 'taken';
+  if (process.platform !== 'win32') return 'open';
+  return waitForFolder({ question: question(), take, signal: AbortSignal.timeout(QUIET_MS) });
+}
+
+async function askWithMessage(): Promise<Folder> {
+  const { title, text, stop } = STILL_CLOSING[openLanguage(app.getPath('userData')).now()];
+  const person = new AbortController();
+  const done = new AbortController();
+  void dialog
+    .showMessageBox({
+      type: 'info',
+      title: 'Monster Oven',
+      message: title,
+      detail: text,
+      buttons: [stop],
+      signal: done.signal,
+    })
+    .then(() => {
+      person.abort();
+    });
+  const folder = await waitForFolder({ question: question(), take, signal: person.signal });
+  done.abort();
+  return folder;
 }
 
 function openApp(options: { readonly engineEntry: string }): void {
@@ -96,6 +134,7 @@ function openApp(options: { readonly engineEntry: string }): void {
   });
   app.on('second-instance', () => {
     if (closing) return;
+    answer(question());
     // Asked first: on Windows a minimised window is not visible.
     if (window.isMinimized()) window.restore();
     else if (!window.isVisible()) return;

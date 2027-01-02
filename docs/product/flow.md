@@ -1,6 +1,6 @@
 # The flow
 
-**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)), and changed by them on 31 December (decisions 24 to 34, 49 to 52, 74 to 96, and 99 to 114). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Of all this, what is built is the profile of a repository, the open issues in their station, and every open PR, with its state: in "Your OK" when it waits only for the person, in Checks otherwise, with what it waits for. The repository's own checks can be tried here too, from its profile. A short issue is done in Work, with a button, up to a change that was reviewed, whose checks are green on this computer, and the text of its PR: nothing of it goes to GitHub yet. A PR in "Your OK" is read and merged from here, one at a time, and "Merged and released" then follows its release, up to the version that holds it. Preparation is not built yet, and the page says so.
+**Status: approved by the owner on 30 December 2026** ([decision 23](./decisions.md)), and changed by them on 31 December (decisions 24 to 34, 49 to 52, 74 to 96, and 99 to 114). What is still open is in the [roadmap](./roadmap.md#open-for-the-owner). Of all this, what is built is the profile of a repository, the open issues in their station, and every open PR, with its state: in "Your OK" when it waits only for the person, in Checks otherwise, with what it waits for. The repository's own checks can be tried here too, from its profile. A short issue is done in Work, with a button, up to a change that was reviewed, whose checks are green on this computer, and the text of its PR. The person reads them, and a second button opens it. A PR in "Your OK" is read and merged from here, one at a time, and "Merged and released" then follows its release, up to the version that holds it. Preparation is not built yet, and the page says so.
 
 One flow for one repository or for several. Each repository has its own line of stations. The places where sessions work are shared.
 
@@ -54,6 +54,8 @@ The steps of Preparation and Work are the skills of [agent-toolkit](../../.claud
 1. When a page or the engine changes, it is tried for real. This comes before the review, so that what it makes change is reviewed too.
 2. The review is `self-review`, with fresh eyes, three rounds at most, and one for a short issue (decision 232). It fixes what it finds by itself (its `autoaccept`), and asks the owner only before a fix that would reshape the change.
 3. `handover` writes the PR's text.
+
+**Today, for a short issue, the PR opens when the owner says so**, after they have read the change. All that would be public is searched for private data first. It is one commit, on a branch of its own, and the files are proven to be those that were checked ([ADR 0010](../adr/0010-a-change-goes-to-github.md)).
 
 **A plan that fits in one PR is executed directly**, without splitting it, and that PR closes the issue.
 

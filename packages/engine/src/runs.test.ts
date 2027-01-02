@@ -127,11 +127,10 @@ describe('an issue that is done', () => {
     const text = (files as Given).plan[0]?.text;
     expect(text).toContain('> Made-up issue\n>\n> Made-up text');
     expect(text).toContain('`npm run lint`, `npm run test` pass');
-    const order = [issues.copy, issues.keep, issues.packages, issues.check, fill];
-    const places = order.map(({ mock }) => mock.invocationCallOrder[0] ?? 0);
     // The packages too, before any check can change them.
-    expect(issues.keep.mock.calls.map(([, what]) => what)).toEqual(['files', 'packages']);
-    places.splice(3, 0, issues.keep.mock.invocationCallOrder[1] ?? 0);
+    const { copy, keep, packages, keepPackages, check } = issues;
+    const order = [copy, keep, packages, keepPackages, check, fill];
+    const places = order.map(({ mock }) => mock.invocationCallOrder[0] ?? 0);
     expect(places).toEqual([...places].sort((one, other) => one - other));
     expect(begun()).toMatchObject([
       { does: 'issue', model: 'sonnet', skill: RUN_SKILL, resume: false },
@@ -723,10 +722,7 @@ describe('what an issue rests on', () => {
     claude.red[''] = ['lint'];
     await begin();
     await held('not green before');
-    opened.has({
-      ownChecks: ['test'],
-      profile: { choices: { base: 'develop', names: 'free' } },
-    });
+    opened.has({ ownChecks: ['test'], profile: { choices: { base: 'develop', names: 'free' } } });
     gh.says({
       ...onGitHub(),
       ...repository({ id: 7, name: 'acme/made-up-shop', branches: { main: {}, develop: {} } }),

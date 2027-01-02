@@ -117,12 +117,15 @@ function pullsOf(
 }
 
 function openOf(
-  { issues, pulls, readAt }: NonNullable<Known['open']>,
+  { issues, pulls, readAt, account }: NonNullable<Known['open']>,
   one: Parameters<typeof pullsOf>[0],
   mayGoRound: boolean | undefined,
 ): Open {
   const list = pulls.list.map(pullsOf(one, mayGoRound));
-  return { readAt, issues, pulls: { total: pulls.total, list } };
+  return {
+    ...{ readAt, issues, pulls: { total: pulls.total, list } },
+    ...(account === undefined ? {} : { account }),
+  };
 }
 
 /** What became of each follows from the workflow that the person chose. */
@@ -302,7 +305,7 @@ export async function createRepositories(options: {
       // GitHub says only that it is blocked, and going round the approval goes round this too.
       const canBeBehind =
         known.waits === 'your ok, with no approval' && !(upToDate.told && !upToDate.value);
-      const isBehind = canBeBehind && !(await holds(gh, id, base, commit));
+      const isBehind = canBeBehind && !(await holds(gh, id, `refs/heads/${base}`, commit));
       const waits = isBehind ? 'an update' : known.waits;
       return {
         pull: { ...known, waits },

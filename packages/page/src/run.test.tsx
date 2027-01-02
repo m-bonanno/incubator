@@ -120,7 +120,7 @@ describe('before an issue starts', () => {
     const { html, text } = page();
     expect(text).toContain('Title 12⟨U+202E⟩');
     expect(text).toMatch(
-      /senza cambiare niente: lint, test\..*lo vedo fallire.*Un altro Claude.*Su GitHub non va niente/,
+      /senza cambiare niente: lint, test\..*lo vedo fallire.*Un altro Claude.*Va su GitHub solo se lo dici tu/,
     );
     expect(canBegin(html)).toBe(true);
   });
@@ -163,12 +163,19 @@ describe('before an issue starts', () => {
     ['text', "Il testo dell'issue adesso è un altro"],
     ['base', 'Il ramo di base'],
     ['checks', 'I controlli del repository adesso sono altri'],
+    ['history', 'è stata riscritta su GitHub'],
     ['trouble', 'non può andare avanti'],
   ] as const)('offers only a new beginning when there is another: %s', (cannot, words) => {
     const { text } = page({ there: runIn({ is: 'stopped', cannot }, { files }) });
     expect(text).toContain(words);
     expect(text).not.toContain("Riprendi da dov'era");
     expect(text).toContain('Ricomincia da capo…');
+  });
+
+  it('does not start again before it is known what its last request to GitHub did', () => {
+    const { text } = page({ there: runIn({ is: 'stopped', onGitHub: 'asked' }, { files }) });
+    expect(text).toContain('Finché non lo so questa issue non riparte');
+    expect(text).not.toMatch(/ Riprendi| Ricomincia/);
   });
 
   it('says that it does not know what changed, and never that it is nothing', () => {
@@ -359,7 +366,6 @@ describe('the page of the issue that Claude does', () => {
     expect(text).toContain('fix: TITLE');
     expect(html).toContain('&lt;img src=x&gt;⟨U+202E⟩');
     expect(html).not.toContain('<img');
-    expect(text).toContain('Su GitHub non è andato niente');
   });
 
   it('lets the person choose about something serious that was left', () => {

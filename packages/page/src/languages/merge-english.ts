@@ -124,7 +124,7 @@ export const mergeEnglish = {
       'A change was added to it. Your yes was for the one before: read it again, then decide.',
     account: 'The GitHub account is not the same any more',
     accountText:
-      'Since you read it, another GitHub account has signed in on this computer, and it would have merged it. Read it again: you find the name of who merges it.',
+      'gh is now signed in with another GitHub account, and not with the one that you had read here. It would have merged it. Read it again: you find the name of who merges it. If you want the one of before, change account with gh auth switch.',
     seeDifferences: 'See the changes on GitHub',
     red: 'A check is not green any more',
     redText: (names: string) =>

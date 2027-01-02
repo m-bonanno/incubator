@@ -52,10 +52,11 @@ it('gives the copies of an issue more time than a question to `wslc`', async () 
   const must = vi.fn((..._: Parameters<Wslc['must']>) =>
     Promise.resolve(JSON.stringify({ tree: 'a'.repeat(40), files: [] })),
   );
+  must.mockResolvedValueOnce('a'.repeat(40));
   const issues = createTrialBox({
     ...{ wslc: { ...wslc, must }, image: 'made-up', prefix: 'made-up', kind: 'issue' },
   });
-  await issues.keep(id(1), 'files');
+  await issues.keep(id(1));
   await issues.read(id(1), id(1));
   await issues.put(id(1), 'a'.repeat(40));
   expect(must.mock.calls.map(([, , ms]) => ms)).toEqual(Array(3).fill(TRIAL_LIMITS.copyMs));
@@ -167,8 +168,8 @@ describe('the copies of an issue', () => {
   it('are kept, filled and read with no network, by the program alone', async () => {
     const mine = issue();
     writeFileSync(join(folder, 'volumes', `made-up-${id(2)}`), JSON.stringify({ change }));
-    await mine.keep(id(1), 'files');
-    await mine.keep(id(1), 'packages');
+    await mine.keep(id(1));
+    await mine.keepPackages(id(1));
     await mine.put(id(1), change.tree);
     expect(await mine.read(id(1), id(2))).toEqual(change);
     await mine.read(id(1), id(2), change.tree);
@@ -196,7 +197,7 @@ describe('the copies of an issue', () => {
   });
 
   it('are not those of a trial', async () => {
-    await issue().keep(id(1), 'files');
+    await issue().keep(id(1));
     expect([await box.left(), await issue().left()]).toEqual([[], [id(1)]]);
     await box.takeAway(id(1));
     expect(there()).toEqual([0, 1]);

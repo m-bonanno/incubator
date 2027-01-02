@@ -9,6 +9,7 @@ import { Question } from './idea-question.tsx';
 import { useWords } from './languages/speak.tsx';
 import { visible } from './next-order.ts';
 import { Found, PullWords } from './review-found.tsx';
+import { IsOpened, Send, Sending } from './run-out.tsx';
 import { runStepName, runTitle, runTrouble } from './run-words.ts';
 import { Limits } from './start-page.tsx';
 import { Step } from './step.tsx';
@@ -31,6 +32,7 @@ export interface RunPageProps extends Lines {
 /** Nothing of it goes on. */
 const STILL: readonly RunState['now']['is'][] = ['held', 'question', 'ready', 'stopped'];
 
+const WORKS: readonly RunState['now']['is'][] = ['at work', 'waiting', 'pausing', 'stopping'];
 /** Those that run a check of the repository. */
 const CHECKS: readonly RunState['steps'][number]['what'][] = ['before', 'after', 'last'];
 
@@ -60,17 +62,19 @@ function AtWork({ run: { now, steps, again } }: NowProps) {
 }
 
 function Held({
+  run: { out },
   trouble,
   environment,
   onEnvironment,
   onAct,
-}: Omit<NowProps, 'run'> & {
+}: NowProps & {
   readonly trouble: Extract<RunState['now'], { is: 'held' }>['trouble'];
 }) {
   const words = useWords();
   const { run: say, idea } = words;
   const claude = trouble.why === 'gave up' ? trouble.gaveUp.words.trim() : '';
-  const isMissing = canGoOn(trouble) && environment !== 'ready';
+  // What is ready goes to GitHub without Claude.
+  const isMissing = canGoOn(trouble) && !out && environment !== 'ready';
   return (
     <>
       <Text maxWidth="72ch" render={<p role="alert" />}>
@@ -89,7 +93,8 @@ function Held({
       {isMissing && (
         <Environment environment={environment} words={say.environment} onAct={onEnvironment} />
       )}
-      {!isMissing && canGoOn(trouble) && (
+      {out && canGoOn(trouble) && <Send again out={out} onAct={onAct} />}
+      {!isMissing && !out && canGoOn(trouble) && (
         <Stack direction="row" columnGap="m" rowGap="s" wrap>
           <Acts
             act={trouble.why === 'serious' ? say.correct : idea.resume}
@@ -108,7 +113,7 @@ function Held({
 function Leave({ run: { now }, onAct }: Pick<NowProps, 'run' | 'onAct'>) {
   const { run: say } = useWords();
   const canPause = now.is === 'at work' || now.is === 'waiting';
-  if (['pausing', 'stopping', 'stopped'].includes(now.is)) return undefined;
+  if (['pausing', 'stopping', 'stopped', 'opened'].includes(now.is)) return undefined;
   return (
     <Stack rowGap="s">
       <Stack direction="row" columnGap="m" rowGap="s" wrap>
@@ -150,18 +155,25 @@ function Now(props: NowProps) {
   return (
     <Step title={runTitle(words, now)}>
       {now.is === 'held' && <Held {...props} trouble={now.trouble} />}
-      {now.is === 'ready' &&
-        [say.readyText, say.readyNext].map((line) => (
-          <Text key={line} maxWidth="72ch" render={<p />}>
-            {line}
-          </Text>
-        ))}
+      {now.is === 'ready' && (
+        <Text maxWidth="72ch" render={<p />}>
+          {say.readyText}
+        </Text>
+      )}
+      {now.is === 'ready' && run.out && <Send out={run.out} onAct={onAct} />}
+      {now.is === 'sending' && <Sending now={now} />}
+      {now.is === 'opened' && <IsOpened now={now} />}
       {now.is === 'stopped' && (
         <Text maxWidth="72ch" render={<p />}>
           {say.stoppedText}
         </Text>
       )}
-      {!STILL.includes(now.is) && <AtWork {...props} />}
+      {now.is === 'stopped' && now.onGitHub && (
+        <Text maxWidth="72ch" render={<p role="status" />}>
+          {say.stoppedOnGitHub[now.onGitHub]}
+        </Text>
+      )}
+      {WORKS.includes(now.is) && <AtWork {...props} />}
     </Step>
   );
 }

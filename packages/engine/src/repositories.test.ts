@@ -856,7 +856,7 @@ describe('one pull request, asked for now', () => {
       const repositories = await withShop();
       const own = { mine: true, review: 'REVIEW_REQUIRED', mergeState: 'BLOCKED' } as const;
       const one = { title: 'made up', commit, checks, ...own };
-      const compared = `repositories/7/compare/main...${commit}?per_page=1&page=2`;
+      const compared = `repositories/7/compare/refs%2Fheads%2Fmain...${commit}?per_page=1&page=2`;
       gh.says({
         ...{ ...github(shop, TOOLS, OLD), ...pullReply(shop, 12, one) },
         [compared]: { body: { status } },
@@ -875,7 +875,7 @@ describe('one pull request, asked for now', () => {
     const one = { title: 'made up', commit, checks, ...own };
     gh.says({
       ...{ ...github(shop, TOOLS, OLD), ...pullReply(shop, 12, one) },
-      [`repositories/7/compare/main...${commit}?per_page=1&page=2`]: { body: {} },
+      [`repositories/7/compare/refs%2Fheads%2Fmain...${commit}?per_page=1&page=2`]: { body: {} },
     });
     await expect(repositories.pullNow(7, 12)).rejects.toThrow('unexpected');
     // With nothing to go round GitHub itself looks at it, and is not asked.

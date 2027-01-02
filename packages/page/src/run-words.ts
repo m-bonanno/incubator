@@ -1,7 +1,11 @@
-import type { RunNow, RunState, RunStep, RunTrouble } from '@monster-oven/core';
+import type { Failure, RunNow, RunState, RunStep, RunTrouble } from '@monster-oven/core';
 import type { Words } from './languages/english.ts';
 import { visible } from './next-order.ts';
 import { problem } from './words.ts';
+
+/** Why GitHub cannot say whether it has what was sent. */
+export const sendingWaits = (words: Words, failure: Failure): string =>
+  `${problem(words, failure)} ${words.run.sendingWaits}`;
 
 export function runStepName({ run, trial }: Words, { what, name = '' }: RunStep): string {
   switch (what) {
@@ -40,6 +44,18 @@ export function runTrouble(words: Words, trouble: RunTrouble): string {
       return run.otherNow[trouble.than];
     case 'failed twice':
       return `${run.failedTwice[trouble.of]} ${run.failedNext}`;
+    case 'other account':
+      return run.otherAccount(visible(trouble.account));
+    case 'cannot send':
+      return run.cannotSend[trouble.of](visible(trouble.files.join(', ')));
+    case 'not taken': {
+      const { of, said } = trouble;
+      const parts = [
+        run.notTaken[of],
+        ...(said === undefined ? [] : [run.gitHubSays(visible(said))]),
+      ];
+      return [...parts, run.notTakenNext].join(' ');
+    }
     case 'gave up':
       return run.gaveUp[trouble.gaveUp.why];
     default:
@@ -52,9 +68,10 @@ export function runLine(words: Words, { now, steps }: RunState): string | undefi
   const { run, trial } = words;
   if (now.is === 'held') return runTrouble(words, now.trouble);
   if (now.is === 'question') return visible(now.question.question);
-  if (now.is !== 'at work') return undefined;
+  if (now.is === 'sending' && now.waits) return sendingWaits(words, now.waits);
+  if (now.is !== 'at work' && now.is !== 'sending') return undefined;
   const step = steps.find(({ is }) => is === 'running');
-  if (!step) return run.looks;
+  if (!step) return now.is === 'sending' ? run.sendingText : run.looks;
   const name = runStepName(words, step);
   return step.ms === undefined ? name : `${name}, ${trial.took(step.ms)}`;
 }

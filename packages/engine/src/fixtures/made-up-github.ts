@@ -386,6 +386,7 @@ function openReply(one: MadeUp): Reply {
   return {
     body: {
       data: {
+        viewer: { login: 'made-up-person' },
         node: {
           databaseId: one.id,
           nameWithOwner: nameOf(one),
