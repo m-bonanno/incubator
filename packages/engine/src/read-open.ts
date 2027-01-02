@@ -4,7 +4,9 @@ import type {
   OpenIssue,
   OpenPull,
   PullChecks,
+  PullToRead,
   ToMerge,
+  ToPress,
 } from '@monster-oven/core';
 import * as calls from './calls.ts';
 import { GhFailure, type Gh } from './gh.ts';
@@ -43,12 +45,15 @@ interface PullNode extends OpenIssue {
   readonly closingIssuesReferences: {
     readonly nodes: readonly ({
       readonly number: number;
+      readonly title: string;
       readonly repository: { readonly databaseId: number };
     } | null)[];
   } | null;
   readonly commits: {
     readonly nodes: readonly {
       readonly commit: {
+        readonly oid: string;
+        readonly committedDate: string;
         readonly statusCheckRollup: {
           readonly contexts: {
             readonly totalCount: number;
@@ -82,6 +87,8 @@ export interface ReadPull
 
 export interface ReadOpen {
   readonly name: string;
+  /** Who `gh` is signed in to GitHub as. */
+  readonly account?: string;
   readonly issues: Newest<OpenIssue>;
   readonly pulls: Newest<ReadPull>;
 }
@@ -143,20 +150,27 @@ function reviewOf(node: PullNode): ToMerge['review'] {
   return isGiven ? 'another missing' : 'yours missing';
 }
 
+/** Those of the same repository: of another one the number would be a false one. */
+const closedBy = ({ closingIssuesReferences: closing }: PullNode, repository: number) =>
+  (closing?.nodes ?? []).flatMap((one) =>
+    one?.repository.databaseId === repository ? [{ number: one.number, title: one.title }] : [],
+  );
+
 function pullOf(node: PullNode, repository: number, isTold: boolean): ReadPull {
   const { number, title, url, author } = node;
-  const contexts = node.commits.nodes[0]?.commit.statusCheckRollup?.contexts;
+  const commit = node.commits.nodes[0]?.commit;
+  const contexts = commit?.statusCheckRollup?.contexts;
   const list = contexts?.nodes.filter((one) => one !== null).map(answerOf) ?? [];
   const whole = list.length === (contexts?.totalCount ?? 0);
   const review = reviewOf(node);
-  const closes = (node.closingIssuesReferences?.nodes ?? []).flatMap((one) =>
-    one?.repository.databaseId === repository ? [one.number] : [],
-  );
+  const closes = closedBy(node, repository).map((one) => one.number);
   return {
     number,
     title,
     url,
     ...(author ? { author: author.login } : {}),
+    ...(node.viewerDidAuthor ? { mine: true } : {}),
+    ...(commit ? { commit: commit.oid } : {}),
     draft: node.isDraft,
     conflict: CONFLICTS[node.mergeable] ?? 'not known yet',
     base: node.baseRefName,
@@ -231,9 +245,13 @@ export async function readOpen(
   if (node.databaseId !== id) throw new GhFailure('not found');
 
   const { issues, pullRequests } = node;
+  const { nodes = [], viewer } = (
+    body as { data: { nodes?: NextNode[]; viewer?: { login: string } | null } }
+  ).data;
   return {
     answer: {
       name: node.nameWithOwner,
+      ...(viewer ? { account: viewer.login } : {}),
       issues: { total: issues.totalCount, list: issues.nodes.filter((one) => one !== null) },
       pulls: {
         total: pullRequests.totalCount,
@@ -242,7 +260,50 @@ export async function readOpen(
         ),
       },
     },
-    next: nextOf(id, next, (body as { data: { nodes?: NextNode[] } }).data.nodes ?? [], errors),
+    next: nextOf(id, next, nodes, errors),
     rate: graphqlRate(body),
+  };
+}
+
+/** A pull request that is asked for alone: it can be closed, or merged. */
+export interface OnePull extends ReadPull, PullToRead {
+  readonly is: ToPress['is'];
+  readonly commit: string;
+  /** The name on GitHub of who asked for it. */
+  readonly account: string;
+  /** The first line of the commit that a squash makes. */
+  readonly headline: string;
+}
+
+const STATES: Readonly<Record<string, ToPress['is']>> = { OPEN: 'open', MERGED: 'merged' };
+
+export async function readPull(
+  gh: Pick<Gh, 'ask'>,
+  { id, nodeId }: Ids,
+  number: number,
+): Promise<OnePull> {
+  const answer = await gh.ask(calls.pull(nodeId, number));
+  const node = nodeOf(answer) as {
+    readonly databaseId: number;
+    readonly pullRequest:
+      | (PullNode & {
+          readonly state: string;
+          readonly body: string;
+          readonly changedFiles: number;
+          readonly viewerMergeHeadlineText: string;
+        })
+      | null;
+  };
+  const { pullRequest: one } = node;
+  if (node.databaseId !== id || one?.number !== number) throw new GhFailure('not found');
+  const { commit, ...pull } = pullOf(one, id, true);
+  const { viewer } = (answer.body as { data: { viewer?: { login?: string } | null } }).data;
+  const account = viewer?.login;
+  if (commit === undefined || account === undefined) throw new GhFailure('unexpected');
+  const is = STATES[one.state] ?? 'closed';
+  return {
+    ...{ ...pull, commit, account, is, headline: one.viewerMergeHeadlineText },
+    ...{ body: plain(one.body), files: one.changedFiles, closing: closedBy(one, id) },
+    changedAt: Date.parse(one.commits.nodes[0]?.commit.committedDate ?? ''),
   };
 }

@@ -15,6 +15,7 @@ import type {
 import type { StationName } from '../stations.ts';
 import { formatsOf, upperFirst } from './formats.ts';
 import { ideaEnglish } from './idea-english.ts';
+import { mergeEnglish } from './merge-english.ts';
 import { nextEnglish } from './next-english.ts';
 import { runEnglish } from './run-english.ts';
 import { trialEnglish } from './trial-english.ts';
@@ -52,7 +53,6 @@ export const english = {
       'The saved profiles cannot be read, so you do not see your repositories and you cannot add any. I left the file where it is. If you have a copy of it, put it back in its place: this page goes on by itself. Otherwise take the file away and add the repositories again: the order of “Next” starts again from nothing too.',
     fileIs: (path: string) => `The file is ${path}`,
     look: (many: number) => `${String(many)} to look at`,
-    lookOfPulls: (many: number) => `${String(many)} ${many === 1 ? 'PR' : 'PRs'} to look at`,
     open: (issues: number, pulls: number) =>
       upperFirst(`${none(issues, 'issue')}, ${none(pulls, 'PR')}`),
     readToday: (at: number) => `Read at ${time(at)}`,
@@ -96,7 +96,7 @@ export const english = {
     work: 'Nothing here',
     checks: 'No open PRs',
     'your ok': 'No PR waits for you',
-    merged: 'This part is not there yet. You find the merged PRs on GitHub.',
+    merged: mergeEnglish.merged.none,
   } satisfies Each<StationName>,
   wayBack: {
     red: 'if it is red',
@@ -126,19 +126,24 @@ export const english = {
     rules:
       'By the rules you confirmed and those that GitHub has now, read again about every five minutes.',
     onGitHub: 'Open on GitHub',
-    mergeThere: 'For now you merge them yourself, on GitHub.',
+    whenRed:
+      'When one is red, open it on GitHub: there you see what the check printed, and can run it again, put it right or close it. For now Monster Oven does not put it right by itself.',
+    whenNotStarted:
+      'When a check has not started after a few minutes, look at why on GitHub: it may never start by itself.',
     /** What is still missing when its checks are over. */
     waits: {
       'its author': 'It is a draft: it waits for its author',
       'a change': 'Somebody has asked for a change on GitHub',
       'another approval': 'It waits for the approval of another person',
       'an update': 'First it has to be updated with the base branch',
+      'other rules':
+        'The approval of another person is missing, and there are other rules that are not checked here: it is merged on GitHub',
       GitHub: 'For now GitHub does not let it be merged, and does not say why',
       'an answer of GitHub': 'GitHub does not say yet whether it can be merged',
       'who can write': 'Your account cannot merge it: it waits for somebody who can write here',
       'your approval': 'An approval is missing on GitHub: you can give it',
       'your ok, with no approval':
-        'The approval of another person is missing on GitHub. You are an administrator: if the rules allow it, you can merge it all the same',
+        'The approval of another person is missing on GitHub. If the rules allow it, you can merge it all the same',
     } satisfies Each<Exclude<WaitsFor, 'your ok' | 'its state'>>,
     green: 'Green',
     red: 'Red',
@@ -227,7 +232,7 @@ export const english = {
       'The journal cannot be used: to be safe, nothing starts. The first page says why.',
     'not ready': 'Claude is not ready on this computer yet.',
     'moved on': 'It has moved on meanwhile: here it is as it is now.',
-    private: 'There is private data in the issues: decide about it first.',
+    private: 'There is private data: decide about it first.',
     'not saved': 'It could not be written to the disk, and nothing has changed. Try again.',
     'not open': 'This issue is no longer open on GitHub: it was closed, deleted or moved.',
     'read again': 'This text has to be read again before you choose. Go back and open it again.',
@@ -249,6 +254,7 @@ export const english = {
     'has work': 'There is work already for this issue: say whether to go on from there.',
     'text changed':
       'Its text has changed on GitHub since you read it, so nothing started. It is in “To triage” again: read it, and put it back.',
+    merging: 'Another pull request is being merged: one at a time. Wait for it to end.',
     'other checks':
       'The checks of the repository have to be read again. Go back and come here again.',
     broken: 'The engine did not answer as it should. Try again.',
@@ -425,7 +431,7 @@ export const english = {
     } satisfies Each<NotYet>,
     next: 'What happens next',
     nextText:
-      'You see its issues and PRs, and you can turn an idea into issues. Claude can do a short one on this computer. For now nothing of it goes to GitHub, and nothing is merged from here.',
+      'You see its issues and PRs, and you can turn an idea into issues. Claude can do a short one on this computer: it goes to GitHub only if you say so. A green PR is read and merged from here, and only with your yes.',
     leave: 'If you leave now',
     leaveAdded: 'The profile you confirmed stays.',
     leaveNew: 'Nothing is added. Nothing changes on GitHub.',
@@ -477,6 +483,7 @@ export const english = {
   } satisfies Each<Exclude<JournalState, 'usable'> | 'setAside'>,
 
   idea: ideaEnglish,
+  merge: mergeEnglish,
   next: nextEnglish,
   run: runEnglish,
   trial: trialEnglish,

@@ -23,6 +23,8 @@ export const oneOf =
     values.includes(value);
 export const uuid: Any = (value) =>
   text(value) && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(value);
+/** The name of a commit. */
+export const isSha: Any = (value) => text(value) && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(value);
 /** In milliseconds. */
 export const time: Any = (value) => Number.isSafeInteger(value) && Number(value) > 0;
 const either =

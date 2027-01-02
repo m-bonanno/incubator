@@ -7,6 +7,8 @@ import type {
   Looked,
   NewIdea,
   OwnChecks,
+  Press,
+  PullLook,
   Refused,
   Size,
   StartFrom,
@@ -105,9 +107,18 @@ export const beginRun = ({ repository, number }: IssueRef, from?: StartFrom) =>
 /** What the person does with the issue that Claude does. */
 export type RunAct =
   | { readonly act: 'answer'; readonly question: string; readonly text: string }
+  | { readonly act: 'send'; readonly notPrivate: boolean; readonly account: string }
   | { readonly act: 'pause' | 'stop' | 'again' | 'accept' | 'throw-away' };
 export const toRun = (run: string, { act, ...what }: RunAct) =>
   ask<undefined>(`/api/run/${act}`, { run, ...what });
+
+/** A pull request as GitHub has it now, to be read before the yes. */
+export const lookAtPull = ({ repository, number }: IssueRef) =>
+  ask<PullLook>('/api/pull/look', { repository, number });
+
+/** The yes of the person, for that commit alone. */
+export const mergePull = ({ repository, number }: IssueRef, press: Press) =>
+  ask<undefined>('/api/pull/merge', { repository, number, ...press });
 
 /** What it changed, with the lines. */
 export const changesOf = (run: string) => ask<readonly ChangedFile[]>('/api/run/changes', { run });

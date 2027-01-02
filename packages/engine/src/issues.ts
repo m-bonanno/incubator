@@ -70,7 +70,7 @@ const markOf = (draft: string) => `<!-- monster-oven: ${draft} -->`;
 /** The clocks of the computer and of GitHub can disagree. */
 const MARGIN_MS = 60 * 60_000;
 /** With these GitHub did not get the request, or did not take it. */
-const NOT_DONE: ReadonlySet<Failure['kind']> = new Set([
+export const NOT_DONE: ReadonlySet<Failure['kind']> = new Set([
   ...(['missing', 'signed out', 'refused', 'bad configuration', 'limit', 'not found'] as const),
 ]);
 

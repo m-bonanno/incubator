@@ -29,7 +29,7 @@ export const plain = (body: string): string => body.replaceAll('\r\n', '\n');
 
 /** An issue as it is now. Undefined when it is closed, or not there. */
 export async function readIssue(
-  gh: Gh,
+  gh: Pick<Gh, 'ask'>,
   { id, nodeId }: Ids,
   number: number,
 ): Promise<ReadIssue | undefined> {

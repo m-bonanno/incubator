@@ -107,11 +107,14 @@ function answer(folder) {
   }
 }
 
+const keptOf = ({ outgoing }, args) =>
+  args.at(-1) === 'files' ? (outgoing?.base ?? 'a'.repeat(40)) : '';
+
 /**
  * One container of a trial, taken away as it ends. `says.trial` has, by the name of a step, its
  * `code`, what it `prints`, `waits` for one that has no end, or `silent` for one that ends with
  * no word. `says.trialMs` is how long each takes. Of an issue the volume holds the content that
- * was put there, and `says.red` the checks that are red for it.
+ * was put there, `says.red` the checks that are red for it, and `says.outgoing` what goes out.
  */
 function trial({ args, says, containers, volumes }) {
   const [name] = valuesOf(args, '--name');
@@ -124,8 +127,12 @@ function trial({ args, says, containers, volumes }) {
   const isRed = ours === -1 && says.red?.[content]?.includes(step);
   const { code = isRed ? 1 : 0, waits = false, silent = false } = said;
   const isOurs = ours !== -1;
-  const prints =
-    isOurs && step === 'read' ? changeIn(mine) : (said.prints ?? (step === 'only' ? TESTS : ''));
+  const isOutgoing = step === 'outgoing' && isOurs;
+  const prints = isOutgoing
+    ? JSON.stringify(says.outgoing ?? { base: '', objects: {} })
+    : step === 'read' && isOurs
+      ? changeIn(mine)
+      : (said.prints ?? (step === 'only' ? TESTS : step === 'keep' ? keptOf(says, args) : ''));
   writeFileSync(join(containers, name), valuesOf(args, '-l').join(','));
   writeFileSync(volume, step === 'put' && ours !== -1 ? args.at(-1) : content);
   const end = (exit, word) => {

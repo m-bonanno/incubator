@@ -118,7 +118,7 @@ function Choice({
         {look > 0 && (
           <Chip variant="red">
             <span aria-hidden="true">{look}</span>
-            <SROnly>, {page.lookOfPulls(look)}</SROnly>
+            <SROnly>, {page.look(look)}</SROnly>
           </Chip>
         )}
       </Stack>
@@ -190,11 +190,7 @@ export function TopBar(props: SidebarProps) {
   const rows = rowsOf(words, props);
   const valueOf = (id: number | undefined) => (id === undefined ? ALL : String(id));
   const textOf = ({ name, look, toConfirm }: Row) =>
-    [
-      name,
-      ...(toConfirm ? [changed.mark] : []),
-      ...(look > 0 ? [page.lookOfPulls(look)] : []),
-    ].join(', ');
+    [name, ...(toConfirm ? [changed.mark] : []), ...(look > 0 ? [page.look(look)] : [])].join(', ');
   return (
     <Surface
       color={1}

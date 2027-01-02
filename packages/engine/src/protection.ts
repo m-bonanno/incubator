@@ -202,6 +202,49 @@ function ofRule(rule: Settings): Source & { readonly allowed?: readonly unknown[
   };
 }
 
+/** The sets of rules that ask for an approval. */
+export const rulesetsOf = (rules: Rules): readonly (number | undefined)[] => [
+  ...new Set(
+    ('list' in rules ? rules.list : [])
+      .map(settingsOf)
+      .filter(({ type }) => type === 'pull_request')
+      .map(({ ruleset_id: id }) => (typeof id === 'number' && id > 0 ? id : undefined)),
+  ),
+];
+
+const BYPASS: Readonly<Record<string, boolean>> = {
+  always: true,
+  pull_requests_only: true,
+  exempt: true,
+  never: false,
+};
+
+/**
+ * Whether the account may merge without the approvals that are missing. Undefined when GitHub does
+ * not tell it of all that asks for one, or when nothing does.
+ */
+export function mayGoRound(
+  account: Facts['account'],
+  classic: Answer,
+  rulesets: readonly (Answer | undefined)[],
+): boolean | undefined {
+  const { required_pull_request_reviews: reviews, enforce_admins: admins } = settingsOf(
+    classic.status === 200 ? classic.body : undefined,
+  );
+  const all = rulesets.map((answer) =>
+    answer?.status === 200
+      ? BYPASS[String(settingsOf(answer.body).current_user_can_bypass)]
+      : undefined,
+  );
+  if (reviews !== undefined) {
+    const isHeld = settingsOf(admins).enabled === true;
+    // For another than an administrator it can have a list of names.
+    all.push(isHeld ? false : account === 'administrator' || undefined);
+  }
+  if (all.includes(false)) return false;
+  return all.length === 0 || all.includes(undefined) ? undefined : true;
+}
+
 const unique = <T>(list: readonly T[], key: (one: T) => string): T[] => [
   ...new Map(list.map((one) => [key(one), one])).values(),
 ];

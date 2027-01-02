@@ -95,7 +95,8 @@ it('leaves nothing in the folder that the app was started from', async () => {
 it('says that gh is not found', async () => {
   const app = await openApp();
   expect(await askMine(app)).toEqual({ status: 502, body: { failure: { kind: 'missing' } } });
-  expect(app.log()).toContain('GitHub was not read: mine, missing');
+  // The log comes by another way than the answer, and can come after it.
+  await expect.poll(app.log).toContain('GitHub was not read: mine, missing');
 });
 
 it.each<[string, (app: OpenedApp) => Promise<void> | void]>([

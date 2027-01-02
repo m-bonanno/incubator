@@ -1,10 +1,11 @@
 import type { IdeaState, IssueRef, RepositoryState } from '@monster-oven/core';
-import { Button, Chip, IconButton, Menu, Stack, Text, Title } from '@viraui/react';
-import { Ellipsis, Lightbulb } from 'lucide-react';
+import { Button, ButtonLink, Chip, IconButton, Menu, Stack, Text, Title } from '@viraui/react';
+import { ArrowDown, Ellipsis, Lightbulb } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useWords } from './languages/speak.tsx';
 import { readAt } from './open-words.ts';
 import { countsOf } from './shown-repositories.ts';
+import { YOUR_OK } from './stations.ts';
 import { Sure } from './sure.tsx';
 import type { Problem } from './words.ts';
 
@@ -113,7 +114,7 @@ export function Heading({
     if (titleFocused) title.current?.focus();
   }, [titleFocused]);
   const [one] = repositories;
-  const { issues, pulls, look = 0, readAt: at, notRead } = countsOf(repositories);
+  const { issues, pulls, look = 0, yours = 0, readAt: at, notRead } = countsOf(repositories);
   return (
     <Stack
       direction="row"
@@ -142,6 +143,11 @@ export function Heading({
             </Text>
           )}
           {look > 0 && <Chip variant="red">{page.look(look)}</Chip>}
+          {yours > 0 && (
+            <ButtonLink size="s" variant="secondary" addon={<ArrowDown />} href={`#${YOUR_OK}`}>
+              {words.merge.news.yourOk(yours)}
+            </ButtonLink>
+          )}
           {at !== undefined && (
             <Text size="s" tone="muted" lineHeight="m">
               {readAt(words, at)}

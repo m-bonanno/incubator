@@ -43,6 +43,7 @@ function collect(child: ChildProcess): () => string {
 }
 
 export interface Command {
+  readonly pid: number;
   readonly log: () => string;
   readonly exit: Promise<number | null>;
 }
@@ -71,7 +72,7 @@ export function runCommand(
     if (child.pid !== undefined && child.exitCode === null)
       await endThem(await processTree(child.pid));
   });
-  return { log: collect(child), exit };
+  return { pid: child.pid ?? 0, log: collect(child), exit };
 }
 
 export interface OpenedApp {

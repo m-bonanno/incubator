@@ -1,5 +1,6 @@
 import type { Given } from '../container/copies.ts';
 import type { ReadChange, TrialStep } from '@monster-oven/core';
+import { isTold, type Told } from './outgoing.ts';
 import { createPrinted } from './printed.ts';
 import { fields, flag, list, oneOf, text, type Shape } from './shapes.ts';
 import { BoxFailure, type Wslc } from './wslc.ts';
@@ -39,8 +40,10 @@ export interface TrialBox {
 export interface IssueBox extends TrialBox {
   /** Ends what runs of it. Its files stay. */
   end(issue: string): Promise<void>;
-  /** Keeps the files as they came, or the packages. Before any code of the repository runs. */
-  keep(issue: string, what: 'files' | 'packages'): Promise<void>;
+  /** Keeps the files as they came. Before any code of the repository runs. Gives their name. */
+  keep(issue: string): Promise<string>;
+  /** The same of the packages. */
+  keepPackages(issue: string): Promise<void>;
   /** Gives the files, the packages and the plan to the volume of a session. */
   hand(issue: string, session: string, given: Given): Promise<boolean>;
   /** The files as they came, and of a change these alone. */
@@ -49,6 +52,8 @@ export interface IssueBox extends TrialBox {
   read(issue: string, session: string, locked?: string): Promise<ReadChange>;
   /** Makes the files of the checks as a change has them, and the packages as they were installed. */
   put(issue: string, tree: string): Promise<void>;
+  /** What is in `tree`, which was checked, and not in the files as they came. It is to be proven. */
+  outgoing(issue: string, tree: string): Promise<Told>;
 }
 
 const count = (value: unknown) => Number.isSafeInteger(value) && Number(value) >= 0;
@@ -201,8 +206,13 @@ export function createTrialBox(options: {
         async () => !(await volumes()).includes(trial),
       );
     },
-    async keep(issue, what) {
-      await copies(issue, [], 'keep', what);
+    async keep(issue) {
+      const said = await copies(issue, [], 'keep', 'files');
+      if (!isTree(said)) throw new BoxFailure('unexpected');
+      return said;
+    },
+    async keepPackages(issue) {
+      await copies(issue, [], 'keep', 'packages');
     },
     async hand(issue, session, given) {
       const args = asked(issue, ['-v', `${prefix}-${session}:/mine`], 'hand');
@@ -225,6 +235,11 @@ export function createTrialBox(options: {
     },
     async put(issue, tree) {
       await copies(issue, [], 'put', tree);
+    },
+    async outgoing(issue, tree) {
+      const told: unknown = JSON.parse(await copies(issue, [], 'outgoing', tree));
+      if (!isTold(told)) throw new BoxFailure('unexpected');
+      return told;
     },
   };
 }

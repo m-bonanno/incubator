@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -78,6 +79,7 @@ it('comes back to the front, with the same engine, when it is started again', as
 
   const second = runCommand(electronPath(), [SHELL, `--user-data-dir=${app.userData}`]);
   expect(await second.exit).toBe(0);
+  expect(existsSync(join(app.userData, 'question'))).toBe(false);
   await expect.poll(minimised, { timeout: 5_000 }).toEqual([false]);
   await expect
     .poll(

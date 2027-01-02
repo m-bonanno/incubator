@@ -4,6 +4,7 @@ import {
   findPrivate,
   isToConfirm,
   LONGEST_TEXT,
+  notPublic,
   type Asked,
   type CreationWaits,
   type Failure,
@@ -462,11 +463,10 @@ export async function createIdeas(options: {
     name,
     proposal,
   }: KeptIdea): Readonly<Record<string, readonly PrivateFound[]>> {
-    // A person's name is often in that of their repositories, where everybody sees it.
-    const notPublic = own.filter((one) => !name.toLowerCase().includes(one.toLowerCase()));
+    const names = notPublic(own, name);
     return Object.fromEntries(
       (proposal?.issues ?? [])
-        .map(({ id, title, body }) => [id, findPrivate(`${title}\n${body}`, notPublic)] as const)
+        .map(({ id, title, body }) => [id, findPrivate(`${title}\n${body}`, names)] as const)
         .filter(([, found]) => found.length > 0),
     );
   }
