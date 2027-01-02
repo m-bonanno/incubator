@@ -146,16 +146,19 @@ describe('adding a repository', () => {
     expect(await page.getByRole('heading', { level: 1 }).innerText()).toBe('made-up-shop');
     expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('H1');
     const boxes = page.getByRole('list', { name: 'Stazioni' }).getByRole('listitem');
-    expect(await boxes.allInnerTexts()).toEqual([
-      expect.stringMatching(/^Issue\s.*\sNessuna issue aperta$/s),
-      expect.stringMatching(/^Preparazione\s.*\sQuesta parte non c'è ancora\.$/s),
-      expect.stringMatching(/^Lavoro\s.*\sNiente qui$/s),
-      expect.stringMatching(/^Controlli\s.*\sNessuna PR aperta$/s),
-      expect.stringMatching(/^Il tuo OK\s.*\sNessuna PR aspetta te$/s),
-      expect.stringMatching(
-        /^Unite e rilasciate\s+La versione la fai uscire tu\s+Nessuna PR unita$/s,
-      ),
-    ]);
+    // What was merged is read after what is open.
+    await expect
+      .poll(() => boxes.allInnerTexts())
+      .toEqual([
+        expect.stringMatching(/^Issue\s.*\sNessuna issue aperta$/s),
+        expect.stringMatching(/^Preparazione\s.*\sQuesta parte non c'è ancora\.$/s),
+        expect.stringMatching(/^Lavoro\s.*\sNiente qui$/s),
+        expect.stringMatching(/^Controlli\s.*\sNessuna PR aperta$/s),
+        expect.stringMatching(/^Il tuo OK\s.*\sNessuna PR aspetta te$/s),
+        expect.stringMatching(
+          /^Unite e rilasciate\s+La versione la fai uscire tu\s+Nessuna PR unita$/s,
+        ),
+      ]);
     await close(second);
 
     const third = await openApp({ github: github(SHOP), userData });
