@@ -20,7 +20,7 @@ import {
   type StandIn,
 } from '../stand-in/make.ts';
 import { ACTS, type Answer, type Told } from './address.ts';
-import { gitHub, INTERVIEW } from './world.ts';
+import { AT_WORK, gitHub, INTERVIEW } from './world.ts';
 
 /** One that was forgotten would keep the others waiting. */
 const FORGOTTEN = 10 * 60_000;
@@ -47,7 +47,6 @@ await rm(PICTURES, { recursive: true, force: true });
 await mkdir(PICTURES);
 const userData = await newFolder();
 const standIn = await newFolder();
-const AT_WORK: Closed = { trialMs: 1_500, forEach: true };
 const claude = await prepareClaude(await newFolder(), userData, INTERVIEW, AT_WORK);
 
 let app: OpenedApp | undefined;

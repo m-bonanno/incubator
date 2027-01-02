@@ -45,6 +45,7 @@ import type { Journal } from './journal.ts';
 import { perform, shownStep, type Live } from './live-step.ts';
 import type { Next } from './next.ts';
 import {
+  answerAsked,
   answerWords,
   commandOf,
   correctWords,
@@ -70,6 +71,7 @@ import {
   REVIEW_JOB,
   reviewCommand,
   reviewFile,
+  testsFile,
   TEXT_JOB,
   textCommand,
   ticketOf,
@@ -246,9 +248,7 @@ const afresh = (run: KeptRun, at: 'solve' | 'asked' | 'review' | 'text'): Patch 
 function apartOf(conflicts: readonly string[], files: readonly ChangedFile[]): KeptRun['apart'] {
   const all = conflicts.flatMap((path) => {
     const file = files.find((one) => one.path === path);
-    // One that is too long to be shown has its lines counted alone: it can have marks.
-    const isUnseen = file?.added !== undefined && file.lines === undefined;
-    if (isUnseen || MARKS.test(file?.lines ?? '')) return [];
+    if (file?.marked) return [];
     return [{ path, inBase: file?.is !== 'new' }];
   });
   return all.length > 0 ? all : undefined;
@@ -287,6 +287,17 @@ const restored = (work: Work, before: readonly Work[]): Patch => ({
 const lastWanted = (asked: readonly KeptRequest[] = []): number =>
   asked.findLastIndex(({ files }) => files?.length !== 0);
 
+/** Only what was begun is a small issue: not what the person has asked for since, or has sent. */
+const isLimited = ({ asked, onto }: KeptRun) => !onto && lastWanted(asked) === -1;
+
+/** The last request and what they had read before it, as long as the two can be compared. */
+function notYetSeen({ asked = [], before: [read] = [], commit }: KeptRun) {
+  const last = asked.at(-1);
+  // On another base it would have the changes of the others too.
+  const isToSee = last && !last.files && read?.tree !== undefined && read.commit === commit;
+  return isToSee ? { last, tree: read.tree } : undefined;
+}
+
 /** How the conflicts were solved, and what the reviews after the last one put right. */
 function solvedOf({ solved, review }: KeptRun): KeptRun['solved'] {
   const now = review?.findings.filter(({ is }) => is === 'fixed').map(({ what }) => what) ?? [];
@@ -313,8 +324,8 @@ const changedLines = (files: readonly ChangedFile[]) =>
       lines.split('\n').filter((line) => /^[+-]/.test(line)),
     ]),
   );
-/** With what was there before, git puts seven of each. */
-const MARKS = /^\+(?:<{7} |\|{7} |>{7} )/m;
+/** Their lines are too many: two that change as many can be two others. */
+const isUnseen = ({ added, lines }: ChangedFile) => added !== undefined && lines === undefined;
 
 /** One that was ready before there was a review goes on to it, when the person wants it. */
 function asNow(run: KeptRun): KeptRun {
@@ -782,16 +793,22 @@ export async function createRuns(options: {
     let written: Written | undefined;
     let solution: string | undefined;
     let answer: Answered | undefined;
-    const words = run.told ? interruptedWords(owed) : owed;
+    const request = run.asked?.at(-1);
+    const isSentBack = what === 'asked' && owed !== firstOf(run, what);
+    const words = [
+      run.told ? interruptedWords(owed) : owed,
+      ...(live.printed === '' ? [] : [printedWords(live.printed)]),
+      ...(isSentBack && request ? [answerAsked(request.text)] : []),
+    ];
 
     now.waits = true;
     const working = Promise.withResolvers<undefined>();
     const stopped = Promise.withResolvers<Turned>();
     const turn = sessions.turn({
       ...{ ...thing, ...JOBS[what], limitMs: TURN_MS },
-      text: live.printed === '' ? words : `${words}\n\n${printedWords(live.printed)}`,
+      text: words.join('\n\n'),
       material: () => Promise.resolve(''),
-      ...(filled ? {} : { files: () => Promise.resolve({ issue: id, ...givenTo(run, what) }) }),
+      ...(filled ? {} : { files: async () => ({ issue: id, ...(await givenTo(run, what)) }) }),
       ...(filled && !begun ? { isNew: true } : {}),
       isMeant: () => !signal.aborted && !missing(run),
       onWork: () => {
@@ -927,17 +944,27 @@ export async function createRuns(options: {
   }
 
   /** What a session of its own finds beside the repository. */
-  function givenTo(run: KeptRun, what: ClaudeStep): Given {
+  async function givenTo(run: KeptRun, what: ClaudeStep): Promise<Given> {
     const { number, title, body, checks, tree, conflicts = [], apart = [], onto, asked } = run;
     // Who changes what the person asks knows what was found in what they had read.
     const review = what === 'asked' ? run.before?.[0]?.review : run.review;
     const change = tree !== undefined && { tree };
     const found = review ? [reviewFile(number, review)] : [];
-    if (what === 'review' || what === 'text') return { plan: [ticketOf(run), ...found], ...change };
+    if (what === 'text') return { plan: [ticketOf(run), ...found], ...change };
+    if (what === 'review') {
+      const ticket = ticketOf({ ...run, isLimited: isLimited(run) });
+      const read = notYetSeen(run);
+      const since = read && tree ? await box.between(run.id, read.tree, tree) : [];
+      const tests = testsFile(number, since);
+      return { plan: [ticket, ...found, ...(tests ? [tests] : [])], ...change };
+    }
     const isSolving = what === 'solve';
     const isAsked = what === 'asked';
     const words = { title, body, checks, tests: checks.filter(isTestCheck), asked, isAsked };
-    const text = planOf({ ...words, ...(isSolving && { conflicts, apart }), isPull: !!onto });
+    const text = planOf({
+      ...{ ...words, ...(isSolving && { conflicts, apart }) },
+      ...{ isPull: !!onto, isLimited: isLimited(run) },
+    });
     return {
       plan: [{ name: planName(number), text }, ...(isAsked ? found : [])],
       ...((isSolving || isAsked) && change),
@@ -966,12 +993,12 @@ export async function createRuns(options: {
   }
 
   /** What the program runs nothing of, and shows. */
-  function unfit(files: readonly ChangedFile[]): RunTrouble | undefined {
+  function unfit(run: KeptRun, files: readonly ChangedFile[]): RunTrouble | undefined {
     const untouchable = pathsOf(files.filter(isProtected));
     if (untouchable.length > 0) return { why: 'protected', files: untouchable };
     const hidden = pathsOf(files.filter(isHidden));
     if (hidden.length > 0) return { why: 'not text', files: hidden };
-    return isTooLarge(files) ? { why: 'change too large' } : undefined;
+    return isLimited(run) && isTooLarge(files) ? { why: 'change too large' } : undefined;
   }
 
   /** The tests that are in the copy are seen to fail. Otherwise it gives what to do about it. */
@@ -1011,7 +1038,7 @@ export async function createRuns(options: {
   async function lookAgain(run: KeptRun, { stop }: Drive): Promise<Patch> {
     const { id, review, accepted } = run;
     const { tree, files } = await box.read(id, sessionOf(run));
-    const trouble = unfit(files);
+    const trouble = unfit(run, files);
     if (trouble?.why === 'change too large' && !run.cut) {
       return { files, owed: TOO_LARGE, told: false, cut: true };
     }
@@ -1100,13 +1127,14 @@ export async function createRuns(options: {
       return { ...moved, ...toSolve(run, brought) };
     }
     if (files.length === 0) return { trouble: { why: 'already there' } };
-    const trouble = unfit(files);
+    const trouble = unfit(run, files);
     if (trouble) return { files, trouble };
     stepOf(id, 'solve').is = 'not run';
     if (!pull) return { ...moved, files, ...following };
     if (onto) for (const step of liveOf(id).steps) if (isOfClaude(step)) step.is = 'not run';
     // The yes was to what the person has read. That for one that is open was to having it done.
-    const isAsRead = onto !== undefined || changedLines(files) === changedLines(run.files);
+    const isSame = !files.some(isUnseen) && changedLines(files) === changedLines(run.files);
+    const isAsRead = onto !== undefined || isSame;
     return { ...moved, files, at: 'moved', missed: 0, press: isAsRead ? press : undefined };
   }
 
@@ -1122,15 +1150,13 @@ export async function createRuns(options: {
 
   /** What is different now from what the person had read, the first time that all of it is proven. */
   async function sinceRead(run: KeptRun, tree: string): Promise<Patch | 'nothing'> {
-    const { id, asked = [], before: [read] = [], answer } = run;
-    const last = asked.at(-1);
-    // On another base it would have the changes of the others too.
-    const isToSee = last && !last.files && read?.tree !== undefined && read.commit === run.commit;
-    if (!isToSee) return {};
+    const { id, asked = [], answer } = run;
+    const read = notYetSeen(run);
+    if (!read) return {};
     if (read.tree === tree) return 'nothing';
     const files = await box.between(id, read.tree, tree);
     return {
-      asked: [...asked.slice(0, -1), { ...last, ...(answer && { answer }), files }],
+      asked: [...asked.slice(0, -1), { ...read.last, ...(answer && { answer }), files }],
       answer: undefined,
     };
   }
@@ -1149,10 +1175,7 @@ export async function createRuns(options: {
     const { tree, files } = await box.read(id, sessionOf(run));
     const isSame = tree === read?.tree;
     if (!isSame && files.length === 0) return { files, ...missed(run, 'nothing changed', []) };
-    const trouble = isSame ? undefined : unfit(files);
-    if (trouble?.why === 'change too large') {
-      return { files, ...missed(run, 'too large now', []) };
-    }
+    const trouble = isSame ? undefined : unfit(run, files);
     if (trouble) return { files, trouble };
     if (!answer) return { files, ...missed(run, 'nothing given', []) };
     if (isSame) return untouched(run, answer);
@@ -1165,13 +1188,13 @@ export async function createRuns(options: {
   async function lookSolved(run: KeptRun, { stop }: Drive): Promise<Patch> {
     const { id, solution, conflicts = [], apart, solved = [] } = run;
     const { tree, files } = await box.read(id, sessionOf(run));
-    const trouble = unfit(files);
+    const trouble = unfit(run, files);
     if (trouble?.why === 'change too large') {
       return { files, ...missed(run, 'too large now', []) };
     }
     if (trouble) return { files, trouble };
     if (files.length === 0) return { files, ...missed(run, 'nothing changed', []) };
-    const marked = pathsOf(files.filter(({ lines = '' }) => MARKS.test(lines)));
+    const marked = pathsOf(files.filter((file) => file.marked));
     if (marked.length > 0) return { files, ...missed(run, 'still in conflict', marked) };
     if (solution === undefined) return { files, ...missed(run, 'nothing given', []) };
     await box.put(id, tree);
@@ -1193,7 +1216,7 @@ export async function createRuns(options: {
   async function look(run: KeptRun, { stop }: Drive, what: 'test' | 'change'): Promise<Patch> {
     const { id, tests } = run;
     const { tree, files } = await box.read(id, id, tests);
-    const trouble = unfit(files);
+    const trouble = unfit(run, files);
     if (trouble) return { files, trouble };
     if (files.length === 0 || tree === tests) {
       return { files, ...missed(run, 'nothing changed', []) };
@@ -1369,6 +1392,10 @@ export async function createRuns(options: {
     run.names ?? repositoryOf(run.repository)?.profile.choices.names;
 
   function owedTo({ at, trouble, review, owed = '' }: KeptRun, hint = ''): Patch {
+    if (at === 'asked' && trouble?.why === 'failed twice' && trouble.of === 'too large now') {
+      // An older version wanted it smaller: there is no limit any more, and it is looked at as it is.
+      return { owed: hint.trim() === '' ? undefined : hintWords(hint), told: false };
+    }
     if (trouble && takesHint(trouble) && hint.trim() !== '') {
       return { owed: `${owed}\n\n${hintWords(hint)}`.trim(), told: false };
     }

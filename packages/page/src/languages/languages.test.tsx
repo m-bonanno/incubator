@@ -627,6 +627,10 @@ describe('every word of a page is of its language', () => {
       run({ is: 'ready' }, { review: { findings: [], notTried: '' } }),
       run({ is: 'ready' }, { ...ready, asked: [request, { ...request, files }], back: moved }),
       run({ is: 'ready' }, { ...ready, asked: [{ ...request, files: [] }], back: moved }),
+      run(
+        { is: 'ready' },
+        { files: [{ ...files[0], added: 900 }], review, asked: [{ ...request, files }] },
+      ),
       run({ is: 'ready' }, { ...ready, unsent: 'TEXT', wentBack: 'as it was' }),
       run({ is: 'ready' }, { ...ready, unsent: 'TEXT', wentBack: moved }),
       run(

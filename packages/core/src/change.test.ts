@@ -5,6 +5,7 @@ import {
   isTestCheck,
   isTestFile,
   isTooLarge,
+  extentOf,
   type ChangedFile,
 } from './change.ts';
 
@@ -14,6 +15,11 @@ const file = (more: Partial<ChangedFile> = {}): ChangedFile => ({
 });
 
 describe('a change that is too large', () => {
+  it('is counted with the lines taken away, and a file that is not text has none', () => {
+    const files = [file({ added: 2, removed: 3 }), { path: 'a.png', is: 'deleted' } as const];
+    expect(extentOf(files)).toEqual({ files: 2, lines: 5 });
+  });
+
   it('has more than ten files', () => {
     expect(isTooLarge(Array.from({ length: 10 }, () => file()))).toBe(false);
     expect(isTooLarge(Array.from({ length: 11 }, () => file()))).toBe(true);

@@ -323,7 +323,7 @@ Recommended too, with [issue 72](https://github.com/m-bonanno/monster-oven/issue
 186. **A repository needs a confirmed check named `test`**, or one that begins so. Without it nobody can see a test fail, and no issue starts.
 187. **It is Claude that says that an issue cannot have a test, before it writes anything.** The program cannot tell it from the text. The work stops there, and the page says why.
 188. **Claude gets two tries for the test and two for the change.** After the second the person decides. "Resume" gives two more.
-189. **A small issue is at most 10 files and 400 lines.** Beyond that the work stops, and the change can be read. A file that is not text stops it too, since nobody can read or count what changed in it.
+189. _Narrowed by 371._ **A small issue is at most 10 files and 400 lines.** Beyond that the work stops, and the change can be read. A file that is not text stops it too, since nobody can read or count what changed in it.
 190. **The whole `package.json` is a file that Claude must not touch**, not only its scripts. Recommended: a new package is the owner's to choose. Links, files that become programs, what runs at a commit and `CODEOWNERS` are the same.
 191. **The test that was seen to fail is put back as it was, if the change touches it.**
 192. **After a pause, a limit or a kill nothing goes on by itself.** The card stays in Work with "Resume". One that is resumed, or answered, while another is at work waits for its turn, in the order of the presses.
@@ -567,3 +567,11 @@ The second part of [issue 142](https://github.com/m-bonanno/monster-oven/issues/
 This is a recommended answer, which the owner has still to see:
 
 350. **The program spends one short turn of Claude to have it say so**, of three minutes at the most, in which it can read and change nothing. Nobody can give a hint without knowing what does not go, and what a check prints is for programmers.
+
+A request on a finished work cost it good tests, taken away to be within the limit ([issue 153](https://github.com/m-bonanno/monster-oven/issues/153)). These are recommended answers, which the owner has still to see:
+
+371. **The limit of 10 files and 400 lines holds for the first work on an issue alone.** Not once something that the owner asked for is part of the work, nor for a pull request that is open already. Such a work is shown, with one line that says how large it has become.
+372. **No test that passes is taken away or made weaker to be within a limit.** Claude is told so wherever it is told of the limit. If nothing else could go, the work stops and the owner is asked.
+373. **Whether a test was lost is looked at by the second reading, and not judged by the program**, which would be wrong too often: a test that was renamed looks the same as one that is gone. The program gives it the lines that were taken out of the tests since the owner read the work.
+374. **"Claude answers" is the answer to what the owner asked**, also when Claude was sent back after it. What the second reading put right later is said under it, as in 335.
+375. **A work with lines too many to be shown asks for a new yes each time that the project has moved**: the program cannot tell that it is the one that the owner read.

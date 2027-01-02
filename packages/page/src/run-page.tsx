@@ -1,5 +1,7 @@
 import {
   canGoOn,
+  isTooLarge,
+  extentOf,
   takesHint,
   type ChangedFile,
   type Closed,
@@ -255,6 +257,7 @@ function Now(props: NowProps & HintProps) {
     );
   }
   const { how, turn } = lookOfRun(run);
+  const extent = extentOf(run.files);
   const title = runHeading(words, run);
   const state = runState(words, run);
   return (
@@ -274,6 +277,11 @@ function Now(props: NowProps & HintProps) {
       {now.is === 'ready' && (
         <Text maxWidth="72ch" render={<p />}>
           {ofPull ? say.ofPull.readyText : readyWords(say, run)}
+        </Text>
+      )}
+      {now.is === 'ready' && isTooLarge(run.files) && !ofPull && (
+        <Text maxWidth="72ch" render={<p />}>
+          {say.large(extent.files, extent.lines)}
         </Text>
       )}
       {now.is === 'ready' && isMoved && !isSaid && !ofPull && (

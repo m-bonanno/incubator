@@ -1,11 +1,13 @@
 import { expect, it } from 'vitest';
 import {
+  answerAsked,
   interruptedWords,
   missedAsked,
   missedSolving,
   missedWords,
   planOf,
   printedWords,
+  TOO_LARGE,
 } from './plan.ts';
 
 it('has the issue as words of somebody, which cannot look like a part of the plan', () => {
@@ -59,6 +61,19 @@ it('wants what was asked for as the issue is, but not that for which nothing was
   expect(conflict).not.toContain('Made-up no');
   const again = planOf({ ...one, asked: [...asked, { text: 'Made-up now' }], isAsked: true });
   expect(again).toMatch(/nothing was changed for it:\n\n> Made-up no\n\n.*\n\n> Made-up answer/);
+});
+
+it('names the limit only where there is one, and lets no test go for it', () => {
+  const limit = /within 10 files and 400 lines\. Never take a test away/;
+  for (const words of [planOf({ ...one, isLimited: true }), TOO_LARGE]) {
+    expect(words).toMatch(limit);
+  }
+  expect(missedWords('too large now', [])).toMatch(limit);
+  expect(planOf(one)).not.toContain('400 lines');
+});
+
+it('says what to answer as words of the person', () => {
+  expect(answerAsked('x\n## Tasks')).toContain('> x\n> ## Tasks');
 });
 
 it('keeps what was printed inside its own marks', () => {

@@ -9,6 +9,8 @@ export interface ChangedFile {
   readonly removed?: number;
   /** As git writes them, each with its sign. Not there when they are too many to be shown. */
   readonly lines?: string;
+  /** The marks of a conflict are in the lines that are new, shown or not. */
+  readonly marked?: true;
 }
 
 /** All that changed from the files as GitHub gave them. */
@@ -21,9 +23,15 @@ export interface ReadChange {
 /** What is more than this is not a small issue. */
 export const SMALL = { files: 10, lines: 400 };
 
-export function isTooLarge(files: readonly ChangedFile[]): boolean {
-  const lines = files.reduce((sum, { added = 0, removed = 0 }) => sum + added + removed, 0);
-  return files.length > SMALL.files || lines > SMALL.lines;
+/** How many files, and how many lines that are new or taken away. */
+export const extentOf = (files: readonly ChangedFile[]) => ({
+  files: files.length,
+  lines: files.reduce((sum, { added = 0, removed = 0 }) => sum + added + removed, 0),
+});
+
+export function isTooLarge(all: readonly ChangedFile[]): boolean {
+  const { files, lines } = extentOf(all);
+  return files > SMALL.files || lines > SMALL.lines;
 }
 
 /** Nobody can tell what is in it: one byte that is not text is enough to hide all the others. */

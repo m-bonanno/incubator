@@ -71,7 +71,7 @@ const readChange = {
   files: list(
     fields(
       { path: text, is: oneOf('new', 'changed', 'deleted') },
-      { odd: flag, added: count, removed: count, lines: text },
+      { odd: flag, added: count, removed: count, lines: text, marked: flag },
     ),
   ),
 };

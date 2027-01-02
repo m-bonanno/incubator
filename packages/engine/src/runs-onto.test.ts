@@ -39,7 +39,7 @@ const DONE = {
     changed('d.ts', { is: 'new', removed: 0 }),
   ],
 };
-const MARKS = { lines: '@@ -1 +1,3 @@\n+<<<<<<< 1\n+>>>>>>> 3' };
+const MARKS = { lines: '@@ -1 +1,3 @@\n+<<<<<<< 1\n+>>>>>>> 3', marked: true } as const;
 const MARKED = change(8, changed('a.ts', MARKS));
 const ACCOUNT = 'made-up-person';
 
@@ -147,8 +147,8 @@ describe('a pull request in conflict', () => {
   it('says which files had no marks, and whether each is still there', async () => {
     made.box.issues.bring.mockResolvedValue({
       ...change(8, changed('a.ts', MARKS), changed('d.ts', { is: 'new', removed: 0 }), {
-        // Too long: of its lines only the number comes.
-        ...{ path: 'long.ts', is: 'changed', added: 9, removed: 1 },
+        // Too long: of its lines come only the number, and that they have marks.
+        ...{ path: 'long.ts', is: 'changed', added: 9, removed: 1, marked: true },
       }),
       conflicts: ['a.ts', 'c.ts', 'd.ts', 'e.ts', 'long.ts'],
     });
@@ -192,6 +192,17 @@ describe('a pull request in conflict', () => {
       solved: [{ files: ['a.ts'], words: 'Made up: both are kept' }],
       now: { is: 'opened', number: PULL },
     });
+  });
+
+  it('is updated also when it is more than a small issue, as the person had sent it', async () => {
+    const [one, ...others] = DONE.files;
+    claude.gives({
+      does: { ...DONE, files: [{ ...one, added: 900 }, ...others] as never },
+      says: [KEPT],
+    });
+    await solve();
+    await until('opened');
+    expect(claude.heard).toHaveLength(1);
   });
 
   it('asks no Claude when nothing is in conflict, and runs all the checks', async () => {

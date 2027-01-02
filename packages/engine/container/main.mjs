@@ -102,7 +102,7 @@ const giveAnswer = tool(
   'For task 1.4 alone: answers the person, who has asked for a change of the finished work.',
   {
     words: text(LIMITS.why).describe(
-      'What you changed for it, or why you changed nothing, in the language that the program names and in plain words',
+      'What you changed for what they asked, or why you changed nothing, in the language that the program names and in plain words. They know nothing of what the program told you',
     ),
     notTried: z
       .string()
