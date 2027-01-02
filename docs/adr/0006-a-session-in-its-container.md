@@ -24,10 +24,10 @@ Node, git, Claude Code, the Agent SDK and agent-toolkit, each from its author an
 
 ### What is kept, and where
 
-| Volume                      | What it holds                                                              | Until when                                |
-| --------------------------- | -------------------------------------------------------------------------- | ----------------------------------------- |
-| `monster-oven-sign-in`      | Claude Code's own credential, where Claude Code puts it                    | The person signs out, or deletes it       |
-| `monster-oven-<session id>` | The files of the repository, only to be read, and what was said, to resume | The program is told to forget the session |
+| Volume                             | What it holds                                                              | Until when                                |
+| ---------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------- |
+| `monster-oven-sign-in`             | Claude Code's own credential, where Claude Code puts it                    | The person signs out, or deletes it       |
+| `monster-oven-<mark>-<session id>` | The files of the repository, only to be read, and what was said, to resume | The program is told to forget the session |
 
 **The volume of the sign-in is emptied at each start of all but the credential**: settings, hooks, skills and transcripts that a session could leave there for the next one. What was said stays in the volume of its session. The credential is never read, copied or moved by the program.
 
@@ -59,6 +59,23 @@ It is the first use of a session ([issue 32](https://github.com/m-bonanno/monste
 
 **An idea goes on only while its repository is in Monster Oven.** It is asked before each turn of Claude, and before each issue is sent to GitHub, also after GitHub has taken its time to answer. Taking the repository off stops its ideas in their files, so a program that is killed and opened again does not go on with them. An issue that was already on its way to GitHub cannot be called back: the program looks for it, and creates no other. When the list of the repositories cannot be read, nothing is taken as removed, and the ideas wait.
 
+### Whose it is
+
+More than one app can be open on a computer, each with its own folder of data: one to work, and one to try a change. **An app sees and takes away only what is its own.** So every container and volume that it makes has a mark of its folder in its name, and the containers in their label too. The mark is the first twelve signs of a SHA-256 of the folder's path, the same that gives the folder its one lead ([ADR 0005](./0005-the-journal.md)): it does not show the path. It is made in one place, `createBox`.
+
+- **The image and the sign-in have no mark**: they are one for the computer. Each app still empties the sign-in's volume of all but the credential when it starts a container with it, as before. Two apps with a turn of Claude at the same time were not tried.
+- **A folder of data that is moved has another mark.** What was made before stays on the disk, and the app does not find it.
+- **What was made before there was a mark is left alone**, since nobody can say whose it is. The app does not find the session of an idea, or the copies of a work, of that time any more.
+
+What has no mark is removed by hand, with every Monster Oven closed. These two show it:
+
+```powershell
+wslc list --all --filter label=monster-oven=monster-oven
+wslc volume list
+```
+
+Each container goes with `wslc remove --force <name>`, and each volume with `wslc volume remove <name>`. Without a mark are `monster-oven-<id>`, `monster-oven-trial-<id>` and `monster-oven-issue-<id>`, where the id has five parts (`00000000-0000-4000-8000-000000000000`). With a mark there are twelve more signs just after `monster-oven-`. **`monster-oven-sign-in` is the sign-in to Claude: it is to be kept.** What a volume holds cannot be had back.
+
 ### The window of the sign-in
 
 The person signs in with Claude Code's own command, in a window that is not the page's. `wslc` does not end a container when its window is closed, and this one holds the volume of the sign-in. So it has a name of its own, which is written in the file `sign-in-open` of the app's data before it starts. The container is taken away when the window closes, when the program closes, or at the next start after a kill. **Only the name in that file is taken away**: an app with another folder of data has its own. The volume stays.
@@ -69,7 +86,7 @@ Node warns about a file of the image before Claude Code says anything. That one 
 
 Both are on the session ([ADR 0005](./0005-the-journal.md#what-each-kind-of-act-has-to-say) asks what follows):
 
-- **How the world is asked.** The container has the session's id as its name, and the act's id as a label. It stays in the list after it has ended, until the program takes it away. A start happened when a container has its act. A stop happened when none has its session.
+- **How the world is asked.** The container has the session's id in its name, and the act's id as a label. It stays in the list after it has ended, until the program takes it away. A start happened when a container has its act. A stop happened when none has its session.
 - **Before the first try**, what an older run left of the same session is taken away. `wslc` refuses two containers of one name, so a session is never led twice.
 - **The reason of a failure** is always `refused`.
 - **What does it can still be running after a kill** for the moment that `wslc` takes: the 30 seconds cover it.
@@ -95,7 +112,7 @@ The door itself is seen to let Claude through in the same moment in which it ref
 
 **The journal and the other files of Windows:** a container sees only the folders that are given to it, and a session is given none, only its two volumes. Seen by asking the container which folders of Windows it has: the one that the test gives it is found, and no other. The engine, which writes the journal, is closed by the first row.
 
-Also seen: closing the window of the sign-in ends its container and leaves its volume, and one that another app has open is not touched; stopping a session ends also a process that had left its parent; a container ends within seconds when its engine is killed, and its start can still be found; the sign-in's volume is emptied of what a session left; `grill-me` is found; a session with nobody signed in says so, and so does one that is not there to be taken up.
+Also seen: closing the window of the sign-in ends its container and leaves its volume, and one that another app has open is not touched; an app with other data that starts, and takes away its own work with the same ids, leaves the session and every copy of the first, whose session still answers; stopping a session ends also a process that had left its parent; a container ends within seconds when its engine is killed, and its start can still be found; the sign-in's volume is emptied of what a session left; `grill-me` is found; a session with nobody signed in says so, and so does one that is not there to be taken up.
 
 **The interview was tried in two halves**, which no one has seen together yet. With the Claude Code installed on Windows, a made-up repository and a made-up idea: the same program, tools and words led it from the idea to the issues, once with Opus and twice with Haiku. It asked one question at a time with the recommended answer first, in the language of the idea; it found the issue that was there already; it took a change asked in words; and it was refused a file outside the folder. In the container: all but Claude's own turn.
 

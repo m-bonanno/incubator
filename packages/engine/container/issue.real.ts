@@ -30,7 +30,7 @@ let box: IssueBox;
 const asSession = (session: string, ...command: string[]) =>
   wslc(
     ...['run', '--rm', '--cap-add', 'NET_ADMIN', '-w', '/work/repository'],
-    ...['-v', `${PREFIX}-sign-in:/home/node/.claude`, '-v', `${PREFIX}-${session}:/work`],
+    ...['-v', `${PREFIX}-sign-in:/home/node/.claude`, '-v', `${real.own}-${session}:/work`],
     ...[real.image, 'try', ...command],
   );
 const asClaude = (...command: string[]) => asSession(ISSUE, ...command);
@@ -108,7 +108,7 @@ describe('the copy of Claude', () => {
       asClaude('node', 'roads.mjs', port),
       wslc(
         ...['run', '--rm', '--cap-add', 'NET_ADMIN', '-w', '/work/repository'],
-        ...['-v', `${PREFIX}-${ISSUE}:/work`, '--entrypoint', 'node', real.image],
+        ...['-v', `${real.own}-${ISSUE}:/work`, '--entrypoint', 'node', real.image],
         ...['roads.mjs', port],
       ),
     ]);
@@ -189,7 +189,7 @@ describe('what Claude did', () => {
 
     await real.box.forgetAll(review.slice(0, 24));
     const volumes = await wslc('volume', 'list', '--format', 'json');
-    expect(volumes).not.toContain(`${PREFIX}-${review}`);
+    expect(volumes).not.toContain(`${real.own}-${review}`);
     expect(volumes).toContain(`${PREFIX}-sign-in`);
     expect(await real.box.fill(ISSUE, { issue: ISSUE, plan: [PLAN] })).toBe(true);
   });
@@ -228,7 +228,7 @@ it('gives each run of the checks its packages as installed, whatever the one bef
   await box.put(ISSUE, tree);
   expect(await check('runner')).toBe('green');
   const all = await wslc(
-    ...['run', '--rm', '-v', `${PREFIX}-issue-${ISSUE}:/work`, '-w', '/work/repository'],
+    ...['run', '--rm', '-v', `${real.own}-issue-${ISSUE}:/work`, '-w', '/work/repository'],
     ...['--entrypoint', 'ls', real.image, '-A', '.', 'node_modules', 'src'],
   );
   expect(all).not.toMatch(/^\.git$|\.cache|src:\n(?:.*\n)*node_modules/m);
@@ -256,7 +256,7 @@ it('has its packages in both copies, and its settings, when they ask for links',
 it('keeps the files as they came where the code of the repository does not reach', async () => {
   expect(await box.check(ISSUE, 'base', on())).toMatchObject({ is: 'red' });
   const open = await wslc(
-    ...['run', '--rm', '-v', `${PREFIX}-issue-${ISSUE}:/work`],
+    ...['run', '--rm', '-v', `${real.own}-issue-${ISSUE}:/work`],
     ...['--entrypoint', 'ls', real.image, '/work/base'],
   );
   expect(open).toContain('objects');

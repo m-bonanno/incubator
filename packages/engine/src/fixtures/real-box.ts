@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { expect } from 'vitest';
 import { createBox, type Box } from '../box.ts';
+import { markOf } from '../lead.ts';
 import { killChildren } from './child.ts';
 
 /** Of every container, volume and image of the tests, and of none of a person. */
@@ -17,6 +18,8 @@ export interface RealBox {
   readonly folder: string;
   readonly box: Box;
   readonly image: string;
+  /** What the names of this app begin with. */
+  readonly own: string;
   readonly end: () => Promise<void>;
 }
 
@@ -30,13 +33,12 @@ export async function openRealBox(): Promise<RealBox> {
   });
 
   async function takeAllAway(): Promise<void> {
-    for (const { session } of await box.list()) await box.forget(session);
-    for (const kind of [box.trials, box.issues])
-      for (const one of await kind.left()) await kind.takeAway(one);
+    // Also what a run that was killed has left: its data had another folder.
+    const named = new RegExp(`(?<="Names?":"/?)${PREFIX}-[0-9a-z-]+`, 'g');
+    const containers = await wslc('list', '--all', '--no-trunc', '--format', 'json');
+    for (const name of containers.match(named) ?? []) await wslc('remove', '--force', name);
     const volumes = await wslc('volume', 'list', '--format', 'json');
-    for (const name of new Set(volumes.match(new RegExp(`${PREFIX}-[0-9a-z-]+`, 'g')))) {
-      await wslc('volume', 'remove', name);
-    }
+    for (const name of volumes.match(named) ?? []) await wslc('volume', 'remove', name);
   }
 
   expect(await box.canRun()).toBe(true);
@@ -44,12 +46,14 @@ export async function openRealBox(): Promise<RealBox> {
   expect(await box.prepare()).toBe(true);
   expect(await box.isPrepared()).toBe(true);
   const [name] =
-    /monster-oven-try-session[^"]*"[^\n]*/.exec(await wslc('images', '--format', 'json')) ?? [];
+    new RegExp(`${PREFIX}-session[^"]*"[^\\n]*`).exec(await wslc('images', '--format', 'json')) ??
+    [];
   const [, tag] = /"Tag":"([0-9a-f]{12})"/.exec(name ?? '') ?? [];
   return {
     folder,
     box,
     image: `${PREFIX}-session:${tag ?? ''}`,
+    own: `${PREFIX}-${markOf(folder).slice(0, 12)}`,
     async end() {
       await killChildren();
       await takeAllAway();
