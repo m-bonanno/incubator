@@ -1,4 +1,5 @@
 // node scripts/end-within.mjs <minutes> <command>: runs the command, and ends it when it stands still.
+// For Windows, the only system where the gates were seen to.
 //
 // GitHub keeps no log of a step that it cannot cancel itself, and on Windows it was seen not to manage
 // to (issue 105). This ends the step while GitHub still listens. The log is public: it says names of
@@ -9,19 +10,12 @@ import { promisify } from 'node:util';
 
 const NAMES = /^(node|electron|gh)(\.exe)?$/i;
 const LISTING =
-  process.platform === 'win32'
-    ? [
-        'powershell',
-        [
-          '-NoProfile',
-          '-Command',
-          'Get-CimInstance Win32_Process | Where-Object CreationDate | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $([int]((Get-Date) - $_.CreationDate).TotalSeconds) $([int](($_.KernelModeTime + $_.UserModeTime) / 1e7)) $($_.Name)" }',
-        ],
-      ]
-    : ['ps', ['-eo', 'pid=,ppid=,etimes=,cputimes=,comm=']];
+  'Get-CimInstance Win32_Process | Where-Object CreationDate | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $([int]((Get-Date) - $_.CreationDate).TotalSeconds) $([int](($_.KernelModeTime + $_.UserModeTime) / 1e7)) $($_.Name)" }';
 
 async function listAll() {
-  const { stdout } = await promisify(execFile)(...LISTING, { timeout: 60_000 });
+  const { stdout } = await promisify(execFile)('powershell', ['-NoProfile', '-Command', LISTING], {
+    timeout: 60_000,
+  });
   return stdout
     .split('\n')
     .filter((line) => line.trim() !== '')
