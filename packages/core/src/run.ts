@@ -89,7 +89,8 @@ export type RunTrouble =
   | { readonly why: 'not green before'; readonly names: readonly string[] }
   | { readonly why: 'gave up'; readonly gaveUp: GaveUp }
   | { readonly why: 'protected' | 'not text'; readonly files: readonly string[] }
-  | { readonly why: 'other now'; readonly than: WhatItRestsOn }
+  /** `base gone`: GitHub does not have the base, or the commit from which the work began. */
+  | { readonly why: 'other now'; readonly than: WhatItRestsOn | 'base gone' }
   | { readonly why: 'change too large' }
   | { readonly why: 'failed twice'; readonly of: Missed }
   | SendTrouble;

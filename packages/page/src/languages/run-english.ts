@@ -268,7 +268,9 @@ export const runEnglish = {
       'The checks of the repository are others since it began, so what I saw is not enough any more. Stop it, and start it again with the new ones.',
     history:
       'The history of the base branch was written again on GitHub since it began. My branch would bring back what was taken out of it, so nothing more went. Stop it, then begin it again from nothing.',
-  } satisfies Each<WhatItRestsOn>,
+    'base gone':
+      'On GitHub I no longer find the base branch, or the commit from which it began, so nothing more went. If the branch has another name now, choose it in the profile of the repository. Then stop this issue, and start it again.',
+  } satisfies Each<WhatItRestsOn | 'base gone'>,
   failedTwice: {
     'nothing changed': 'Claude said that it had finished, twice, and had changed nothing.',
     'not only tests': 'Claude was to write only the test, and twice it changed something else.',

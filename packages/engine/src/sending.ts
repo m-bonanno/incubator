@@ -6,6 +6,7 @@ import {
   SEND_STEPS,
   type ActFor,
   type Failure,
+  type Made,
   type PrivateIn,
   type RunTrouble,
   type SendStep,
@@ -81,6 +82,10 @@ export interface Sendings {
   readonly troubles: Map<string, RunTrouble>;
   /** Why GitHub could not say whether it is there, until it says it. */
   readonly unanswered: Map<string, Failure>;
+  /** A write has left, or may have before this start, and it is not known yet what it did. */
+  readonly left: Set<string>;
+  /** What the last look at GitHub found of each. */
+  readonly seen: Map<string, Made | undefined>;
   /** How many answers of its last act said neither yes nor no, and what the last of them was. */
   readonly unclear: Map<
     string,
@@ -91,10 +96,12 @@ export const createSendings = (): Sendings => ({
   of: () => undefined,
   isClosing: false,
   ...{ troubles: new Map(), unanswered: new Map(), unclear: new Map() },
+  ...{ left: new Set(), seen: new Map() },
 });
 /** With a new yes nothing holds of what was said for the one before. */
-export function beginAgain({ troubles, unanswered, unclear }: Sendings, run: string): void {
-  for (const one of [troubles, unanswered, unclear]) one.delete(run);
+export function beginAgain(sendings: Sendings, run: string): void {
+  const { troubles, unanswered, unclear, left, seen } = sendings;
+  for (const one of [troubles, unanswered, unclear, left, seen]) one.delete(run);
 }
 
 /** Of all that the person says yes to. */
@@ -299,6 +306,50 @@ const MOST_UNCLEAR = 3;
 /** With these GitHub does not say whether it did it. */
 const ITS_FAULT = new Set<unknown>([undefined, 'INTERNAL', 'SERVICE_UNAVAILABLE']);
 
+/** What GitHub has of a change. */
+export async function lookFor(gh: Pick<Gh, 'ask'>, what: ToSend): Promise<Seen> {
+  const answer = await gh.ask(calls.sent(what.repository.nodeId, what.branch));
+  const node = nodeOf(answer) as SentNode;
+  const { viewer } = (answer.body as { data: { viewer?: { login?: unknown } } }).data;
+  if (node.databaseId !== what.repository.id) throw new GhFailure('not found');
+  if (!text(viewer?.login)) throw new GhFailure('unexpected');
+  const pull = node.pullRequests.nodes.find((one) => !one.isCrossRepository)?.number;
+  return { there: await thereOf(gh, what, node.ref), pull, account: viewer.login };
+}
+
+async function thereOf(gh: Pick<Gh, 'ask'>, what: ToSend, ref: SentNode['ref']): Promise<There> {
+  if (!ref) return { is: 'nothing' };
+  const { oid, parents } = ref.target;
+  if (oid === what.commit) return { is: 'branch', ref: ref.id };
+  const [parent, ...others] = parents?.nodes ?? [];
+  if (parent?.oid !== what.commit || others.length > 0) return { is: 'not ours' };
+  return (await hasOurFiles(gh, what, oid)) ? { is: 'commit', commit: oid } : { is: 'not ours' };
+}
+
+/** The files of a commit, and no other, as they were checked. */
+async function hasOurFiles(
+  gh: Pick<Gh, 'ask'>,
+  { repository, files }: ToSend,
+  commit: string,
+): Promise<boolean> {
+  const { status, body } = await gh.ask(calls.commit(repository.id, commit));
+  const { files: changed } = (body ?? {}) as CommitBody;
+  if (status !== 200 || !changed) throw new GhFailure('unexpected');
+  const all = new Map<string, string | undefined>();
+  for (const { filename, sha, status: how, previous_filename: old } of changed) {
+    if (how === 'renamed' && old !== undefined) all.set(old, undefined);
+    all.set(filename, how === 'removed' ? undefined : (sha ?? ''));
+  }
+  return (
+    all.size === files.length &&
+    files.every(({ path, blob }) => all.has(path) && all.get(path) === blob)
+  );
+}
+
+/** What is there of it, when there is no pull request. */
+export const madeIn = ({ there: { is } }: Seen): Made | undefined =>
+  is === 'branch' || is === 'commit' ? is : undefined;
+
 /**
  * The three acts that take a change to GitHub: a branch, one commit and a pull request. They follow
  * one yes of the person, each after the one before. The branch has the id of the work in its name:
@@ -306,38 +357,9 @@ const ITS_FAULT = new Set<unknown>([undefined, 'INTERNAL', 'SERVICE_UNAVAILABLE'
  */
 export function sendKinds({ gh, box, sendings }: SendOptions): readonly ActKind<Input>[] {
   async function look(what: ToSend): Promise<Seen> {
-    const answer = await gh.ask(calls.sent(what.repository.nodeId, what.branch));
-    const node = nodeOf(answer) as SentNode;
-    const { viewer } = (answer.body as { data: { viewer?: { login?: unknown } } }).data;
-    if (node.databaseId !== what.repository.id) throw new GhFailure('not found');
-    if (!text(viewer?.login)) throw new GhFailure('unexpected');
-    const pull = node.pullRequests.nodes.find((one) => !one.isCrossRepository)?.number;
-    return { there: await thereOf(what, node.ref), pull, account: viewer.login };
-  }
-
-  async function thereOf(what: ToSend, ref: SentNode['ref']): Promise<There> {
-    if (!ref) return { is: 'nothing' };
-    const { oid, parents } = ref.target;
-    if (oid === what.commit) return { is: 'branch', ref: ref.id };
-    const [parent, ...others] = parents?.nodes ?? [];
-    if (parent?.oid !== what.commit || others.length > 0) return { is: 'not ours' };
-    return (await hasOurFiles(what, oid)) ? { is: 'commit', commit: oid } : { is: 'not ours' };
-  }
-
-  /** The files of a commit, and no other, as they were checked. */
-  async function hasOurFiles({ repository, files }: ToSend, commit: string): Promise<boolean> {
-    const { status, body } = await gh.ask(calls.commit(repository.id, commit));
-    const { files: changed } = (body ?? {}) as CommitBody;
-    if (status !== 200 || !changed) throw new GhFailure('unexpected');
-    const all = new Map<string, string | undefined>();
-    for (const { filename, sha, status: how, previous_filename: old } of changed) {
-      if (how === 'renamed' && old !== undefined) all.set(old, undefined);
-      all.set(filename, how === 'removed' ? undefined : (sha ?? ''));
-    }
-    return (
-      all.size === files.length &&
-      files.every(({ path, blob }) => all.has(path) && all.get(path) === blob)
-    );
+    const seen = await lookFor(gh, what);
+    sendings.seen.set(what.id, madeIn(seen));
+    return seen;
   }
 
   /** Why it is not to be written any more. What was read of all this here can be a minute old. */
@@ -353,8 +375,8 @@ export function sendKinds({ gh, box, sendings }: SendOptions): readonly ActKind<
     const { status, body } = await gh.ask(calls.compare(repository.id, commit, base));
     const { status: is } = (body ?? {}) as { status?: unknown };
     if (status === 200 && (is === 'identical' || is === 'ahead')) return undefined;
-    const isOther = status === 404 || is === 'behind' || is === 'diverged';
-    if (!isOther) throw new GhFailure('unexpected');
+    if (status === 404) return { why: 'other now', than: 'base gone' };
+    if (is !== 'behind' && is !== 'diverged') throw new GhFailure('unexpected');
     return { why: 'other now', than: 'history' };
   }
 
@@ -431,6 +453,7 @@ export function sendKinds({ gh, box, sendings }: SendOptions): readonly ActKind<
     try {
       // Also before the first try: a journal that was set aside has lost what was done.
       const seen = await look(first);
+      sendings.left.delete(run);
       const there = step.found(seen);
       if (there) return there;
       // The world was asked after each of them, so nothing of them is there.
@@ -456,6 +479,7 @@ export function sendKinds({ gh, box, sendings }: SendOptions): readonly ActKind<
       return 'unclear';
     };
     let answer: Answer;
+    sendings.left.add(run);
     try {
       answer = await gh.ask(call);
     } catch (error) {
@@ -495,7 +519,11 @@ export function sendKinds({ gh, box, sendings }: SendOptions): readonly ActKind<
       return Promise.resolve(what.isWanted);
     },
 
-    do: ({ run }) => make(of, run),
+    async do({ run }) {
+      const did = await make(of, run);
+      if (did !== 'unclear') sendings.left.delete(run);
+      return did;
+    },
 
     async ask({ on }) {
       const run = String(on.id);

@@ -38,10 +38,11 @@ They follow one yes of the person, `send change`, which has in the journal the f
 - **Just before each call the program asks itself whether it is still wanted**: not stopped, its repository still there and with its rules confirmed.
 - **Before each one it also reads again, from GitHub:**
   - the issue. Closed, or with another text than the one that the work was made from, nothing more leaves.
-  - the base, which has to have the commit of the beginning still. If its history was written again, the branch would bring back what was taken out of it, a secret perhaps.
+  - the base, which has to have the commit of the beginning still. If its history was written again, the branch would bring back what was taken out of it, a secret perhaps. A base that is not there any more is said apart: it can have another name.
   - the account that `gh` is signed in to. The page names it before the press, and the yes holds for that one alone.
-- **A stop holds from its press**, in memory, before it waits for its turn to be written. When the disk refuses it, it is a pause.
-- **A request that had left before the stop is followed to its end.** Until it is known what it did, the issue does not start again. Its work can be thrown away, since GitHub could never say it: the page says to look there first. If its pull request is there the page says so, and else it names what is there.
+- **A stop holds from its press**, in memory, before it waits for its turn to be written. When the disk refuses it, it is a pause. It ends each press that came before it, also one whose change is still being searched for private data: that one sends nothing, whatever the person does with the work meanwhile.
+- **A request that had left before the stop is followed to its end.** Until it is known what it did, the issue does not start again. Its work can be thrown away, since GitHub could never say it: the page says to look there first. If its pull request is there the page says so, and else it names what the last look found. When the journal is lost, or the program was closed in between, GitHub is asked before the stop is at its end, for as long as it takes to answer.
+- **Why it has stopped is said only when no act is open.** Until then what the last one did is not known.
 - **An answer that is lost is unclear**, and the world is asked ([ADR 0005](./0005-the-journal.md)).
 - **With GraphQL a refusal has the status 200**, with `errors` and no data.
 - **After three answers that do not say whether it was done, one after the other, it is not asked again**: an error of GitHub's own, none in time, or one that is not JSON. What is there is looked at each time first. Only the times with no network are not counted.

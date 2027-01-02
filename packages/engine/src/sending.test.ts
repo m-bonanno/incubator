@@ -439,7 +439,7 @@ describe('a change that the person sends', () => {
       () => {
         delete remote.refs.main;
       },
-      { why: 'other now', than: 'history' },
+      { why: 'other now', than: 'base gone' },
     ],
     [
       'its issue was closed',

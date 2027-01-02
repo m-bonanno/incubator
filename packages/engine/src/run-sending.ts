@@ -14,7 +14,8 @@ import {
   type SendStep,
 } from '@monster-oven/core';
 import type { Acts } from './acts.ts';
-import type { Gh } from './gh.ts';
+import { GhFailure, type Gh } from './gh.ts';
+import { failureOf } from './issues.ts';
 import type { Journal } from './journal.ts';
 import type { Live } from './live-step.ts';
 import type { Next } from './next.ts';
@@ -24,6 +25,8 @@ import {
   ACTS,
   beginAgain,
   fingerprint,
+  lookFor,
+  madeIn,
   SEND_CHANGE,
   weigh,
   type NamedFile,
@@ -63,8 +66,8 @@ export interface RunSending {
   readonly letGo: (run: string) => void;
   /** What is happening with it. Undefined when nothing is. */
   readonly nowOf: (run: KeptRun) => RunNow | undefined;
-  /** What is on GitHub of one that was stopped. */
-  readonly leftOf: (run: KeptRun) => 'asked' | Made | undefined;
+  /** What is on GitHub of one that was stopped. `reading`: nothing more leaves, and no one left. */
+  readonly leftOf: (run: KeptRun) => 'asked' | 'reading' | Made | undefined;
   readonly outOf: (run: KeptRun) => Pick<RunState, 'out'>;
   /** Takes up what was going out when the program ended. */
   readonly resume: () => void;
@@ -72,6 +75,8 @@ export interface RunSending {
 }
 
 const LOOK_EVERY_MS = 100;
+/** GitHub that does not answer is asked less and less often. */
+const MOST_BETWEEN_MS = 30_000;
 /** A list of GitHub's that was being read while the pull request was opened can lack it. */
 const READ_MS = 120_000;
 
@@ -112,7 +117,8 @@ export function createRunSending(options: {
   };
 }): RunSending {
   const { gh, box, journal, acts, repositories, next, sendings, own, runs } = options;
-  const weighing = new Set<string>();
+  /** The press of each. One that is not here any more sends nothing. */
+  const weighing = new Map<string, symbol>();
   const following = new Set<string>();
   /** Those that the person has stopped. */
   const halted = new Set<string>();
@@ -188,16 +194,47 @@ export function createRunSending(options: {
     }
   }
 
-  /** Nothing of one that was stopped is on its way any more. */
-  async function ended(id: string, out: KeptOut): Promise<void> {
+  const isOpened = (out: KeptOut, number: number): KeptOut => ({
+    ...without(out, 'made'),
+    opened: { number, at: Date.now() },
+  });
+  /** With what the last look at GitHub found. Without one, what was known before. */
+  function withMade(id: string, out: KeptOut, before: Made | undefined): KeptOut {
+    const made = sendings.seen.has(id) ? sendings.seen.get(id) : before;
+    return { ...without(out, 'made'), ...(made && { made }) };
+  }
+
+  /** One that was stopped, with no act of it that is open. False while GitHub has to be asked. */
+  async function ended(id: string, out: KeptOut, before: Made | undefined): Promise<boolean> {
+    const what = sendings.of(id);
+    // Its journal can have been lost, with what had left.
+    if (sendings.left.has(id) && what) {
+      try {
+        const seen = await lookFor(gh, what);
+        sendings.left.delete(id);
+        sendings.seen.set(id, madeIn(seen));
+        if (seen.pull !== undefined) {
+          await runs.note(id, { out: isOpened(out, seen.pull) });
+          return true;
+        }
+      } catch (error) {
+        if (error instanceof GhFailure) sendings.unanswered.set(id, failureOf(error));
+        return false;
+      }
+    }
     // The stop is written first. One that the disk has refused is a pause.
     await runs.inTurn(() => Promise.resolve());
     const isStopped = runOf(id)?.stopped !== undefined;
-    await runs.note(id, { out, ...(isStopped ? {} : { trouble: { why: 'paused' } }) });
+    await runs.note(id, {
+      out: withMade(id, out, before),
+      ...(isStopped ? {} : { trouble: { why: 'paused' } }),
+    });
+    return true;
   }
 
   /** From the yes to the pull request, or to why there is none. */
   async function sent(id: string): Promise<void> {
+    let pause = LOOK_EVERY_MS;
     while (!isClosed()) {
       const run = runOf(id);
       const ready = run && readyOf(run);
@@ -207,12 +244,8 @@ export function createRunSending(options: {
       const isHalted = run.stopped !== undefined || halted.has(id);
       if (journal.state() === 'usable') {
         const memory = journal.memory();
-        if (isHalted && !memory.hasDecision(yes)) {
-          await ended(id, out);
-          return;
-        }
         // Not there yet, or its journal was set aside: the yes is still the person's.
-        if (!memory.hasDecision(yes)) {
+        if (!isHalted && !memory.hasDecision(yes)) {
           const on = { repository: run.repository, what: 'task', id } as const;
           const text = fingerprint({ ...ready, branch: out.branch, account });
           const decision = { decision: yes, kind: SEND_CHANGE, on, text };
@@ -227,31 +260,29 @@ export function createRunSending(options: {
           all.find(({ kind, outcome }) => kind === ACTS[what] && outcome === 'done');
         const pull = done('pull');
         if (pull) {
-          const opened = { number: Number(pull.found?.pull), at: Date.now() };
-          await runs.note(id, { out: { ...out, opened } });
+          await runs.note(id, { out: isOpened(out, Number(pull.found?.pull)) });
           return;
         }
-        const before = out.made ?? (done('branch') ? 'branch' : undefined);
-        const made = done('commit') ? 'commit' : before;
-        const left = made ? { ...out, made } : out;
+        const first = out.made ?? (done('branch') ? 'branch' : undefined);
+        const before = done('commit') ? 'commit' : first;
         // What had left already comes to its end before anything else can be done with it.
-        if (isHalted && !all.some(({ outcome }) => outcome === 'open')) {
-          await ended(id, left);
-          return;
+        const isOpen = all.some(({ outcome }) => outcome === 'open');
+        if (isHalted && !isOpen) {
+          if (await ended(id, out, before)) return;
+          pause = Math.min(pause * 2, MOST_BETWEEN_MS);
         }
         const isOver =
           all.some(({ outcome }) => outcome === 'failed') ||
           SEND_STEPS.some((what) => memory.isVoid(yes, ACTS[what]));
-        if (isOver && !isHalted) {
+        if (isOver && !isHalted && !isOpen) {
           const trouble = runs.missing(run) ?? sendings.troubles.get(id) ?? { why: 'unexpected' };
           const isRefused = trouble.why === 'not taken' && trouble.of === 'branch';
           const branch = isRefused ? otherNameOf(run, ready) : out.branch;
-          const there = trouble.why === 'branch gone' ? without(left, 'made') : left;
-          await runs.note(id, { out: { ...there, branch }, trouble });
+          await runs.note(id, { out: { ...withMade(id, out, before), branch }, trouble });
           return;
         }
       }
-      await wait(LOOK_EVERY_MS, undefined, { ref: false });
+      await wait(pause, undefined, { ref: false });
     }
   }
 
@@ -309,7 +340,8 @@ export function createRunSending(options: {
       const first = toSend(id);
       // The same press, twice.
       if (weighing.has(id) || isOut(first.run)) return;
-      weighing.add(id);
+      const press = Symbol();
+      weighing.set(id, press);
       halted.delete(id);
       try {
         const { ready } = first;
@@ -323,9 +355,9 @@ export function createRunSending(options: {
           },
         );
         await runs.inTurn(async () => {
-          // It can have been stopped while it was looked at.
+          // It can have been stopped while it was looked at, and be at work again since then.
+          if (weighing.get(id) !== press) throw new Refusal('moved on');
           const { run } = toSend(id);
-          if (halted.has(id)) throw new Refusal('moved on');
           if ('trouble' in weighed) {
             await runs.change(run, { trouble: weighed.trouble });
             return;
@@ -349,7 +381,7 @@ export function createRunSending(options: {
           steps.splice(0, steps.length, ...all);
         });
       } finally {
-        weighing.delete(id);
+        if (weighing.get(id) === press) weighing.delete(id);
       }
       follow(id);
     },
@@ -379,12 +411,21 @@ export function createRunSending(options: {
       return { out: { branch, found, ...(account !== undefined && { account }) } };
     },
 
-    halt: (run) => halted.add(run),
+    halt(run) {
+      halted.add(run);
+      weighing.delete(run);
+    },
     letGo: (run) => halted.delete(run),
-    leftOf: ({ out }) => (out?.yes === undefined ? out?.made : 'asked'),
+    leftOf({ id, out }) {
+      if (out?.yes === undefined) return out?.made;
+      return sendings.left.has(id) ? 'asked' : 'reading';
+    },
 
     resume() {
-      for (const { id, out } of runs.all()) if (out?.yes !== undefined || out?.opened) follow(id);
+      for (const { id, out } of runs.all()) {
+        if (out?.yes !== undefined) sendings.left.add(id);
+        if (out?.yes !== undefined || out?.opened) follow(id);
+      }
     },
 
     close() {

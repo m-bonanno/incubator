@@ -101,6 +101,7 @@ describe('a change that goes out', () => {
     [{ why: 'issue closed' }, "L'issue su GitHub è chiusa", true],
     [{ why: 'other account', account: 'x\u202e' }, 'come x⟨U+202E⟩, e non', true],
     [{ why: 'other now', than: 'history' }, 'riporterebbe quello che ne è stato tolto', false],
+    [{ why: 'other now', than: 'base gone' }, 'non trovo più il ramo di base', false],
     [{ why: 'cannot send', of: 'mode', files: ['run.sh'] }, 'collegamenti: run.sh.', false],
     [{ why: 'cannot send', of: 'rewritten', files: ['v.ts'] }, 'li ha dati: v.ts.', false],
   ])('says why it did not go, and whether it can: %o', (trouble, words, canGo) => {

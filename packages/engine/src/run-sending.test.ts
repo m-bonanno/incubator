@@ -49,7 +49,7 @@ let first: (call: Call) => Answer | undefined;
 let late: (call: Call) => Promise<void>;
 let own: string[];
 
-async function open(): Promise<void> {
+async function open(has?: object): Promise<void> {
   made = pretendBox();
   made.box.issues.outgoing.mockResolvedValue(told);
   const gh = pretendGh(onGitHub());
@@ -62,8 +62,7 @@ async function open(): Promise<void> {
     const { status = 200, body } = structuredClone(reply) as { status?: number; body: unknown };
     return { status, headers: new Map(), body };
   };
-  opened = await openRuns({ dataDir, made, gh: { ...gh, ask }, own });
-  opened.has({ open: READ });
+  opened = await openRuns({ dataDir, made, gh: { ...gh, ask }, own, has: { open: READ, ...has } });
 }
 const kept = (run: KeptRun) => {
   writeFileSync(join(dataDir, 'run.json'), JSON.stringify({ version: 1, runs: [run], gone: [] }));
@@ -433,6 +432,31 @@ describe('a stop that waits for its turn', () => {
     expect(run()).toBeUndefined();
   });
 
+  it('ends the press before it, also when the work goes on from there meanwhile', async () => {
+    const answers = Promise.withResolvers<typeof told>();
+    made.box.issues.outgoing.mockReturnValueOnce(answers.promise);
+    const sending = expect(send()).rejects.toThrow('moved on');
+    await opened.runs.stop({ run: RUN });
+    await again();
+    answers.resolve(told);
+    await sending;
+    expect(run()?.now).toEqual({ is: 'ready' });
+    expect(readFileSync(join(dataDir, 'run.json'), 'utf8')).not.toContain('"yes"');
+  });
+
+  it('ends the press before it, and not the one after', async () => {
+    const answers = Promise.withResolvers<typeof told>();
+    made.box.issues.outgoing.mockReturnValueOnce(answers.promise);
+    const sending = expect(send()).rejects.toThrow('moved on');
+    await opened.runs.stop({ run: RUN });
+    await again();
+    await send();
+    answers.resolve(told);
+    await sending;
+    await until('opened');
+    expect(remote.pulls).toHaveLength(1);
+  });
+
   it('holds from the press: no act begins after it', async () => {
     let isLost = true;
     first = ({ name }) => {
@@ -518,6 +542,43 @@ describe('a stop while a request is on its way', () => {
     expect(remote.pulls).toHaveLength(1);
   });
 
+  it('does not say that one had left while GitHub was only being read', async () => {
+    const answers = Promise.withResolvers<undefined>();
+    const isRead = Promise.withResolvers<undefined>();
+    late = async ({ name }) => {
+      if (name !== 'compare') return;
+      isRead.resolve(undefined);
+      await answers.promise;
+    };
+    await send();
+    await isRead.promise;
+    await opened.runs.stop({ run: RUN });
+    expect(run()?.now).toEqual({ is: 'stopping' });
+    answers.resolve(undefined);
+    await waitFor(() => {
+      expect(run()?.now).toEqual({ is: 'stopped' });
+    });
+    expect(Object.keys(remote.refs)).toEqual(['main']);
+  });
+
+  it('asks GitHub what it did when its journal is lost, until it answers', async () => {
+    await stopAt('open pull');
+    await opened.close();
+    rmSync(join(dataDir, 'journal.jsonl'));
+    late = () => Promise.resolve();
+    first = ({ name }) => {
+      if (name === 'sent') throw new GhFailure('no network');
+      return undefined;
+    };
+    await open();
+    await marked();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(run()?.now).toEqual({ is: 'stopped', onGitHub: 'asked' });
+    await expect(opened.runs.begin({ ...ISSUE, from: 'zero' })).rejects.toThrow('moved on');
+    first = () => undefined;
+    expect((await until('opened')).number).toBe(300);
+  });
+
   it('can be thrown away also when GitHub never says what it did', async () => {
     const answer = await stopAt('open pull');
     await opened.runs.throwAway({ run: RUN });
@@ -532,6 +593,50 @@ describe('a stop while a request is on its way', () => {
     late = () => Promise.resolve();
     await open();
     expect((await until('opened')).number).toBe(300);
+  });
+});
+
+describe('a change that went out in part', () => {
+  it('does not speak of a branch that somebody deleted', async () => {
+    first = ({ name }) => {
+      if (name === 'open pull') throw new GhFailure('limit');
+      return undefined;
+    };
+    await send();
+    await held();
+    Reflect.deleteProperty(remote.refs, BRANCH);
+    remote.issue = { number: 12, title: READY.title, body: READY.body, state: 'CLOSED' };
+    await send();
+    await waitFor(() => {
+      expect(run()?.now).toEqual({ is: 'held', trouble: { why: 'issue closed' } });
+    });
+    await opened.runs.stop({ run: RUN });
+    expect(run()?.now).toEqual({ is: 'stopped' });
+  });
+
+  it('says why it has stopped only once its last request has its end', async () => {
+    const isDone = Promise.withResolvers<undefined>();
+    late = async ({ name }) => {
+      if (name !== 'create commit') return;
+      isDone.resolve(undefined);
+      await new Promise(() => undefined);
+    };
+    await send();
+    await isDone.promise;
+    await opened.close();
+    late = () => Promise.resolve();
+    first = ({ name }) => {
+      if (name === 'sent') throw new GhFailure('no network');
+      return undefined;
+    };
+    await open({ changes: [{ made: 'up' }] });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(run()?.now.is).toBe('sending');
+    first = () => undefined;
+    expect(await held()).toEqual({ why: 'to confirm' });
+    await opened.runs.stop({ run: RUN });
+    expect(run()?.now).toEqual({ is: 'stopped', onGitHub: 'commit' });
+    expect(remote.pulls).toEqual([]);
   });
 });
 

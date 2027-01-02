@@ -818,6 +818,7 @@ export async function createRuns(options: {
     if (run.stopped) {
       const cannot = whyNotGoOn(run);
       const onGitHub = sending.leftOf(run);
+      if (onGitHub === 'reading') return { is: 'stopping' };
       return { is: 'stopped', ...(cannot && { cannot }), ...(onGitHub && { onGitHub }) };
     }
     const than = otherThan(run);

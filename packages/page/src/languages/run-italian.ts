@@ -240,6 +240,8 @@ export const runItalian: RunWords = {
       'I controlli del repository sono altri da quando è iniziata, quindi quello che ho visto non basta più. Fermala, e iniziala di nuovo con quelli nuovi.',
     history:
       'La storia del ramo di base è stata riscritta su GitHub da quando è iniziata. Il mio ramo riporterebbe quello che ne è stato tolto, quindi non è andato altro. Fermala, poi ricominciala da capo.',
+    'base gone':
+      'Su GitHub non trovo più il ramo di base, o il commit da cui è iniziata, quindi non è andato altro. Se il ramo adesso ha un altro nome, sceglilo nel profilo del repository. Poi ferma questa issue, e iniziala di nuovo.',
   },
   failedTwice: {
     'nothing changed': 'Claude ha detto due volte di avere finito, e non aveva cambiato niente.',

@@ -25,11 +25,13 @@ export async function openRuns(options: {
   readonly made: ReturnType<typeof pretendBox>;
   readonly gh: Gh;
   readonly own?: readonly string[];
+  /** What its repository has from the start. */
+  readonly has?: object;
 }) {
   const { dataDir, made, gh } = options;
   /** What the test changes. */
   const now: { repositories: State['repositories']; trial: State['trial'] } = {
-    repositories: [listed()],
+    repositories: [listed(options.has)],
     trial: undefined,
   };
   const work = createWork({ dataDir, gh, box: made.box, quietMs: 30, log: () => undefined });
