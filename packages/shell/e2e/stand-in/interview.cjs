@@ -32,12 +32,13 @@ module.exports = ({ folder, args }) => {
     tell({ is: 'ended', how: 'done' });
   };
   createInterface({ input: process.stdin }).on('line', (line) => {
-    const { do: what, text, does: kind } = JSON.parse(line);
+    const { do: what, text, language, does: kind } = JSON.parse(line);
     if (what === 'begin') {
       does = kind;
       tell({ is: 'ready' });
       return;
     }
+    appendFileSync(join(folder, 'languages.jsonl'), `${JSON.stringify(language ?? 'none')}\n`);
     if (does === 'review' || does === 'text') {
       answer(text);
       return;

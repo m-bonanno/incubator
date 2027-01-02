@@ -52,6 +52,9 @@ export const reviewFile = (number: number, { findings, notTried }: Review) => ({
   ].join('\n'),
 });
 
+/** A work that an older version has kept has only the first. */
+const inPullOf = (forPerson: string, inPull = '') => line(inPull === '' ? forPerson : inPull);
+
 const WORDS = {
   en: {
     tried: '## How it was tried',
@@ -86,13 +89,14 @@ export function pullOf(
   { number, checks, review }: OfIssue & { readonly review: Review },
 ): PullText {
   const say = WORDS[language === 'it' ? 'it' : 'en'];
-  const { findings, notTried } = review;
+  const { findings } = review;
+  const notTried = inPullOf(review.notTried, review.notTriedInPull);
   const left = findings.filter(({ is }) => is === 'left');
   const seen = [
     ...[say.tried, '', say.fails, say.checks(named(checks))],
     ...[say.review(findings.length - left.length, left.length), '', say.not, '', say.only],
-    ...left.map(({ where, what }) => say.left(line(where), line(what))),
-    ...(notTried === '' ? [] : [`- ${line(notTried)}`]),
+    ...left.map(({ where, what, inPull }) => say.left(line(where), inPullOf(what, inPull))),
+    ...(notTried === '' ? [] : [`- ${notTried}`]),
   ];
   const words = harmless(seenWhole(body).replaceAll(SIGNED, '').trim());
   const ours = seen.map((one) => harmless(seenWhole(one))).join('\n');

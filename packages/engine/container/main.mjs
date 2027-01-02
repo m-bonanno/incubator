@@ -19,7 +19,7 @@ const place = z.number().int().min(1);
 const interview = createInterview(tell);
 const title = (what) => text(LIMITS.title).describe(what);
 const IDEA =
-  'The name of the whole idea, in two to six words of its own language. Always the same: not the subject of this question';
+  'The name of the whole idea, in two to six words of the language that the program names. Always the same: not the subject of this question';
 const ask = (named) =>
   tool(
     'ask',
@@ -79,7 +79,7 @@ const giveUp = tool(
   {
     why: z.enum(['no test', 'larger', 'blocked']),
     words: text(LIMITS.why).describe(
-      'What stops you and what can be done, in the language of the issue and in plain words',
+      'What stops you and what can be done, in the language that the program names and in plain words',
     ),
   },
   async (what) => interview.giveUp(what),
@@ -96,6 +96,14 @@ const giveReview = tool(
             'The file in the repository, and its line: src/a.ts:12',
           ),
           what: text(LIMITS.why).describe('What goes wrong, and when'),
+          inPull: z
+            .string()
+            .trim()
+            .max(LIMITS.why)
+            .default('')
+            .describe(
+              'For one that is left: `what` in the language of the repository, for the pull request',
+            ),
           serious: z.boolean().describe('The change should not be merged with it'),
           is: z.enum(['fixed', 'left']).describe('`fixed` only when the files have the fix now'),
           why: text(LIMITS.why).describe('What you did about it, or why you left it'),
@@ -110,6 +118,12 @@ const giveReview = tool(
       .describe(
         'What you or the reviewer could not look at or try. Empty when nothing was left out',
       ),
+    notTriedInPull: z
+      .string()
+      .trim()
+      .max(LIMITS.why)
+      .default('')
+      .describe('`notTried` in the language of the repository, for the pull request'),
   },
   async (what) => interview.review(what),
 );

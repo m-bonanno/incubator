@@ -1,4 +1,4 @@
-import type { Asked, FromLead, Proposed } from '@monster-oven/core';
+import type { Asked, Finding, FromLead, Proposed } from '@monster-oven/core';
 import { beforeEach, expect, it } from 'vitest';
 import { createInterview, INSTRUCTIONS, withMaterial } from './interview.ts';
 
@@ -51,6 +51,21 @@ it('gives what a review found, or a text, once in a turn', () => {
     { is: 'reviewed', review },
     { is: 'wrote', written },
   ]);
+});
+
+it('gives back a review that does not say for the pull request what was left or not tried', () => {
+  const left: Finding = {
+    ...{ where: 'a.ts:1', what: 'Lento', serious: false, is: 'left', why: 'Made up' },
+  };
+  const good = { findings: [{ ...left, inPull: 'Slow' }], notTried: 'X', notTriedInPull: 'Y' };
+  expect(interview.review({ findings: [left], notTried: '' }).isError).toBe(true);
+  expect(interview.review({ ...good, notTriedInPull: '' }).isError).toBe(true);
+  expect(told).toEqual([]);
+  expect(interview.review(good).isError).toBeUndefined();
+  interview.next();
+  expect(
+    interview.review({ findings: [{ ...left, is: 'fixed' }], notTried: '' }).isError,
+  ).toBeUndefined();
 });
 
 it('gives an issue up once, and not after a question', () => {

@@ -33,7 +33,7 @@ const acts = createActs({
   quietMs: 400,
   log: say,
 });
-const sessions = createSessions({ box, kinds, acts, limits });
+const sessions = createSessions({ box, kinds, acts, limits, language: () => 'en' });
 await journal.start();
 say('usable');
 void sessions.sweep();

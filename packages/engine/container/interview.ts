@@ -13,8 +13,9 @@ How to ask:
   for the person's own words, so never add an option such as "other".
 - Look in the files first, and never ask what they tell you. Never ask what you can settle yourself:
   state it in the issues as an assumption.
-- Ask in the language in which the person wrote the idea, with short common words. They may not be a
-  programmer. Ask about what they will see and do, not about code.
+- Ask in the language that the program names under each message, whatever that of the idea, with short
+  common words. The name of the idea, the options and every reason are in it too. The person may not be
+  a programmer. Ask about what they will see and do, not about code.
 - Ask only what changes the issues. Most ideas need three to eight questions.
 
 How to end:
@@ -91,6 +92,13 @@ export function createInterview(tell: (what: FromLead) => void) {
 
     review(review: Review): Answer {
       if (isGiven) return refused(ONCE);
+      const { findings, notTried, notTriedInPull = '' } = review;
+      const isMissing = findings.some(({ is, inPull = '' }) => is === 'left' && inPull === '');
+      if (isMissing || (notTried !== '' && notTriedInPull === '')) {
+        return refused(
+          'The pull request says what you left and what was not tried. Give `inPull` for each finding that is left, and `notTriedInPull` with `notTried`.',
+        );
+      }
       isGiven = true;
       tell({ is: 'reviewed', review });
       return answer('The program has it. End the turn now, with no other words.');

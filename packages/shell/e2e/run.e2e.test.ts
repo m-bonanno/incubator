@@ -137,6 +137,8 @@ it('does a short issue, from its button to the lines that changed', async () => 
     { does: 'review', text: '/self-review autoaccept base change' },
     { does: 'text', text: expect.stringMatching(/^\/handover /) as string },
   ]);
+  // All but the text of the pull request, which is in the language of the repository.
+  expect(await claude.languages()).toEqual(['it', 'it', 'it', 'none']);
   const heard = await claude.heard();
   expect(heard).toHaveLength(2);
   for (const text of heard) expect(text).toMatch(/^\/execute-plan-tasks /);

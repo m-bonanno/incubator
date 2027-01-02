@@ -132,6 +132,20 @@ it('goes from an idea to the issues on GitHub, and leaves nothing behind', async
   expect(app.log()).not.toContain('semi');
 });
 
+it('has Claude ask in the language of the app, also when it is changed between two questions', async () => {
+  const { page, claude } = await open([who, pay]);
+  await write(page);
+  await canBegin(page);
+  await button(page, 'Comincia le domande').click();
+  await heading(page, who.question).waitFor();
+  await pressWhereDrawn(page, 'button', 'Lingua: Italiano');
+  await pressWhereDrawn(page, 'menuitemradio', 'English');
+  await page.getByRole('radio', { name: 'Solo chi inviti tu (recommended)' }).click();
+  await button(page, 'Send the answer').click();
+  await heading(page, pay.question).waitFor();
+  expect(await claude.languages()).toEqual(['it', 'en']);
+});
+
 it('has the same question when the app is closed and opened again, and goes on', async () => {
   const { app, page, userData } = await open([who, issues]);
   await write(page);
